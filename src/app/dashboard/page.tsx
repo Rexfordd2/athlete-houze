@@ -29,10 +29,11 @@ export default async function DashboardPage() {
     }
   }
 
-  let [actions, reviewQueue] = await Promise.all([
+  const [initialActions, reviewQueue] = await Promise.all([
     getTodaysActionsForAthlete(DEMO_ATHLETE_ID),
     getReviewQueue(db, DEMO_ATHLETE_ID),
   ]);
+  let actions = initialActions;
 
   if (actions.length === 0 && graph.todayPlan) {
     const todayRow = graph.planHistory.find(

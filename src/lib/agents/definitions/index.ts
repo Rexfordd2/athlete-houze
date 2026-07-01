@@ -179,9 +179,10 @@ export const contentDirectorAgent: AgentDefinition = {
   requiresHumanReview: true,
   async run(_input, ctx) {
     // TODO: OpenAI integration
+    const { graph } = ctx;
     return stubResult({
-      captureTask: "Film release rep + angle drill; 15s vertical",
-      suggestedHook: "Detail beats hype — slot reps that actually translate",
+      captureTask: `Film release rep + angle drill; 15s vertical for ${graph.brandLane}`,
+      suggestedHook: `${graph.brandLane}: Detail beats hype — slot reps that translate`,
       platform: "instagram",
       format: "reel",
     }, 0.83);
@@ -234,9 +235,10 @@ export const growthAgent: AgentDefinition = {
   requiresHumanReview: false,
   async run(_input, ctx) {
     // TODO: OpenAI integration
+    const { graph } = ctx;
     return stubResult({
-      audienceAction: "Post training reel with hook-first caption; reply to 5 recruiting comments",
-      growthFocus: "Followers and recruiting attention via consistent training content",
+      audienceAction: `Post training reel with hook-first caption for ${graph.displayName}; reply to 5 recruiting comments`,
+      growthFocus: `Followers and recruiting attention via ${graph.brandLane} content`,
     }, 0.77);
   },
 };
@@ -261,9 +263,11 @@ export const sponsorFitAgent: AgentDefinition = {
   requiresHumanReview: false,
   async run(_input, ctx) {
     // TODO: OpenAI integration
+    const { graph } = ctx;
+    const topCategory = graph.sponsorFitCategories[0] ?? "recovery";
     return stubResult({
-      sponsorReadinessStep: "Log 2 recovery sessions this week to unlock Recovery brand category",
-      topCategory: "recovery",
+      sponsorReadinessStep: `Log 2 recovery sessions this week to unlock ${topCategory} brand category`,
+      topCategory,
       readinessScore: 62,
     }, 0.8);
   },
@@ -288,8 +292,9 @@ export const nilDealOperatorAgent: AgentDefinition = {
   requiresHumanReview: true,
   async run(_input, ctx) {
     // TODO: OpenAI integration
+    const { graph } = ctx;
     return stubResult({
-      campaignReadiness: "Training gear demo campaign in draft — needs 1 reel deliverable",
+      campaignReadiness: `${graph.displayName}: training gear demo campaign in draft — needs 1 reel deliverable`,
       nextDeliverable: "1x Instagram Reel — training day",
     }, 0.75);
   },
@@ -373,8 +378,9 @@ export const houzeGmAgent: AgentDefinition = {
   requiresHumanReview: false,
   async run(_input, ctx) {
     // TODO: OpenAI integration
+    const { graph } = ctx;
     return stubResult({
-      orchestrationSummary: `Daily plan prioritized: train separation → capture content → recruiting outreach → sponsor readiness.`,
+      orchestrationSummary: `Daily plan for ${graph.displayName}: train separation → capture content → recruiting outreach → sponsor readiness.`,
       priorityOrder: [
         "training-prescription",
         "content-director",
