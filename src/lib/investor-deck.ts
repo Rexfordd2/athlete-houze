@@ -8,47 +8,47 @@ export const investorDeckSlides: InvestorDeckSlide[] = [
   {
     id: 1,
     filename: "01.png",
-    title: "The Operating System for the Modern Athlete Economy",
+    title: "The Home Base for the Modern Athlete",
   },
   {
     id: 2,
     filename: "02.png",
-    title: "The Modern Athlete Journey Is Fragmented",
+    title: "The Athlete Journey Is Scattered Today",
   },
   {
     id: 3,
     filename: "03.png",
-    title: "One Ecosystem. Every Layer of the Athlete Economy.",
+    title: "One Connected Platform for the Future of Sports",
   },
   {
     id: 4,
     filename: "04.png",
-    title: "Athletes Are Becoming Brands. The Infrastructure Doesn't Exist Yet.",
+    title: "Athletes Are Becoming Brands. The Tools Are Not There Yet.",
   },
   {
     id: 5,
     filename: "05.png",
-    title: "One Holding Company. Multiple Revenue Layers.",
+    title: "One Company. Many Ways the Brand Makes Money.",
   },
   {
     id: 6,
     filename: "06.png",
-    title: "The Athlete Houze Flywheel",
+    title: "The Athlete Houze Growth Engine",
   },
   {
     id: 7,
     filename: "07.png",
-    title: "Revenue Starts B2C. Expands B2B.",
+    title: "Revenue Starts with Athletes. Grows with Schools and Brands.",
   },
   {
     id: 8,
     filename: "08.png",
-    title: "Launch Narrow. Prove Fast. Expand School-by-School.",
+    title: "Launch Small. Prove Fast. Grow School by School.",
   },
   {
     id: 9,
     filename: "09.png",
-    title: "Athlete Houze Sits at the Intersection of Five Growing Markets",
+    title: "Athlete Houze Sits at the Center of Five Growing Markets",
   },
   {
     id: 10,
@@ -68,7 +68,7 @@ export const investorDeckSlides: InvestorDeckSlide[] = [
   {
     id: 13,
     filename: "13.png",
-    title: "Athlete Houze Is Not One Tool. It Is the Stack.",
+    title: "Athlete Houze Is Not One Tool. It Is the Full Stack.",
   },
   {
     id: 14,
@@ -78,7 +78,7 @@ export const investorDeckSlides: InvestorDeckSlide[] = [
   {
     id: 15,
     filename: "15.png",
-    title: "Start with the athlete. Build the economy around them.",
+    title: "Start with the athlete. Build the future of sports around them.",
   },
 ];
 

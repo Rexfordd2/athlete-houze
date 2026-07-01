@@ -46,7 +46,12 @@ export function GlowButton({
     <motion.span
       whileHover={{ scale: disabled ? 1 : 1.02 }}
       whileTap={{ scale: disabled ? 1 : 0.98 }}
-      className={cn(base, variants[variant], disabled && "opacity-50 cursor-not-allowed", className)}
+      className={cn(
+        base,
+        variants[variant],
+        disabled && "cursor-not-allowed opacity-50",
+        className,
+      )}
       style={style}
     >
       {children}
@@ -55,14 +60,19 @@ export function GlowButton({
 
   if (href) {
     return (
-      <a href={href} className="inline-block">
+      <a href={href} className={cn("focus-ring inline-block rounded-sm", disabled && "pointer-events-none")}>
         {content}
       </a>
     );
   }
 
   return (
-    <button type={type} onClick={onClick} disabled={disabled} className="inline-block">
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      className="focus-ring inline-block rounded-sm"
+    >
       {content}
     </button>
   );

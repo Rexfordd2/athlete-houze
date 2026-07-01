@@ -2,8 +2,10 @@
 
 import { Float, Html, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { buildings, type Building } from "@/lib/buildings";
 
 function BuildingMesh({
@@ -72,7 +74,7 @@ function BuildingMesh({
 
 function Ground() {
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
       <planeGeometry args={[30, 30]} />
       <meshStandardMaterial color="#0a0a0c" metalness={0.9} roughness={0.2} />
     </mesh>
@@ -85,8 +87,22 @@ function GridHelper() {
 
 function SceneContent({ onSelect }: { onSelect: (b: Building) => void }) {
   const { camera } = useThree();
+  const controlsRef = useRef<OrbitControlsImpl>(null);
+  const reducedMotion = useReducedMotion();
+
   camera.position.set(12, 10, 12);
   camera.lookAt(0, 0, 0);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (controlsRef.current) {
+        controlsRef.current.autoRotate = document.visibilityState === "visible" && !reducedMotion;
+      }
+    };
+    onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [reducedMotion]);
 
   return (
     <>
@@ -100,12 +116,13 @@ function SceneContent({ onSelect }: { onSelect: (b: Building) => void }) {
         <BuildingMesh key={building.id} building={building} onSelect={onSelect} />
       ))}
       <OrbitControls
+        ref={controlsRef}
         enablePan={false}
         minPolarAngle={Math.PI / 6}
         maxPolarAngle={Math.PI / 2.5}
         minDistance={8}
         maxDistance={20}
-        autoRotate
+        autoRotate={!reducedMotion}
         autoRotateSpeed={0.3}
       />
     </>
@@ -117,11 +134,18 @@ interface CampusSceneProps {
 }
 
 export function CampusScene({ onSelect }: CampusSceneProps) {
+  const reducedMotion = useReducedMotion();
+
   return (
     <Canvas
-      shadows
+      shadows={!reducedMotion}
+      dpr={[1, 1.5]}
       camera={{ fov: 45, near: 0.1, far: 100 }}
-      gl={{ antialias: true, alpha: true }}
+      gl={{
+        antialias: true,
+        alpha: true,
+        powerPreference: "high-performance",
+      }}
       style={{ background: "transparent" }}
     >
       <SceneContent onSelect={onSelect} />

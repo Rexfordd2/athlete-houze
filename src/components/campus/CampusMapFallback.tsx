@@ -31,11 +31,48 @@ export function CampusMapFallback({ onSelect }: CampusMapFallbackProps) {
             Campus Map
           </h2>
           <p className="mt-2 font-hud text-sm text-muted">
-            Tap a district to explore
+            Nine campus areas on the virtual campus — tap to explore
           </p>
         </div>
 
         <CarbonBackground className="relative aspect-square overflow-hidden rounded-sm border border-white/10 md:aspect-[16/10]">
+          <svg
+            className="pointer-events-none absolute inset-0 h-full w-full"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden
+          >
+            {buildings
+              .filter((b) => b.id !== "central-plaza")
+              .map((building) => {
+                const hubPos = { x: 50, y: 50 };
+                const posMap: Record<string, { x: number; y: number }> = {
+                  "monster-mastery": { x: 28, y: 68 },
+                  "vanta-lab": { x: 72, y: 68 },
+                  "gamespeed-arena": { x: 18, y: 38 },
+                  "nilroster-tower": { x: 82, y: 38 },
+                  "nil-base-ops": { x: 32, y: 22 },
+                  "secrets-academy": { x: 68, y: 22 },
+                  "rex-recovery": { x: 50, y: 82 },
+                  "iron-grid": { x: 50, y: 12 },
+                };
+                const pos = posMap[building.id];
+                if (!pos) return null;
+                return (
+                  <line
+                    key={building.id}
+                    x1={hubPos.x}
+                    y1={hubPos.y}
+                    x2={pos.x}
+                    y2={pos.y}
+                    stroke={`${building.accentColor}44`}
+                    strokeWidth="0.3"
+                    strokeDasharray="1 1"
+                  />
+                );
+              })}
+          </svg>
+
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="h-[70%] w-[70%] rounded-full border border-white/5 bg-white/[0.02]" />
             <div className="absolute h-[40%] w-[40%] rounded-full border border-gold/20" />
@@ -52,7 +89,7 @@ export function CampusMapFallback({ onSelect }: CampusMapFallbackProps) {
                 viewport={{ once: true }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => onSelect(building)}
-                className="absolute z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1"
+                className="absolute z-10 flex max-w-[100px] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1.5 sm:max-w-[120px]"
                 style={{ top: pos.top, left: pos.left }}
               >
                 <div
@@ -69,8 +106,8 @@ export function CampusMapFallback({ onSelect }: CampusMapFallbackProps) {
                     className="h-8 w-8"
                   />
                 </div>
-                <span className="max-w-[80px] text-center font-hud text-[9px] leading-tight tracking-wide text-white/80">
-                  {building.name.split(" ").slice(0, 2).join(" ")}
+                <span className="line-clamp-2 text-center font-hud text-[9px] leading-tight tracking-wide text-white/80 sm:text-[10px]">
+                  {building.name}
                 </span>
               </motion.button>
             );

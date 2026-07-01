@@ -1,28 +1,69 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useId, useRef } from "react";
 import { BuildingIcon } from "@/components/icons/EcosystemIcons";
 import { GlowButton } from "@/components/ui/GlowButton";
 import type { Building } from "@/lib/buildings";
 import { modalOverlay, modalPanel } from "@/lib/motion";
-import { useEffect } from "react";
 
 interface BuildingModalProps {
   building: Building | null;
   onClose: () => void;
+  onEnter: (building: Building) => void;
 }
 
-export function BuildingModal({ building, onClose }: BuildingModalProps) {
+export function BuildingModal({ building, onClose, onEnter }: BuildingModalProps) {
+  const titleId = useId();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     if (!building) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+
+    triggerRef.current = document.activeElement as HTMLElement;
+    closeRef.current?.focus();
     document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKey);
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+
+      if (e.key !== "Tab" || !panelRef.current) return;
+
+      const focusable = panelRef.current.querySelectorAll<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      );
+      if (focusable.length === 0) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+
     return () => {
       document.body.style.overflow = "";
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKeyDown);
+      triggerRef.current?.focus();
     };
   }, [building, onClose]);
+
+  const scrollToMap = () => {
+    onClose();
+    document.getElementById("campus-map")?.scrollIntoView({ behavior: "smooth" });
+  };
 
   return (
     <AnimatePresence>
@@ -36,6 +77,10 @@ export function BuildingModal({ building, onClose }: BuildingModalProps) {
           onClick={onClose}
         >
           <motion.div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
             variants={modalPanel}
             initial="hidden"
             animate="visible"
@@ -57,7 +102,10 @@ export function BuildingModal({ building, onClose }: BuildingModalProps) {
                   />
                 </div>
                 <div>
-                  <h2 className="font-display text-xl tracking-wide text-white md:text-2xl">
+                  <h2
+                    id={titleId}
+                    className="font-display text-xl tracking-wide text-white md:text-2xl"
+                  >
                     {building.name}
                   </h2>
                   <p
@@ -69,10 +117,11 @@ export function BuildingModal({ building, onClose }: BuildingModalProps) {
                 </div>
               </div>
               <button
+                ref={closeRef}
                 type="button"
                 onClick={onClose}
-                className="glass-hud flex h-10 w-10 shrink-0 items-center justify-center text-muted transition-colors hover:text-white"
-                aria-label="Close"
+                className="focus-ring glass-hud flex h-10 w-10 shrink-0 items-center justify-center text-muted transition-colors hover:text-white"
+                aria-label="Close campus area details"
               >
                 ✕
               </button>
@@ -81,7 +130,7 @@ export function BuildingModal({ building, onClose }: BuildingModalProps) {
             <div className="space-y-6">
               <div>
                 <h3 className="font-hud text-[10px] tracking-[0.25em] text-gold uppercase">
-                  Brand Role
+                  What It Does
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted md:text-base">
                   {building.role}
@@ -117,13 +166,18 @@ export function BuildingModal({ building, onClose }: BuildingModalProps) {
                 </ul>
               </div>
 
-              <GlowButton
-                variant="accent"
-                accentColor={building.accentColor}
-                onClick={onClose}
-              >
-                {building.ctaLabel}
-              </GlowButton>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <GlowButton
+                  variant="accent"
+                  accentColor={building.accentColor}
+                  onClick={() => onEnter(building)}
+                >
+                  {building.ctaLabel}
+                </GlowButton>
+                <GlowButton variant="ghost" onClick={scrollToMap}>
+                  Explore Campus Map
+                </GlowButton>
+              </div>
             </div>
           </motion.div>
         </motion.div>

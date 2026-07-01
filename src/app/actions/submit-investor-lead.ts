@@ -42,7 +42,9 @@ export async function submitInvestorLead(
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          from: "Athlete Houze <onboarding@resend.dev>",
+          from:
+            process.env.RESEND_FROM_EMAIL ??
+            "Athlete Houze <onboarding@resend.dev>",
           to: process.env.INVESTOR_NOTIFICATION_EMAIL,
           subject: `New Investor Lead: ${lead.name}`,
           text: `Name: ${lead.name}\nEmail: ${lead.email}\nPhone: ${lead.phone}\nMessage: ${lead.message}`,

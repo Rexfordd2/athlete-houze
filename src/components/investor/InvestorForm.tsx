@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion } from "framer-motion";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import {
@@ -24,6 +24,10 @@ type FormData = z.infer<typeof formSchema>;
 export function InvestorForm() {
   const [deckUrl, setDeckUrl] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
+  const nameId = useId();
+  const emailId = useId();
+  const phoneId = useId();
+  const messageId = useId();
 
   const {
     register,
@@ -36,18 +40,22 @@ export function InvestorForm() {
 
   const onSubmit = async (data: FormData) => {
     setServerError(null);
-    const result = await submitInvestorLead(data as InvestorLeadInput);
+    try {
+      const result = await submitInvestorLead(data as InvestorLeadInput);
 
-    if (!result.success) {
-      Object.entries(result.errors).forEach(([field, messages]) => {
-        if (messages?.[0]) {
-          setError(field as keyof FormData, { message: messages[0] });
-        }
-      });
-      return;
+      if (!result.success) {
+        Object.entries(result.errors).forEach(([field, messages]) => {
+          if (messages?.[0]) {
+            setError(field as keyof FormData, { message: messages[0] });
+          }
+        });
+        return;
+      }
+
+      setDeckUrl(result.deckUrl);
+    } catch {
+      setServerError("Something went wrong. Please try again or contact us directly.");
     }
-
-    setDeckUrl(result.deckUrl);
   };
 
   if (deckUrl) {
@@ -61,10 +69,10 @@ export function InvestorForm() {
           <span className="text-2xl text-emerald">✓</span>
         </div>
         <h3 className="font-display text-2xl tracking-wide text-white">
-          Briefing Request Received
+          Request Received
         </h3>
         <p className="mt-3 text-muted">
-          Your investor deck is ready. We&apos;ll be in touch within 48 hours.
+          Your investor deck is ready. We&apos;ll follow up within 48 hours.
         </p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <GlowButton href={deckUrl}>View Investor Deck</GlowButton>
@@ -74,49 +82,81 @@ export function InvestorForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
       {serverError && (
         <div className="glass-hud border-red-500/30 px-4 py-3 text-sm text-red-400">
           {serverError}
         </div>
       )}
 
-      <Field label="Full Name" error={errors.name?.message}>
+      <Field
+        label="Full Name"
+        htmlFor={nameId}
+        error={errors.name?.message}
+        errorId={`${nameId}-error`}
+      >
         <input
           {...register("name")}
+          id={nameId}
           className={inputClass(errors.name)}
           placeholder="Your name"
           autoComplete="name"
+          aria-invalid={Boolean(errors.name)}
+          aria-describedby={errors.name ? `${nameId}-error` : undefined}
         />
       </Field>
 
       <div className="grid gap-5 md:grid-cols-2">
-        <Field label="Email" error={errors.email?.message}>
+        <Field
+          label="Email"
+          htmlFor={emailId}
+          error={errors.email?.message}
+          errorId={`${emailId}-error`}
+        >
           <input
             {...register("email")}
+            id={emailId}
             type="email"
             className={inputClass(errors.email)}
             placeholder="you@firm.com"
             autoComplete="email"
+            aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? `${emailId}-error` : undefined}
           />
         </Field>
-        <Field label="Phone" error={errors.phone?.message}>
+        <Field
+          label="Phone"
+          htmlFor={phoneId}
+          error={errors.phone?.message}
+          errorId={`${phoneId}-error`}
+        >
           <input
             {...register("phone")}
+            id={phoneId}
             type="tel"
             className={inputClass(errors.phone)}
-            placeholder="+1 (555) 000-0000"
+            placeholder="Your phone number"
             autoComplete="tel"
+            aria-invalid={Boolean(errors.phone)}
+            aria-describedby={errors.phone ? `${phoneId}-error` : undefined}
           />
         </Field>
       </div>
 
-      <Field label="Message" error={errors.message?.message}>
+      <Field
+        label="Message"
+        htmlFor={messageId}
+        error={errors.message?.message}
+        errorId={`${messageId}-error`}
+      >
         <textarea
           {...register("message")}
+          id={messageId}
           rows={4}
           className={cn(inputClass(errors.message), "resize-none")}
-          placeholder="Tell us about your investment focus and timeline..."
+          placeholder="Share your investment focus and timeline..."
+          aria-invalid={Boolean(errors.message)}
+          aria-describedby={errors.message ? `${messageId}-error` : undefined}
         />
       </Field>
 
@@ -129,27 +169,38 @@ export function InvestorForm() {
 
 function Field({
   label,
+  htmlFor,
   error,
+  errorId,
   children,
 }: {
   label: string;
+  htmlFor: string;
   error?: string;
+  errorId: string;
   children: React.ReactNode;
 }) {
   return (
     <div>
-      <label className="mb-2 block font-hud text-[10px] tracking-[0.2em] text-gold uppercase">
+      <label
+        htmlFor={htmlFor}
+        className="mb-2 block font-hud text-[10px] tracking-[0.2em] text-gold uppercase"
+      >
         {label}
       </label>
       {children}
-      {error && <p className="mt-1.5 text-xs text-red-400">{error}</p>}
+      {error && (
+        <p id={errorId} className="mt-1.5 text-xs text-red-400" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
 
 function inputClass(hasError: unknown) {
   return cn(
-    "w-full border bg-white/[0.03] px-4 py-3 font-hud text-sm text-white placeholder:text-muted/60 outline-none transition-colors focus:border-gold/50",
+    "focus-ring w-full border bg-white/[0.03] px-4 py-3 font-hud text-sm text-white placeholder:text-muted/60 transition-colors focus:border-gold/50",
     hasError ? "border-red-500/50" : "border-white/10",
   );
 }

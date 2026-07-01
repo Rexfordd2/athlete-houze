@@ -11,7 +11,7 @@
   --gold-dark: #8a7028;
   --electric: #00b4ff;
   --emerald: #10b981;
-  --muted: #8b8f98;
+  --muted: #a0a4ad;
 }
 
 @theme inline {
@@ -134,10 +134,65 @@ body {
     right: -1px;
     border-width: 0 1px 1px 0;
   }
+
+  .hud-scan-line {
+    animation: hud-scan 4s ease-in-out infinite;
+  }
+
+  .district-highlight {
+    animation: district-pulse 2.4s ease-out forwards;
+  }
+}
+
+@keyframes hud-scan {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 0.8;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-scan-line,
+  .district-highlight {
+    animation: none;
+  }
+}
+
+@keyframes district-pulse {
+  0% {
+    transform: scale(1);
+  }
+  15% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+  }
+
+  .focus-ring {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-carbon;
   }
 }

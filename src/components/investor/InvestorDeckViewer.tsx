@@ -12,6 +12,46 @@ import {
   investorDeckSlides,
 } from "@/lib/investor-deck";
 
+function SlideImage({
+  src,
+  alt,
+  priority,
+  lazy,
+  className,
+}: {
+  src: string;
+  alt: string;
+  priority?: boolean;
+  lazy?: boolean;
+  className?: string;
+}) {
+  const [error, setError] = useState(false);
+
+  if (error) {
+    return (
+      <div className="flex aspect-video items-center justify-center bg-graphite p-8 text-center">
+        <p className="font-hud text-sm text-muted">
+          Slide asset unavailable — contact the briefing team.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      width={1920}
+      height={1080}
+      sizes="(max-width: 768px) 100vw, (max-width: 1200px) 90vw, 1152px"
+      className={className}
+      priority={priority}
+      loading={lazy ? "lazy" : undefined}
+      onError={() => setError(true)}
+    />
+  );
+}
+
 export function InvestorDeckViewer() {
   const [activeIndex, setActiveIndex] = useState(0);
   const total = investorDeckSlides.length;
@@ -37,7 +77,7 @@ export function InvestorDeckViewer() {
   return (
     <CarbonBackground className="min-h-[100svh]">
       <header className="fixed top-0 right-0 left-0 z-50 flex items-center justify-between border-b border-white/10 bg-carbon/80 px-4 py-4 backdrop-blur-xl md:px-8">
-        <Link href="/" className="flex items-center gap-3">
+        <Link href="/" className="focus-ring flex items-center gap-3 rounded-sm">
           <div className="h-8 w-8">
             <AHMonogram />
           </div>
@@ -45,7 +85,7 @@ export function InvestorDeckViewer() {
             ATHLETE HOUZE
           </span>
         </Link>
-        <p className="font-hud text-xs tracking-[0.15em] text-muted uppercase">
+        <p className="font-hud text-xs tracking-[0.15em] text-muted uppercase hidden sm:block">
           Investor Deck
         </p>
         <GlowButton href="/#investor" variant="ghost" className="!px-4 !py-2 !text-xs">
@@ -59,7 +99,11 @@ export function InvestorDeckViewer() {
             <p className="font-hud text-[10px] tracking-[0.25em] text-gold uppercase">
               Slide {activeSlide.id} of {total}
             </p>
-            <h1 className="mt-2 font-display text-lg tracking-wide text-white md:text-xl">
+            <h1
+              className="mt-2 font-display text-lg tracking-wide text-white md:text-xl"
+              aria-live="polite"
+              aria-atomic="true"
+            >
               {activeSlide.title}
             </h1>
           </div>
@@ -92,13 +136,11 @@ export function InvestorDeckViewer() {
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden rounded-sm border border-white/10 shadow-[0_0_60px_rgba(0,180,255,0.08)]"
           >
-            <Image
+            <SlideImage
               src={getDeckSlideSrc(activeSlide.filename)}
               alt={activeSlide.title}
-              width={1920}
-              height={1080}
-              className="h-auto w-full"
               priority={activeIndex === 0}
+              className="h-auto w-full"
             />
           </motion.div>
         </AnimatePresence>
@@ -109,18 +151,18 @@ export function InvestorDeckViewer() {
               key={slide.id}
               type="button"
               onClick={() => setActiveIndex(index)}
-              className={`overflow-hidden rounded-sm border transition-all ${
+              className={`focus-ring overflow-hidden rounded-sm border transition-all ${
                 index === activeIndex
                   ? "border-gold ring-1 ring-gold/50"
                   : "border-white/10 opacity-60 hover:opacity-100"
               }`}
               aria-label={`Go to slide ${slide.id}: ${slide.title}`}
+              aria-current={index === activeIndex ? "true" : undefined}
             >
-              <Image
+              <SlideImage
                 src={getDeckSlideSrc(slide.filename)}
                 alt=""
-                width={160}
-                height={90}
+                lazy
                 className="h-auto w-full"
               />
             </button>

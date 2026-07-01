@@ -1,0 +1,125 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import {
+  approveAction,
+  completeAction,
+  rejectAction,
+  submitActionForReview,
+} from "@/app/actions/autopilot-actions";
+import { cn } from "@/lib/cn";
+import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
+import type { MomentumScores } from "@/lib/athlete-graph/types";
+
+interface AutopilotActionButtonsProps {
+  action: AutopilotActionRow;
+  onScoreMovement?: (deltas: Record<keyof MomentumScores, number>) => void;
+}
+
+export function AutopilotActionButtons({
+  action,
+  onScoreMovement,
+}: AutopilotActionButtonsProps) {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleComplete() {
+    setLoading(true);
+    setError(null);
+    const result = await completeAction(action.id, {
+      notes: `Completed via dashboard — ${action.category}`,
+      evidenceUrl: "https://demo.athletehouze.com/evidence/placeholder",
+    });
+    setLoading(false);
+    if (!result.success) {
+      setError(result.error ?? "Failed");
+      return;
+    }
+    onScoreMovement?.(result.scoreDeltas);
+    router.refresh();
+  }
+
+  async function handleSubmit() {
+    setLoading(true);
+    setError(null);
+    const result = await submitActionForReview(action.id, {
+      notes: "Submitted for parent/operator review",
+    });
+    setLoading(false);
+    if (!result.success) {
+      setError(result.error ?? "Failed");
+      return;
+    }
+    router.refresh();
+  }
+
+  async function handleApprove() {
+    setLoading(true);
+    await approveAction(action.id);
+    setLoading(false);
+    router.refresh();
+  }
+
+  async function handleReject() {
+    setLoading(true);
+    await rejectAction(action.id, "Needs revision before approval");
+    setLoading(false);
+    router.refresh();
+  }
+
+  const btnClass =
+    "rounded-sm border px-3 py-1.5 font-hud text-[10px] uppercase tracking-wider transition disabled:opacity-50";
+
+  return (
+    <div className="mt-4 flex flex-wrap gap-2">
+      {action.status === "todo" || action.status === "in_progress" ? (
+        <>
+          {action.humanReviewRequired && action.approvalStatus !== "approved" ? (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleSubmit}
+              className={cn(btnClass, "border-electric/40 bg-electric/10 text-electric")}
+            >
+              Submit for review
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleComplete}
+              className={cn(btnClass, "border-emerald/40 bg-emerald/10 text-emerald")}
+            >
+              Complete
+            </button>
+          )}
+        </>
+      ) : null}
+
+      {action.approvalStatus === "needs_review" || action.status === "submitted" ? (
+        <>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={handleApprove}
+            className={cn(btnClass, "border-emerald/40 bg-emerald/10 text-emerald")}
+          >
+            Approve
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={handleReject}
+            className={cn(btnClass, "border-red-400/40 bg-red-400/10 text-red-300")}
+          >
+            Reject
+          </button>
+        </>
+      ) : null}
+
+      {error ? <p className="w-full text-xs text-red-300">{error}</p> : null}
+    </div>
+  );
+}

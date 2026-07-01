@@ -3,7 +3,8 @@ import { InvestorDeckViewer } from "@/components/investor/InvestorDeckViewer";
 
 export const metadata: Metadata = {
   title: "Investor Deck | Athlete Houze",
-  description: "Athlete Houze investor briefing deck.",
+  description:
+    "View the Athlete Houze investor deck. One connected platform for the future of sports.",
   robots: { index: false, follow: false },
 };
 

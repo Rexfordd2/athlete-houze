@@ -1,36 +1,94 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Athlete Houze — The Virtual Performance Campus
 
-## Getting Started
+Investor-grade marketing site for the Athlete Houze ecosystem: a luxury digital destination with nine integrated districts, an interactive 3D campus map, HUD telemetry, and investor deck flow.
 
-First, run the development server:
+## Stack
+
+- Next.js 16 (App Router) · React 19 · TypeScript
+- Tailwind CSS 4 · Framer Motion · React Three Fiber / Drei
+- Deployed via [OpenNext Cloudflare](https://opennext.js.org/cloudflare) (`@opennextjs/cloudflare`)
+
+## Local development
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Quality gates
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Run before shipping changes:
 
-## Learn More
+```bash
+npm run lint
+npm run typecheck
+npm run test
+npm run build
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Autopilot MVP environment
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+For dashboard / agent demo mode, configure in `.env.local`:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```env
+DATABASE_URL=postgresql://...
+DEMO_ATHLETE_ID=00000000-0000-4000-8000-000000000001
+AI_PROVIDER=mock
+OPENAI_API_KEY=
+OPENAI_MODEL=gpt-4o-mini
+STRICT_AI_PROVIDER=false
+```
 
-## Deploy on Vercel
+`AI_PROVIDER=mock` runs deterministic agent stubs without an API key. Set `AI_PROVIDER=openai` and `OPENAI_API_KEY` when ready to test the OpenAI scaffold.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Cloudflare deployment
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Copy `.env.example` to `.env.local` and set variables:
+
+   - `NEXT_PUBLIC_SITE_URL` — production URL for metadata / Open Graph
+   - `RESEND_API_KEY` — optional, for investor lead email notifications
+   - `INVESTOR_NOTIFICATION_EMAIL` — optional recipient for leads
+
+2. Preview locally (Workers runtime):
+
+   ```bash
+   npm run preview:sites
+   ```
+
+3. Deploy to Cloudflare Workers:
+
+   ```bash
+   npm run deploy:sites
+   ```
+
+Requires [Wrangler](https://developers.cloudflare.com/workers/wrangler/) authentication (`wrangler login`).
+
+## Routes
+
+| Route | Description |
+|-------|-------------|
+| `/` | Virtual Performance Campus — hero, campus map, nine districts, investor CTA |
+| `/investor-deck` | Slide viewer for the investor deck (noindex) |
+
+## Project structure
+
+```
+src/app/           App Router pages, layout, server actions
+src/components/    Campus, hero, buildings, HUD, investor UI
+src/lib/           District data (buildings.ts), motion variants
+public/assets/     Brand sheet, investor deck slides
+```
+
+District names and copy live in `src/lib/buildings.ts` — the single source of truth for the nine-district ecosystem.
+
+## Documentation
+
+- [DEPLOYMENT.md](DEPLOYMENT.md) — build, env vars, Cloudflare publish steps
+- [QA-REPORT.md](QA-REPORT.md) — pre/post-fix QA checklist
+- [SITE-HANDOFF.md](SITE-HANDOFF.md) — session changelog
+
+## Investor deck assets
+
+Place 15 PNG slides at `public/assets/investor-deck/01.png` through `15.png`. Titles are defined in `src/lib/investor-deck.ts`.
