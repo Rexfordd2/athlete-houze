@@ -10,18 +10,23 @@ import { WeeklyReportPreview } from "@/components/dashboard/WeeklyReportPreview"
 import { AlumniImpactUnlockPanel } from "@/components/dashboard/AlumniImpactUnlock";
 import { ParentReviewQueue } from "@/components/dashboard/ParentReviewQueue";
 import { TodaysAutopilotActions } from "@/components/dashboard/TodaysAutopilotActions";
+import { OrchestrationPanel } from "@/components/dashboard/OrchestrationPanel";
+import { WeeklyAutopilotReview } from "@/components/dashboard/WeeklyAutopilotReview";
+import { NotificationDrafts } from "@/components/dashboard/NotificationDrafts";
 import { getTodaysActionsForAthlete } from "@/app/actions/autopilot-actions";
 import { getAthleteGraph } from "@/lib/athlete-graph/get-athlete-graph";
 import { getReviewQueue } from "@/lib/reviews/get-review-queue";
+import { getLatestOrchestration } from "@/lib/orchestration";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const [graph, actions, reviewQueue] = await Promise.all([
+  const [graph, actions, reviewQueue, orchestration] = await Promise.all([
     getAthleteGraph(db, DEMO_ATHLETE_ID),
     getTodaysActionsForAthlete(DEMO_ATHLETE_ID),
     getReviewQueue(db, DEMO_ATHLETE_ID),
+    getLatestOrchestration(db, DEMO_ATHLETE_ID),
   ]);
 
   const { context, momentum, todayPlan, planHistory } = graph;
@@ -76,6 +81,12 @@ export default async function DashboardPage() {
       </section>
 
       <TodaysAutopilotActions actions={actions} />
+
+      <section className="grid gap-4 lg:grid-cols-3">
+        <OrchestrationPanel latestRun={orchestration.latestRun} />
+        <WeeklyAutopilotReview review={orchestration.weeklyReview} />
+        <NotificationDrafts drafts={orchestration.notificationDrafts} />
+      </section>
 
       <section className="grid gap-4 lg:grid-cols-2">
         <AlumniImpactUnlockPanel

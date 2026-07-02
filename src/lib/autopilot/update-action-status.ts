@@ -8,6 +8,12 @@ export async function updateAutopilotActionStatus(
   actionId: string,
   status: ActionStatus,
 ): Promise<void> {
+  if (status === "completed") {
+    throw new Error(
+      "Invalid status: completion must go through completeAutopilotAction",
+    );
+  }
+
   await db
     .update(autopilotActions)
     .set({ status, updatedAt: new Date() })

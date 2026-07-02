@@ -41,30 +41,68 @@ export async function awardAlumniImpactCredit(
     return { awarded: false, creditId: existing.id, alreadyExists: true };
   }
 
-  const [credit] = await db
-    .insert(alumniImpactCredits)
-    .values({
-      athleteId: input.athleteId,
-      alumniFundId: input.alumniFundId,
-      creditAmount: input.creditAmount ?? 1,
-      reason: input.reason,
-      unlockKey: input.unlockKey,
-      sourceActionId: input.sourceActionId,
-      sourcePlanId: input.sourcePlanId ?? null,
-      metadata: {
-        sourceActionId: input.sourceActionId,
-        sourcePlanId: input.sourcePlanId,
+  try {
+    const [credit] = await db
+      .insert(alumniImpactCredits)
+      .values({
+        athleteId: input.athleteId,
+        alumniFundId: input.alumniFundId,
+        creditAmount: input.creditAmount ?? 1,
+        reason: input.reason,
         unlockKey: input.unlockKey,
-      },
-      earnedAt: new Date(),
-    })
-    .returning({ id: alumniImpactCredits.id });
+        sourceActionId: input.sourceActionId,
+        sourcePlanId: input.sourcePlanId ?? null,
+        metadata: {
+          sourceActionId: input.sourceActionId,
+          sourcePlanId: input.sourcePlanId,
+          unlockKey: input.unlockKey,
+        },
+        earnedAt: new Date(),
+      })
+      .onConflictDoNothing({
+        target: [alumniImpactCredits.athleteId, alumniImpactCredits.unlockKey],
+      })
+      .returning({ id: alumniImpactCredits.id });
 
-  if (!credit) {
+    if (credit) {
+      return { awarded: true, creditId: credit.id, alreadyExists: false };
+    }
+
+    const [conflict] = await db
+      .select({ id: alumniImpactCredits.id })
+      .from(alumniImpactCredits)
+      .where(
+        and(
+          eq(alumniImpactCredits.athleteId, input.athleteId),
+          eq(alumniImpactCredits.unlockKey, input.unlockKey),
+        ),
+      )
+      .limit(1);
+
+    if (conflict) {
+      return { awarded: false, creditId: conflict.id, alreadyExists: true };
+    }
+
     throw new Error("Failed to award alumni impact credit");
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (/unique|duplicate|23505/i.test(message)) {
+      const [conflict] = await db
+        .select({ id: alumniImpactCredits.id })
+        .from(alumniImpactCredits)
+        .where(
+          and(
+            eq(alumniImpactCredits.athleteId, input.athleteId),
+            eq(alumniImpactCredits.unlockKey, input.unlockKey),
+          ),
+        )
+        .limit(1);
+      if (conflict) {
+        return { awarded: false, creditId: conflict.id, alreadyExists: true };
+      }
+    }
+    throw err;
   }
-
-  return { awarded: true, creditId: credit.id, alreadyExists: false };
 }
 
 export async function resolveAlumniFundId(
