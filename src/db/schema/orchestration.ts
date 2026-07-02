@@ -106,6 +106,14 @@ export const orchestrationRuns = pgTable(
     index("orchestration_runs_status_idx").on(table.status),
     index("orchestration_runs_approval_status_idx").on(table.approvalStatus),
     index("orchestration_runs_created_at_idx").on(table.createdAt),
+    index("orchestration_runs_athlete_id_created_at_idx").on(
+      table.athleteId,
+      table.createdAt,
+    ),
+    index("orchestration_runs_athlete_id_status_idx").on(
+      table.athleteId,
+      table.status,
+    ),
   ],
 );
 
@@ -201,5 +209,9 @@ export const notificationDrafts = pgTable(
     index("notification_drafts_audience_idx").on(table.audience),
     index("notification_drafts_status_idx").on(table.status),
     index("notification_drafts_created_at_idx").on(table.createdAt),
+    index("notification_drafts_orchestration_run_id_idx").on(
+      table.orchestrationRunId,
+    ),
+    index("notification_drafts_review_id_idx").on(table.reviewId),
   ],
 );

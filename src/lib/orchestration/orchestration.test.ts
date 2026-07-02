@@ -45,22 +45,13 @@ describe("awardAlumniImpactCredit concurrent duplicate handling", () => {
       "@/lib/alumni/award-alumni-impact-credit"
     );
 
-    const select = vi
-      .fn()
-      .mockReturnValueOnce({
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            limit: vi.fn().mockResolvedValue([]),
-          }),
+    const select = vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue([{ id: "credit-race" }]),
         }),
-      })
-      .mockReturnValueOnce({
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            limit: vi.fn().mockResolvedValue([{ id: "credit-race" }]),
-          }),
-        }),
-      });
+      }),
+    });
 
     const insert = vi.fn().mockReturnValue({
       values: vi.fn().mockReturnValue({
@@ -80,8 +71,9 @@ describe("awardAlumniImpactCredit concurrent duplicate handling", () => {
       reason: "Eligible unlock",
     });
 
-    expect(result.alreadyExists).toBe(true);
+    expect(result.existing).toBe(true);
     expect(result.creditId).toBe("credit-race");
+    expect(result.unlockKey).toBe("alumni-growth-credit-v1");
     expect(insert).toHaveBeenCalled();
   });
 });
@@ -525,6 +517,225 @@ describe("production mutation guard blocks orchestration", () => {
   });
 });
 
+describe("updateActionStatus server action completion guard", () => {
+  it("rejects completed status — must use completeAction", async () => {
+    const { updateActionStatus } = await import("@/app/actions/autopilot-actions");
+
+    const result = await updateActionStatus("action-1", "completed");
+
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("completeAutopilotAction");
+  });
+});
+
+describe("generateWeeklyReviewAction service boundary", () => {
+  it("delegates to runHouzeGmOrchestration without direct orchestration business logic", () => {
+    const source = readFileSync(
+      path.join(process.cwd(), "src/app/actions/orchestration-actions.ts"),
+      "utf8",
+    );
+
+    const fnBody = source.slice(
+      source.indexOf("export async function generateWeeklyReviewAction"),
+      source.indexOf("export async function generateWeeklyReviewAction") + 1200,
+    );
+
+    expect(fnBody).toContain("runHouzeGmOrchestration");
+    expect(fnBody).toContain('triggerSource: "dashboard_weekly_review_action"');
+    expect(fnBody).toContain("createWeeklyReview: true");
+    expect(fnBody).toContain("createActions: false");
+    expect(fnBody).not.toContain("buildOrchestrationContext");
+    expect(fnBody).not.toContain("selectSpecialistAgents");
+    expect(fnBody).not.toContain("runSpecialistAgents");
+    expect(fnBody).not.toContain("generateWeeklyAutopilotReview");
+  });
+});
+
+describe("production mutation guard blocks orchestration behavior", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("rejects orchestration when ENABLE_DEMO_MUTATIONS is not true in production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("ENABLE_DEMO_MUTATIONS", undefined);
+    vi.resetModules();
+
+    const { assertDemoMutationsAllowed, DemoMutationBlockedError } = await import(
+      "@/lib/dev/mvp-guards"
+    );
+
+    expect(() => assertDemoMutationsAllowed()).toThrow(DemoMutationBlockedError);
+  });
+});
+
+describe("orchestration write phase transaction", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.resetModules();
+  });
+
+  it("rolls back write phase on failure and marks run failed outside transaction", async () => {
+    const insertValues = vi.fn().mockReturnValue({
+      returning: vi.fn().mockResolvedValue([{ id: "run-1" }]),
+    });
+    const updateSet = vi.fn().mockReturnValue({
+      where: vi.fn().mockResolvedValue(undefined),
+    });
+
+    const transaction = vi.fn().mockRejectedValue(new Error("write phase failed"));
+
+    const db = {
+      insert: vi.fn().mockReturnValue({ values: insertValues }),
+      update: vi.fn().mockReturnValue({ set: updateSet }),
+      transaction,
+    } as never;
+
+    vi.doMock("@/lib/dev/mvp-guards", async (importOriginal) => {
+      const actual = await importOriginal<typeof import("@/lib/dev/mvp-guards")>();
+      return {
+        ...actual,
+        assertDemoMutationAllowed: vi.fn(),
+        redactProductionError: vi.fn(() => "Orchestration failed"),
+      };
+    });
+
+    vi.doMock("./create-orchestrated-actions", async (importOriginal) => {
+      const actual =
+        await importOriginal<typeof import("./create-orchestrated-actions")>();
+      return {
+        ...actual,
+        ensureOrchestrationPlan: vi.fn().mockResolvedValue(undefined),
+      };
+    });
+
+    vi.doMock("./build-orchestration-context", () => ({
+      buildOrchestrationContext: vi.fn().mockResolvedValue(mockOrchestrationContext()),
+    }));
+
+    vi.doMock("./select-specialist-agents", () => ({
+      selectSpecialistAgents: vi.fn().mockReturnValue([]),
+    }));
+
+    vi.doMock("./synthesize-houze-gm-output", () => ({
+      runSpecialistAgents: vi.fn().mockResolvedValue({}),
+      synthesizeHouzeGmOutput: vi.fn().mockResolvedValue({
+        headline: "Test",
+        executiveSummary: "Summary",
+        topPriorities: ["Train"],
+        selectedSpecialists: [],
+        recommendedActions: [
+          {
+            actionKey: "gm-training-focus",
+            category: "training",
+            priority: "high",
+            title: "Train",
+            description: "Focus",
+            sourceAgentId: "training-prescription",
+            reason: "Weak",
+            humanReviewRequired: false,
+            approvalStatus: "draft",
+          },
+        ],
+        risks: [],
+        wins: [],
+        parentSummary: "Parent",
+        operatorNotes: "Notes",
+        opportunityUnlocks: [],
+        humanReviewRequired: true,
+      }),
+    }));
+
+    const { runHouzeGmOrchestration } = await import("./run-houze-gm-orchestration");
+
+    await expect(
+      runHouzeGmOrchestration(db, {
+        athleteId: "athlete-1",
+        runType: "manual",
+      }),
+    ).rejects.toThrow("write phase failed");
+
+    expect(transaction).toHaveBeenCalled();
+    expect(updateSet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: "failed",
+        errorMessage: "Orchestration failed",
+      }),
+    );
+  });
+});
+
+describe("generateWeeklyAutopilotReview get-or-create conflict", () => {
+  it("returns existing review id on insert conflict without overwriting approved", async () => {
+    const update = vi.fn();
+    const db = {
+      select: vi
+        .fn()
+        .mockReturnValueOnce({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([]),
+            }),
+          }),
+        })
+        .mockReturnValueOnce({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([
+                { id: "review-conflict", approvalStatus: "needs_review" },
+              ]),
+            }),
+          }),
+        }),
+      update,
+      insert: vi.fn().mockReturnValue({
+        values: vi.fn().mockReturnValue({
+          onConflictDoNothing: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      }),
+    } as never;
+
+    const { generateWeeklyAutopilotReview } = await import(
+      "./generate-weekly-autopilot-review"
+    );
+
+    const ctx = mockOrchestrationContext();
+    const result = await generateWeeklyAutopilotReview(db, "athlete-1", "run-1", ctx, {
+      headline: "Week",
+      executiveSummary: "Summary",
+      wins: [],
+      risks: [],
+      parentSummary: "Parent",
+      operatorNotes: "Notes",
+      topPriorities: ["a", "b", "c"],
+      recommendedActions: [],
+      opportunityUnlocks: [],
+    });
+
+    expect(result.reviewId).toBe("review-conflict");
+    expect(result.created).toBe(false);
+    expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe("createNotificationDrafts invariants", () => {
+  it("does not call external fetch/send/email/SMS functions", () => {
+    const source = readFileSync(
+      path.join(process.cwd(), "src/lib/orchestration/create-notification-drafts.ts"),
+      "utf8",
+    );
+
+    expect(source).not.toMatch(/\bfetch\s*\(/);
+    expect(source).not.toMatch(/\bsend\s*\(/);
+    expect(source).not.toMatch(/\bemail\s*\(/);
+    expect(source).not.toMatch(/\bSMS\b/);
+    expect(source).not.toMatch(/\bsms\s*\(/i);
+  });
+});
+
 describe("dashboard render does not run orchestration automatically", () => {
   it("page.tsx only reads orchestration data via getLatestOrchestration", () => {
     const pageSource = readFileSync(
@@ -537,3 +748,4 @@ describe("dashboard render does not run orchestration automatically", () => {
     expect(pageSource).not.toContain("runManualOrchestrationAction");
   });
 });
+

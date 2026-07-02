@@ -79,7 +79,7 @@ export function WeeklyAutopilotReview({ review }: WeeklyAutopilotReviewProps) {
         </div>
       ) : (
         <p className="mt-3 text-sm text-muted">
-          No weekly autopilot review yet. Run AI Growth Staff with weekly orchestration to generate one.
+          Generate a weekly review from the Weekly Review action when ready.
         </p>
       )}
     </GlassPanel>

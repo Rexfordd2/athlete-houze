@@ -25,7 +25,8 @@ import { autopilotActions } from "@/db/schema";
 export interface AlumniCreditResult {
   awarded: boolean;
   creditId?: string;
-  alreadyExists: boolean;
+  existing: boolean;
+  unlockKey?: string;
 }
 
 export interface CompleteActionResult {
@@ -104,7 +105,7 @@ async function createDomainRecord(
         alumniCreditResult = {
           awarded: false,
           creditId: existingCreditId,
-          alreadyExists: true,
+          existing: true,
         };
         break;
       }

@@ -5,7 +5,7 @@ import { assertDemoMutationAllowed } from "@/lib/dev/mvp-guards";
 import { redactProductionError } from "@/lib/dev/mvp-guards";
 import { buildOrchestrationContext } from "./build-orchestration-context";
 import { createNotificationDrafts } from "./create-notification-drafts";
-import { createOrchestratedActions } from "./create-orchestrated-actions";
+import { createOrchestratedActions, ensureOrchestrationPlan } from "./create-orchestrated-actions";
 import { generateWeeklyAutopilotReview } from "./generate-weekly-autopilot-review";
 import { selectSpecialistAgents } from "./select-specialist-agents";
 import {
@@ -13,9 +13,107 @@ import {
   synthesizeHouzeGmOutput,
 } from "./synthesize-houze-gm-output";
 import type {
+  HouzeGmOutput,
+  OrchestrationContext,
   RunHouzeGmOrchestrationOptions,
   RunHouzeGmOrchestrationResult,
 } from "./types";
+
+interface WritePhaseInput {
+  athleteId: string;
+  runId: string;
+  ctx: OrchestrationContext;
+  gmOutput: HouzeGmOutput;
+  specialistOutputs: Record<string, unknown>;
+  createActions: boolean;
+  createWeeklyReview: boolean;
+  shouldCreateDrafts: boolean;
+}
+
+interface WritePhaseResult {
+  createdActionIds: string[];
+  weeklyReviewId?: string;
+  notificationDraftIds: string[];
+  finalStatus: "completed" | "needs_review";
+}
+
+async function executeOrchestrationWritePhase(
+  db: DbClient,
+  input: WritePhaseInput,
+): Promise<WritePhaseResult> {
+  const {
+    athleteId,
+    runId,
+    ctx,
+    gmOutput,
+    specialistOutputs,
+    createActions,
+    createWeeklyReview,
+    shouldCreateDrafts,
+  } = input;
+
+  return db.transaction(async (tx) => {
+    let createdActionIds: string[] = [];
+    if (createActions && gmOutput.recommendedActions.length > 0) {
+      const actionResult = await createOrchestratedActions(
+        tx,
+        athleteId,
+        runId,
+        gmOutput.recommendedActions,
+      );
+      createdActionIds = actionResult.createdActionIds;
+    }
+
+    let weeklyReviewId: string | undefined;
+    if (createWeeklyReview) {
+      const reviewResult = await generateWeeklyAutopilotReview(
+        tx,
+        athleteId,
+        runId,
+        ctx,
+        gmOutput,
+      );
+      weeklyReviewId = reviewResult.reviewId;
+    }
+
+    let notificationDraftIds: string[] = [];
+    if (shouldCreateDrafts) {
+      const draftResult = await createNotificationDrafts(
+        tx,
+        athleteId,
+        runId,
+        gmOutput,
+        weeklyReviewId,
+      );
+      notificationDraftIds = draftResult.draftIds;
+    }
+
+    const finalStatus = gmOutput.humanReviewRequired ? "needs_review" : "completed";
+
+    await tx
+      .update(orchestrationRuns)
+      .set({
+        status: finalStatus,
+        summary: gmOutput.executiveSummary,
+        gmRecommendation: gmOutput as unknown as Record<string, unknown>,
+        specialistOutputs,
+        selectedPriorities: gmOutput.topPriorities,
+        createdActionIds,
+        humanReviewRequired: gmOutput.humanReviewRequired,
+        approvalStatus: gmOutput.humanReviewRequired ? "needs_review" : "draft",
+        completedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(orchestrationRuns.id, runId));
+
+    return {
+      createdActionIds,
+      weeklyReviewId,
+      notificationDraftIds,
+      finalStatus,
+    };
+  });
+}
 
 export async function runHouzeGmOrchestration(
   db: DbClient,
@@ -60,66 +158,28 @@ export async function runHouzeGmOrchestration(
       specialistOutputs,
     );
 
-    let createdActionIds: string[] = [];
     if (createActions && gmOutput.recommendedActions.length > 0) {
-      const actionResult = await createOrchestratedActions(
-        db,
-        athleteId,
-        runId,
-        gmOutput.recommendedActions,
-      );
-      createdActionIds = actionResult.createdActionIds;
+      await ensureOrchestrationPlan(db, athleteId);
     }
 
-    let weeklyReviewId: string | undefined;
-    if (createWeeklyReview) {
-      const reviewResult = await generateWeeklyAutopilotReview(
-        db,
-        athleteId,
-        runId,
-        ctx,
-        gmOutput,
-      );
-      weeklyReviewId = reviewResult.reviewId;
-    }
-
-    let notificationDraftIds: string[] = [];
-    if (shouldCreateDrafts) {
-      const draftResult = await createNotificationDrafts(
-        db,
-        athleteId,
-        runId,
-        gmOutput,
-        weeklyReviewId,
-      );
-      notificationDraftIds = draftResult.draftIds;
-    }
-
-    const finalStatus = gmOutput.humanReviewRequired ? "needs_review" : "completed";
-
-    await db
-      .update(orchestrationRuns)
-      .set({
-        status: finalStatus,
-        summary: gmOutput.executiveSummary,
-        gmRecommendation: gmOutput as unknown as Record<string, unknown>,
-        specialistOutputs,
-        selectedPriorities: gmOutput.topPriorities,
-        createdActionIds,
-        humanReviewRequired: gmOutput.humanReviewRequired,
-        approvalStatus: gmOutput.humanReviewRequired ? "needs_review" : "draft",
-        completedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(eq(orchestrationRuns.id, runId));
+    const writeResult = await executeOrchestrationWritePhase(db, {
+      athleteId,
+      runId,
+      ctx,
+      gmOutput,
+      specialistOutputs,
+      createActions,
+      createWeeklyReview,
+      shouldCreateDrafts,
+    });
 
     return {
       runId,
-      status: finalStatus,
+      status: writeResult.finalStatus,
       gmOutput,
-      createdActionIds,
-      weeklyReviewId,
-      notificationDraftIds,
+      createdActionIds: writeResult.createdActionIds,
+      weeklyReviewId: writeResult.weeklyReviewId,
+      notificationDraftIds: writeResult.notificationDraftIds,
     };
   } catch (err) {
     const errorMessage = redactProductionError(err, "Orchestration failed");

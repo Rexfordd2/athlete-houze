@@ -1,8 +1,15 @@
 import { and, eq } from "drizzle-orm";
-import type { DbClient } from "@/db/client";
+import type { DbClient, DbExecutor } from "@/db/client";
 import { autopilotActions, autopilotPlans } from "@/db/schema";
 import { generateAutopilotPlan } from "@/lib/autopilot/generate-plan";
 import type { HouzeGmOutput, RecommendedAction } from "./types";
+
+export async function ensureOrchestrationPlan(
+  db: DbClient,
+  athleteId: string,
+): Promise<void> {
+  await generateAutopilotPlan(db, athleteId);
+}
 
 function startOfToday(): Date {
   const d = new Date();
@@ -10,9 +17,7 @@ function startOfToday(): Date {
   return d;
 }
 
-async function resolvePlanId(db: DbClient, athleteId: string): Promise<string> {
-  await generateAutopilotPlan(db, athleteId);
-
+async function resolvePlanId(db: DbExecutor, athleteId: string): Promise<string> {
   const [planRow] = await db
     .select({ id: autopilotPlans.id })
     .from(autopilotPlans)
@@ -62,7 +67,7 @@ export interface CreateOrchestratedActionsResult {
 }
 
 export async function createOrchestratedActions(
-  db: DbClient,
+  db: DbExecutor,
   athleteId: string,
   orchestrationRunId: string,
   recommendedActions: HouzeGmOutput["recommendedActions"],

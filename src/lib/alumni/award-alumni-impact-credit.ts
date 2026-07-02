@@ -14,8 +14,9 @@ export interface AwardAlumniCreditInput {
 
 export interface AwardAlumniCreditResult {
   awarded: boolean;
+  existing: boolean;
   creditId?: string;
-  alreadyExists: boolean;
+  unlockKey: string;
 }
 
 /**
@@ -26,20 +27,9 @@ export async function awardAlumniImpactCredit(
   db: DbExecutor,
   input: AwardAlumniCreditInput,
 ): Promise<AwardAlumniCreditResult> {
-  const [existing] = await db
-    .select({ id: alumniImpactCredits.id })
-    .from(alumniImpactCredits)
-    .where(
-      and(
-        eq(alumniImpactCredits.athleteId, input.athleteId),
-        eq(alumniImpactCredits.unlockKey, input.unlockKey),
-      ),
-    )
-    .limit(1);
-
-  if (existing) {
-    return { awarded: false, creditId: existing.id, alreadyExists: true };
-  }
+  const baseResult = {
+    unlockKey: input.unlockKey,
+  };
 
   try {
     const [credit] = await db
@@ -65,10 +55,15 @@ export async function awardAlumniImpactCredit(
       .returning({ id: alumniImpactCredits.id });
 
     if (credit) {
-      return { awarded: true, creditId: credit.id, alreadyExists: false };
+      return {
+        ...baseResult,
+        awarded: true,
+        existing: false,
+        creditId: credit.id,
+      };
     }
 
-    const [conflict] = await db
+    const [existing] = await db
       .select({ id: alumniImpactCredits.id })
       .from(alumniImpactCredits)
       .where(
@@ -79,8 +74,13 @@ export async function awardAlumniImpactCredit(
       )
       .limit(1);
 
-    if (conflict) {
-      return { awarded: false, creditId: conflict.id, alreadyExists: true };
+    if (existing) {
+      return {
+        ...baseResult,
+        awarded: false,
+        existing: true,
+        creditId: existing.id,
+      };
     }
 
     throw new Error("Failed to award alumni impact credit");
@@ -98,7 +98,12 @@ export async function awardAlumniImpactCredit(
         )
         .limit(1);
       if (conflict) {
-        return { awarded: false, creditId: conflict.id, alreadyExists: true };
+        return {
+          ...baseResult,
+          awarded: false,
+          existing: true,
+          creditId: conflict.id,
+        };
       }
     }
     throw err;

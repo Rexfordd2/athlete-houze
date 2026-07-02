@@ -6,15 +6,7 @@ import {
   assertDemoMutationAllowed,
   redactProductionError,
 } from "@/lib/dev/mvp-guards";
-import {
-  generateWeeklyAutopilotReview,
-  buildOrchestrationContext,
-  runHouzeGmOrchestration,
-  buildWeeklyReviewOutput,
-  synthesizeHouzeGmOutput,
-  selectSpecialistAgents,
-  runSpecialistAgents,
-} from "@/lib/orchestration";
+import { runHouzeGmOrchestration } from "@/lib/orchestration";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 
 export async function runWeeklyOrchestrationAction(athleteId = DEMO_ATHLETE_ID) {
@@ -62,31 +54,21 @@ export async function runManualOrchestrationAction(athleteId = DEMO_ATHLETE_ID) 
 export async function generateWeeklyReviewAction(athleteId = DEMO_ATHLETE_ID) {
   try {
     assertDemoMutationAllowed();
-    const ctx = await buildOrchestrationContext(db, athleteId);
-    const selections = selectSpecialistAgents(ctx);
-    const specialistOutputs = await runSpecialistAgents(db, athleteId, selections);
-    const gmOutput = await synthesizeHouzeGmOutput(
-      db,
+    const result = await runHouzeGmOrchestration(db, {
       athleteId,
-      ctx,
-      selections,
-      specialistOutputs,
-    );
-
-    const reviewResult = await generateWeeklyAutopilotReview(
-      db,
-      athleteId,
-      null,
-      ctx,
-      gmOutput,
-    );
-
+      runType: "weekly",
+      triggerSource: "dashboard_weekly_review_action",
+      forceFullRun: false,
+      createActions: false,
+      createWeeklyReview: true,
+      createNotificationDrafts: false,
+    });
     revalidatePath("/dashboard");
     return {
       success: true as const,
-      reviewId: reviewResult.reviewId,
-      skipped: reviewResult.skipped,
-      headline: buildWeeklyReviewOutput(ctx, gmOutput).headline,
+      runId: result.runId,
+      reviewId: result.weeklyReviewId,
+      headline: result.gmOutput.headline,
     };
   } catch (err) {
     return {

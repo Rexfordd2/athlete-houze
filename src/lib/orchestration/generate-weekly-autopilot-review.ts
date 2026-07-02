@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import type { DbClient } from "@/db/client";
+import type { DbExecutor } from "@/db/client";
 import { weeklyAutopilotReviews } from "@/db/schema";
 import type { OrchestrationContext, WeeklyReviewOutput } from "./types";
 
@@ -84,7 +84,7 @@ export function buildWeeklyReviewOutput(
 }
 
 export async function generateWeeklyAutopilotReview(
-  db: DbClient,
+  db: DbExecutor,
   athleteId: string,
   orchestrationRunId: string | null,
   ctx: OrchestrationContext,

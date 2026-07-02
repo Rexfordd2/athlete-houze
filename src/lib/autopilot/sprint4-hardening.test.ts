@@ -485,7 +485,7 @@ describe("alumni impact credit idempotency", () => {
     expect(result.completedAction.metadata).toMatchObject({
       alumniImpactCreditId: "credit-existing",
     });
-    expect(result.alumniCreditResult?.alreadyExists).toBe(true);
+    expect(result.alumniCreditResult?.existing).toBe(true);
   });
 });
 

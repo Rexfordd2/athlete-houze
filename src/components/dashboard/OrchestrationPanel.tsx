@@ -88,7 +88,7 @@ export function OrchestrationPanel({ latestRun }: OrchestrationPanelProps) {
         </div>
       ) : (
         <p className="mt-3 text-sm text-muted">
-          Run the AI Growth Staff to coordinate specialist agents and generate orchestrated actions.
+          Run a manual orchestration to generate current priorities and recommended actions.
         </p>
       )}
 

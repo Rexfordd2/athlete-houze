@@ -1,4 +1,4 @@
-import type { DbClient } from "@/db/client";
+import type { DbExecutor } from "@/db/client";
 import { notificationDrafts } from "@/db/schema";
 import type { HouzeGmOutput, WeeklyReviewOutput } from "./types";
 
@@ -7,7 +7,7 @@ export interface CreateNotificationDraftsResult {
 }
 
 export async function createNotificationDrafts(
-  db: DbClient,
+  db: DbExecutor,
   athleteId: string,
   orchestrationRunId: string,
   gmOutput: HouzeGmOutput,

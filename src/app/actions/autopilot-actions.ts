@@ -72,6 +72,13 @@ export async function updateActionStatus(
     return { success: false, error: "Invalid status" };
   }
 
+  if (parsed.data === "completed") {
+    return {
+      success: false,
+      error: "Invalid status: completion must go through completeAutopilotAction",
+    };
+  }
+
   try {
     await updateAutopilotActionStatus(db, actionId, parsed.data);
     revalidatePath("/dashboard");
