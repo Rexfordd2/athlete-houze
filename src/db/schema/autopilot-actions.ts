@@ -7,7 +7,6 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { sql } from "drizzle-orm";
 import { athletes } from "./core";
 import { agentRuns } from "./agents";
 import { autopilotPlans } from "./agents";
@@ -70,8 +69,9 @@ export const autopilotActions = pgTable(
       .notNull(),
   },
   (table) => [
-    uniqueIndex("autopilot_actions_plan_action_key_unique")
-      .on(table.planId, table.actionKey)
-      .where(sql`plan_id IS NOT NULL`),
+    uniqueIndex("autopilot_actions_plan_action_key_unique").on(
+      table.planId,
+      table.actionKey,
+    ),
   ],
 );
