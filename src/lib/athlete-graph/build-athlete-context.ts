@@ -1,5 +1,5 @@
 import { desc, eq } from "drizzle-orm";
-import type { DbClient } from "@/db/client";
+import type { DbExecutor } from "@/db/client";
 import {
   agentRuns,
   alumniFunds,
@@ -30,7 +30,7 @@ import {
 import type { AthleteGraphContext } from "./types";
 
 export async function buildAthleteContext(
-  db: DbClient,
+  db: DbExecutor,
   athleteId: string,
 ): Promise<AthleteGraphContext> {
   const [athlete] = await db

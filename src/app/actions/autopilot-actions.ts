@@ -5,6 +5,10 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
 import { agentRuns, autopilotActions, autopilotPlans } from "@/db/schema";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
+import {
+  assertDemoMutationsAllowed,
+  redactProductionError,
+} from "@/lib/dev/mvp-guards";
 import { completeAutopilotAction } from "@/lib/autopilot/complete-action";
 import {
   actionStatusSchema,
@@ -13,6 +17,12 @@ import {
   type CompletionPayload,
 } from "@/lib/autopilot/action-schemas";
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
+import { updateAutopilotActionStatus } from "@/lib/autopilot/update-action-status";
+import {
+  approveEntity,
+  rejectEntity,
+  submitForReview,
+} from "@/lib/reviews/review-entity";
 
 function startOfToday(): Date {
   const d = new Date();
@@ -51,22 +61,25 @@ export async function updateActionStatus(
   actionId: string,
   status: ActionStatus,
 ): Promise<{ success: boolean; error?: string }> {
+  try {
+    assertDemoMutationsAllowed();
+  } catch (err) {
+    return { success: false, error: redactProductionError(err) };
+  }
+
   const parsed = actionStatusSchema.safeParse(status);
   if (!parsed.success) {
     return { success: false, error: "Invalid status" };
   }
 
   try {
-    await db
-      .update(autopilotActions)
-      .set({ status: parsed.data, updatedAt: new Date() })
-      .where(eq(autopilotActions.id, actionId));
+    await updateAutopilotActionStatus(db, actionId, parsed.data);
     revalidatePath("/dashboard");
     return { success: true };
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Update failed",
+      error: redactProductionError(err, "Update failed"),
     };
   }
 }
@@ -75,6 +88,12 @@ export async function completeAction(
   actionId: string,
   payload: CompletionPayload = {},
 ) {
+  try {
+    assertDemoMutationsAllowed();
+  } catch (err) {
+    return { success: false as const, error: redactProductionError(err) };
+  }
+
   const parsed = completionPayloadSchema.safeParse(payload);
   if (!parsed.success) {
     return { success: false as const, error: "Invalid completion payload" };
@@ -87,7 +106,7 @@ export async function completeAction(
   } catch (err) {
     return {
       success: false as const,
-      error: err instanceof Error ? err.message : "Completion failed",
+      error: redactProductionError(err, "Completion failed"),
     };
   }
 }
@@ -96,6 +115,12 @@ export async function submitActionForReview(
   actionId: string,
   payload: CompletionPayload = {},
 ) {
+  try {
+    assertDemoMutationsAllowed();
+  } catch (err) {
+    return { success: false, error: redactProductionError(err) };
+  }
+
   const parsed = completionPayloadSchema.safeParse(payload);
   if (!parsed.success) {
     return { success: false, error: "Invalid payload" };
@@ -112,94 +137,158 @@ export async function submitActionForReview(
   await db
     .update(autopilotActions)
     .set({
-      status: "submitted",
-      approvalStatus: "needs_review",
       metadata: { ...(action.metadata ?? {}), ...parsed.data },
       updatedAt: new Date(),
     })
     .where(eq(autopilotActions.id, actionId));
+
+  await submitForReview(db, "autopilot_action", actionId, {
+    athleteId: action.athleteId,
+    metadata: parsed.data,
+  });
 
   revalidatePath("/dashboard");
   return { success: true };
 }
 
 export async function approveAction(actionId: string) {
-  await db
-    .update(autopilotActions)
-    .set({
-      approvalStatus: "approved",
-      status: "in_progress",
-      updatedAt: new Date(),
-    })
-    .where(eq(autopilotActions.id, actionId));
+  try {
+    assertDemoMutationsAllowed();
+  } catch (err) {
+    return { success: false, error: redactProductionError(err) };
+  }
+
+  const [action] = await db
+    .select()
+    .from(autopilotActions)
+    .where(eq(autopilotActions.id, actionId))
+    .limit(1);
+
+  if (!action) return { success: false, error: "Action not found" };
+
+  await approveEntity(db, "autopilot_action", actionId, undefined, {
+    athleteId: action.athleteId,
+    metadata: { previousApprovalStatus: action.approvalStatus },
+  });
+
   revalidatePath("/dashboard");
   return { success: true };
 }
 
 export async function rejectAction(actionId: string, reason: string) {
-  await db
-    .update(autopilotActions)
-    .set({
-      approvalStatus: "rejected",
-      status: "needs_review",
-      metadata: { rejectionReason: reason },
-      updatedAt: new Date(),
-    })
-    .where(eq(autopilotActions.id, actionId));
+  try {
+    assertDemoMutationsAllowed();
+  } catch (err) {
+    return { success: false, error: redactProductionError(err) };
+  }
+
+  const [action] = await db
+    .select()
+    .from(autopilotActions)
+    .where(eq(autopilotActions.id, actionId))
+    .limit(1);
+
+  if (!action) return { success: false, error: "Action not found" };
+
+  await rejectEntity(db, "autopilot_action", actionId, reason, undefined, {
+    athleteId: action.athleteId,
+    metadata: { previousApprovalStatus: action.approvalStatus },
+  });
+
   revalidatePath("/dashboard");
   return { success: true };
 }
 
 export async function approveAgentRun(runId: string) {
-  await db
-    .update(agentRuns)
-    .set({
-      approvalStatus: "approved",
-      reviewedAt: new Date(),
-      reviewedBy: "demo-parent",
-    })
-    .where(eq(agentRuns.id, runId));
+  try {
+    assertDemoMutationsAllowed();
+  } catch (err) {
+    return { success: false, error: redactProductionError(err) };
+  }
+
+  const [run] = await db
+    .select()
+    .from(agentRuns)
+    .where(eq(agentRuns.id, runId))
+    .limit(1);
+
+  if (!run) return { success: false, error: "Agent run not found" };
+
+  await approveEntity(db, "agent_run", runId, undefined, {
+    athleteId: run.athleteId,
+    metadata: { agentId: run.agentId },
+  });
+
   revalidatePath("/dashboard");
   return { success: true };
 }
 
 export async function rejectAgentRun(runId: string, reason: string) {
-  await db
-    .update(agentRuns)
-    .set({
-      approvalStatus: "rejected",
-      reviewReason: reason,
-      reviewedAt: new Date(),
-      reviewedBy: "demo-parent",
-    })
-    .where(eq(agentRuns.id, runId));
+  try {
+    assertDemoMutationsAllowed();
+  } catch (err) {
+    return { success: false, error: redactProductionError(err) };
+  }
+
+  const [run] = await db
+    .select()
+    .from(agentRuns)
+    .where(eq(agentRuns.id, runId))
+    .limit(1);
+
+  if (!run) return { success: false, error: "Agent run not found" };
+
+  await rejectEntity(db, "agent_run", runId, reason, undefined, {
+    athleteId: run.athleteId,
+    metadata: { agentId: run.agentId },
+  });
+
   revalidatePath("/dashboard");
   return { success: true };
 }
 
 export async function approveAutopilotPlan(planId: string) {
-  await db
-    .update(autopilotPlans)
-    .set({
-      approvalStatus: "approved",
-      reviewedAt: new Date(),
-      reviewedBy: "demo-parent",
-    })
-    .where(eq(autopilotPlans.id, planId));
+  try {
+    assertDemoMutationsAllowed();
+  } catch (err) {
+    return { success: false, error: redactProductionError(err) };
+  }
+
+  const [plan] = await db
+    .select()
+    .from(autopilotPlans)
+    .where(eq(autopilotPlans.id, planId))
+    .limit(1);
+
+  if (!plan) return { success: false, error: "Plan not found" };
+
+  await approveEntity(db, "autopilot_plan", planId, undefined, {
+    athleteId: plan.athleteId,
+  });
+
   revalidatePath("/dashboard");
   return { success: true };
 }
 
 export async function rejectAutopilotPlan(planId: string, reason: string) {
-  await db
-    .update(autopilotPlans)
-    .set({
-      approvalStatus: "rejected",
-      reviewReason: reason,
-      reviewedAt: new Date(),
-      reviewedBy: "demo-parent",
-    })
-    .where(eq(autopilotPlans.id, planId));
+  try {
+    assertDemoMutationsAllowed();
+  } catch (err) {
+    return { success: false, error: redactProductionError(err) };
+  }
+
+  const [plan] = await db
+    .select()
+    .from(autopilotPlans)
+    .where(eq(autopilotPlans.id, planId))
+    .limit(1);
+
+  if (!plan) return { success: false, error: "Plan not found" };
+
+  await rejectEntity(db, "autopilot_plan", planId, reason, undefined, {
+    athleteId: plan.athleteId,
+  });
+
   revalidatePath("/dashboard");
   return { success: true };
 }

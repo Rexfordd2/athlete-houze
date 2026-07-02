@@ -1,9 +1,17 @@
+import { notFound } from "next/navigation";
 import { db } from "@/db/client";
-import { runHealthCheck } from "@/lib/dev/health";
+import { assertDevHealthEnabled } from "@/lib/dev/mvp-guards";
+import { formatMissingEnvLabel, runHealthCheck } from "@/lib/dev/health";
 
 export const dynamic = "force-dynamic";
 
 export default async function DevHealthPage() {
+  try {
+    assertDevHealthEnabled();
+  } catch {
+    notFound();
+  }
+
   const health = await runHealthCheck(db);
 
   const rows: Array<{ label: string; value: string | boolean }> = [
@@ -22,10 +30,7 @@ export default async function DevHealthPage() {
     { label: "Environment", value: health.environmentMode },
     {
       label: "Missing required env",
-      value:
-        health.missingRequiredEnvVars.length > 0
-          ? health.missingRequiredEnvVars.join(", ")
-          : "none",
+      value: formatMissingEnvLabel(health.missingRequiredEnvVars),
     },
   ];
 

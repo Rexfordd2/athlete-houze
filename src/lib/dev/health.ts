@@ -9,6 +9,11 @@ import {
 } from "@/db/schema";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import { getAIProviderConfig } from "@/lib/ai/provider";
+import {
+  isProduction,
+  redactEnvStatusForClient,
+  redactProductionError,
+} from "@/lib/dev/mvp-guards";
 
 const REQUIRED_ENV = ["DATABASE_URL"] as const;
 
@@ -28,7 +33,9 @@ export interface HealthCheckResult {
 }
 
 export async function runHealthCheck(db: DbClient): Promise<HealthCheckResult> {
-  const missingRequiredEnvVars = REQUIRED_ENV.filter((key) => !process.env[key]);
+  const missingRequiredEnvVars = redactEnvStatusForClient({
+    missing: REQUIRED_ENV.filter((key) => !process.env[key]),
+  });
 
   try {
     const [athleteTotal] = await db.select({ value: count() }).from(athletes);
@@ -76,7 +83,17 @@ export async function runHealthCheck(db: DbClient): Promise<HealthCheckResult> {
       missingRequiredEnvVars,
       aiProvider: "unknown",
       openaiConfigured: false,
-      error: err instanceof Error ? err.message : "Unknown database error",
+      error: redactProductionError(err, "Health check failed"),
     };
   }
+}
+
+export function formatMissingEnvLabel(missing: string[]): string {
+  if (missing.length === 0) {
+    return "none";
+  }
+  if (isProduction()) {
+    return `${missing.length} missing (redacted)`;
+  }
+  return missing.join(", ");
 }

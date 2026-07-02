@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ACTION_KEYS, buildActionDrafts } from "./create-actions-from-plan";
 import { autopilotPlanOutputSchema } from "./schemas";
 import type { AutopilotPlanOutput } from "./schemas";
 
@@ -43,17 +44,32 @@ const fixturePlan: AutopilotPlanOutput = autopilotPlanOutputSchema.parse({
 
 describe("createActionsFromPlan", () => {
   it("creates expected action categories from plan shape", () => {
-    const categories = [
+    const drafts = buildActionDrafts(fixturePlan);
+    const categories = drafts.map((draft) => draft.category);
+
+    expect(fixturePlan.trainingMission.whatToTrain).toContain("first-step");
+    expect(fixturePlan.contentMission.whatToCapture).toContain("Film");
+    expect(fixturePlan.opportunityMission.alumniImpactUnlock?.unlockCondition).toBeTruthy();
+    expect(categories).toEqual([
       "training",
       "content",
       "recruiting",
       "opportunity",
+      "recovery",
       "parent",
-    ];
-    expect(fixturePlan.trainingMission.whatToTrain).toContain("first-step");
-    expect(fixturePlan.contentMission.whatToCapture).toContain("Film");
-    expect(fixturePlan.opportunityMission.alumniImpactUnlock?.unlockCondition).toBeTruthy();
-    expect(categories).toHaveLength(5);
+    ]);
+  });
+
+  it("uses stable action keys per category", () => {
+    const drafts = buildActionDrafts(fixturePlan);
+    expect(drafts.map((draft) => draft.actionKey)).toEqual([
+      ACTION_KEYS.training,
+      ACTION_KEYS.content,
+      ACTION_KEYS.recruiting,
+      ACTION_KEYS.opportunity,
+      ACTION_KEYS.recovery,
+      ACTION_KEYS.parent,
+    ]);
   });
 
   it("plan schema accepts alumniImpactUnlock", () => {

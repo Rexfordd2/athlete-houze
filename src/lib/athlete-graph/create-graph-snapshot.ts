@@ -1,5 +1,5 @@
 import { desc, eq } from "drizzle-orm";
-import type { DbClient } from "@/db/client";
+import type { DbExecutor } from "@/db/client";
 import { athleteGraphSnapshots } from "@/db/schema";
 import { buildAthleteContext } from "./build-athlete-context";
 import { computeMomentumScores } from "./compute-momentum-scores";
@@ -32,7 +32,7 @@ function serializeGraphSubset(
 }
 
 export async function createGraphSnapshot(
-  db: DbClient,
+  db: DbExecutor,
   athleteId: string,
 ): Promise<GraphSnapshotResult> {
   const [previous] = await db

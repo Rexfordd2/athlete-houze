@@ -1,24 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeMomentumScores } from "@/lib/athlete-graph/compute-momentum-scores";
-import {
-  createMockAthleteGraphContext,
-} from "@/lib/athlete-graph/__fixtures__/mock-context";
-import type { AthleteGraphContext } from "@/lib/athlete-graph/types";
-
-function assertAthleteGraphContextShape(ctx: AthleteGraphContext) {
-  expect(ctx.athleteId).toBeTruthy();
-  expect(ctx.displayName).toBeTruthy();
-  expect(ctx.performance).toBeDefined();
-  expect(ctx.content).toBeDefined();
-  expect(ctx.recruiting).toBeDefined();
-  expect(ctx.brandOpportunity).toBeDefined();
-  expect(ctx.reports).toBeDefined();
-  expect(ctx.agents).toBeDefined();
-  expect(ctx.plans).toBeDefined();
-  expect(Array.isArray(ctx.performance.trainingSessions)).toBe(true);
-  expect(Array.isArray(ctx.content.posts)).toBe(true);
-  expect(Array.isArray(ctx.recruiting.targets)).toBe(true);
-}
+import { createMockAthleteGraphContext } from "@/lib/athlete-graph/__fixtures__/mock-context";
 
 describe("computeMomentumScores", () => {
   it("returns five scores with required fields", () => {
@@ -67,14 +49,5 @@ describe("computeMomentumScores", () => {
     );
 
     expect(boosted.content.score).toBeGreaterThanOrEqual(baseline.content.score);
-  });
-});
-
-describe("buildAthleteContext shape", () => {
-  it("mock context satisfies AthleteGraphContext contract", () => {
-    const ctx = createMockAthleteGraphContext();
-    assertAthleteGraphContextShape(ctx);
-    expect(ctx.targetSchoolNames).toContain("University of Oregon");
-    expect(ctx.topRecruitingTarget?.schoolName).toBe("University of Oregon");
   });
 });

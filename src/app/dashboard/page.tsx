@@ -1,5 +1,4 @@
 import { db } from "@/db/client";
-import { generateAutopilotPlanAction } from "@/app/actions/generate-autopilot-plan";
 import { AgentRunsList } from "@/components/dashboard/AgentRunsList";
 import { AthleteGraphSummary } from "@/components/dashboard/AthleteGraphSummary";
 import { AutopilotPlanHistory } from "@/components/dashboard/AutopilotPlanHistory";
@@ -13,45 +12,26 @@ import { ParentReviewQueue } from "@/components/dashboard/ParentReviewQueue";
 import { TodaysAutopilotActions } from "@/components/dashboard/TodaysAutopilotActions";
 import { getTodaysActionsForAthlete } from "@/app/actions/autopilot-actions";
 import { getAthleteGraph } from "@/lib/athlete-graph/get-athlete-graph";
-import { createActionsFromPlan } from "@/lib/autopilot/create-actions-from-plan";
-import { getReviewQueue } from "@/lib/autopilot/review-queue";
+import { getReviewQueue } from "@/lib/reviews/get-review-queue";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  let graph = await getAthleteGraph(db, DEMO_ATHLETE_ID);
-
-  if (!graph.todayPlan) {
-    const result = await generateAutopilotPlanAction(DEMO_ATHLETE_ID);
-    if (result.success) {
-      graph = await getAthleteGraph(db, DEMO_ATHLETE_ID);
-    }
-  }
-
-  const [initialActions, reviewQueue] = await Promise.all([
+  const [graph, actions, reviewQueue] = await Promise.all([
+    getAthleteGraph(db, DEMO_ATHLETE_ID),
     getTodaysActionsForAthlete(DEMO_ATHLETE_ID),
     getReviewQueue(db, DEMO_ATHLETE_ID),
   ]);
-  let actions = initialActions;
-
-  if (actions.length === 0 && graph.todayPlan) {
-    const todayRow = graph.planHistory.find(
-      (p) => p.planDate.toDateString() === new Date().toDateString(),
-    );
-    if (todayRow) {
-      await createActionsFromPlan(db, DEMO_ATHLETE_ID, todayRow.id, todayRow.plan, {
-        includeRecovery: graph.todayPlan.focus.toLowerCase().includes("performance"),
-      });
-      actions = await getTodaysActionsForAthlete(DEMO_ATHLETE_ID);
-    }
-  }
 
   const { context, momentum, todayPlan, planHistory } = graph;
   const plan = todayPlan;
   const profile = context.profile;
   const athlete = context.athlete;
   const weeklyReport = context.reports.weeklyReports[0];
+  const weeklyReportJson = weeklyReport?.reportJson as
+    | { approvalStatus?: string; humanReviewRequired?: boolean }
+    | undefined;
 
   return (
     <div className="space-y-8">
@@ -144,6 +124,12 @@ export default async function DashboardPage() {
           summary={plan?.parentSummary ?? weeklyReport?.summary}
           generatedAt={
             weeklyReport?.createdAt?.toISOString() ?? plan?.generatedAt
+          }
+          approvalStatus={
+            weeklyReportJson?.approvalStatus ?? plan?.approvalStatus
+          }
+          humanReviewRequired={
+            weeklyReportJson?.humanReviewRequired ?? plan?.humanReviewRequired
           }
         />
       </section>

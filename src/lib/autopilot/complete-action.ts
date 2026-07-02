@@ -1,41 +1,58 @@
 import { and, asc, eq, ne } from "drizzle-orm";
-import type { DbClient } from "@/db/client";
+import type { DbClient, DbExecutor } from "@/db/client";
 import {
-  alumniFunds,
-  alumniImpactCredits,
-  autopilotActions,
   campaignDeliverables,
   coachOutreach,
   contentAssets,
   trainingSessions,
 } from "@/db/schema";
 import {
+  awardAlumniImpactCredit,
+  resolveAlumniFundId,
+} from "@/lib/alumni/award-alumni-impact-credit";
+import { checkAlumniImpactEligibility } from "@/lib/alumni/check-alumni-impact-eligibility";
+import {
   computeScoreDeltas,
   createGraphSnapshot,
 } from "@/lib/athlete-graph/create-graph-snapshot";
 import { buildAthleteContext } from "@/lib/athlete-graph/build-athlete-context";
 import type { MomentumScores } from "@/lib/athlete-graph/types";
+import { createReviewEvent } from "@/lib/reviews/create-review-event";
 import type { CompletionPayload } from "./action-schemas";
 import type { AutopilotActionRow } from "./create-actions-from-plan";
+import { autopilotActions } from "@/db/schema";
+
+export interface AlumniCreditResult {
+  awarded: boolean;
+  creditId?: string;
+  alreadyExists: boolean;
+}
 
 export interface CompleteActionResult {
   completedAction: AutopilotActionRow;
   updatedMomentumScores: MomentumScores;
   scoreDeltas: Record<keyof MomentumScores, number>;
   newSnapshotId: string;
+  reviewEventsCreated: string[];
+  alumniCreditResult?: AlumniCreditResult;
   nextRecommendedAction?: AutopilotActionRow;
 }
 
+type TransactionClient = DbExecutor;
+
 async function createDomainRecord(
-  db: DbClient,
+  db: TransactionClient,
   action: AutopilotActionRow,
   payload: CompletionPayload,
-): Promise<Record<string, unknown>> {
+): Promise<{
+  domainIds: Record<string, unknown>;
+  alumniCreditResult?: AlumniCreditResult;
+}> {
   const created: Record<string, unknown> = {};
+  let alumniCreditResult: AlumniCreditResult | undefined;
 
   switch (action.category) {
     case "training": {
-      // TODO: Integrate with real training platform / wearable sync
       const [session] = await db
         .insert(trainingSessions)
         .values({
@@ -52,7 +69,6 @@ async function createDomainRecord(
       break;
     }
     case "content": {
-      // TODO: Integrate with real media upload pipeline
       const [asset] = await db
         .insert(contentAssets)
         .values({
@@ -68,7 +84,6 @@ async function createDomainRecord(
       break;
     }
     case "recruiting": {
-      // TODO: Integrate with real email / DM sending
       const [outreach] = await db
         .insert(coachOutreach)
         .values({
@@ -83,7 +98,17 @@ async function createDomainRecord(
       break;
     }
     case "opportunity": {
-      // TODO: Integrate with sponsor campaign management platform
+      const existingCreditId = action.metadata?.alumniImpactCreditId;
+      if (typeof existingCreditId === "string") {
+        created.alumniImpactCreditId = existingCreditId;
+        alumniCreditResult = {
+          awarded: false,
+          creditId: existingCreditId,
+          alreadyExists: true,
+        };
+        break;
+      }
+
       const context = await buildAthleteContext(db, action.athleteId);
       const pending = context.brandOpportunity.deliverables.find(
         (d) => d.status === "draft" || d.status === "pending_review",
@@ -97,27 +122,31 @@ async function createDomainRecord(
         created.campaignDeliverableId = pending.id;
       }
 
+      const eligibility = checkAlumniImpactEligibility(context);
       const unlockMeta = action.metadata?.alumniImpactUnlock as
         | { unlockCondition?: string; status?: string }
         | undefined;
-      if (unlockMeta?.status === "eligible" || unlockMeta?.status === "in_progress") {
-        const [fund] = await db
-          .select()
-          .from(alumniFunds)
-          .where(eq(alumniFunds.athleteId, action.athleteId))
-          .limit(1);
-        if (fund) {
-          const [credit] = await db
-            .insert(alumniImpactCredits)
-            .values({
-              athleteId: action.athleteId,
-              alumniFundId: fund.id,
-              creditAmount: 1,
-              reason: unlockMeta.unlockCondition ?? "Alumni Growth Credit unlock",
-              earnedAt: new Date(),
-            })
-            .returning({ id: alumniImpactCredits.id });
-          if (credit) created.alumniImpactCreditId = credit.id;
+
+      if (
+        eligibility.status === "eligible" ||
+        unlockMeta?.status === "eligible" ||
+        unlockMeta?.status === "in_progress"
+      ) {
+        const fundId = await resolveAlumniFundId(db, action.athleteId);
+        if (fundId && eligibility.status === "eligible") {
+          alumniCreditResult = await awardAlumniImpactCredit(db, {
+            athleteId: action.athleteId,
+            alumniFundId: fundId,
+            sourceActionId: action.id,
+            sourcePlanId: action.planId ?? undefined,
+            unlockKey: eligibility.unlockKey,
+            reason:
+              unlockMeta?.unlockCondition ??
+              eligibility.unlockCondition,
+          });
+          if (alumniCreditResult.creditId) {
+            created.alumniImpactCreditId = alumniCreditResult.creditId;
+          }
         }
       }
       break;
@@ -139,13 +168,12 @@ async function createDomainRecord(
       break;
     }
     case "parent":
-      // Parent actions update approval only — no domain record
       break;
     default:
       break;
   }
 
-  return created;
+  return { domainIds: created, alumniCreditResult };
 }
 
 export async function completeAutopilotAction(
@@ -153,69 +181,104 @@ export async function completeAutopilotAction(
   actionId: string,
   payload: CompletionPayload = {},
 ): Promise<CompleteActionResult> {
-  const [action] = await db
-    .select()
-    .from(autopilotActions)
-    .where(eq(autopilotActions.id, actionId))
-    .limit(1);
+  return db.transaction(async (tx) => {
+    const reviewEventsCreated: string[] = [];
 
-  if (!action) {
-    throw new Error(`Action not found: ${actionId}`);
-  }
+    const [action] = await tx
+      .select()
+      .from(autopilotActions)
+      .where(eq(autopilotActions.id, actionId))
+      .for("update")
+      .limit(1);
 
-  if (action.status === "completed") {
-    throw new Error("Action is already completed");
-  }
+    if (!action) {
+      throw new Error(`Action not found: ${actionId}`);
+    }
 
-  const domainIds = await createDomainRecord(db, action, payload);
-  const mergedMetadata = {
-    ...(action.metadata ?? {}),
-    ...payload,
-    ...domainIds,
-    completedVia: "autopilot-demo",
-  };
+    if (action.status === "completed") {
+      throw new Error("Action is already completed");
+    }
 
-  const [completedAction] = await db
-    .update(autopilotActions)
-    .set({
-      status: "completed",
-      completedAt: new Date(),
-      approvalStatus:
-        action.category === "parent" ? "approved" : action.approvalStatus,
-      metadata: mergedMetadata,
-      updatedAt: new Date(),
-    })
-    .where(eq(autopilotActions.id, actionId))
-    .returning();
+    if (action.status === "skipped") {
+      throw new Error("Action is skipped and cannot be completed");
+    }
 
-  if (!completedAction) {
-    throw new Error("Failed to update action");
-  }
+    if (action.approvalStatus === "rejected") {
+      throw new Error("Action was rejected and cannot be completed");
+    }
 
-  const snapshot = await createGraphSnapshot(db, action.athleteId);
-  const scoreDeltas = computeScoreDeltas(
-    snapshot.momentum,
-    snapshot.previousMomentum,
-  );
+    if (action.humanReviewRequired && action.approvalStatus !== "approved") {
+      throw new Error("Action requires human review approval before completion");
+    }
 
-  const [nextRecommendedAction] = await db
-    .select()
-    .from(autopilotActions)
-    .where(
-      and(
-        eq(autopilotActions.athleteId, action.athleteId),
-        eq(autopilotActions.status, "todo"),
-        ne(autopilotActions.id, actionId),
-      ),
-    )
-    .orderBy(asc(autopilotActions.priority), asc(autopilotActions.dueDate))
-    .limit(1);
+    const { domainIds, alumniCreditResult } = await createDomainRecord(
+      tx,
+      action,
+      payload,
+    );
+    const mergedMetadata = {
+      ...(action.metadata ?? {}),
+      ...payload,
+      ...domainIds,
+      completedVia: "autopilot-demo",
+    };
 
-  return {
-    completedAction,
-    updatedMomentumScores: snapshot.momentum,
-    scoreDeltas,
-    newSnapshotId: snapshot.snapshotId,
-    nextRecommendedAction,
-  };
+    const [completedAction] = await tx
+      .update(autopilotActions)
+      .set({
+        status: "completed",
+        completedAt: new Date(),
+        approvalStatus:
+          action.category === "parent" ? "approved" : action.approvalStatus,
+        metadata: mergedMetadata,
+        updatedAt: new Date(),
+      })
+      .where(eq(autopilotActions.id, actionId))
+      .returning();
+
+    if (!completedAction) {
+      throw new Error("Failed to update action");
+    }
+
+    if (action.humanReviewRequired) {
+      const eventId = await createReviewEvent(tx, {
+        entityType: "autopilot_action",
+        entityId: actionId,
+        athleteId: action.athleteId,
+        eventType: "auto_flagged",
+        reason: "Action completed after review approval",
+        metadata: { completedAt: new Date().toISOString() },
+      });
+      reviewEventsCreated.push(eventId);
+    }
+
+    const snapshot = await createGraphSnapshot(tx, action.athleteId);
+    const scoreDeltas = computeScoreDeltas(
+      snapshot.momentum,
+      snapshot.previousMomentum,
+    );
+
+    const [nextRecommendedAction] = await tx
+      .select()
+      .from(autopilotActions)
+      .where(
+        and(
+          eq(autopilotActions.athleteId, action.athleteId),
+          eq(autopilotActions.status, "todo"),
+          ne(autopilotActions.id, actionId),
+        ),
+      )
+      .orderBy(asc(autopilotActions.priority), asc(autopilotActions.dueDate))
+      .limit(1);
+
+    return {
+      completedAction,
+      updatedMomentumScores: snapshot.momentum,
+      scoreDeltas,
+      newSnapshotId: snapshot.snapshotId,
+      reviewEventsCreated,
+      alumniCreditResult,
+      nextRecommendedAction,
+    };
+  });
 }

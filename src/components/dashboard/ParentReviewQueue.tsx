@@ -13,10 +13,10 @@ import {
 import { ReviewBadge } from "@/components/dashboard/ReviewBadge";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { cn } from "@/lib/cn";
-import type { ReviewQueueItem } from "@/lib/autopilot/review-queue";
+import type { ReviewQueueItem } from "@/lib/reviews/types";
 
 const typeLabels: Record<ReviewQueueItem["type"], string> = {
-  action: "Action",
+  autopilot_action: "Action",
   agent_run: "Agent Run",
   autopilot_plan: "Plan",
   campaign_deliverable: "Deliverable",
@@ -32,7 +32,7 @@ export function ParentReviewQueue({ items }: ParentReviewQueueProps) {
 
   async function handleApprove(item: ReviewQueueItem) {
     setLoadingId(item.id);
-    if (item.type === "action") await approveAction(item.id);
+    if (item.type === "autopilot_action") await approveAction(item.id);
     else if (item.type === "agent_run") await approveAgentRun(item.id);
     else if (item.type === "autopilot_plan") await approveAutopilotPlan(item.id);
     setLoadingId(null);
@@ -41,7 +41,7 @@ export function ParentReviewQueue({ items }: ParentReviewQueueProps) {
 
   async function handleReject(item: ReviewQueueItem) {
     setLoadingId(item.id);
-    if (item.type === "action") await rejectAction(item.id, "Rejected by parent/operator");
+    if (item.type === "autopilot_action") await rejectAction(item.id, "Rejected by parent/operator");
     else if (item.type === "agent_run") await rejectAgentRun(item.id, "Rejected by parent/operator");
     else if (item.type === "autopilot_plan") {
       await rejectAutopilotPlan(item.id, "Rejected by parent/operator");

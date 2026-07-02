@@ -32,3 +32,5 @@ export const db = new Proxy({} as ReturnType<typeof createDb>, {
 });
 
 export type DbClient = ReturnType<typeof getDb>;
+
+export type DbExecutor = DbClient | Parameters<Parameters<DbClient["transaction"]>[0]>[0];

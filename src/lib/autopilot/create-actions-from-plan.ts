@@ -1,10 +1,18 @@
-import { count, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { DbClient } from "@/db/client";
-import { autopilotActions } from "@/db/schema";
+import { ACTION_KEYS, autopilotActions } from "@/db/schema";
 import type { AutopilotPlanOutput } from "./schemas";
 import type { ActionCategory } from "./action-schemas";
 
 export type AutopilotActionRow = typeof autopilotActions.$inferSelect;
+
+export { ACTION_KEYS } from "@/db/schema";
+
+export interface CreateActionsResult {
+  actions: AutopilotActionRow[];
+  createdCount: number;
+  existingCount: number;
+}
 
 function endOfToday(): Date {
   const d = new Date();
@@ -27,6 +35,7 @@ function categoryNeedsReview(
 }
 
 interface ActionDraft {
+  actionKey: (typeof ACTION_KEYS)[keyof typeof ACTION_KEYS];
   category: ActionCategory;
   title: string;
   description: string;
@@ -39,28 +48,14 @@ interface ActionDraft {
   approvalStatus: "draft" | "needs_review";
 }
 
-export async function createActionsFromPlan(
-  db: DbClient,
-  athleteId: string,
-  planId: string,
+function buildActionDrafts(
   plan: AutopilotPlanOutput,
-  options?: { agentRunIds?: Partial<Record<string, string>>; includeRecovery?: boolean },
-): Promise<AutopilotActionRow[]> {
-  const [existing] = await db
-    .select({ value: count() })
-    .from(autopilotActions)
-    .where(eq(autopilotActions.planId, planId));
-
-  if ((existing?.value ?? 0) > 0) {
-    return db
-      .select()
-      .from(autopilotActions)
-      .where(eq(autopilotActions.planId, planId));
-  }
-
+  options?: { includeRecovery?: boolean },
+): ActionDraft[] {
   const planReview = plan.humanReviewRequired;
   const drafts: ActionDraft[] = [
     {
+      actionKey: ACTION_KEYS.training,
       category: "training",
       title: plan.trainingMission.whatToTrain,
       description: plan.trainingMission.howToTrainIt,
@@ -73,6 +68,7 @@ export async function createActionsFromPlan(
       approvalStatus: "draft",
     },
     {
+      actionKey: ACTION_KEYS.content,
       category: "content",
       title: plan.contentMission.whatToCapture,
       description: `${plan.contentMission.cameraAngle} — hook: ${plan.contentMission.hook}`,
@@ -85,8 +81,9 @@ export async function createActionsFromPlan(
       approvalStatus: categoryNeedsReview("content", planReview) ? "needs_review" : "draft",
     },
     {
+      actionKey: ACTION_KEYS.recruiting,
       category: "recruiting",
-      title: `Approve/send school-fit message`,
+      title: "Approve/send school-fit message",
       description: plan.recruitingMission.messageDraft,
       whyItMatters: plan.recruitingMission.schoolFitReason,
       instructions: `Review draft message and send to target coach. Follow up by ${plan.recruitingMission.followUpDate}.`,
@@ -97,6 +94,7 @@ export async function createActionsFromPlan(
       approvalStatus: categoryNeedsReview("recruiting", planReview) ? "needs_review" : "draft",
     },
     {
+      actionKey: ACTION_KEYS.opportunity,
       category: "opportunity",
       title: plan.opportunityMission.nextStep,
       description: plan.opportunityMission.sponsorOrAlumniFit,
@@ -110,17 +108,13 @@ export async function createActionsFromPlan(
     },
   ];
 
-  const alumniMetadata =
-    plan.opportunityMission.alumniImpactUnlock != null
-      ? { alumniImpactUnlock: plan.opportunityMission.alumniImpactUnlock }
-      : undefined;
-
-  if (alumniMetadata && drafts[3]) {
-    drafts[3].instructions = `${drafts[3].instructions}. Alumni unlock: ${plan.opportunityMission.alumniImpactUnlock!.unlockCondition}`;
+  if (plan.opportunityMission.alumniImpactUnlock != null && drafts[3]) {
+    drafts[3].instructions = `${drafts[3].instructions}. Alumni unlock: ${plan.opportunityMission.alumniImpactUnlock.unlockCondition}`;
   }
 
   if (options?.includeRecovery ?? plan.focus.toLowerCase().includes("performance")) {
     drafts.push({
+      actionKey: ACTION_KEYS.recovery,
       category: "recovery",
       title: "Log recovery session — mobility + hydration reset",
       description: "15-minute mobility flow and hydration check after high-load training day.",
@@ -135,6 +129,7 @@ export async function createActionsFromPlan(
   }
 
   drafts.push({
+    actionKey: ACTION_KEYS.parent,
     category: "parent",
     title: "Review weekly progress summary and approve sponsor-safe content",
     description: plan.parentSummary,
@@ -147,34 +142,67 @@ export async function createActionsFromPlan(
     approvalStatus: "needs_review",
   });
 
-  const inserted: AutopilotActionRow[] = [];
-  for (const draft of drafts) {
-    const agentRunId = options?.agentRunIds?.[draft.category];
-    const metadata =
-      draft.category === "opportunity" && alumniMetadata ? alumniMetadata : {};
-
-    const [row] = await db
-      .insert(autopilotActions)
-      .values({
-        athleteId,
-        planId,
-        agentRunId: agentRunId ?? null,
-        category: draft.category,
-        title: draft.title,
-        description: draft.description,
-        whyItMatters: draft.whyItMatters,
-        instructions: draft.instructions,
-        expectedOutcome: draft.expectedOutcome,
-        dueDate: draft.dueDate,
-        status: "todo",
-        priority: draft.priority,
-        humanReviewRequired: draft.humanReviewRequired,
-        approvalStatus: draft.approvalStatus,
-        metadata,
-      })
-      .returning();
-    if (row) inserted.push(row);
-  }
-
-  return inserted;
+  return drafts;
 }
+
+export async function createActionsFromPlan(
+  db: DbClient,
+  athleteId: string,
+  planId: string,
+  plan: AutopilotPlanOutput,
+  options?: { agentRunIds?: Partial<Record<string, string>>; includeRecovery?: boolean },
+): Promise<CreateActionsResult> {
+  const drafts = buildActionDrafts(plan, options);
+
+  const existingBefore = await db
+    .select({ actionKey: autopilotActions.actionKey })
+    .from(autopilotActions)
+    .where(eq(autopilotActions.planId, planId));
+  const existingKeys = new Set(existingBefore.map((row) => row.actionKey));
+
+  await db
+    .insert(autopilotActions)
+    .values(
+      drafts.map((draft) => {
+        const agentRunId = options?.agentRunIds?.[draft.category];
+        const metadata =
+          draft.category === "opportunity" && plan.opportunityMission.alumniImpactUnlock
+            ? { alumniImpactUnlock: plan.opportunityMission.alumniImpactUnlock }
+            : {};
+
+        return {
+          athleteId,
+          planId,
+          agentRunId: agentRunId ?? null,
+          actionKey: draft.actionKey,
+          category: draft.category,
+          title: draft.title,
+          description: draft.description,
+          whyItMatters: draft.whyItMatters,
+          instructions: draft.instructions,
+          expectedOutcome: draft.expectedOutcome,
+          dueDate: draft.dueDate,
+          status: "todo" as const,
+          priority: draft.priority,
+          humanReviewRequired: draft.humanReviewRequired,
+          approvalStatus: draft.approvalStatus,
+          metadata,
+        };
+      }),
+    )
+    .onConflictDoNothing({
+      target: [autopilotActions.planId, autopilotActions.actionKey],
+    });
+
+  const actions = await db
+    .select()
+    .from(autopilotActions)
+    .where(eq(autopilotActions.planId, planId));
+
+  const createdCount = actions.filter((a) => !existingKeys.has(a.actionKey)).length;
+  const existingCount = actions.length - createdCount;
+
+  return { actions, createdCount, existingCount };
+}
+
+export { buildActionDrafts };
