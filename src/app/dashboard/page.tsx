@@ -20,6 +20,7 @@ import { getLatestOrchestration } from "@/lib/orchestration";
 import { getPassportReadinessSummary } from "@/lib/passport";
 import { getPilotProofSummary } from "@/lib/pilot-proof";
 import { getGtmProofSummary } from "@/lib/gtm-proof";
+import { getDemoReadinessSummary } from "@/lib/demo";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import Link from "next/link";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -27,7 +28,7 @@ import { GlassPanel } from "@/components/ui/GlassPanel";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const [graph, actions, reviewQueue, orchestration, passportSummary, pilotProofSummary, gtmProofSummary] =
+  const [graph, actions, reviewQueue, orchestration, passportSummary, pilotProofSummary, gtmProofSummary, demoSummary] =
     await Promise.all([
     getAthleteGraph(db, DEMO_ATHLETE_ID),
     getTodaysActionsForAthlete(DEMO_ATHLETE_ID),
@@ -36,6 +37,7 @@ export default async function DashboardPage() {
     getPassportReadinessSummary(db, DEMO_ATHLETE_ID),
     getPilotProofSummary(db),
     getGtmProofSummary(db),
+    getDemoReadinessSummary(db),
   ]);
 
   const { context, momentum, todayPlan, planHistory } = graph;
@@ -117,6 +119,24 @@ export default async function DashboardPage() {
           </GlassPanel>
         </Link>
       ) : null}
+
+      <Link href="/dashboard/demo">
+        <GlassPanel className="transition hover:border-gold/30">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
+                Founder Demo
+              </p>
+              <p className="mt-1 text-sm text-white">
+                {demoSummary
+                  ? `Readiness ${demoSummary.readinessScore} · ${demoSummary.status.replace("_", " ")}`
+                  : "Prepare demo walkthrough and readiness checks"}
+              </p>
+            </div>
+            <span className="font-hud text-sm text-electric">Open →</span>
+          </div>
+        </GlassPanel>
+      </Link>
 
       <section className="glass-hud rounded-sm p-6">
         <p className="mb-6 font-hud text-xs uppercase tracking-[0.2em] text-muted">

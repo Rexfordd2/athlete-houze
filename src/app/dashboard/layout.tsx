@@ -37,6 +37,18 @@ export default function DashboardLayout({
             >
               Pilot Proof
             </Link>
+            <Link
+              href="/dashboard/gtm-proof"
+              className="text-muted hover:text-white"
+            >
+              GTM Proof
+            </Link>
+            <Link
+              href="/dashboard/demo"
+              className="text-muted hover:text-white"
+            >
+              Demo
+            </Link>
             <Link href="/" className="text-muted hover:text-white">
               Campus
             </Link>

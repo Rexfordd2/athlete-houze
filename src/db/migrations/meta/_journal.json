@@ -78,6 +78,13 @@
       "when": 1782925598564,
       "tag": "0010_sprint7_gtm_partner_pipeline",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1782925598565,
+      "tag": "0011_sprint8_demo_readiness",
+      "breakpoints": true
     }
   ]
 }
