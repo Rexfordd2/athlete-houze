@@ -21,6 +21,71 @@ export interface RegisterAthleteForAssessmentEventInput {
   source?: string;
 }
 
+export class InsufficientProspectInfoError extends Error {
+  constructor() {
+    super(
+      "Prospect registration requires email, phone, or name with sport and graduation year",
+    );
+    this.name = "InsufficientProspectInfoError";
+  }
+}
+
+export function normalizeWhitespace(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+export function normalizePhoneDigits(phone: string): string {
+  return phone.replace(/\D/g, "");
+}
+
+export function buildRegistrationKey(input: {
+  athleteId?: string;
+  prospectInfo?: ProspectInfo;
+}): string {
+  if (input.athleteId) {
+    return `athlete:${input.athleteId}`;
+  }
+
+  const prospect = input.prospectInfo ?? {};
+
+  const email = prospect.prospectEmail?.trim();
+  if (email) {
+    return `email:${email.toLowerCase()}`;
+  }
+
+  const phone = prospect.prospectPhone?.trim();
+  if (phone) {
+    const digits = normalizePhoneDigits(phone);
+    if (digits) {
+      return `phone:${digits}`;
+    }
+  }
+
+  const name = prospect.prospectName?.trim();
+  const sport = prospect.sport?.trim();
+  const graduationYear = prospect.graduationYear?.trim();
+  if (name && sport && graduationYear) {
+    return `prospect:${normalizeWhitespace(name)}:${normalizeWhitespace(sport)}:${normalizeWhitespace(graduationYear)}`;
+  }
+
+  throw new InsufficientProspectInfoError();
+}
+
+export function hasStableProspectRegistrationInput(input: {
+  athleteId?: string;
+  prospectInfo?: ProspectInfo;
+}): boolean {
+  if (input.athleteId) {
+    return true;
+  }
+  try {
+    buildRegistrationKey(input);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function recalculateEventCounts(db: DbClient, eventId: string) {
   const registrations = await db
     .select()
@@ -84,60 +149,69 @@ export async function registerAthleteForAssessmentEvent(
 
   const status = input.status ?? "registered";
   const now = new Date();
+  const registrationKey = buildRegistrationKey({
+    athleteId: input.athleteId,
+    prospectInfo: input.prospectInfo,
+  });
 
-  if (input.athleteId) {
-    const [existing] = await db
-      .select()
-      .from(assessmentEventRegistrations)
-      .where(
-        and(
-          eq(assessmentEventRegistrations.eventId, input.eventId),
-          eq(assessmentEventRegistrations.athleteId, input.athleteId),
-        ),
-      )
-      .limit(1);
+  const [existing] = await db
+    .select()
+    .from(assessmentEventRegistrations)
+    .where(
+      and(
+        eq(assessmentEventRegistrations.eventId, input.eventId),
+        eq(assessmentEventRegistrations.registrationKey, registrationKey),
+      ),
+    )
+    .limit(1);
 
-    if (existing) {
-      await db
-        .update(assessmentEventRegistrations)
-        .set({
-          status,
-          source: input.source ?? existing.source,
-          updatedAt: now,
-        })
-        .where(eq(assessmentEventRegistrations.id, existing.id));
-
-      await recalculateEventCounts(db, input.eventId);
-
-      return {
-        registrationId: existing.id,
-        eventId: input.eventId,
-        athleteId: input.athleteId,
+  if (existing) {
+    const prospect = input.prospectInfo ?? {};
+    const updateValues: Partial<typeof assessmentEventRegistrations.$inferInsert> =
+      {
         status,
-        created: false,
-        updated: true,
+        source: input.source ?? existing.source,
+        updatedAt: now,
       };
+
+    if (!input.athleteId) {
+      if (prospect.prospectName !== undefined) {
+        updateValues.prospectName = prospect.prospectName ?? null;
+      }
+      if (prospect.prospectEmail !== undefined) {
+        updateValues.prospectEmail = prospect.prospectEmail ?? null;
+      }
+      if (prospect.prospectPhone !== undefined) {
+        updateValues.prospectPhone = prospect.prospectPhone ?? null;
+      }
+      if (prospect.parentName !== undefined) {
+        updateValues.parentName = prospect.parentName ?? null;
+      }
+      if (prospect.parentEmail !== undefined) {
+        updateValues.parentEmail = prospect.parentEmail ?? null;
+      }
+      if (prospect.sport !== undefined) {
+        updateValues.sport = prospect.sport ?? null;
+      }
+      if (prospect.graduationYear !== undefined) {
+        updateValues.graduationYear = prospect.graduationYear ?? null;
+      }
     }
 
-    const [row] = await db
-      .insert(assessmentEventRegistrations)
-      .values({
-        eventId: input.eventId,
-        athleteId: input.athleteId,
-        status,
-        source: input.source ?? null,
-      })
-      .returning({ id: assessmentEventRegistrations.id });
+    await db
+      .update(assessmentEventRegistrations)
+      .set(updateValues)
+      .where(eq(assessmentEventRegistrations.id, existing.id));
 
     await recalculateEventCounts(db, input.eventId);
 
     return {
-      registrationId: row!.id,
+      registrationId: existing.id,
       eventId: input.eventId,
-      athleteId: input.athleteId,
+      athleteId: existing.athleteId,
       status,
-      created: true,
-      updated: false,
+      created: false,
+      updated: true,
     };
   }
 
@@ -146,7 +220,8 @@ export async function registerAthleteForAssessmentEvent(
     .insert(assessmentEventRegistrations)
     .values({
       eventId: input.eventId,
-      athleteId: null,
+      athleteId: input.athleteId ?? null,
+      registrationKey,
       prospectName: prospect.prospectName ?? null,
       prospectEmail: prospect.prospectEmail ?? null,
       prospectPhone: prospect.prospectPhone ?? null,
@@ -164,7 +239,7 @@ export async function registerAthleteForAssessmentEvent(
   return {
     registrationId: row!.id,
     eventId: input.eventId,
-    athleteId: null,
+    athleteId: input.athleteId ?? null,
     status,
     created: true,
     updated: false,

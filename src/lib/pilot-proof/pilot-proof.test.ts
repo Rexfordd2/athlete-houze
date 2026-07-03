@@ -2,17 +2,26 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sanitizePassportLanguage } from "@/lib/passport/sanitize-passport-language";
-import { toSafeEventRegistration } from "./register-athlete-for-assessment-event";
+import {
+  buildRegistrationKey,
+  hasStableProspectRegistrationInput,
+  InsufficientProspectInfoError,
+  toSafeEventRegistration,
+} from "./register-athlete-for-assessment-event";
 import { toSafeSponsorReadinessRecord } from "./generate-sponsor-readiness-record";
 
-const migrationPath = path.join(
+const migration0008Path = path.join(
   process.cwd(),
   "src/db/migrations/0008_sprint6_pilot_proof.sql",
+);
+const migration0009Path = path.join(
+  process.cwd(),
+  "src/db/migrations/0009_sprint6_1_registration_key.sql",
 );
 
 describe("0008_sprint6_pilot_proof migration", () => {
   it("creates pilot proof tables with non-partial unique indexes", () => {
-    const sql = readFileSync(migrationPath, "utf8");
+    const sql = readFileSync(migration0008Path, "utf8");
     expect(sql).toContain("pilot_cohorts");
     expect(sql).toContain("pilot_cohort_athletes");
     expect(sql).toContain("assessment_events");
@@ -34,6 +43,21 @@ describe("0008_sprint6_pilot_proof migration", () => {
     );
     expect(sql).not.toMatch(/ON CONFLICT/i);
     expect(sql).not.toMatch(/WHERE\s+athlete_id\s+IS\s+NOT\s+NULL/i);
+  });
+});
+
+describe("0009_sprint6_1_registration_key migration", () => {
+  it("adds registration_key column, NOT NULL, and non-partial unique index", () => {
+    const sql = readFileSync(migration0009Path, "utf8");
+    expect(sql).toContain("registration_key");
+    expect(sql).toContain("SET NOT NULL");
+    expect(sql).toContain(
+      'CREATE UNIQUE INDEX IF NOT EXISTS "assessment_event_registrations_event_registration_key_unique"',
+    );
+    expect(sql).toContain('"event_id", "registration_key"');
+    expect(sql).not.toMatch(
+      /CREATE UNIQUE INDEX[^;]*registration_key[^;]*WHERE/i,
+    );
   });
 });
 
@@ -63,6 +87,30 @@ function chainSelect(rows: unknown[]) {
         limit: vi.fn().mockResolvedValue(rows),
       }),
     }),
+  };
+}
+
+function mockDbForRegistrationUpdate(
+  existing: Record<string, unknown>,
+  options?: { insert?: ReturnType<typeof vi.fn> },
+) {
+  const update = vi.fn().mockReturnValue({
+    set: vi.fn().mockReturnValue({
+      where: vi.fn().mockResolvedValue(undefined),
+    }),
+  });
+
+  return {
+    select: vi
+      .fn()
+      .mockReturnValueOnce(chainSelect([existing]))
+      .mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([existing]),
+        }),
+      }),
+    update,
+    insert: options?.insert ?? vi.fn(),
   };
 }
 
@@ -163,6 +211,8 @@ describe("createAssessmentEvent", () => {
 });
 
 describe("registerAthleteForAssessmentEvent", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it("recalculates event counts after registration (source contract)", () => {
     const source = readFileSync(
       path.join(
@@ -177,16 +227,214 @@ describe("registerAthleteForAssessmentEvent", () => {
     expect(safeFn).not.toContain("prospectEmail:");
   });
 
-  it("is idempotent for athlete registrations (source contract)", () => {
-    const source = readFileSync(
-      path.join(
-        process.cwd(),
-        "src/lib/pilot-proof/register-athlete-for-assessment-event.ts",
-      ),
-      "utf8",
+  it("is idempotent for athlete registrations by eventId + registrationKey", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const { registerAthleteForAssessmentEvent } = await import(
+      "./register-athlete-for-assessment-event"
     );
-    expect(source).toContain("eq(assessmentEventRegistrations.athleteId");
-    expect(source).toContain("existing");
+
+    const existing = {
+      id: "reg-1",
+      eventId: "event-1",
+      athleteId: "athlete-1",
+      registrationKey: "athlete:athlete-1",
+      status: "registered" as const,
+      source: "web",
+      prospectName: null,
+      prospectEmail: null,
+      prospectPhone: null,
+      parentName: null,
+      parentEmail: null,
+      sport: null,
+      graduationYear: null,
+      notes: null,
+      metadata: {},
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    const insert = vi.fn();
+    const db = mockDbForRegistrationUpdate(existing, { insert });
+
+    const result = await registerAthleteForAssessmentEvent(db as never, {
+      eventId: "event-1",
+      athleteId: "athlete-1",
+      status: "attended",
+    });
+
+    expect(result.created).toBe(false);
+    expect(result.updated).toBe(true);
+    expect(result.registrationId).toBe("reg-1");
+    expect(db.insert).not.toHaveBeenCalled();
+    expect(buildRegistrationKey({ athleteId: "athlete-1" })).toBe(
+      "athlete:athlete-1",
+    );
+  });
+
+  it("is idempotent for prospect registrations with same normalized email", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const { registerAthleteForAssessmentEvent } = await import(
+      "./register-athlete-for-assessment-event"
+    );
+
+    const existing = {
+      id: "reg-prospect-1",
+      eventId: "event-1",
+      athleteId: null,
+      registrationKey: "email:parent@email.com",
+      status: "registered" as const,
+      source: "web",
+      prospectName: "Prospect",
+      prospectEmail: "parent@email.com",
+      prospectPhone: null,
+      parentName: null,
+      parentEmail: null,
+      sport: null,
+      graduationYear: null,
+      notes: null,
+      metadata: {},
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    const insert = vi.fn();
+    const db = mockDbForRegistrationUpdate(existing, { insert });
+
+    const result = await registerAthleteForAssessmentEvent(db as never, {
+      eventId: "event-1",
+      prospectInfo: { prospectEmail: " Parent@Email.com " },
+    });
+
+    expect(result.created).toBe(false);
+    expect(result.updated).toBe(true);
+    expect(db.insert).not.toHaveBeenCalled();
+  });
+
+  it("normalizes email for registrationKey", () => {
+    const keyA = buildRegistrationKey({
+      prospectInfo: { prospectEmail: " Parent@Email.com " },
+    });
+    const keyB = buildRegistrationKey({
+      prospectInfo: { prospectEmail: "parent@email.com" },
+    });
+    expect(keyA).toBe("email:parent@email.com");
+    expect(keyB).toBe("email:parent@email.com");
+    expect(keyA).toBe(keyB);
+  });
+
+  it("is idempotent for prospect registrations with same normalized phone", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const { registerAthleteForAssessmentEvent } = await import(
+      "./register-athlete-for-assessment-event"
+    );
+
+    const existing = {
+      id: "reg-phone-1",
+      eventId: "event-1",
+      athleteId: null,
+      registrationKey: "phone:5551234567",
+      status: "registered" as const,
+      source: null,
+      prospectName: null,
+      prospectEmail: null,
+      prospectPhone: "5551234567",
+      parentName: null,
+      parentEmail: null,
+      sport: null,
+      graduationYear: null,
+      notes: null,
+      metadata: {},
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    const insert = vi.fn();
+    const db = mockDbForRegistrationUpdate(existing, { insert });
+
+    const result = await registerAthleteForAssessmentEvent(db as never, {
+      eventId: "event-1",
+      prospectInfo: { prospectPhone: "(555) 123-4567" },
+    });
+
+    expect(result.created).toBe(false);
+    expect(result.updated).toBe(true);
+    expect(db.insert).not.toHaveBeenCalled();
+  });
+
+  it("normalizes phone for registrationKey", () => {
+    const keyA = buildRegistrationKey({
+      prospectInfo: { prospectPhone: "(555) 123-4567" },
+    });
+    const keyB = buildRegistrationKey({
+      prospectInfo: { prospectPhone: "5551234567" },
+    });
+    expect(keyA).toBe("phone:5551234567");
+    expect(keyB).toBe("phone:5551234567");
+    expect(keyA).toBe(keyB);
+  });
+
+  it("is idempotent for prospect registrations with same name + sport + graduationYear", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const { registerAthleteForAssessmentEvent } = await import(
+      "./register-athlete-for-assessment-event"
+    );
+
+    const existing = {
+      id: "reg-name-1",
+      eventId: "event-1",
+      athleteId: null,
+      registrationKey: "prospect:jane doe:football:2027",
+      status: "registered" as const,
+      source: null,
+      prospectName: "Jane Doe",
+      prospectEmail: null,
+      prospectPhone: null,
+      parentName: null,
+      parentEmail: null,
+      sport: "Football",
+      graduationYear: "2027",
+      notes: null,
+      metadata: {},
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    const insert = vi.fn();
+    const db = mockDbForRegistrationUpdate(existing, { insert });
+
+    const result = await registerAthleteForAssessmentEvent(db as never, {
+      eventId: "event-1",
+      prospectInfo: {
+        prospectName: "  Jane   Doe ",
+        sport: " Football ",
+        graduationYear: "2027",
+      },
+    });
+
+    expect(result.created).toBe(false);
+    expect(result.updated).toBe(true);
+    expect(db.insert).not.toHaveBeenCalled();
+  });
+
+  it("rejects blank prospect registration", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const { registerAthleteForAssessmentEvent } = await import(
+      "./register-athlete-for-assessment-event"
+    );
+
+    await expect(
+      registerAthleteForAssessmentEvent({} as never, {
+        eventId: "event-1",
+        prospectInfo: {},
+      }),
+    ).rejects.toThrow(InsufficientProspectInfoError);
+
+    expect(hasStableProspectRegistrationInput({})).toBe(false);
+    expect(
+      hasStableProspectRegistrationInput({
+        prospectInfo: { prospectName: "Only Name" },
+      }),
+    ).toBe(false);
   });
 
   it("does not expose prospect contact info in safe payload", () => {
@@ -194,6 +442,7 @@ describe("registerAthleteForAssessmentEvent", () => {
       id: "reg-1",
       eventId: "event-1",
       athleteId: null,
+      registrationKey: "email:secret@example.com",
       prospectName: "Prospect Athlete",
       prospectEmail: "secret@example.com",
       prospectPhone: "555-1234",
@@ -214,6 +463,86 @@ describe("registerAthleteForAssessmentEvent", () => {
     expect(safe).not.toHaveProperty("prospectPhone");
     expect(safe).not.toHaveProperty("parentEmail");
     expect(safe).not.toHaveProperty("parentName");
+    expect(safe).not.toHaveProperty("registrationKey");
+  });
+
+  it("does not inflate event registration counts on repeated prospect registration", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const { registerAthleteForAssessmentEvent } = await import(
+      "./register-athlete-for-assessment-event"
+    );
+
+    const existing = {
+      id: "reg-count-1",
+      eventId: "event-1",
+      athleteId: null,
+      registrationKey: "email:dup@example.com",
+      status: "registered" as const,
+      source: null,
+      prospectName: null,
+      prospectEmail: "dup@example.com",
+      prospectPhone: null,
+      parentName: null,
+      parentEmail: null,
+      sport: null,
+      graduationYear: null,
+      notes: null,
+      metadata: {},
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    const eventUpdate = vi.fn().mockReturnValue({
+      set: vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue(undefined),
+      }),
+    });
+
+    const db = {
+      select: vi
+        .fn()
+        .mockReturnValueOnce(chainSelect([existing]))
+        .mockReturnValueOnce({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([existing]),
+          }),
+        })
+        .mockReturnValue({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      update: eventUpdate,
+      insert: vi.fn(),
+    };
+
+    await registerAthleteForAssessmentEvent(db as never, {
+      eventId: "event-1",
+      prospectInfo: { prospectEmail: "dup@example.com" },
+    });
+
+    const setCall = eventUpdate.mock.results[0]?.value.set;
+    expect(setCall).toHaveBeenCalledWith(
+      expect.objectContaining({ registeredAthleteCount: 1 }),
+    );
+  });
+
+  it("computePilotProofMetrics counts registrations without duplicate inflation (source contract)", () => {
+    const registerSource = readFileSync(
+      path.join(
+        process.cwd(),
+        "src/lib/pilot-proof/register-athlete-for-assessment-event.ts",
+      ),
+      "utf8",
+    );
+    const metricsSource = readFileSync(
+      path.join(process.cwd(), "src/lib/pilot-proof/compute-pilot-proof-metrics.ts"),
+      "utf8",
+    );
+    expect(registerSource).toContain("registrationKey");
+    expect(registerSource).toContain("eq(assessmentEventRegistrations.registrationKey");
+    expect(metricsSource).toContain("assessmentEventRegistrations");
+    expect(metricsSource).toContain("registeredAthletesCount");
   });
 });
 
@@ -419,6 +748,8 @@ describe("dashboard read-only contract", () => {
 });
 
 describe("server actions are thin wrappers", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it("pilot-proof actions delegate to service layer", () => {
     const source = readFileSync(
       path.join(process.cwd(), "src/app/actions/pilot-proof-actions.ts"),
@@ -426,8 +757,26 @@ describe("server actions are thin wrappers", () => {
     );
     expect(source).toContain("seedDemoPilotProof(db)");
     expect(source).toContain("revalidatePath");
+    expect(source).toContain("hasStableProspectRegistrationInput");
     expect(source).not.toContain(".insert(");
     expect(source).not.toContain(".update(");
+  });
+
+  it("rejects blank prospect registration in action", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const { registerAthleteForAssessmentEventAction } = await import(
+      "@/app/actions/pilot-proof-actions"
+    );
+
+    const result = await registerAthleteForAssessmentEventAction({
+      eventId: "event-1",
+      prospectInfo: {},
+    });
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error).toContain("email, phone, or name");
+    }
   });
 });
 

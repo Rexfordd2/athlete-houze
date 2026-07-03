@@ -229,6 +229,7 @@ export const assessmentEventRegistrations = pgTable(
     parentEmail: text("parent_email"),
     sport: text("sport"),
     graduationYear: text("graduation_year"),
+    registrationKey: text("registration_key").notNull(),
     status: assessmentEventRegistrationStatusEnum("status")
       .notNull()
       .default("interested"),
@@ -246,6 +247,10 @@ export const assessmentEventRegistrations = pgTable(
     uniqueIndex("assessment_event_registrations_event_athlete_unique").on(
       table.eventId,
       table.athleteId,
+    ),
+    uniqueIndex("assessment_event_registrations_event_registration_key_unique").on(
+      table.eventId,
+      table.registrationKey,
     ),
     index("assessment_event_registrations_event_id_idx").on(table.eventId),
     index("assessment_event_registrations_athlete_id_idx").on(table.athleteId),

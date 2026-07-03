@@ -4,6 +4,9 @@ export { enrollAthleteInCohort } from "./enroll-athlete-in-cohort";
 export { createAssessmentEvent } from "./create-assessment-event";
 export {
   registerAthleteForAssessmentEvent,
+  buildRegistrationKey,
+  hasStableProspectRegistrationInput,
+  InsufficientProspectInfoError,
   toSafeEventRegistration,
 } from "./register-athlete-for-assessment-event";
 export { createFoundingAthletePackage } from "./create-founding-athlete-package";

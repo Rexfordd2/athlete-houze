@@ -14,6 +14,7 @@ import {
   createPilotCohort,
   enrollAthleteInCohort,
   generateSponsorReadinessRecord,
+  hasStableProspectRegistrationInput,
   registerAthleteForAssessmentEvent,
   seedDemoPilotProof,
   updateFoundingAthletePackage,
@@ -105,11 +106,27 @@ export async function enrollAthleteInCohortAction(input: {
 export async function registerAthleteForAssessmentEventAction(input: {
   eventId: string;
   athleteId?: string;
+  prospectInfo?: {
+    prospectName?: string;
+    prospectEmail?: string;
+    prospectPhone?: string;
+    parentName?: string;
+    parentEmail?: string;
+    sport?: string;
+    graduationYear?: string;
+  };
   status?: "interested" | "registered" | "attended" | "completed" | "no_show" | "cancelled";
   source?: string;
 }) {
   try {
     assertDemoMutationAllowed();
+    if (!hasStableProspectRegistrationInput(input)) {
+      return {
+        success: false as const,
+        error:
+          "Prospect registration requires email, phone, or name with sport and graduation year",
+      };
+    }
     const result = await registerAthleteForAssessmentEvent(db, input);
     revalidatePilotProof();
     return { success: true as const, ...result };
