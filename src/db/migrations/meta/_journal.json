@@ -71,6 +71,13 @@
       "when": 1782925598563,
       "tag": "0009_sprint6_1_registration_key",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1782925598564,
+      "tag": "0010_sprint7_gtm_partner_pipeline",
+      "breakpoints": true
     }
   ]
 }

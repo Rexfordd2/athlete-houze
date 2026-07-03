@@ -14,3 +14,4 @@ export * from "./review-events";
 export * from "./orchestration";
 export * from "./passport";
 export * from "./pilot-proof";
+export * from "./gtm-proof";
