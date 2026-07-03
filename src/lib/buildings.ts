@@ -182,7 +182,7 @@ export const buildings: Building[] = [
     features: [
       "Recovery program planning",
       "Sleep and wellness optimization",
-      "Injury prevention analytics",
+      "Injury load and wellness tracking",
       "Longevity and load management",
       "Nutrition and hydration tracking",
       "Mind-body performance integration",
@@ -251,7 +251,7 @@ export const hudStats: HUDStat[] = [
     id: "recovery",
     label: "LIFECYCLE",
     value: "Full-Stack",
-    description: "Train · recover · get paid",
+    description: "Train · recover · build trusted momentum",
   },
   {
     id: "education",
@@ -263,13 +263,13 @@ export const hudStats: HUDStat[] = [
     id: "community",
     label: "STRUCTURE",
     value: "1 × Many",
-    description: "One company, many ways to earn",
+    description: "One company, shared stakeholder momentum",
   },
   {
     id: "partnerships",
-    label: "NIL READY",
-    value: "100%",
-    description: "Tools that help athletes earn",
+    label: "READINESS",
+    value: "Growth Sprint",
+    description: "Proof and opportunity-readiness tools",
   },
   {
     id: "achievement",

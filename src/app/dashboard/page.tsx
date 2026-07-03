@@ -62,7 +62,7 @@ export default async function DashboardPage() {
             {athlete?.displayName ?? "Demo Athlete"}
           </h2>
           <p className="mt-1 text-sm text-muted">
-            AI Growth Staff operating the engine — train, capture, recruit, unlock.
+            AI Growth Staff operating the engine — train, prove, become recruiting-ready.
           </p>
         </div>
         <DashboardActions mutationsEnabled={deployment.demoMutationsEnabled} />

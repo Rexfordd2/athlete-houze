@@ -90,14 +90,14 @@ const SCRIPTS: Record<DemoAudience, DemoScriptSection> = {
   general: {
     headline: "Founder Demo Talk Track",
     opening:
-      "Athlete Houze is the AI Growth Staff for the modern athlete — train through improve.",
+      "Athlete Houze is the AI Growth Staff for the Modern Athlete. The athlete focuses on training; Athlete Houze runs the growth engine.",
     keyPoints: [
-      "Command Center → AI Growth Staff → Autopilot Actions.",
-      "Athlete Passport → Momentum Proof → share-safe review.",
-      "Pilot Proof → GTM Proof → investor-ready pipeline view.",
+      "Effort becomes proof. Proof becomes trust. Trust becomes opportunity.",
+      "Command Center → Passport → Pilot Proof → GTM Proof.",
+      "Momentum, not magic — the moat is the Athlete Graph.",
     ],
     closing:
-      "Full wedge demo: operating system, proof layers, and founder-led GTM — no guarantee language.",
+      "Get Better. Get Seen. Get Followed. Get Recruiting-Ready. Get Opportunity-Ready.",
   },
 };
 

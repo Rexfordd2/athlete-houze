@@ -35,9 +35,9 @@ const cormorant = Cormorant_Garamond({
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "Athlete Houze | The Home Base for the Modern Athlete",
+  title: "Athlete Houze | The AI Growth Staff for the Modern Athlete",
   description:
-    "Get seen. Get paid. Build your legacy. Athlete Houze is one connected platform for training, media, NIL, recovery, and athlete growth.",
+    "The athlete trains. Athlete Houze runs the growth engine — proof, readiness, and opportunity documentation. Momentum, not magic.",
   keywords: [
     "Athlete Houze",
     "virtual performance campus",
@@ -50,23 +50,23 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   openGraph: {
-    title: "Athlete Houze | The Home Base for the Modern Athlete",
+    title: "Athlete Houze | The AI Growth Staff for the Modern Athlete",
     description:
-      "One connected platform for training, media, NIL, recovery, and athlete growth. Get seen. Get paid. Build your legacy.",
+      "The athlete trains. Athlete Houze runs the growth engine — proof, readiness, and opportunity documentation.",
     type: "website",
     siteName: "Athlete Houze",
     images: [
       {
         url: "/assets/brand/athlete-houze-brand-sheet.png",
-        alt: "Athlete Houze — The Home Base for the Modern Athlete",
+        alt: "Athlete Houze — AI Growth Staff for the Modern Athlete",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Athlete Houze | The Home Base for the Modern Athlete",
+    title: "Athlete Houze | The AI Growth Staff for the Modern Athlete",
     description:
-      "One connected platform for training, media, NIL, recovery, and athlete growth.",
+      "The athlete trains. Athlete Houze runs the growth engine — momentum, not magic.",
     images: ["/assets/brand/athlete-houze-brand-sheet.png"],
   },
   icons: {

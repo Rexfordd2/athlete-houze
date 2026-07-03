@@ -11,9 +11,9 @@ import { goldShimmer, staggerContainer, staggerItem } from "@/lib/motion";
 const keywords = [
   "Training",
   "Proof",
-  "Profiles",
-  "NIL",
-  "Sponsors",
+  "Momentum",
+  "Readiness",
+  "Growth",
   "Opportunity",
 ];
 
@@ -49,7 +49,7 @@ export function CinematicHero() {
             variants={staggerItem}
             className="font-display text-3xl leading-tight tracking-wide text-white text-balance md:text-4xl lg:text-5xl xl:text-[3.25rem]"
           >
-            The Home Base for the{" "}
+            The AI Growth Staff for the{" "}
             <span className="gold-gradient-text">Modern Athlete</span>
           </motion.h1>
 
@@ -57,16 +57,15 @@ export function CinematicHero() {
             variants={staggerItem}
             className="mx-auto max-w-xl text-base leading-relaxed text-muted lg:mx-0 md:text-lg"
           >
-            Train better. Get noticed. Build your brand. Create a future beyond the
-            game.
+            The athlete trains. Athlete Houze runs the growth engine.
           </motion.p>
 
           <motion.p
             variants={staggerItem}
             className="mx-auto max-w-xl text-sm leading-relaxed text-white/70 lg:mx-0 md:text-base"
           >
-            Athlete Houze is building one connected platform for training, media,
-            NIL, recovery, and athlete growth.
+            Effort becomes proof. Proof becomes trust. Trust becomes
+            opportunity. Momentum, not magic.
           </motion.p>
 
           <motion.div
@@ -94,9 +93,9 @@ export function CinematicHero() {
             variants={staggerItem}
             className="flex flex-col items-center justify-center gap-4 pt-2 sm:flex-row lg:justify-start"
           >
-            <GlowButton href="#campus-map">Enter the Campus</GlowButton>
-            <GlowButton href="/investor-deck" variant="ghost">
-              View Investor Deck
+            <GlowButton href="/demo">View Public Demo</GlowButton>
+            <GlowButton href="/investor-package" variant="ghost">
+              Investor Package
             </GlowButton>
           </motion.div>
         </motion.div>
@@ -117,7 +116,7 @@ export function CinematicHero() {
               Campus Status: Online
             </p>
             <p className="text-center font-display text-xs tracking-[0.2em] text-white/80">
-              9 CAMPUS AREAS · ONE PLATFORM · NIL READY
+              GROWTH ENGINE · PROOF · OPPORTUNITY-READY
             </p>
           </div>
           <div className="hud-bracket absolute inset-0" aria-hidden />

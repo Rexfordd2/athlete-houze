@@ -12,26 +12,25 @@ export function InvestorSection() {
         <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-2 lg:gap-16">
           <div>
             <p className="font-hud text-[10px] tracking-[0.25em] text-gold uppercase">
-              Confidential Briefing · 15-Slide Deck
+              Confidential Briefing · 20-Slide Deck
             </p>
             <h2 className="mt-4 font-display text-3xl leading-tight tracking-wide text-white md:text-4xl lg:text-5xl">
-              Join the Campus Build.
+              The AI Growth Staff for the Modern Athlete
             </h2>
             <p className="mt-6 text-base leading-relaxed text-muted md:text-lg">
-              Athlete Houze is building the home base for the future of sports — a
-              multi-part destination where training, NIL, recovery, education, and
-              media grow together on one connected platform.
+              Athlete Houze runs the growth engine around the athlete — proof,
+              readiness, and opportunity documentation. Momentum, not magic.
             </p>
             <p className="font-accent mt-6 text-xl text-gold-light italic">
-              This is not a fitness app. This is a digital destination.
+              The moat is the Athlete Graph.
             </p>
 
             <ul className="mt-8 space-y-3">
               {[
-                "Nine ways the brand makes money",
-                "Proprietary training methods and IP",
-                "Tools that help athletes earn at scale",
-                "Luxury brand with a clear vision for sports",
+                "Growth Sprint wedge — assessment to passport to pilot",
+                "Multi-stakeholder system with shared momentum",
+                "Sponsor-readiness through proof and fit documentation",
+                "Start narrow, prove the wedge, expand the ecosystem",
               ].map((item) => (
                 <li key={item} className="flex items-center gap-3 font-hud text-sm text-white/90">
                   <span className="h-1 w-1 rounded-full bg-gold" />
@@ -48,10 +47,17 @@ export function InvestorSection() {
             <p className="mt-2 font-hud text-xs leading-relaxed text-muted">
               Want to browse first?{" "}
               <a
+                href="/investor-package"
+                className="text-gold-light underline-offset-2 transition-colors hover:text-gold hover:underline"
+              >
+                View the investor package
+              </a>
+              {" · "}
+              <a
                 href="/investor-deck"
                 className="text-gold-light underline-offset-2 transition-colors hover:text-gold hover:underline"
               >
-                View the 15-slide deck
+                20-slide deck
               </a>
             </p>
             <div className="mt-6">
@@ -68,14 +74,18 @@ export function InvestorSection() {
             ~$300K
           </p>
           <p className="font-accent mx-auto mt-4 max-w-xl text-lg text-gold-light italic md:text-xl">
-            Start with the athlete. Build the future of sports around them.
+            Get Better. Get Seen. Get Followed. Get Recruiting-Ready. Get
+            Opportunity-Ready.
           </p>
           <p className="mx-auto mt-4 max-w-lg text-sm text-muted">
-            Seed capital to prove the model, build the community, and establish
-            Athlete Houze as the home base for the modern athlete.
+            Seed capital to prove the Growth Sprint, build the Athlete Graph, and
+            expand the growth engine stakeholder by stakeholder.
           </p>
-          <div className="mt-8">
-            <GlowButton href="/investor-deck">View Investor Deck</GlowButton>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+            <GlowButton href="/investor-package">Investor Package</GlowButton>
+            <GlowButton href="/investor-deck" variant="ghost">
+              View Deck
+            </GlowButton>
           </div>
         </div>
       </SectionShell>
@@ -89,7 +99,7 @@ export function InvestorSection() {
             <div>
               <p className="font-display text-xs tracking-[0.2em] text-white">ATHLETE HOUZE</p>
               <p className="font-hud text-xs text-muted">
-                EST. 2023 · The Home Base for the Modern Athlete
+                EST. 2023 · AI Growth Staff for the Modern Athlete
               </p>
             </div>
           </div>
@@ -105,6 +115,12 @@ export function InvestorSection() {
             </a>
             <a href="#investor" className="transition-colors hover:text-white">
               Investors
+            </a>
+            <a href="/investor-package" className="transition-colors hover:text-white">
+              Investor Package
+            </a>
+            <a href="/demo" className="transition-colors hover:text-white">
+              Demo
             </a>
             <a href="/investor-deck" className="transition-colors hover:text-white">
               Investor Deck

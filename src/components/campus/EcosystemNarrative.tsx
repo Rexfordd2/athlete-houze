@@ -21,7 +21,7 @@ const solutionCards = [
   },
   {
     title: "NILRoster",
-    description: "Build your profile, brand, and recruiting presence in one place.",
+    description: "Build your profile, proof, and recruiting-readiness documentation in one place.",
     buildingId: "nilroster-tower",
   },
   {
@@ -39,8 +39,8 @@ const solutionCards = [
 const growthEngineSteps = [
   "Athletes and families join through Founding Athlete Membership",
   "GameSpeed and Vanta create proof of performance",
-  "NILRoster profiles get built and completed",
-  "Athletes become ready for sponsors",
+  "NILRoster profiles document proof and readiness",
+  "Athletes build sponsor-readiness signals through proof",
   "Sponsors and brands run campaigns",
   "Schools and organizations use NIL Base",
 ];
@@ -71,9 +71,9 @@ export function EcosystemNarrative({ onSelect }: EcosystemNarrativeProps) {
               Everything Athletes Need. One Place.
             </h2>
             <p className="mt-4 text-base leading-relaxed text-muted md:text-lg">
-              Athlete Houze connects the full athlete journey — from first workout to
-              first sponsor — in one home base. One company. Many ways the brand makes
-              money. Everything works together.
+              Athlete Houze connects training, proof, and opportunity-readiness —
+              from first workout to documented momentum. One growth engine. Multiple
+              stakeholders. Shared progress.
             </p>
           </motion.div>
 

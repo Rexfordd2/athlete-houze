@@ -242,9 +242,13 @@ export class DemoSessionNotFoundError extends Error {
 }
 
 const GUARANTEE_PATTERNS = [
-  /guaranteed?\s+(scholarship|nil|deal|follower|money|offer)/i,
-  /will\s+(get|earn|receive)\s+(a\s+)?(scholarship|nil|deal|followers?|money|offer)/i,
-  /100%\s+(scholarship|nil|deal|success)/i,
+  /guaranteed?\s+(scholarship|nil|deal|follower|money|offer|recruiting\s+result|sponsor)/i,
+  /will\s+(get|earn|receive)\s+(a\s+)?(scholarship|nil|deal|followers?|money|offer|recruited)/i,
+  /100%\s+(scholarship|nil|deal|success|followers?)/i,
+  /ncaa\s+approved/i,
+  /compliance\s+guaranteed/i,
+  /injury\s+proof/i,
+  /prevents?\s+injury/i,
 ];
 
 export function hasUnsafeGuaranteeLanguage(text: string): boolean {

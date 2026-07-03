@@ -6,11 +6,11 @@ export function AnnouncementBar() {
       aria-label="Athlete Houze mission"
     >
       <p className="font-display text-sm tracking-wide text-white md:text-base">
-        Get Seen. Get Paid. Build Your Legacy.
+        Get Better. Get Seen. Organize Proof. Build Trusted Momentum.
       </p>
       <p className="mx-auto mt-1 max-w-2xl text-xs leading-relaxed text-muted md:text-sm">
-        Athlete Houze helps athletes turn talent, content, and hard work into real
-        opportunity.
+        Athlete Houze helps athletes train, document proof, and become
+        recruiting-ready — without outcome guarantees.
       </p>
     </div>
   );

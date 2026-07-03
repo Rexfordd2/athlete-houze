@@ -27,7 +27,7 @@ export function CampusHome() {
     <>
       <SiteChrome />
       <div id="top" />
-      <main aria-label="Athlete Houze — home base for the modern athlete">
+      <main aria-label="Athlete Houze — AI Growth Staff for the modern athlete">
         <div className="relative">
           <CinematicHero />
           <HUDOverlay />

@@ -8,77 +8,102 @@ export const investorDeckSlides: InvestorDeckSlide[] = [
   {
     id: 1,
     filename: "01.png",
-    title: "The Home Base for the Modern Athlete",
+    title: "The AI Growth Staff for the Modern Athlete",
   },
   {
     id: 2,
     filename: "02.png",
-    title: "The Athlete Journey Is Scattered Today",
+    title: "Athletes Are Training Hard But Most Are Still Invisible",
   },
   {
     id: 3,
     filename: "03.png",
-    title: "One Connected Platform for the Future of Sports",
+    title: "Families Do Not Want Another Profile — They Want Momentum",
   },
   {
     id: 4,
     filename: "04.png",
-    title: "Athletes Are Becoming Brands. The Tools Are Not There Yet.",
+    title: "Focus on Training — Athlete Houze Runs the Growth Engine",
   },
   {
     id: 5,
     filename: "05.png",
-    title: "One Company. Many Ways the Brand Makes Money.",
+    title: "Effort Becomes Proof — Proof Becomes Trust — Trust Becomes Opportunity",
   },
   {
     id: 6,
     filename: "06.png",
-    title: "The Athlete Houze Growth Engine",
+    title: "Every Place Work Exists, Athlete Houze Adds an Agent",
   },
   {
     id: 7,
     filename: "07.png",
-    title: "Revenue Starts with Athletes. Grows with Schools and Brands.",
+    title: "Athletes Should Know Exactly What to Train, How to Train It, and Why It Matters",
   },
   {
     id: 8,
     filename: "08.png",
-    title: "Launch Small. Prove Fast. Grow School by School.",
+    title: "Recruiting Should Be Based on Fit, Not Hope",
   },
   {
     id: 9,
     filename: "09.png",
-    title: "Athlete Houze Sits at the Center of Five Growing Markets",
+    title: "The Athlete Trains — Athlete Houze Turns the Work Into Content",
   },
   {
     id: 10,
     filename: "10.png",
-    title: "Built. Building. Launching.",
+    title: "Posting Is Not Enough — Athletes Need Distribution",
   },
   {
     id: 11,
     filename: "11.png",
-    title: "KPI Dashboard",
+    title: "Social Media Creates Attention — NILRoster Converts It",
   },
   {
     id: 12,
     filename: "12.png",
-    title: "Milestones: 0 to 12 Months",
+    title: "Sponsors Need More Than Access — They Need Reliability",
   },
   {
     id: 13,
     filename: "13.png",
-    title: "Athlete Houze Is Not One Tool. It Is the Full Stack.",
+    title: "Alumni Should Be a Growth Channel, Not Just a Donation Source",
   },
   {
     id: 14,
     filename: "14.png",
-    title: "Raise Target: ~$300K",
+    title: "One System, Multiple Stakeholders, Shared Momentum",
   },
   {
     id: 15,
     filename: "15.png",
-    title: "Start with the athlete. Build the future of sports around them.",
+    title: "Athlete Houze Monetizes the Growth Engine",
+  },
+  {
+    id: 16,
+    filename: "16.png",
+    title: "Start Narrow — Prove the Growth Sprint — Expand the Ecosystem",
+  },
+  {
+    id: 17,
+    filename: "17.png",
+    title: "We Operate Around Minors, Money, Schools, Sponsors, and Claims",
+  },
+  {
+    id: 18,
+    filename: "18.png",
+    title: "The Guarantee Is Momentum, Not Magic",
+  },
+  {
+    id: 19,
+    filename: "19.png",
+    title: "The Moat Is the Athlete Graph",
+  },
+  {
+    id: 20,
+    filename: "20.png",
+    title: "Get Better. Get Seen. Get Followed. Get Recruiting-Ready. Get Opportunity-Ready.",
   },
 ];
 
