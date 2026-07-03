@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { DbClient } from "@/db/client";
 import {
   athletePassports,
@@ -13,6 +13,8 @@ export interface ShareTokenResult {
   passport?: PublicPassportView;
   audience?: string;
 }
+
+const SHARE_SAFE_VISIBILITIES = ["private_share", "public_demo"] as const;
 
 export async function getPassportByShareToken(
   db: DbClient,
@@ -29,7 +31,7 @@ export async function getPassportByShareToken(
     return { found: false };
   }
 
-  if (link.status === "revoked") {
+  if (link.status !== "active") {
     return { found: false };
   }
 
@@ -54,35 +56,23 @@ export async function getPassportByShareToken(
       and(
         eq(passportProofCards.passportId, passport.id),
         eq(passportProofCards.approvalStatus, "approved"),
+        inArray(passportProofCards.visibility, [...SHARE_SAFE_VISIBILITIES]),
       ),
     );
 
-  const allCards =
-    proofCards.length > 0
-      ? proofCards
-      : await db
-          .select()
-          .from(passportProofCards)
-          .where(
-            and(
-              eq(passportProofCards.athleteId, passport.athleteId),
-              eq(passportProofCards.visibility, "private_share"),
-            ),
-          );
-
-  const safeCards = (allCards.length > 0 ? allCards : await db
-    .select()
-    .from(passportProofCards)
-    .where(eq(passportProofCards.athleteId, passport.athleteId))
-    .limit(10)).map((card) => {
+  const safeCards = proofCards.map((card) => {
     const { text: safeTitle } = sanitizePassportLanguage(card.title);
     const { text: safeSummary } = sanitizePassportLanguage(card.summary);
     return {
+      id: card.id,
+      proofType: card.proofType,
       title: safeTitle,
       summary: safeSummary,
-      proofType: card.proofType,
       metricLabel: card.metricLabel,
       metricValue: card.metricValue,
+      evidenceUrl: card.evidenceUrl,
+      confidenceScore: card.confidenceScore,
+      createdAt: card.createdAt,
     };
   });
 

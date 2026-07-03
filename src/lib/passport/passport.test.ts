@@ -199,6 +199,83 @@ describe("generateAthletePassport", () => {
     expect(update).not.toHaveBeenCalled();
     expect(insert).not.toHaveBeenCalled();
   });
+
+  it("does not overwrite approved passport without forceRegenerate", async () => {
+    const { generateAthletePassport } = await import("./generate-athlete-passport");
+    const existing = {
+      id: "passport-1",
+      status: "pending_review",
+      approvalStatus: "approved",
+      readinessScore: 75,
+      humanReviewRequired: true,
+    };
+
+    const select = vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue([existing]),
+        }),
+      }),
+    });
+    const update = vi.fn();
+    const insert = vi.fn();
+    const db = { select, update, insert } as never;
+
+    vi.spyOn(await import("./build-passport-context"), "buildPassportContext")
+      .mockResolvedValue(mockPassportContext());
+
+    const result = await generateAthletePassport(db, { athleteId: "athlete-1" });
+    expect(result.updated).toBe(false);
+    expect(result.created).toBe(false);
+    expect(update).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("allows intentional overwrite when forceRegenerate is true", async () => {
+    const { generateAthletePassport } = await import("./generate-athlete-passport");
+    const existing = {
+      id: "passport-1",
+      slug: "demo-athlete",
+      status: "published",
+      approvalStatus: "approved",
+      readinessScore: 80,
+      humanReviewRequired: false,
+    };
+
+    const select = vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue([existing]),
+        }),
+      }),
+    });
+    const update = vi.fn().mockReturnValue({
+      set: vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue(undefined),
+      }),
+    });
+    const insert = vi.fn();
+    const db = { select, update, insert } as never;
+
+    vi.spyOn(await import("./build-passport-context"), "buildPassportContext")
+      .mockResolvedValue(mockPassportContext({ missingDataFlags: [] }));
+    vi.spyOn(await import("@/lib/agents/run-typed-agent"), "runTypedAgent")
+      .mockImplementation(async ({ fallback }) => ({
+        output: fallback({}),
+        confidenceScore: 80,
+        humanReviewRequired: false,
+        parseFailed: false,
+      }));
+    vi.spyOn(await import("./publish-athlete-passport"), "submitPassportForReview")
+      .mockResolvedValue({ passportId: "passport-1", status: "pending_review" });
+
+    const result = await generateAthletePassport(db, {
+      athleteId: "athlete-1",
+      forceRegenerate: true,
+    });
+    expect(result.updated).toBe(true);
+    expect(update).toHaveBeenCalled();
+  });
 });
 
 describe("createPassportProofCards", () => {
@@ -213,12 +290,102 @@ describe("createPassportProofCards", () => {
 });
 
 describe("publishAthletePassport", () => {
+  const basePassport = {
+    id: "passport-1",
+    athleteId: "athlete-1",
+    readinessScore: 80,
+    humanReviewRequired: true,
+    approvalStatus: "needs_review" as string,
+    status: "pending_review" as string,
+  };
+
+  function mockPublishDb(passport: typeof basePassport, proofCardCount = 1) {
+    let selectCall = 0;
+    const select = vi.fn().mockImplementation(() => {
+      selectCall++;
+      if (selectCall === 1) {
+        return {
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([passport]),
+            }),
+          }),
+        };
+      }
+      return {
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue(
+            Array.from({ length: proofCardCount }, (_, i) => ({ id: `card-${i}` })),
+          ),
+        }),
+      };
+    });
+    const update = vi.fn().mockReturnValue({
+      set: vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue(undefined),
+      }),
+    });
+    const insert = vi.fn().mockReturnValue({
+      values: vi.fn().mockReturnValue({
+        returning: vi.fn().mockResolvedValue([{ id: "event-1" }]),
+      }),
+    });
+    return { select, update, insert } as never;
+  }
+
   it("requires approval when humanReviewRequired is true", async () => {
+    const { publishAthletePassport } = await import("./publish-athlete-passport");
+    const db = mockPublishDb(basePassport);
+    await expect(
+      publishAthletePassport(db, {
+        athleteId: "athlete-1",
+        passportId: "passport-1",
+      }),
+    ).rejects.toThrow("Passport requires approval before publishing");
+  });
+
+  it("does not expose allowWithoutReview bypass", () => {
     const source = readFileSync(
       path.join(process.cwd(), "src/lib/passport/publish-athlete-passport.ts"),
       "utf8",
     );
-    expect(source).toContain("humanReviewRequired");
+    expect(source).not.toContain("allowWithoutReview");
+  });
+
+  it("allows publishing when approved", async () => {
+    const { publishAthletePassport } = await import("./publish-athlete-passport");
+    const db = mockPublishDb({
+      ...basePassport,
+      approvalStatus: "approved",
+    });
+    const result = await publishAthletePassport(db, {
+      athleteId: "athlete-1",
+      passportId: "passport-1",
+    });
+    expect(result.status).toBe("published");
+    expect(result.visibility).toBe("private_share");
+    expect(result.publishedAt).toBeInstanceOf(Date);
+  });
+
+  it("blocks rejected passport from publishing", async () => {
+    const { publishAthletePassport } = await import("./publish-athlete-passport");
+    const db = mockPublishDb({
+      ...basePassport,
+      approvalStatus: "rejected",
+    });
+    await expect(
+      publishAthletePassport(db, {
+        athleteId: "athlete-1",
+        passportId: "passport-1",
+      }),
+    ).rejects.toThrow("Rejected passport cannot be published");
+  });
+
+  it("sets visibility to private_share on publish", async () => {
+    const source = readFileSync(
+      path.join(process.cwd(), "src/lib/passport/publish-athlete-passport.ts"),
+      "utf8",
+    );
     expect(source).toContain('visibility: "private_share"');
     expect(source).toContain('status: "published"');
   });
@@ -253,19 +420,285 @@ describe("passport API routes are thin", () => {
 });
 
 describe("getPassportByShareToken", () => {
+  const publishedPassport = {
+    id: "passport-1",
+    athleteId: "athlete-1",
+    status: "published",
+    displayName: "Demo Athlete",
+    headline: "Headline",
+    sport: "Football",
+    primaryPosition: "WR",
+    graduationYear: "2027",
+    schoolName: "Demo High",
+    bio: "Bio",
+    athleteStory: "Story",
+    strengths: ["Speed"],
+    developmentFocus: ["Routes"],
+    brandLane: "Underdog",
+    recruitingFitSummary: "Fit",
+    sponsorFitSummary: "Sponsor",
+    readinessScore: 75,
+  };
+
+  function mockShareTokenDb(options: {
+    link?: Record<string, unknown> | null;
+    passport?: Record<string, unknown> | null;
+    proofCards?: Record<string, unknown>[];
+  }) {
+    let selectCall = 0;
+    const update = vi.fn().mockReturnValue({
+      set: vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue(undefined),
+      }),
+    });
+    const select = vi.fn().mockImplementation(() => {
+      selectCall++;
+      if (selectCall === 1) {
+        return {
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue(options.link ? [options.link] : []),
+            }),
+          }),
+        };
+      }
+      if (selectCall === 2) {
+        return {
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue(
+                options.passport ? [options.passport] : [],
+              ),
+            }),
+          }),
+        };
+      }
+      return {
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue(options.proofCards ?? []),
+        }),
+      };
+    });
+    return { select, update } as never;
+  }
+
+  const activeLink = {
+    id: "link-1",
+    passportId: "passport-1",
+    status: "active",
+    audience: "demo",
+    accessCount: 0,
+    expiresAt: null,
+  };
+
   it("returns not found for missing token", async () => {
     const { getPassportByShareToken } = await import("./get-passport-by-share-token");
-    const db = {
-      select: vi.fn().mockReturnValue({
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            limit: vi.fn().mockResolvedValue([]),
-          }),
-        }),
-      }),
-    } as never;
+    const db = mockShareTokenDb({ link: null });
     const result = await getPassportByShareToken(db, "missing-token");
     expect(result.found).toBe(false);
+  });
+
+  it("returns not found for expired status even with future expiresAt", async () => {
+    const { getPassportByShareToken } = await import("./get-passport-by-share-token");
+    const db = mockShareTokenDb({
+      link: {
+        ...activeLink,
+        status: "expired",
+        expiresAt: new Date(Date.now() + 86400000),
+      },
+    });
+    const result = await getPassportByShareToken(db, "expired-token");
+    expect(result.found).toBe(false);
+  });
+
+  it("returns not found for revoked token", async () => {
+    const { getPassportByShareToken } = await import("./get-passport-by-share-token");
+    const db = mockShareTokenDb({
+      link: { ...activeLink, status: "revoked" },
+    });
+    const result = await getPassportByShareToken(db, "revoked-token");
+    expect(result.found).toBe(false);
+  });
+
+  it("returns not found when expiresAt is in the past", async () => {
+    const { getPassportByShareToken } = await import("./get-passport-by-share-token");
+    const db = mockShareTokenDb({
+      link: {
+        ...activeLink,
+        expiresAt: new Date(Date.now() - 1000),
+      },
+    });
+    const result = await getPassportByShareToken(db, "past-expiry-token");
+    expect(result.found).toBe(false);
+  });
+
+  it("resolves active non-expired token when passport is published", async () => {
+    const { getPassportByShareToken } = await import("./get-passport-by-share-token");
+    const db = mockShareTokenDb({
+      link: activeLink,
+      passport: publishedPassport,
+      proofCards: [
+        {
+          id: "card-1",
+          proofType: "performance",
+          title: "Speed",
+          summary: "40 time",
+          metricLabel: "40yd",
+          metricValue: "4.5",
+          evidenceUrl: "https://example.com",
+          confidenceScore: 90,
+          createdAt: new Date(),
+          visibility: "private_share",
+          approvalStatus: "approved",
+        },
+      ],
+    });
+    const result = await getPassportByShareToken(db, "valid-token");
+    expect(result.found).toBe(true);
+    expect(result.passport?.displayName).toBe("Demo Athlete");
+    expect(result.passport?.proofCards).toHaveLength(1);
+    expect(result.passport?.proofCards[0]?.id).toBe("card-1");
+  });
+
+  it("returns not found when passport is not published", async () => {
+    const { getPassportByShareToken } = await import("./get-passport-by-share-token");
+    const db = mockShareTokenDb({
+      link: activeLink,
+      passport: { ...publishedPassport, status: "draft" },
+    });
+    const result = await getPassportByShareToken(db, "draft-passport-token");
+    expect(result.found).toBe(false);
+  });
+
+  it("returns empty proofCards when no share-safe cards exist", async () => {
+    const { getPassportByShareToken } = await import("./get-passport-by-share-token");
+    const db = mockShareTokenDb({
+      link: activeLink,
+      passport: publishedPassport,
+      proofCards: [],
+    });
+    const result = await getPassportByShareToken(db, "no-cards-token");
+    expect(result.found).toBe(true);
+    expect(result.passport?.proofCards).toEqual([]);
+  });
+
+  it("does not fallback to arbitrary athlete proof cards", () => {
+    const source = readFileSync(
+      path.join(process.cwd(), "src/lib/passport/get-passport-by-share-token.ts"),
+      "utf8",
+    );
+    expect(source).not.toContain("passportProofCards.athleteId");
+    expect(source).toContain('inArray(passportProofCards.visibility');
+    expect(source).toContain('link.status !== "active"');
+  });
+
+  it("exposes only public-safe proof card fields", () => {
+    const source = readFileSync(
+      path.join(process.cwd(), "src/lib/passport/get-passport-by-share-token.ts"),
+      "utf8",
+    );
+    expect(source).toContain("id: card.id");
+    expect(source).toContain("proofType: card.proofType");
+    expect(source).toContain("evidenceUrl: card.evidenceUrl");
+    expect(source).toContain("confidenceScore: card.confidenceScore");
+    expect(source).not.toMatch(/metadata:\s*card\.metadata/);
+    expect(source).not.toMatch(/sourceId:\s*card\.sourceId/);
+    expect(source).not.toMatch(/approvalStatus:\s*card\.approvalStatus/);
+  });
+});
+
+describe("createPassportShareLink", () => {
+  function mockShareLinkDb(passport: Record<string, unknown>) {
+    const select = vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue([passport]),
+        }),
+      }),
+    });
+    const insert = vi.fn().mockReturnValue({
+      values: vi.fn().mockReturnValue({
+        returning: vi.fn().mockResolvedValue([{ id: "link-1" }]),
+      }),
+    });
+    return { select, insert } as never;
+  }
+
+  const publishedPassport = {
+    id: "passport-1",
+    athleteId: "athlete-1",
+    status: "published",
+    visibility: "private_share",
+    approvalStatus: "approved",
+    humanReviewRequired: true,
+    displayName: "Demo Athlete",
+  };
+
+  it("blocks approved-but-unpublished passport", async () => {
+    const { createPassportShareLink } = await import("./create-passport-share-link");
+    const db = mockShareLinkDb({
+      ...publishedPassport,
+      status: "pending_review",
+      approvalStatus: "approved",
+    });
+    await expect(
+      createPassportShareLink(db, {
+        athleteId: "athlete-1",
+        passportId: "passport-1",
+      }),
+    ).rejects.toThrow("Passport must be published before creating share links");
+  });
+
+  it("allows published passport to create share link", async () => {
+    const { createPassportShareLink } = await import("./create-passport-share-link");
+    const db = mockShareLinkDb(publishedPassport);
+    const result = await createPassportShareLink(db, {
+      athleteId: "athlete-1",
+      passportId: "passport-1",
+    });
+    expect(result.shareToken).toBeTruthy();
+    expect(result.sharePath).toMatch(/^\/passport\/share\//);
+  });
+
+  it("blocks archived passport", async () => {
+    const { createPassportShareLink } = await import("./create-passport-share-link");
+    const db = mockShareLinkDb({
+      ...publishedPassport,
+      status: "archived",
+    });
+    await expect(
+      createPassportShareLink(db, {
+        athleteId: "athlete-1",
+        passportId: "passport-1",
+      }),
+    ).rejects.toThrow("Archived passport cannot create share links");
+  });
+
+  it("blocks rejected passport", async () => {
+    const { createPassportShareLink } = await import("./create-passport-share-link");
+    const db = mockShareLinkDb({
+      ...publishedPassport,
+      approvalStatus: "rejected",
+    });
+    await expect(
+      createPassportShareLink(db, {
+        athleteId: "athlete-1",
+        passportId: "passport-1",
+      }),
+    ).rejects.toThrow("Rejected passport cannot create share links");
+  });
+});
+
+describe("share proof card privacy (source contract)", () => {
+  it("filters by passportId, approved status, and share-safe visibility", () => {
+    const source = readFileSync(
+      path.join(process.cwd(), "src/lib/passport/get-passport-by-share-token.ts"),
+      "utf8",
+    );
+    expect(source).toContain("eq(passportProofCards.passportId, passport.id)");
+    expect(source).toContain('eq(passportProofCards.approvalStatus, "approved")');
+    expect(source).toContain('"private_share"');
+    expect(source).toContain('"public_demo"');
   });
 });
 

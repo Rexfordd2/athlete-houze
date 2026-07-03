@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { DbClient, DbExecutor } from "@/db/client";
 import { athletePassports, passportProofCards } from "@/db/schema";
-import { assertDemoMutationAllowed, isDemoMutationsEnabled } from "@/lib/dev/mvp-guards";
+import { assertDemoMutationAllowed } from "@/lib/dev/mvp-guards";
 import { createReviewEvent } from "@/lib/reviews/create-review-event";
 import { approveEntity, rejectEntity, submitForReview } from "@/lib/reviews/review-entity";
 import type { Reviewer } from "@/lib/reviews/types";
@@ -14,7 +14,6 @@ export interface PublishAthletePassportInput {
   passportId: string;
   reviewer?: Reviewer;
   readinessThreshold?: number;
-  allowWithoutReview?: boolean;
 }
 
 export async function submitPassportForReview(
@@ -151,14 +150,7 @@ export async function publishAthletePassport(
     );
   }
 
-  if (
-    passport.humanReviewRequired &&
-    passport.approvalStatus !== "approved" &&
-    !input.allowWithoutReview
-  ) {
-    if (!isDemoMutationsEnabled()) {
-      throw new Error("Approved review required before publishing");
-    }
+  if (passport.humanReviewRequired && passport.approvalStatus !== "approved") {
     throw new Error(
       "Passport requires approval before publishing. Approve passport first.",
     );

@@ -81,7 +81,7 @@ export default async function PassportSharePage({ params }: SharePageProps) {
             <p className="font-hud text-xs uppercase text-gold">Momentum Proof</p>
             <ul className="mt-4 space-y-3">
               {passport.proofCards.map((card) => (
-                <li key={card.title} className="border-b border-white/5 pb-3">
+                <li key={card.id} className="border-b border-white/5 pb-3">
                   <p className="font-medium text-white">{card.title}</p>
                   <p className="text-sm text-muted">{card.summary}</p>
                 </li>

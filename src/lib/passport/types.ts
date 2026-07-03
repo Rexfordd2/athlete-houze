@@ -106,11 +106,15 @@ export interface PublicPassportView {
   sponsorFitSummary: string | null;
   readinessScore: number;
   proofCards: Array<{
+    id: string;
+    proofType: string;
     title: string;
     summary: string;
-    proofType: string;
     metricLabel: string | null;
     metricValue: string | null;
+    evidenceUrl: string | null;
+    confidenceScore: number | null;
+    createdAt: Date;
   }>;
 }
 

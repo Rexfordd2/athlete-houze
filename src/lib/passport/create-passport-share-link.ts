@@ -38,13 +38,29 @@ export async function createPassportShareLink(
     throw new Error("Passport not found");
   }
 
+  if (passport.approvalStatus === "rejected") {
+    throw new Error("Rejected passport cannot create share links");
+  }
+
+  if (passport.status === "archived") {
+    throw new Error("Archived passport cannot create share links");
+  }
+
+  if (passport.status !== "published") {
+    throw new Error("Passport must be published before creating share links");
+  }
+
   if (
-    passport.status !== "published" &&
-    passport.approvalStatus !== "approved"
+    passport.visibility !== "private_share" &&
+    passport.visibility !== "public_demo"
   ) {
     throw new Error(
-      "Passport must be published or approved before creating share links",
+      "Passport visibility must be private_share or public_demo before creating share links",
     );
+  }
+
+  if (passport.humanReviewRequired && passport.approvalStatus !== "approved") {
+    throw new Error("Passport must be approved before creating share links");
   }
 
   const shareToken = generateShareToken();
