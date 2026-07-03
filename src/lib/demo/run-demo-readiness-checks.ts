@@ -30,6 +30,7 @@ import type {
   RunDemoReadinessChecksResult,
   SafeDemoReadinessCheck,
 } from "./types";
+import { verifyDemoMutationGuardWiring } from "./verify-demo-guard-wiring";
 
 export interface RunDemoReadinessChecksInput {
   sessionId: string;
@@ -400,10 +401,10 @@ export async function runDemoReadinessChecks(
       routePath: "/dashboard/demo",
       details: null,
       run: async () => {
-        const guards = await import("@/lib/dev/mvp-guards");
-        return guards.assertDemoMutationAllowed.length > 0
+        const result = await verifyDemoMutationGuardWiring();
+        return result.pass
           ? { status: "pass" }
-          : { status: "fail", details: "Demo mutation guard missing" };
+          : { status: "fail", details: result.details ?? "Guard wiring failed" };
       },
     },
     {

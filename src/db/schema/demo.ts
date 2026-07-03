@@ -166,9 +166,11 @@ export const demoReadinessChecks = pgTable(
   "demo_readiness_checks",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    sessionId: uuid("session_id").references(() => demoSessions.id, {
-      onDelete: "cascade",
-    }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => demoSessions.id, {
+        onDelete: "cascade",
+      }),
     checkKey: text("check_key").notNull(),
     category: demoReadinessCheckCategoryEnum("category").notNull(),
     title: text("title").notNull(),
@@ -199,9 +201,11 @@ export const demoFeedbackNotes = pgTable(
   "demo_feedback_notes",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    sessionId: uuid("session_id").references(() => demoSessions.id, {
-      onDelete: "cascade",
-    }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => demoSessions.id, {
+        onDelete: "cascade",
+      }),
     audience: demoAudienceEnum("audience").default("general").notNull(),
     sentiment: demoFeedbackSentimentEnum("sentiment")
       .default("neutral")

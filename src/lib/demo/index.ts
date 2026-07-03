@@ -10,5 +10,6 @@ export { getDemoDashboard, getDemoReadinessSummary } from "./get-demo-dashboard"
 export { runDemoReadinessChecks } from "./run-demo-readiness-checks";
 export { resetDemoData } from "./reset-demo-data";
 export { recordDemoFeedback } from "./record-demo-feedback";
-export { getDemoScript, validateDemoScriptsHaveNoGuarantees } from "./get-demo-script";
+export { sanitizeDemoFeedbackNote, containsUnsanitizedFeedbackPii } from "./sanitize-demo-feedback";
 export { prepareDemo } from "./prepare-demo";
+export { getDemoScript, validateDemoScriptsHaveNoGuarantees } from "./get-demo-script";

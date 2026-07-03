@@ -19,6 +19,7 @@ import { getGtmProofSummary } from "@/lib/gtm-proof";
 import { getPilotProofSummary } from "@/lib/pilot-proof";
 import { getDemoRouteMap, resolveShareRoutePath } from "./demo-route-map";
 import { getDemoScript } from "./get-demo-script";
+import { toSafeFeedbackRow } from "./record-demo-feedback";
 import type {
   DemoDashboard,
   SafeDemoFeedbackNote,
@@ -80,14 +81,7 @@ function toSafeStep(
 function toSafeFeedback(
   row: typeof demoFeedbackNotes.$inferSelect,
 ): SafeDemoFeedbackNote {
-  return {
-    id: row.id,
-    audience: row.audience,
-    sentiment: row.sentiment,
-    note: row.note,
-    followUpNeeded: row.followUpNeeded,
-    createdAt: row.createdAt.toISOString(),
-  };
+  return toSafeFeedbackRow(row);
 }
 
 export async function getDemoDashboard(

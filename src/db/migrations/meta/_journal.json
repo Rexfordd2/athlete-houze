@@ -85,6 +85,13 @@
       "when": 1782925598565,
       "tag": "0011_sprint8_demo_readiness",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1782925598566,
+      "tag": "0012_sprint8_1_demo_readiness_hardening",
+      "breakpoints": true
     }
   ]
 }

@@ -188,6 +188,21 @@ export interface RecordDemoFeedbackInput {
 export interface RecordDemoFeedbackResult {
   noteId: string;
   created: boolean;
+  feedback: SafeDemoFeedbackNote;
+}
+
+export class DemoFeedbackRejectedError extends Error {
+  constructor(reason: string) {
+    super(reason);
+    this.name = "DemoFeedbackRejectedError";
+  }
+}
+
+export class DemoSessionRequiredError extends Error {
+  constructor(sessionKey: string) {
+    super(`Demo session required: ${sessionKey}`);
+    this.name = "DemoSessionRequiredError";
+  }
 }
 
 export interface PrepareDemoResult {

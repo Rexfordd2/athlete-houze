@@ -97,6 +97,13 @@ export async function recordDemoFeedbackAction(input: {
     revalidateDemo();
     return { success: true as const, ...result };
   } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (message.includes("mostly sensitive") || message.includes("rejected")) {
+      return { success: false as const, error: message };
+    }
+    if (message.includes("Demo session required")) {
+      return { success: false as const, error: message };
+    }
     return {
       success: false as const,
       error: redactProductionError(err, "Record feedback failed"),

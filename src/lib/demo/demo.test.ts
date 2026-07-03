@@ -20,6 +20,10 @@ const migration0011Path = path.join(
   process.cwd(),
   "src/db/migrations/0011_sprint8_demo_readiness.sql",
 );
+const migration0012Path = path.join(
+  process.cwd(),
+  "src/db/migrations/0012_sprint8_1_demo_readiness_hardening.sql",
+);
 
 function chainSelectRows(rows: unknown[]) {
   return {
@@ -342,6 +346,190 @@ describe("computeDemoReadinessScore", () => {
     expect(summary.blockingFailures).toEqual(["Fail one"]);
     expect(summary.warnings).toEqual(["Warn one"]);
     expect(summary.nextFixes.length).toBeGreaterThan(0);
+  });
+});
+
+describe("0012_sprint8_1_demo_readiness_hardening migration", () => {
+  it("backfills orphans and sets session_id NOT NULL", () => {
+    const sql = readFileSync(migration0012Path, "utf8");
+    expect(sql).toContain("founder-demo-main");
+    expect(sql).toContain('ALTER COLUMN "session_id" SET NOT NULL');
+    expect(sql).toContain("demo_readiness_checks");
+    expect(sql).toContain("demo_feedback_notes");
+    expect(sql).not.toMatch(/ON CONFLICT/i);
+  });
+});
+
+describe("demo schema session scoping", () => {
+  it("demo_readiness_checks.session_id is NOT NULL", async () => {
+    const { demoReadinessChecks, demoFeedbackNotes } = await import(
+      "@/db/schema/demo"
+    );
+    expect(demoReadinessChecks.sessionId.notNull).toBe(true);
+    expect(demoFeedbackNotes.sessionId.notNull).toBe(true);
+  });
+});
+
+describe("sanitizeDemoFeedbackNote", () => {
+  it("redacts email addresses", async () => {
+    const { sanitizeDemoFeedbackNote } = await import("./sanitize-demo-feedback");
+    const result = sanitizeDemoFeedbackNote(
+      "Parent loved it — reach them at parent@example.com",
+    );
+    expect(result.sanitized).toContain("[redacted-email]");
+    expect(result.sanitized).not.toContain("parent@example.com");
+    expect(result.rejected).toBe(false);
+  });
+
+  it("redacts phone numbers", async () => {
+    const { sanitizeDemoFeedbackNote } = await import("./sanitize-demo-feedback");
+    const result = sanitizeDemoFeedbackNote("Call back at 714-555-0101");
+    expect(result.sanitized).toContain("[redacted-phone]");
+    expect(result.sanitized).not.toMatch(/555-0101/);
+  });
+
+  it("redacts database URLs", async () => {
+    const { sanitizeDemoFeedbackNote } = await import("./sanitize-demo-feedback");
+    const result = sanitizeDemoFeedbackNote(
+      "Leaked DATABASE_URL=postgres://user:pass@host/db",
+    );
+    expect(result.sanitized).toContain("[redacted-url]");
+    expect(result.sanitized).not.toContain("postgres://");
+  });
+
+  it("redacts API-key-like text", async () => {
+    const { sanitizeDemoFeedbackNote } = await import("./sanitize-demo-feedback");
+    const result = sanitizeDemoFeedbackNote("Used sk-1234567890abcdef token");
+    expect(result.sanitized).toContain("[redacted-secret]");
+    expect(result.sanitized).not.toContain("sk-1234567890abcdef");
+  });
+
+  it("keeps safe feedback readable", async () => {
+    const { sanitizeDemoFeedbackNote } = await import("./sanitize-demo-feedback");
+    const result = sanitizeDemoFeedbackNote(
+      "Parent liked the passport wedge and wants a follow-up demo.",
+    );
+    expect(result.sanitized).toBe(
+      "Parent liked the passport wedge and wants a follow-up demo.",
+    );
+    expect(result.redacted).toBe(false);
+  });
+
+  it("rejects notes that are mostly secret content", async () => {
+    const { sanitizeDemoFeedbackNote } = await import("./sanitize-demo-feedback");
+    const result = sanitizeDemoFeedbackNote("secret@example.com");
+    expect(result.rejected).toBe(true);
+  });
+});
+
+describe("verifyDemoMutationGuardWiring", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("passes when guard blocks production and demo actions exist", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const { verifyDemoMutationGuardWiring } = await import(
+      "./verify-demo-guard-wiring"
+    );
+    const result = await verifyDemoMutationGuardWiring();
+    expect(result.pass).toBe(true);
+  });
+
+  it("blocks assertDemoMutationAllowed in production without ENABLE_DEMO_MUTATIONS", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("ENABLE_DEMO_MUTATIONS", "");
+    vi.resetModules();
+    const guards = await import("@/lib/dev/mvp-guards");
+    expect(guards.isDemoMutationAllowed()).toBe(false);
+    expect(() => guards.assertDemoMutationAllowed()).toThrow("disabled");
+  });
+});
+
+describe("runDemoReadinessChecks guard check", () => {
+  it("uses verifyDemoMutationGuardWiring instead of brittle function.length check", () => {
+    const source = readFileSync(
+      path.join(process.cwd(), "src/lib/demo/run-demo-readiness-checks.ts"),
+      "utf8",
+    );
+    expect(source).toContain("verifyDemoMutationGuardWiring");
+    expect(source).not.toContain("assertDemoMutationAllowed.length");
+  });
+});
+
+describe("recordDemoFeedback privacy and session rules", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("rejects blank feedback", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const { recordDemoFeedback } = await import("./record-demo-feedback");
+    const { BlankDemoFeedbackError } = await import("./types");
+    await expect(
+      recordDemoFeedback({} as never, { note: "   " }),
+    ).rejects.toThrow(BlankDemoFeedbackError);
+  });
+
+  it("requires a valid demo session", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const { recordDemoFeedback } = await import("./record-demo-feedback");
+    const { DemoSessionRequiredError } = await import("./types");
+
+    const mockDb = {
+      select: vi.fn().mockReturnValue(chainSelectRows([])),
+    };
+
+    await expect(
+      recordDemoFeedback(mockDb as never, { note: "Good demo flow" }),
+    ).rejects.toThrow(DemoSessionRequiredError);
+  });
+
+  it("stores redacted email before write", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const { recordDemoFeedback } = await import("./record-demo-feedback");
+
+    const session = { id: "session-1" };
+    const values = vi.fn().mockReturnValue({
+      returning: vi.fn().mockImplementation(async () => [
+        {
+          id: "note-1",
+          sessionId: "session-1",
+          audience: "parent",
+          sentiment: "positive",
+          note: "Contact [redacted-email] later",
+          followUpNeeded: false,
+          metadata: {},
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ]),
+    });
+
+    const mockDb = {
+      select: vi.fn().mockReturnValue(chainSelectRows([session])),
+      insert: vi.fn().mockReturnValue({ values }),
+    };
+
+    const result = await recordDemoFeedback(mockDb as never, {
+      note: "Contact parent@example.com later",
+    });
+
+    expect(result.feedback.note).toContain("[redacted-email]");
+    expect(result.feedback.note).not.toContain("parent@example.com");
+    expect(values.mock.calls[0]?.[0]?.note).toContain("[redacted-email]");
+    expect(values.mock.calls[0]?.[0]?.note).not.toContain("parent@example.com");
+  });
+});
+
+describe("DemoFeedbackNotes component safety", () => {
+  it("uses sanitized display helper", () => {
+    const source = readFileSync(
+      path.join(process.cwd(), "src/components/demo/DemoFeedbackNotes.tsx"),
+      "utf8",
+    );
+    expect(source).toContain("displayNote");
+    expect(source).toContain("sanitizeDemoFeedbackNote");
+    expect(source).not.toMatch(/\{note\.note\}/);
   });
 });
 

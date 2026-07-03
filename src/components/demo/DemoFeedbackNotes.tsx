@@ -1,8 +1,13 @@
 import { GlassPanel } from "@/components/ui/GlassPanel";
-import type { SafeDemoFeedbackNote } from "@/lib/demo";
+import { sanitizeDemoFeedbackNote } from "@/lib/demo/sanitize-demo-feedback";
+import type { SafeDemoFeedbackNote } from "@/lib/demo/types";
 
 interface DemoFeedbackNotesProps {
   notes: SafeDemoFeedbackNote[];
+}
+
+function displayNote(note: SafeDemoFeedbackNote): string {
+  return sanitizeDemoFeedbackNote(note.note).sanitized;
 }
 
 export function DemoFeedbackNotes({ notes }: DemoFeedbackNotesProps) {
@@ -30,7 +35,7 @@ export function DemoFeedbackNotes({ notes }: DemoFeedbackNotesProps) {
                   </span>
                 ) : null}
               </div>
-              <p className="mt-2 text-sm text-white">{note.note}</p>
+              <p className="mt-2 text-sm text-white">{displayNote(note)}</p>
             </li>
           ))}
         </ul>
