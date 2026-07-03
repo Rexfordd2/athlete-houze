@@ -12,3 +12,4 @@ export * from "./agents";
 export * from "./autopilot-actions";
 export * from "./review-events";
 export * from "./orchestration";
+export * from "./passport";

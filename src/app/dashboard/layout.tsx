@@ -25,6 +25,12 @@ export default function DashboardLayout({
             >
               NIL Roster
             </Link>
+            <Link
+              href="/dashboard/passport"
+              className="text-muted hover:text-white"
+            >
+              Passport
+            </Link>
             <Link href="/" className="text-muted hover:text-white">
               Campus
             </Link>

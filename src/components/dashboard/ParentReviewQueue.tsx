@@ -20,6 +20,7 @@ const typeLabels: Record<ReviewQueueItem["type"], string> = {
   agent_run: "Agent Run",
   autopilot_plan: "Plan",
   campaign_deliverable: "Deliverable",
+  athlete_passport: "Passport",
 };
 
 interface ParentReviewQueueProps {

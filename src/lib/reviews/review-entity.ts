@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import {
   agentRuns,
+  athletePassports,
   autopilotActions,
   autopilotPlans,
   campaignDeliverables,
@@ -90,6 +91,28 @@ async function updateEntityApproval(
         })
         .where(eq(campaignDeliverables.id, entityId));
       break;
+    case "athlete_passport": {
+      const [passport] = await db
+        .select()
+        .from(athletePassports)
+        .where(eq(athletePassports.id, entityId))
+        .limit(1);
+
+      await db
+        .update(athletePassports)
+        .set({
+          approvalStatus,
+          reviewedAt,
+          reviewedBy,
+          metadata: {
+            ...(passport?.metadata ?? {}),
+            ...(options?.metadataPatch ?? {}),
+          },
+          updatedAt: new Date(),
+        })
+        .where(eq(athletePassports.id, entityId));
+      break;
+    }
   }
 }
 

@@ -1,0 +1,125 @@
+import type { AthletePassportRow, AthleteAssessmentReportRow, PassportProofCardRow, PassportShareLinkRow } from "@/db/schema/passport";
+import type { athletes } from "@/db/schema/core";
+import type { autopilotActions, orchestrationRuns, weeklyAutopilotReviews } from "@/db/schema";
+import type { AthleteGraphContext, MomentumScores } from "@/lib/athlete-graph/types";
+import type { ReviewQueueItem } from "@/lib/reviews/types";
+import type { AlumniImpactEligibility } from "@/lib/alumni/check-alumni-impact-eligibility";
+
+export type AthleteRow = typeof athletes.$inferSelect;
+export type AutopilotActionRow = typeof autopilotActions.$inferSelect;
+export type OrchestrationRunRow = typeof orchestrationRuns.$inferSelect;
+export type WeeklyReviewRow = typeof weeklyAutopilotReviews.$inferSelect;
+
+export type MissingDataFlag =
+  | "no_recent_performance_assessment"
+  | "no_recent_content_asset"
+  | "no_recruiting_targets"
+  | "no_sponsor_readiness_data"
+  | "no_recent_recovery_log"
+  | "no_completed_actions_this_week"
+  | "no_weekly_review"
+  | "no_graph_snapshot"
+  | "no_brand_profile";
+
+export interface PassportContext {
+  athlete: AthleteRow;
+  athleteGraph: AthleteGraphContext;
+  latestGraphSnapshot: { id: string; createdAt: Date } | null;
+  momentumScores: MomentumScores;
+  scoreDeltas: Record<string, number>;
+  currentActions: AutopilotActionRow[];
+  completedActions: AutopilotActionRow[];
+  recentWeeklyReview: WeeklyReviewRow | null;
+  recentOrchestrationRun: OrchestrationRunRow | null;
+  proofCards: PassportProofCardRow[];
+  alumniImpactStatus: AlumniImpactEligibility;
+  reviewQueue: ReviewQueueItem[];
+  contentAssets: AthleteGraphContext["content"]["assets"];
+  trainingRecords: AthleteGraphContext["performance"]["trainingSessions"];
+  performanceAssessments: AthleteGraphContext["performance"]["assessments"];
+  recruitingTargets: AthleteGraphContext["recruiting"]["targets"];
+  sponsorReadiness: AthleteGraphContext["brandOpportunity"]["opportunityScores"];
+  missingDataFlags: MissingDataFlag[];
+}
+
+export interface ReadinessBreakdown {
+  overallScore: number;
+  profileCompleteness: number;
+  performanceProof: number;
+  contentProof: number;
+  recruitingReadiness: number;
+  sponsorReadiness: number;
+  reviewReadiness: number;
+  missingItems: string[];
+  nextBestActions: string[];
+}
+
+export interface PassportGenerationResult {
+  passportId: string;
+  status: string;
+  readinessScore: number;
+  humanReviewRequired: boolean;
+  created: boolean;
+  updated: boolean;
+  languageWarnings?: string[];
+}
+
+export interface ProofCardGenerationResult {
+  created: number;
+  existing: number;
+  proofCardIds: string[];
+}
+
+export interface AssessmentReportResult {
+  reportId: string;
+  status: string;
+  title: string;
+}
+
+export interface PublishPassportResult {
+  passportId: string;
+  status: string;
+  visibility: string;
+  publishedAt: Date;
+}
+
+export interface ShareLinkResult {
+  shareLinkId: string;
+  shareToken: string;
+  sharePath: string;
+  audience: string;
+}
+
+export interface PublicPassportView {
+  displayName: string;
+  headline: string | null;
+  sport: string | null;
+  primaryPosition: string | null;
+  graduationYear: string | null;
+  schoolName: string | null;
+  bio: string | null;
+  athleteStory: string | null;
+  strengths: string[];
+  developmentFocus: string[];
+  brandLane: string | null;
+  recruitingFitSummary: string | null;
+  sponsorFitSummary: string | null;
+  readinessScore: number;
+  proofCards: Array<{
+    title: string;
+    summary: string;
+    proofType: string;
+    metricLabel: string | null;
+    metricValue: string | null;
+  }>;
+}
+
+export interface AthletePassportBundle {
+  passport: AthletePassportRow | null;
+  proofCards: PassportProofCardRow[];
+  shareLinks: PassportShareLinkRow[];
+  assessmentReport: AthleteAssessmentReportRow | null;
+  readiness: ReadinessBreakdown | null;
+}
+
+export const DEFAULT_PUBLISH_READINESS_THRESHOLD = 60;

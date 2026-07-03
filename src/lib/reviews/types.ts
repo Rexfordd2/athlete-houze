@@ -3,6 +3,7 @@ export const REVIEW_ENTITY_TYPES = [
   "agent_run",
   "autopilot_plan",
   "campaign_deliverable",
+  "athlete_passport",
 ] as const;
 
 export type ReviewEntityType = (typeof REVIEW_ENTITY_TYPES)[number];

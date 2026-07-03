@@ -17,16 +17,21 @@ import { getTodaysActionsForAthlete } from "@/app/actions/autopilot-actions";
 import { getAthleteGraph } from "@/lib/athlete-graph/get-athlete-graph";
 import { getReviewQueue } from "@/lib/reviews/get-review-queue";
 import { getLatestOrchestration } from "@/lib/orchestration";
+import { getPassportReadinessSummary } from "@/lib/passport";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
+import Link from "next/link";
+import { GlassPanel } from "@/components/ui/GlassPanel";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const [graph, actions, reviewQueue, orchestration] = await Promise.all([
+  const [graph, actions, reviewQueue, orchestration, passportSummary] =
+    await Promise.all([
     getAthleteGraph(db, DEMO_ATHLETE_ID),
     getTodaysActionsForAthlete(DEMO_ATHLETE_ID),
     getReviewQueue(db, DEMO_ATHLETE_ID),
     getLatestOrchestration(db, DEMO_ATHLETE_ID),
+    getPassportReadinessSummary(db, DEMO_ATHLETE_ID),
   ]);
 
   const { context, momentum, todayPlan, planHistory } = graph;
@@ -54,6 +59,24 @@ export default async function DashboardPage() {
         </div>
         <DashboardActions />
       </div>
+
+      <Link href="/dashboard/passport">
+        <GlassPanel className="transition hover:border-gold/30">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
+                Athlete Passport
+              </p>
+              <p className="mt-1 text-sm text-white">
+                {passportSummary
+                  ? `Readiness ${passportSummary.readinessScore} · ${passportSummary.status.replace("_", " ")}`
+                  : "Build verified profile + momentum proof"}
+              </p>
+            </div>
+            <span className="font-hud text-sm text-electric">Open →</span>
+          </div>
+        </GlassPanel>
+      </Link>
 
       <section className="glass-hud rounded-sm p-6">
         <p className="mb-6 font-hud text-xs uppercase tracking-[0.2em] text-muted">

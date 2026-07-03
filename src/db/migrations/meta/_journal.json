@@ -50,6 +50,13 @@
       "when": 1782925598560,
       "tag": "0006_sprint4b1_orchestration_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1782925598561,
+      "tag": "0007_sprint5_athlete_passport",
+      "breakpoints": true
     }
   ]
 }

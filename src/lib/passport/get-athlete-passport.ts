@@ -1,0 +1,82 @@
+import { desc, eq } from "drizzle-orm";
+import type { DbClient } from "@/db/client";
+import {
+  athleteAssessmentReports,
+  athletePassports,
+  passportProofCards,
+  passportShareLinks,
+} from "@/db/schema";
+import { buildPassportContext } from "./build-passport-context";
+import { computePassportReadiness } from "./compute-passport-readiness";
+import type { AthletePassportBundle } from "./types";
+
+export async function getAthletePassport(
+  db: DbClient,
+  athleteId: string,
+): Promise<AthletePassportBundle> {
+  const [passport] = await db
+    .select()
+    .from(athletePassports)
+    .where(eq(athletePassports.athleteId, athleteId))
+    .limit(1);
+
+  if (!passport) {
+    return {
+      passport: null,
+      proofCards: [],
+      shareLinks: [],
+      assessmentReport: null,
+      readiness: null,
+    };
+  }
+
+  const proofCards = await db
+    .select()
+    .from(passportProofCards)
+    .where(eq(passportProofCards.passportId, passport.id))
+    .orderBy(desc(passportProofCards.createdAt));
+
+  const shareLinks = await db
+    .select()
+    .from(passportShareLinks)
+    .where(eq(passportShareLinks.passportId, passport.id))
+    .orderBy(desc(passportShareLinks.createdAt));
+
+  const [assessmentReport] = await db
+    .select()
+    .from(athleteAssessmentReports)
+    .where(eq(athleteAssessmentReports.passportId, passport.id))
+    .orderBy(desc(athleteAssessmentReports.createdAt))
+    .limit(1);
+
+  const ctx = await buildPassportContext(db, athleteId);
+  const readiness = computePassportReadiness(ctx);
+
+  return {
+    passport,
+    proofCards,
+    shareLinks,
+    assessmentReport: assessmentReport ?? null,
+    readiness,
+  };
+}
+
+export async function getPassportReadinessSummary(
+  db: DbClient,
+  athleteId: string,
+): Promise<{ readinessScore: number; status: string } | null> {
+  const [passport] = await db
+    .select({
+      readinessScore: athletePassports.readinessScore,
+      status: athletePassports.status,
+    })
+    .from(athletePassports)
+    .where(eq(athletePassports.athleteId, athleteId))
+    .limit(1);
+
+  if (!passport) return null;
+  return {
+    readinessScore: passport.readinessScore,
+    status: passport.status,
+  };
+}
