@@ -57,6 +57,13 @@
       "when": 1782925598561,
       "tag": "0007_sprint5_athlete_passport",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1782925598562,
+      "tag": "0008_sprint6_pilot_proof",
+      "breakpoints": true
     }
   ]
 }

@@ -18,6 +18,7 @@ import { getAthleteGraph } from "@/lib/athlete-graph/get-athlete-graph";
 import { getReviewQueue } from "@/lib/reviews/get-review-queue";
 import { getLatestOrchestration } from "@/lib/orchestration";
 import { getPassportReadinessSummary } from "@/lib/passport";
+import { getPilotProofSummary } from "@/lib/pilot-proof";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import Link from "next/link";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -25,13 +26,14 @@ import { GlassPanel } from "@/components/ui/GlassPanel";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const [graph, actions, reviewQueue, orchestration, passportSummary] =
+  const [graph, actions, reviewQueue, orchestration, passportSummary, pilotProofSummary] =
     await Promise.all([
     getAthleteGraph(db, DEMO_ATHLETE_ID),
     getTodaysActionsForAthlete(DEMO_ATHLETE_ID),
     getReviewQueue(db, DEMO_ATHLETE_ID),
     getLatestOrchestration(db, DEMO_ATHLETE_ID),
     getPassportReadinessSummary(db, DEMO_ATHLETE_ID),
+    getPilotProofSummary(db),
   ]);
 
   const { context, momentum, todayPlan, planHistory } = graph;
@@ -77,6 +79,24 @@ export default async function DashboardPage() {
           </div>
         </GlassPanel>
       </Link>
+
+      {pilotProofSummary ? (
+        <Link href="/dashboard/pilot-proof">
+          <GlassPanel className="transition hover:border-gold/30">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
+                  Pilot Proof Wedge
+                </p>
+                <p className="mt-1 text-sm text-white">
+                  {pilotProofSummary.cohortName} · {pilotProofSummary.wedgeStage}
+                </p>
+              </div>
+              <span className="font-hud text-sm text-electric">Open →</span>
+            </div>
+          </GlassPanel>
+        </Link>
+      ) : null}
 
       <section className="glass-hud rounded-sm p-6">
         <p className="mb-6 font-hud text-xs uppercase tracking-[0.2em] text-muted">

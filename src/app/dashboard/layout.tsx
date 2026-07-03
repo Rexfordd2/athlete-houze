@@ -31,6 +31,12 @@ export default function DashboardLayout({
             >
               Passport
             </Link>
+            <Link
+              href="/dashboard/pilot-proof"
+              className="text-muted hover:text-white"
+            >
+              Pilot Proof
+            </Link>
             <Link href="/" className="text-muted hover:text-white">
               Campus
             </Link>
