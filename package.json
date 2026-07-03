@@ -14,7 +14,9 @@
     "db:seed": "tsx src/db/seed/index.ts",
     "db:studio": "drizzle-kit studio",
     "test": "vitest run",
+    "deployment:smoke": "tsx scripts/deployment-smoke.ts",
     "demo:smoke": "tsx scripts/demo-smoke.ts",
+    "predeploy:check": "tsx scripts/predeploy-check.ts",
     "build:sites": "opennextjs-cloudflare build",
     "preview:sites": "opennextjs-cloudflare preview",
     "deploy:sites": "opennextjs-cloudflare deploy"

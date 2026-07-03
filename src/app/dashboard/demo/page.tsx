@@ -2,10 +2,12 @@ import Link from "next/link";
 import { db } from "@/db/client";
 import { DemoDashboardView } from "@/components/demo/DemoDashboard";
 import { getDemoDashboard } from "@/lib/demo";
+import { getDeploymentReadiness } from "@/lib/deployment";
 
 export const dynamic = "force-dynamic";
 
 export default async function DemoPage() {
+  const deployment = getDeploymentReadiness();
   const dashboard = await getDemoDashboard(db, {});
 
   return (
@@ -30,7 +32,11 @@ export default async function DemoPage() {
         </Link>
       </div>
 
-      <DemoDashboardView dashboard={dashboard} />
+      <DemoDashboardView
+        dashboard={dashboard}
+        mutationsEnabled={deployment.demoMutationsEnabled}
+        resetEnabled={deployment.demoResetEnabled}
+      />
     </div>
   );
 }

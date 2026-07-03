@@ -21,6 +21,7 @@ import { getPassportReadinessSummary } from "@/lib/passport";
 import { getPilotProofSummary } from "@/lib/pilot-proof";
 import { getGtmProofSummary } from "@/lib/gtm-proof";
 import { getDemoReadinessSummary } from "@/lib/demo";
+import { getDeploymentReadiness } from "@/lib/deployment";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import Link from "next/link";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -28,6 +29,7 @@ import { GlassPanel } from "@/components/ui/GlassPanel";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
+  const deployment = getDeploymentReadiness();
   const [graph, actions, reviewQueue, orchestration, passportSummary, pilotProofSummary, gtmProofSummary, demoSummary] =
     await Promise.all([
     getAthleteGraph(db, DEMO_ATHLETE_ID),
@@ -63,7 +65,7 @@ export default async function DashboardPage() {
             AI Growth Staff operating the engine — train, capture, recruit, unlock.
           </p>
         </div>
-        <DashboardActions />
+        <DashboardActions mutationsEnabled={deployment.demoMutationsEnabled} />
       </div>
 
       <Link href="/dashboard/passport">
@@ -120,6 +122,26 @@ export default async function DashboardPage() {
         </Link>
       ) : null}
 
+      <Link href="/dashboard/deployment">
+        <GlassPanel className="transition hover:border-gold/30">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
+                Deployment Readiness
+              </p>
+              <p className="mt-1 text-sm text-white">
+                {deployment.blockers.length > 0
+                  ? `${deployment.blockers.length} blocker(s) · ${deployment.environmentMode}`
+                  : deployment.warnings.length > 0
+                    ? `${deployment.warnings.length} warning(s) · ${deployment.environmentMode}`
+                    : `Ready · ${deployment.environmentMode}`}
+              </p>
+            </div>
+            <span className="font-hud text-sm text-electric">Open →</span>
+          </div>
+        </GlassPanel>
+      </Link>
+
       <Link href="/dashboard/demo">
         <GlassPanel className="transition hover:border-gold/30">
           <div className="flex items-center justify-between">
@@ -163,10 +185,16 @@ export default async function DashboardPage() {
         </div>
       </section>
 
-      <TodaysAutopilotActions actions={actions} />
+      <TodaysAutopilotActions
+        actions={actions}
+        mutationsEnabled={deployment.demoMutationsEnabled}
+      />
 
       <section className="grid gap-4 lg:grid-cols-3">
-        <OrchestrationPanel latestRun={orchestration.latestRun} />
+        <OrchestrationPanel
+          latestRun={orchestration.latestRun}
+          mutationsEnabled={deployment.demoMutationsEnabled}
+        />
         <WeeklyAutopilotReview review={orchestration.weeklyReview} />
         <NotificationDrafts drafts={orchestration.notificationDrafts} />
       </section>

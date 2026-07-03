@@ -8,6 +8,7 @@ import {
   rejectAction,
   submitActionForReview,
 } from "@/app/actions/autopilot-actions";
+import { DemoMutationNotice } from "@/components/deployment/DemoMutationNotice";
 import { cn } from "@/lib/cn";
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
 import type { MomentumScores } from "@/lib/athlete-graph/types";
@@ -15,11 +16,13 @@ import type { MomentumScores } from "@/lib/athlete-graph/types";
 interface AutopilotActionButtonsProps {
   action: AutopilotActionRow;
   onScoreMovement?: (deltas: Record<keyof MomentumScores, number>) => void;
+  mutationsEnabled?: boolean;
 }
 
 export function AutopilotActionButtons({
   action,
   onScoreMovement,
+  mutationsEnabled = true,
 }: AutopilotActionButtonsProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -71,6 +74,10 @@ export function AutopilotActionButtons({
 
   const btnClass =
     "rounded-sm border px-3 py-1.5 font-hud text-[10px] uppercase tracking-wider transition disabled:opacity-50";
+
+  if (!mutationsEnabled) {
+    return <DemoMutationNotice mutationsEnabled={false} />;
+  }
 
   return (
     <div className="mt-4 flex flex-wrap gap-2">

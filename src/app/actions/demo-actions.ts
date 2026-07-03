@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import {
   assertDemoMutationAllowed,
+  assertDemoResetAllowed,
   redactProductionError,
 } from "@/lib/dev/mvp-guards";
 import {
@@ -61,6 +62,7 @@ export async function runDemoReadinessChecksAction(
 export async function resetDemoDataAction(confirm: string) {
   try {
     assertDemoMutationAllowed();
+    assertDemoResetAllowed();
     if (confirm !== RESET_DEMO_CONFIRMATION) {
       return {
         success: false as const,

@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import { GlowButton } from "@/components/ui/GlowButton";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { DemoMutationNotice } from "@/components/deployment/DemoMutationNotice";
 import {
   generatePassportDraftAction,
   generateProofCardsAction,
@@ -18,12 +19,14 @@ interface PassportBuilderPanelProps {
   athleteId: string;
   passportId: string | null;
   status: string | null;
+  mutationsEnabled?: boolean;
 }
 
 export function PassportBuilderPanel({
   athleteId,
   passportId,
   status,
+  mutationsEnabled = true,
 }: PassportBuilderPanelProps) {
   const [pending, startTransition] = useTransition();
 
@@ -44,21 +47,22 @@ export function PassportBuilderPanel({
       <p className="mt-2 text-sm text-muted">
         Status: {status ?? "not created"} — all generation requires explicit action.
       </p>
+      <DemoMutationNotice mutationsEnabled={mutationsEnabled} />
       <div className="mt-4 flex flex-wrap gap-2">
         <GlowButton
-          disabled={pending}
+          disabled={pending || !mutationsEnabled}
           onClick={() => runAction(() => generatePassportDraftAction(athleteId))}
         >
           Generate Passport Draft
         </GlowButton>
         <GlowButton
-          disabled={pending || !passportId}
+          disabled={pending || !mutationsEnabled || !passportId}
           onClick={() => runAction(() => generateProofCardsAction(athleteId, passportId!))}
         >
           Generate Proof Cards
         </GlowButton>
         <GlowButton
-          disabled={pending || !passportId}
+          disabled={pending || !mutationsEnabled || !passportId}
           onClick={() =>
             runAction(() => generateAssessmentReportAction(athleteId, passportId!))
           }
@@ -66,19 +70,19 @@ export function PassportBuilderPanel({
           Generate Assessment Report
         </GlowButton>
         <GlowButton
-          disabled={pending || !passportId}
+          disabled={pending || !mutationsEnabled || !passportId}
           onClick={() => runAction(() => submitPassportForReviewAction(passportId!))}
         >
           Submit for Review
         </GlowButton>
         <GlowButton
-          disabled={pending || !passportId}
+          disabled={pending || !mutationsEnabled || !passportId}
           onClick={() => runAction(() => approvePassportAction(passportId!))}
         >
           Approve Passport
         </GlowButton>
         <GlowButton
-          disabled={pending || !passportId}
+          disabled={pending || !mutationsEnabled || !passportId}
           onClick={() =>
             runAction(() => rejectPassportAction(passportId!, "Needs revision"))
           }
@@ -86,13 +90,13 @@ export function PassportBuilderPanel({
           Reject Passport
         </GlowButton>
         <GlowButton
-          disabled={pending || !passportId}
+          disabled={pending || !mutationsEnabled || !passportId}
           onClick={() => runAction(() => publishPassportAction(passportId!))}
         >
           Publish Passport
         </GlowButton>
         <GlowButton
-          disabled={pending || !passportId}
+          disabled={pending || !mutationsEnabled || !passportId}
           onClick={() => runAction(() => createPassportShareLinkAction(passportId!))}
         >
           Create Demo Share Link

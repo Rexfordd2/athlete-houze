@@ -9,14 +9,18 @@ import type { GtmProofDashboard } from "@/lib/gtm-proof/types";
 
 interface GtmProofDashboardProps {
   dashboard: GtmProofDashboard;
+  mutationsEnabled?: boolean;
 }
 
-export function GtmProofDashboard({ dashboard }: GtmProofDashboardProps) {
+export function GtmProofDashboard({
+  dashboard,
+  mutationsEnabled = true,
+}: GtmProofDashboardProps) {
   return (
     <div className="space-y-8">
       <GtmMetricsCards metrics={dashboard.latestMetrics} />
 
-      <GtmProofActions />
+      <GtmProofActions mutationsEnabled={mutationsEnabled} />
 
       <DiscoveryInterviewSummary
         interviews={dashboard.discoveryInterviews}

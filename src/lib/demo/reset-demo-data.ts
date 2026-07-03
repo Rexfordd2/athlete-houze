@@ -5,7 +5,7 @@ import {
   demoReadinessChecks,
   demoWalkthroughSteps,
 } from "@/db/schema";
-import { assertDemoMutationAllowed } from "@/lib/dev/mvp-guards";
+import { assertDemoMutationAllowed, assertDemoResetAllowed } from "@/lib/dev/mvp-guards";
 import { seedDemoGtmProof } from "@/lib/gtm-proof";
 import { seedDemoPilotProof } from "@/lib/pilot-proof";
 import { createDemoSession } from "./create-demo-session";
@@ -27,6 +27,7 @@ export async function resetDemoData(
   input: ResetDemoDataInput,
 ): Promise<ResetDemoDataResult> {
   assertDemoMutationAllowed();
+  assertDemoResetAllowed();
 
   if (input.confirm !== RESET_DEMO_CONFIRMATION) {
     throw new InvalidResetConfirmationError();

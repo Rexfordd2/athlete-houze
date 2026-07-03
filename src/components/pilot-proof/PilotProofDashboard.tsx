@@ -9,9 +9,13 @@ import type { PilotProofDashboard } from "@/lib/pilot-proof/types";
 
 interface PilotProofDashboardProps {
   dashboard: PilotProofDashboard;
+  mutationsEnabled?: boolean;
 }
 
-export function PilotProofDashboard({ dashboard }: PilotProofDashboardProps) {
+export function PilotProofDashboard({
+  dashboard,
+  mutationsEnabled = true,
+}: PilotProofDashboardProps) {
   return (
     <div className="space-y-8">
       <PilotCohortSummary cohort={dashboard.cohort} counts={dashboard.counts} />
@@ -25,7 +29,10 @@ export function PilotProofDashboard({ dashboard }: PilotProofDashboardProps) {
         />
       </section>
 
-      <PilotProofActions cohortId={dashboard.cohort?.id ?? null} />
+      <PilotProofActions
+        cohortId={dashboard.cohort?.id ?? null}
+        mutationsEnabled={mutationsEnabled}
+      />
 
       <section className="grid gap-4 lg:grid-cols-2">
         <AssessmentEventsTable

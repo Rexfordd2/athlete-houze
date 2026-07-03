@@ -4,14 +4,19 @@ import { useTransition } from "react";
 import { GlowButton } from "@/components/ui/GlowButton";
 import { runManualOrchestrationAction } from "@/app/actions/orchestration-actions";
 import { ReviewBadge } from "@/components/dashboard/ReviewBadge";
+import { DemoMutationNotice } from "@/components/deployment/DemoMutationNotice";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import type { OrchestrationRunRow } from "@/lib/orchestration/types";
 
 interface OrchestrationPanelProps {
   latestRun: OrchestrationRunRow | null;
+  mutationsEnabled?: boolean;
 }
 
-export function OrchestrationPanel({ latestRun }: OrchestrationPanelProps) {
+export function OrchestrationPanel({
+  latestRun,
+  mutationsEnabled = true,
+}: OrchestrationPanelProps) {
   const [pending, startTransition] = useTransition();
 
   const gmRecommendation = latestRun?.gmRecommendation as
@@ -92,9 +97,10 @@ export function OrchestrationPanel({ latestRun }: OrchestrationPanelProps) {
         </p>
       )}
 
-      <div className="mt-4">
+      <div className="mt-4 space-y-3">
+        <DemoMutationNotice mutationsEnabled={mutationsEnabled} />
         <GlowButton
-          disabled={pending}
+          disabled={pending || !mutationsEnabled}
           onClick={() =>
             startTransition(async () => {
               await runManualOrchestrationAction();

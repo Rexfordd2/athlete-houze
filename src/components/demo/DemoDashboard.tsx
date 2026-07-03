@@ -10,9 +10,15 @@ import type { DemoDashboard } from "@/lib/demo";
 
 interface DemoDashboardProps {
   dashboard: DemoDashboard;
+  mutationsEnabled?: boolean;
+  resetEnabled?: boolean;
 }
 
-export function DemoDashboardView({ dashboard }: DemoDashboardProps) {
+export function DemoDashboardView({
+  dashboard,
+  mutationsEnabled = true,
+  resetEnabled = false,
+}: DemoDashboardProps) {
   const blockingFailures = dashboard.readinessChecks
     .filter((c) => c.status === "fail")
     .map((c) => c.title);
@@ -60,6 +66,8 @@ export function DemoDashboardView({ dashboard }: DemoDashboardProps) {
       <DemoActions
         sessionKey={dashboard.session?.sessionKey ?? "founder-demo-main"}
         audience={dashboard.session?.audience ?? "general"}
+        mutationsEnabled={mutationsEnabled}
+        resetEnabled={resetEnabled}
       />
 
       <DemoWalkthrough

@@ -25,12 +25,32 @@ export class DevHealthBlockedError extends Error {
   }
 }
 
+export class DemoResetBlockedError extends Error {
+  constructor() {
+    super("Demo reset is disabled in this environment");
+    this.name = "DemoResetBlockedError";
+  }
+}
+
 export function isProduction(): boolean {
   return process.env.NODE_ENV === "production";
 }
 
 export function isDemoMutationsEnabled(): boolean {
+  if (process.env.APP_ENV === "preview_readonly" || process.env.APP_ENV === "demo_readonly") {
+    return false;
+  }
+  if (process.env.APP_ENV === "demo_writable") {
+    return process.env.ENABLE_DEMO_MUTATIONS === "true";
+  }
   return !isProduction() || process.env.ENABLE_DEMO_MUTATIONS === "true";
+}
+
+export function isDemoResetEnabled(): boolean {
+  if (!isDemoMutationsEnabled()) {
+    return false;
+  }
+  return process.env.ENABLE_DEMO_RESET === "true";
 }
 
 export function isDevHealthEnabled(): boolean {
@@ -40,6 +60,12 @@ export function isDevHealthEnabled(): boolean {
 export function assertDemoMutationsAllowed(): void {
   if (!isDemoMutationsEnabled()) {
     throw new DemoMutationBlockedError();
+  }
+}
+
+export function assertDemoResetAllowed(): void {
+  if (!isDemoResetEnabled()) {
+    throw new DemoResetBlockedError();
   }
 }
 

@@ -10,6 +10,13 @@ const API_KEY_PATTERN =
 const GENERIC_SECRET_PATTERN =
   /\b(?:api[_-]?key|secret|token|password)\s*[:=]\s*\S+/gi;
 
+const PII_TEST_PATTERNS: readonly RegExp[] = [
+  /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/,
+  /\b(?:\+?1[-.\s]?)?(?:\(\d{3}\)|\d{3})[-.\s]?\d{3}[-.\s]?\d{4}\b/,
+  /postgres(?:ql)?:\/\/[^\s]+/i,
+  /\b(?:sk-[a-zA-Z0-9]{10,}|Bearer\s+[a-zA-Z0-9._-]{10,})\b/i,
+];
+
 export interface SanitizeDemoFeedbackResult {
   sanitized: string;
   redacted: boolean;
@@ -19,6 +26,10 @@ export interface SanitizeDemoFeedbackResult {
 
 function countRedactionMarkers(text: string): number {
   return (text.match(/\[redacted-/g) ?? []).length;
+}
+
+function matchesAnyPattern(text: string, patterns: readonly RegExp[]): boolean {
+  return patterns.some((pattern) => pattern.test(text));
 }
 
 export function sanitizeDemoFeedbackNote(note: string): SanitizeDemoFeedbackResult {
@@ -69,10 +80,5 @@ export function sanitizeDemoFeedbackNote(note: string): SanitizeDemoFeedbackResu
 }
 
 export function containsUnsanitizedFeedbackPii(note: string): boolean {
-  return (
-    EMAIL_PATTERN.test(note) ||
-    PHONE_PATTERN.test(note) ||
-    DB_URL_PATTERN.test(note) ||
-    API_KEY_PATTERN.test(note)
-  );
+  return matchesAnyPattern(note, PII_TEST_PATTERNS);
 }

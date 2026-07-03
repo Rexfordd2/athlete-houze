@@ -2,10 +2,12 @@ import Link from "next/link";
 import { db } from "@/db/client";
 import { PilotProofDashboard } from "@/components/pilot-proof/PilotProofDashboard";
 import { getPilotProofDashboard } from "@/lib/pilot-proof";
+import { getDeploymentReadiness } from "@/lib/deployment";
 
 export const dynamic = "force-dynamic";
 
 export default async function PilotProofPage() {
+  const deployment = getDeploymentReadiness();
   const dashboard = await getPilotProofDashboard(db, {});
 
   return (
@@ -30,7 +32,10 @@ export default async function PilotProofPage() {
         </Link>
       </div>
 
-      <PilotProofDashboard dashboard={dashboard} />
+      <PilotProofDashboard
+        dashboard={dashboard}
+        mutationsEnabled={deployment.demoMutationsEnabled}
+      />
     </div>
   );
 }

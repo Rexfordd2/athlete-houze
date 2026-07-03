@@ -14,9 +14,14 @@ const priorityStyles: Record<string, string> = {
 interface AutopilotActionCardProps {
   action: AutopilotActionRow;
   onScoreMovement?: (deltas: Record<keyof import("@/lib/athlete-graph/types").MomentumScores, number>) => void;
+  mutationsEnabled?: boolean;
 }
 
-export function AutopilotActionCard({ action, onScoreMovement }: AutopilotActionCardProps) {
+export function AutopilotActionCard({
+  action,
+  onScoreMovement,
+  mutationsEnabled = true,
+}: AutopilotActionCardProps) {
   return (
     <GlassPanel>
       <div className="flex items-start justify-between gap-3">
@@ -50,7 +55,11 @@ export function AutopilotActionCard({ action, onScoreMovement }: AutopilotAction
         ) : null}
       </div>
 
-      <AutopilotActionButtons action={action} onScoreMovement={onScoreMovement} />
+      <AutopilotActionButtons
+        action={action}
+        onScoreMovement={onScoreMovement}
+        mutationsEnabled={mutationsEnabled}
+      />
     </GlassPanel>
   );
 }

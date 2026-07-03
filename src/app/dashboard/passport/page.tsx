@@ -8,11 +8,13 @@ import { AssessmentReportPanel } from "@/components/passport/AssessmentReportPan
 import { PassportShareLinksPanel } from "@/components/passport/PassportShareLinksPanel";
 import { PassportReviewControls } from "@/components/passport/PassportReviewControls";
 import { getAthletePassport } from "@/lib/passport";
+import { getDeploymentReadiness } from "@/lib/deployment";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 
 export default async function PassportDashboardPage() {
+  const deployment = getDeploymentReadiness();
   const bundle = await getAthletePassport(db, DEMO_ATHLETE_ID);
 
   return (
@@ -50,6 +52,7 @@ export default async function PassportDashboardPage() {
         athleteId={DEMO_ATHLETE_ID}
         passportId={bundle.passport?.id ?? null}
         status={bundle.passport?.status ?? null}
+        mutationsEnabled={deployment.demoMutationsEnabled}
       />
 
       <section className="grid gap-4 lg:grid-cols-2">

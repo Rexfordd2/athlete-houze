@@ -12,11 +12,18 @@ import {
   getDemoDashboard,
   runDemoReadinessChecks,
 } from "@/lib/demo";
+import { getDemoRouteMap } from "@/lib/demo/demo-route-map";
+import { validateDemoScriptsHaveNoGuarantees } from "@/lib/demo/get-demo-script";
 import { containsUnsafePii } from "@/lib/demo/types";
 import { getGtmProofDashboard } from "@/lib/gtm-proof";
 import { getPilotProofDashboard } from "@/lib/pilot-proof";
 import { getPassportReadinessSummary } from "@/lib/passport";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
+import {
+  getDeploymentReadiness,
+  isDemoMutationsEnabledForDeployment,
+  redactStringForLogs,
+} from "@/lib/deployment";
 
 async function main() {
   console.log("Demo smoke test starting...\n");
@@ -28,8 +35,48 @@ async function main() {
   }
 
   function fail(label: string, detail?: string) {
-    console.error(`✗ ${label}${detail ? `: ${detail}` : ""}`);
+    console.error(
+      `✗ ${label}${detail ? `: ${redactStringForLogs(detail)}` : ""}`,
+    );
     failed++;
+  }
+
+  const readiness = getDeploymentReadiness();
+  pass(`Deployment readiness loaded (${readiness.environmentMode})`);
+
+  if (containsUnsafePii(JSON.stringify(readiness))) {
+    fail("Readiness payload has no raw PII/secrets");
+  } else {
+    pass("Readiness payload has no raw PII/secrets");
+  }
+
+  const routePaths = getDemoRouteMap().map((step) => step.routePath);
+  for (const expected of [
+    "/dashboard",
+    "/dashboard/passport",
+    "/dashboard/pilot-proof",
+    "/dashboard/gtm-proof",
+    "/passport/share/[token]",
+    "/dev/health",
+  ]) {
+    if (routePaths.includes(expected)) {
+      pass(`Route map includes ${expected}`);
+    } else {
+      fail(`Route map includes ${expected}`);
+    }
+  }
+
+  const violations = validateDemoScriptsHaveNoGuarantees();
+  if (violations.length === 0) {
+    pass("Demo scripts avoid guarantee language");
+  } else {
+    fail("Demo scripts avoid guarantee language", violations.join("; "));
+  }
+
+  if (!process.env.DATABASE_URL) {
+    pass("Demo smoke skips DB checks without DATABASE_URL");
+    console.log(`\nDemo smoke test complete. Failures: ${failed}`);
+    process.exit(failed > 0 ? 1 : 0);
   }
 
   try {
@@ -60,22 +107,6 @@ async function main() {
       fail("No unsafe PII in demo dashboard payload");
     } else {
       pass("No unsafe PII in demo dashboard payload");
-    }
-
-    const routes = dashboard.routeMap.map((s) => s.routePath);
-    for (const expected of [
-      "/dashboard",
-      "/dashboard/passport",
-      "/dashboard/pilot-proof",
-      "/dashboard/gtm-proof",
-      "/passport/share/[token]",
-      "/dev/health",
-    ]) {
-      if (routes.includes(expected)) {
-        pass(`Route map includes ${expected}`);
-      } else {
-        fail(`Route map includes ${expected}`);
-      }
     }
   } catch (err) {
     fail(
@@ -114,29 +145,38 @@ async function main() {
     );
   }
 
-  try {
-    const session = await createDemoSession(db, {
-      sessionKey: DEFAULT_DEMO_SESSION_KEY,
-    });
-    const readiness = await runDemoReadinessChecks(db, {
-      sessionId: session.sessionId,
-    });
-    pass("Readiness checks run");
+  if (isDemoMutationsEnabledForDeployment()) {
+    try {
+      const session = await createDemoSession(db, {
+        sessionKey: DEFAULT_DEMO_SESSION_KEY,
+      });
+      const demoReadiness = await runDemoReadinessChecks(db, {
+        sessionId: session.sessionId,
+      });
+      pass("Readiness checks run when mutations enabled");
 
-    if (readiness.blockingFailures.length > 0) {
-      console.warn(
-        `  Note: ${readiness.blockingFailures.length} blocking failure(s) — seed data may be incomplete`,
+      if (containsUnsafePii(JSON.stringify(demoReadiness))) {
+        fail("Demo readiness checks payload privacy");
+      } else {
+        pass("Demo readiness checks payload privacy");
+      }
+
+      console.log(`\nDemo readiness score: ${demoReadiness.overallReadinessScore}`);
+    } catch (err) {
+      fail(
+        "Readiness checks run when mutations enabled",
+        err instanceof Error ? err.message : String(err),
       );
-    } else {
-      pass("No readiness blockers");
     }
+  } else {
+    pass("Demo session/checks skipped — mutations disabled (expected for readonly demo)");
+  }
 
-    console.log(`\nDemo readiness score: ${readiness.overallReadinessScore}`);
-  } catch (err) {
-    fail(
-      "Readiness checks run",
-      err instanceof Error ? err.message : String(err),
-    );
+  const output = JSON.stringify({ readiness, routePaths });
+  if (/postgres(?:ql)?:\/\//i.test(output) || /\bsk-[a-zA-Z0-9]{10,}\b/.test(output)) {
+    fail("Demo smoke output does not print secrets");
+  } else {
+    pass("Demo smoke output does not print secrets");
   }
 
   console.log(`\nDemo smoke test complete. Failures: ${failed}`);
@@ -144,6 +184,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err);
+  console.error(redactStringForLogs(err instanceof Error ? err.message : String(err)));
   process.exit(1);
 });

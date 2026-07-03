@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   assertDemoMutationsAllowed,
+  assertDemoResetAllowed,
   assertDevHealthEnabled,
   DemoMutationBlockedError,
+  DemoResetBlockedError,
   DevHealthBlockedError,
   isDemoMutationsEnabled,
+  isDemoResetEnabled,
   isDevHealthEnabled,
   redactEnvVarNames,
   redactProductionError,
@@ -32,6 +35,23 @@ describe("mvp-guards", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("ENABLE_DEMO_MUTATIONS", "true");
     expect(isDemoMutationsEnabled()).toBe(true);
+  });
+
+  it("blocks demo reset unless ENABLE_DEMO_RESET=true", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("ENABLE_DEMO_RESET", undefined);
+    expect(isDemoResetEnabled()).toBe(false);
+    expect(() => assertDemoResetAllowed()).toThrow(DemoResetBlockedError);
+
+    vi.stubEnv("ENABLE_DEMO_RESET", "true");
+    expect(isDemoResetEnabled()).toBe(true);
+  });
+
+  it("blocks demo mutations in demo_readonly APP_ENV", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("APP_ENV", "demo_readonly");
+    vi.stubEnv("ENABLE_DEMO_MUTATIONS", "true");
+    expect(isDemoMutationsEnabled()).toBe(false);
   });
 
   it("blocks dev health in production unless ENABLE_DEV_HEALTH=true", () => {

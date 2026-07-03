@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { GlowButton } from "@/components/ui/GlowButton";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { DemoMutationNotice } from "@/components/deployment/DemoMutationNotice";
 import {
   prepareDemoAction,
   recordDemoFeedbackAction,
@@ -15,9 +16,16 @@ import type { DemoAudience, DemoFeedbackSentiment } from "@/lib/demo/types";
 interface DemoActionsProps {
   sessionKey: string;
   audience: DemoAudience;
+  mutationsEnabled?: boolean;
+  resetEnabled?: boolean;
 }
 
-export function DemoActions({ sessionKey, audience }: DemoActionsProps) {
+export function DemoActions({
+  sessionKey,
+  audience,
+  mutationsEnabled = true,
+  resetEnabled = false,
+}: DemoActionsProps) {
   const [pending, startTransition] = useTransition();
   const [resetConfirm, setResetConfirm] = useState("");
   const [feedbackNote, setFeedbackNote] = useState("");
@@ -42,16 +50,18 @@ export function DemoActions({ sessionKey, audience }: DemoActionsProps) {
         Explicit actions only — page render is read-only.
       </p>
 
+      <DemoMutationNotice mutationsEnabled={mutationsEnabled} />
+
       <div className="mt-4 flex flex-wrap gap-2">
         <GlowButton
-          disabled={pending}
+          disabled={pending || !mutationsEnabled}
           onClick={() => runAction(() => prepareDemoAction())}
         >
           Prepare Demo
         </GlowButton>
         <GlowButton
           variant="ghost"
-          disabled={pending}
+          disabled={pending || !mutationsEnabled}
           onClick={() =>
             runAction(() => runDemoReadinessChecksAction(sessionKey))
           }
@@ -64,19 +74,31 @@ export function DemoActions({ sessionKey, audience }: DemoActionsProps) {
         <p className="font-hud text-xs uppercase tracking-wider text-muted">
           Reset Demo Data
         </p>
-        <p className="mt-1 text-xs text-muted">
-          Type {RESET_DEMO_CONFIRMATION} to confirm scoped reset.
-        </p>
+        {!resetEnabled ? (
+          <p className="mt-2 text-xs text-muted">
+            Demo reset requires ENABLE_DEMO_RESET=true in addition to confirmation.
+          </p>
+        ) : (
+          <p className="mt-1 text-xs text-muted">
+            Type {RESET_DEMO_CONFIRMATION} to confirm scoped reset.
+          </p>
+        )}
         <input
           type="text"
           value={resetConfirm}
           onChange={(e) => setResetConfirm(e.target.value)}
           placeholder={RESET_DEMO_CONFIRMATION}
-          className="mt-2 w-full rounded-sm border border-white/10 bg-black/30 px-3 py-2 text-sm text-white"
+          disabled={!resetEnabled}
+          className="mt-2 w-full rounded-sm border border-white/10 bg-black/30 px-3 py-2 text-sm text-white disabled:opacity-50"
         />
         <GlowButton
           variant="ghost"
-          disabled={pending || resetConfirm !== RESET_DEMO_CONFIRMATION}
+          disabled={
+            pending ||
+            !mutationsEnabled ||
+            !resetEnabled ||
+            resetConfirm !== RESET_DEMO_CONFIRMATION
+          }
           className="mt-2"
           onClick={() =>
             runAction(() => resetDemoDataAction(resetConfirm))
@@ -95,7 +117,8 @@ export function DemoActions({ sessionKey, audience }: DemoActionsProps) {
           onChange={(e) =>
             setFeedbackSentiment(e.target.value as DemoFeedbackSentiment)
           }
-          className="mt-2 w-full rounded-sm border border-white/10 bg-black/30 px-3 py-2 text-sm text-white"
+          disabled={!mutationsEnabled}
+          className="mt-2 w-full rounded-sm border border-white/10 bg-black/30 px-3 py-2 text-sm text-white disabled:opacity-50"
         >
           <option value="positive">Positive</option>
           <option value="neutral">Neutral</option>
@@ -108,11 +131,12 @@ export function DemoActions({ sessionKey, audience }: DemoActionsProps) {
           onChange={(e) => setFeedbackNote(e.target.value)}
           placeholder="Capture live demo feedback..."
           rows={3}
-          className="mt-2 w-full rounded-sm border border-white/10 bg-black/30 px-3 py-2 text-sm text-white"
+          disabled={!mutationsEnabled}
+          className="mt-2 w-full rounded-sm border border-white/10 bg-black/30 px-3 py-2 text-sm text-white disabled:opacity-50"
         />
         <GlowButton
           variant="ghost"
-          disabled={pending || !feedbackNote.trim()}
+          disabled={pending || !mutationsEnabled || !feedbackNote.trim()}
           className="mt-2"
           onClick={() => {
             const note = feedbackNote.trim();

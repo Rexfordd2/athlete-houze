@@ -2,10 +2,12 @@ import Link from "next/link";
 import { db } from "@/db/client";
 import { GtmProofDashboard } from "@/components/gtm-proof/GtmProofDashboard";
 import { getGtmProofDashboard } from "@/lib/gtm-proof";
+import { getDeploymentReadiness } from "@/lib/deployment";
 
 export const dynamic = "force-dynamic";
 
 export default async function GtmProofPage() {
+  const deployment = getDeploymentReadiness();
   const dashboard = await getGtmProofDashboard(db, {});
 
   return (
@@ -30,7 +32,10 @@ export default async function GtmProofPage() {
         </Link>
       </div>
 
-      <GtmProofDashboard dashboard={dashboard} />
+      <GtmProofDashboard
+        dashboard={dashboard}
+        mutationsEnabled={deployment.demoMutationsEnabled}
+      />
     </div>
   );
 }

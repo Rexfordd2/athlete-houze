@@ -19,17 +19,8 @@ const PITCHES = {
     "Walk through the full Athlete Houze wedge from command center to proof layers.",
 } as const satisfies Record<DemoAudience, string>;
 
-function pitchFor(_audience: DemoAudience): Record<DemoAudience, string> {
-  return {
-    parent: PITCHES.parent,
-    athlete: PITCHES.athlete,
-    coach: PITCHES.coach,
-    school: PITCHES.school,
-    sponsor: PITCHES.sponsor,
-    investor: PITCHES.investor,
-    operator: PITCHES.operator,
-    general: PITCHES.general,
-  };
+function pitchFor(): Record<DemoAudience, string> {
+  return { ...PITCHES };
 }
 
 export const DEMO_ROUTE_MAP: DemoRouteStep[] = [
@@ -38,7 +29,7 @@ export const DEMO_ROUTE_MAP: DemoRouteStep[] = [
     stepOrder: 1,
     title: "Athlete Houze Command Center",
     routePath: "/dashboard",
-    audiencePitch: pitchFor("general"),
+    audiencePitch: pitchFor(),
     operatorNotes:
       "Start here. Show momentum gauges, today's missions, and the operating system view.",
     expectedState: {
@@ -52,7 +43,7 @@ export const DEMO_ROUTE_MAP: DemoRouteStep[] = [
     stepOrder: 2,
     title: "Run AI Growth Staff",
     routePath: "/dashboard",
-    audiencePitch: pitchFor("general"),
+    audiencePitch: pitchFor(),
     operatorNotes:
       "Scroll to orchestration panel. Show Houze GM recommendations and notification drafts (drafts only).",
     expectedState: {
@@ -66,7 +57,7 @@ export const DEMO_ROUTE_MAP: DemoRouteStep[] = [
     stepOrder: 3,
     title: "Athlete Passport",
     routePath: "/dashboard/passport",
-    audiencePitch: pitchFor("parent"),
+    audiencePitch: pitchFor(),
     operatorNotes:
       "Show identity, readiness score, proof cards, and assessment report. Emphasize share-safe review.",
     expectedState: {
@@ -80,7 +71,7 @@ export const DEMO_ROUTE_MAP: DemoRouteStep[] = [
     stepOrder: 4,
     title: "Pilot Proof",
     routePath: "/dashboard/pilot-proof",
-    audiencePitch: pitchFor("sponsor"),
+    audiencePitch: pitchFor(),
     operatorNotes:
       "Show assessment event, founding package, sponsor readiness, and funnel proof metrics.",
     expectedState: {
@@ -94,7 +85,7 @@ export const DEMO_ROUTE_MAP: DemoRouteStep[] = [
     stepOrder: 5,
     title: "GTM Proof",
     routePath: "/dashboard/gtm-proof",
-    audiencePitch: pitchFor("investor"),
+    audiencePitch: pitchFor(),
     operatorNotes:
       "Show customer discovery, partner pipeline, commitments, outreach drafts, and investor proof.",
     expectedState: {
@@ -108,7 +99,7 @@ export const DEMO_ROUTE_MAP: DemoRouteStep[] = [
     stepOrder: 6,
     title: "Public-Safe Share View",
     routePath: "/passport/share/[token]",
-    audiencePitch: pitchFor("coach"),
+    audiencePitch: pitchFor(),
     operatorNotes:
       "Open published share link if available. Show approved, public-safe athlete proof only.",
     expectedState: {
@@ -121,7 +112,7 @@ export const DEMO_ROUTE_MAP: DemoRouteStep[] = [
     stepOrder: 7,
     title: "System Health",
     routePath: "/dev/health",
-    audiencePitch: pitchFor("operator"),
+    audiencePitch: pitchFor(),
     operatorNotes:
       "Optional operator view. Show DB/seed/config diagnostics without secrets.",
     expectedState: {

@@ -250,6 +250,7 @@ describe("resetDemoData", () => {
 
   it("requires exact confirmation", async () => {
     vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("ENABLE_DEMO_RESET", "true");
     const { resetDemoData } = await import("./reset-demo-data");
     await expect(
       resetDemoData({} as never, { confirm: "wrong" }),
