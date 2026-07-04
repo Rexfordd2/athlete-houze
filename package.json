@@ -17,6 +17,8 @@
     "deployment:smoke": "tsx scripts/deployment-smoke.ts",
     "demo:smoke": "tsx scripts/demo-smoke.ts",
     "predeploy:check": "tsx scripts/predeploy-check.ts",
+    "external:qa": "tsx scripts/external-demo-qa.ts",
+    "launch:check": "tsx scripts/final-launch-check.ts",
     "build:sites": "opennextjs-cloudflare build",
     "preview:sites": "opennextjs-cloudflare preview",
     "deploy:sites": "opennextjs-cloudflare deploy"

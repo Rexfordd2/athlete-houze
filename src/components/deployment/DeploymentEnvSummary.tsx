@@ -39,6 +39,14 @@ export function DeploymentEnvSummary({
         : "not configured",
     },
     {
+      label: "External QA",
+      value: readiness.externalQaConfigured ? "SITE_URL configured" : "SITE_URL missing",
+    },
+    {
+      label: "Safe demo mode",
+      value: readiness.safeDemoMode ? "readonly (mutations off)" : "not readonly-safe",
+    },
+    {
       label: "Public health endpoint",
       value: readiness.safePublicHealthEnabled ? "enabled" : "restricted",
     },

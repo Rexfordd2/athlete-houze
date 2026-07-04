@@ -51,7 +51,9 @@ describe("deployment env validation", () => {
 
     const readiness = getDeploymentReadiness();
     expect(readiness.demoMutationsEnabled).toBe(false);
-    expect(readiness.warnings.some((w) => w.includes("Readonly"))).toBe(true);
+    expect(readiness.blockers.some((b) => b.includes("demo_readonly cannot enable"))).toBe(
+      true,
+    );
   });
 
   it("demo writable mode requires ENABLE_DEMO_MUTATIONS=true", () => {

@@ -27,6 +27,8 @@ export interface DeploymentReadiness {
   demoMutationsEnabled: boolean;
   demoResetEnabled: boolean;
   siteUrlConfigured: boolean;
+  externalQaConfigured: boolean;
+  safeDemoMode: boolean;
   safePublicHealthEnabled: boolean;
   warnings: string[];
   blockers: string[];
