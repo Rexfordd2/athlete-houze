@@ -8,4 +8,10 @@ export { getPublicDemoSummary } from "./get-public-demo-summary";
 export {
   getInvestorProofSummary,
   getInvestorProofSummaryStatic,
+  buildEvidenceFromData,
 } from "./get-investor-proof-summary";
+export {
+  isDemoGtmProofData,
+  isDemoPilotProofData,
+  KNOWN_DEMO_GTM_CONTACT_NAMES,
+} from "./detect-demo-proof-data";

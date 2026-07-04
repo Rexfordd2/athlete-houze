@@ -26,6 +26,8 @@ export interface InvestorProofSummaryDeck {
   currentProof: string[];
   notYetProven: string[];
   nextMilestones: string[];
+  /** Aggregate demo walkthrough signals — never counted as real investor traction. */
+  demoWalkthroughData?: string[];
 }
 
 export interface PitchDeckSlide {

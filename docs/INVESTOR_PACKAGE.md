@@ -80,6 +80,8 @@ Monetize the growth engine through:
 
 Revenue and pipeline figures are **evidenced only when manually recorded** in pilot/GTM proof dashboards — never fabricated.
 
+**Demo-seeded records:** Data created by `seedDemoPilotProof` / `seedDemoGtmProof` (demo cohort key, `source: "demo-seed"`, known walkthrough contacts) is **demonstration data only**. `/investor-package` surfaces it under **Demo Walkthrough Data (Not Real Traction)** — never as evidenced customer traction in **What Is Built**.
+
 ## Wedge Strategy
 
 Start narrow with founding athletes. Prove the Growth Sprint. Expand school by school and stakeholder by stakeholder.
@@ -125,4 +127,4 @@ Get Better. Get Seen. Get Followed. Get Recruiting-Ready. Get Opportunity-Ready.
 - Sponsor-readiness to campaign-readiness handoff
 - Athlete Graph density creating compounding stakeholder value
 
-**Live proof:** See `/investor-package` for app-sourced traction when database data exists.
+**Live proof:** See `/investor-package` for app-sourced traction when non-demo database records exist. Demo-seeded pilot/GTM walkthrough data is labeled separately and is not investor traction.

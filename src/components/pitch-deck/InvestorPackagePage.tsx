@@ -185,6 +185,23 @@ export function InvestorPackagePage({ summary }: InvestorPackagePageProps) {
             </ul>
           </GlassPanel>
 
+          {summary.demoWalkthroughData && summary.demoWalkthroughData.length > 0 && (
+            <GlassPanel className="space-y-4 !p-8 border border-amber-500/20">
+              <h2 className="font-display text-lg tracking-wide text-amber-200">
+                Demo Walkthrough Data (Not Real Traction)
+              </h2>
+              <p className="text-sm text-muted">
+                Demo-seeded pilot and GTM records are for founder walkthroughs only.
+                They are not presented as evidenced customer traction.
+              </p>
+              <ul className="list-inside list-disc space-y-2 text-sm text-muted">
+                {summary.demoWalkthroughData.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </GlassPanel>
+          )}
+
           <GlassPanel className="space-y-4 !p-8">
             <h2 className="font-display text-lg tracking-wide text-white">
               What Is Stubbed / Not Yet Proven

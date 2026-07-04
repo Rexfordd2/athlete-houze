@@ -306,6 +306,7 @@ export async function getGtmProofDashboard(
 
   return {
     latestMetrics,
+    contacts,
     contactSummary: buildContactSummary(contacts),
     discoveryInterviews: interviews,
     partnerPipeline: partners,

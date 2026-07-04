@@ -1,12 +1,24 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import { hasUnsafeGuaranteeLanguage } from "@/lib/demo/types";
 import {
+  buildEvidenceFromData,
   getInvestorProofSummaryStatic,
   getPublicDemoSummary,
   PITCH_DECK_SLIDES,
 } from "@/lib/pitch-deck";
+import type { getGtmProofDashboard } from "@/lib/gtm-proof/get-gtm-proof-dashboard";
+import type { getPilotProofDashboard } from "@/lib/pilot-proof/get-pilot-proof-dashboard";
+import { DEMO_COHORT_KEY } from "@/lib/pilot-proof/types";
+
+type PilotDashboardFixture = NonNullable<
+  Awaited<ReturnType<typeof getPilotProofDashboard>>
+>;
+type GtmDashboardFixture = NonNullable<
+  Awaited<ReturnType<typeof getGtmProofDashboard>>
+>;
 
 const docsDir = path.join(process.cwd(), "docs");
 const appDir = path.join(process.cwd(), "src/app");
@@ -111,6 +123,429 @@ describe("Sprint 10 · getInvestorProofSummary", () => {
     expect(summary.currentProof.every((p) => !p.match(/^\d+ customers/i))).toBe(
       true,
     );
+  });
+});
+
+function makeEmptyFunnel() {
+  return {
+    interested: 0,
+    registered: 0,
+    attended: 0,
+    assessmentCompleted: 0,
+    passportPublished: 0,
+    shareLinkCreated: 0,
+    sponsorReady: 0,
+    packageActiveOrCompleted: 0,
+  };
+}
+
+function makeDemoPilotDashboard(): PilotDashboardFixture {
+  return {
+    cohort: {
+      id: "cohort-demo",
+      cohortKey: DEMO_COHORT_KEY,
+      name: "Founding Athlete Demo Cohort",
+      description: "Demo launch cohort for founding athlete wedge proof",
+      status: "active" as const,
+      targetAthleteCount: 25,
+      enrolledAthleteCount: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+    counts: {
+      enrolledAthletes: 1,
+      activeEvents: 1,
+      foundingPackages: 1,
+      sponsorReadinessRecords: 1,
+    },
+    assessmentEvents: [],
+    registrations: [
+      {
+        id: "reg-1",
+        eventId: "evt-1",
+        athleteId: DEMO_ATHLETE_ID,
+        prospectName: null,
+        sport: null,
+        graduationYear: null,
+        status: "registered" as const,
+        source: "demo-seed",
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    foundingPackages: [
+      {
+        id: "pkg-1",
+        athleteId: DEMO_ATHLETE_ID,
+        packageKey: "founding-athlete-passport",
+        packageName: "Founding Athlete Passport",
+        status: "active" as const,
+        paymentStatus: "unpaid" as const,
+        priceCents: 29900,
+        depositAmountCents: null,
+        deliverables: [],
+        completedDeliverables: [],
+        passportId: "passport-1",
+        assessmentReportId: null,
+        shareLinkId: null,
+      },
+    ],
+    sponsorReadinessRecords: [],
+    latestMetrics: null,
+    conversionFunnel: {
+      ...makeEmptyFunnel(),
+      registered: 1,
+      passportPublished: 1,
+      sponsorReady: 1,
+    },
+    missingProofItems: [],
+    investorProofSummary: {
+      headline: "demo",
+      wedgeStage: "demo",
+      proofHighlights: [],
+      revenueNote: "",
+      pipelineNote: "",
+    },
+  } as unknown as PilotDashboardFixture;
+}
+
+function makeRealPilotDashboard(): PilotDashboardFixture {
+  return {
+    cohort: {
+      id: "cohort-live",
+      cohortKey: "spring-2026-pilot",
+      name: "Spring 2026 Founding Athletes",
+      description: "First manually tracked pilot cohort",
+      status: "active" as const,
+      targetAthleteCount: 10,
+      enrolledAthleteCount: 2,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+    counts: {
+      enrolledAthletes: 2,
+      activeEvents: 1,
+      foundingPackages: 2,
+      sponsorReadinessRecords: 0,
+    },
+    assessmentEvents: [],
+    registrations: [
+      {
+        id: "reg-live",
+        eventId: "evt-live",
+        athleteId: "11111111-1111-4111-8111-111111111111",
+        prospectName: null,
+        sport: null,
+        graduationYear: null,
+        status: "registered" as const,
+        source: "manual-entry",
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    foundingPackages: [
+      {
+        id: "pkg-live",
+        athleteId: "11111111-1111-4111-8111-111111111111",
+        packageKey: "founding-athlete-passport",
+        packageName: "Founding Athlete Passport",
+        status: "active" as const,
+        paymentStatus: "deposit_paid" as const,
+        priceCents: 29900,
+        depositAmountCents: 5000,
+        deliverables: [],
+        completedDeliverables: [],
+        passportId: "passport-live",
+        assessmentReportId: null,
+        shareLinkId: null,
+      },
+    ],
+    sponsorReadinessRecords: [],
+    latestMetrics: null,
+    conversionFunnel: {
+      ...makeEmptyFunnel(),
+      registered: 1,
+      passportPublished: 1,
+    },
+    missingProofItems: [],
+    investorProofSummary: {
+      headline: "live",
+      wedgeStage: "live",
+      proofHighlights: [],
+      revenueNote: "",
+      pipelineNote: "",
+    },
+  } as unknown as PilotDashboardFixture;
+}
+
+function makeDemoGtmDashboard(): GtmDashboardFixture {
+  const contacts = [
+    {
+      id: "contact-1",
+      contactKey: "maria",
+      contactType: "parent" as const,
+      displayName: "Maria Thompson",
+      organizationName: null,
+      roleTitle: null,
+      location: null,
+      source: "demo-seed",
+      status: "qualified" as const,
+      relationshipStrength: "warm" as const,
+      createdAt: new Date().toISOString(),
+    },
+    {
+      id: "contact-2",
+      contactKey: "david",
+      contactType: "parent" as const,
+      displayName: "David Chen",
+      organizationName: null,
+      roleTitle: null,
+      location: null,
+      source: "demo-seed",
+      status: "qualified" as const,
+      relationshipStrength: null,
+      createdAt: new Date().toISOString(),
+    },
+  ];
+
+  return {
+    latestMetrics: {
+      metricKey: "demo",
+      metricDate: "2026-06-15",
+      interviewsCompletedCount: 2,
+      parentInterviewsCount: 2,
+      athleteInterviewsCount: 0,
+      coachInterviewsCount: 0,
+      sponsorInterviewsCount: 0,
+      qualifiedContactsCount: 2,
+      foundingReservationsCount: 1,
+      activePackagesCount: 1,
+      completedPassportsCount: 1,
+      publishedPassportsCount: 1,
+      pilotCommitmentsCount: 1,
+      sponsorPipelineCount: 1,
+      sponsorLoiCount: 0,
+      confirmedRevenueCents: 0,
+      pipelineValueCents: 1500000,
+    },
+    contacts,
+    contactSummary: [{ segment: "parent" as const, count: 2, qualified: 2 }],
+    discoveryInterviews: [
+      {
+        id: "int-1",
+        contactId: "contact-1",
+        interviewKey: "int-1",
+        segment: "parent" as const,
+        status: "completed" as const,
+        interviewDate: "2026-06-15",
+        painScore: 4,
+        willingnessToPayScore: 3,
+        urgencyScore: null,
+        trustScore: null,
+        summary: "Demo interview summary",
+        keyPains: [],
+        objections: [],
+        requestedFeatures: [],
+        followUpNeeded: false,
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: "int-2",
+        contactId: "contact-2",
+        interviewKey: "int-2",
+        segment: "parent" as const,
+        status: "completed" as const,
+        interviewDate: "2026-06-15",
+        painScore: 5,
+        willingnessToPayScore: 4,
+        urgencyScore: null,
+        trustScore: null,
+        summary: "Demo interview summary",
+        keyPains: [],
+        objections: [],
+        requestedFeatures: [],
+        followUpNeeded: false,
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    partnerPipeline: [],
+    pilotCommitments: [],
+    outreachDrafts: [],
+    conversionMilestones: [],
+    investorProofSummary: {
+      proven: [],
+      notProvenYet: [],
+      missingEvidence: [],
+      nextProofActions: [],
+    },
+    missingProofChecklist: [],
+  } as unknown as GtmDashboardFixture;
+}
+
+function makeRealGtmDashboard(): GtmDashboardFixture {
+  const contacts = [
+    {
+      id: "contact-live",
+      contactKey: "live-parent",
+      contactType: "parent" as const,
+      displayName: "Parent Contact",
+      organizationName: null,
+      roleTitle: null,
+      location: null,
+      source: "manual-entry",
+      status: "qualified" as const,
+      relationshipStrength: null,
+      createdAt: new Date().toISOString(),
+    },
+  ];
+
+  return {
+    latestMetrics: {
+      metricKey: "live",
+      metricDate: "2026-07-01",
+      interviewsCompletedCount: 1,
+      parentInterviewsCount: 1,
+      athleteInterviewsCount: 0,
+      coachInterviewsCount: 0,
+      sponsorInterviewsCount: 0,
+      qualifiedContactsCount: 1,
+      foundingReservationsCount: 1,
+      activePackagesCount: 1,
+      completedPassportsCount: 1,
+      publishedPassportsCount: 1,
+      pilotCommitmentsCount: 1,
+      sponsorPipelineCount: 0,
+      sponsorLoiCount: 0,
+      confirmedRevenueCents: 50000,
+      pipelineValueCents: 0,
+    },
+    contacts,
+    contactSummary: [{ segment: "parent" as const, count: 1, qualified: 1 }],
+    discoveryInterviews: [
+      {
+        id: "int-live",
+        contactId: "contact-live",
+        interviewKey: "int-live",
+        segment: "parent" as const,
+        status: "completed" as const,
+        interviewDate: "2026-07-01",
+        painScore: 4,
+        willingnessToPayScore: 4,
+        urgencyScore: null,
+        trustScore: null,
+        summary: "Live founder interview",
+        keyPains: [],
+        objections: [],
+        requestedFeatures: [],
+        followUpNeeded: false,
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    partnerPipeline: [],
+    pilotCommitments: [],
+    outreachDrafts: [],
+    conversionMilestones: [],
+    investorProofSummary: {
+      proven: [],
+      notProvenYet: [],
+      missingEvidence: [],
+      nextProofActions: [],
+    },
+    missingProofChecklist: [],
+  } as unknown as GtmDashboardFixture;
+}
+
+describe("Sprint 10 · investor proof safety", () => {
+  it("does not promote demo-seeded pilot/GTM records to currentProof", () => {
+    vi.stubEnv("APP_ENV", "demo_readonly");
+    vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "true");
+
+    const evidence = buildEvidenceFromData(
+      makeDemoPilotDashboard(),
+      makeDemoGtmDashboard(),
+    );
+
+    expect(evidence.currentProof).toEqual([]);
+    expect(evidence.demoWalkthroughData?.length).toBeGreaterThan(0);
+    expect(
+      evidence.notYetProven.some((item) =>
+        item.includes("Demo-seeded GTM walkthrough data is present"),
+      ),
+    ).toBe(true);
+    expect(
+      evidence.notYetProven.some((item) =>
+        item.includes("demo-seeded walkthrough data is present"),
+      ),
+    ).toBe(true);
+    expect(evidence.currentProof.join(" ")).not.toMatch(/Maria Thompson/i);
+    expect(evidence.currentProof.join(" ")).not.toMatch(/Founding Athlete Demo Cohort/);
+
+    vi.unstubAllEnvs();
+  });
+
+  it("allows real manual non-demo records in currentProof", () => {
+    vi.stubEnv("APP_ENV", "local");
+    vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "false");
+
+    const evidence = buildEvidenceFromData(
+      makeRealPilotDashboard(),
+      makeRealGtmDashboard(),
+    );
+
+    expect(
+      evidence.currentProof.some((item) =>
+        item.includes('Pilot cohort "Spring 2026 Founding Athletes"'),
+      ),
+    ).toBe(true);
+    expect(
+      evidence.currentProof.some((item) =>
+        item.includes("customer discovery interviews completed"),
+      ),
+    ).toBe(true);
+    expect(
+      evidence.currentProof.some((item) =>
+        item.includes("qualified GTM contacts tracked"),
+      ),
+    ).toBe(true);
+    expect(evidence.demoWalkthroughData).toBeUndefined();
+
+    vi.unstubAllEnvs();
+  });
+
+  it("keeps missing dashboard data in notYetProven", () => {
+    const evidence = buildEvidenceFromData(null, null);
+
+    expect(evidence.currentProof).toEqual([]);
+    expect(evidence.notYetProven).toContain("Pilot cohort proof layer");
+    expect(evidence.notYetProven).toContain("GTM proof pipeline");
+    expect(evidence.demoWalkthroughData).toBeUndefined();
+  });
+
+  it("avoids guarantee language, PII, secrets, and Get Recruited leaks in evidence", () => {
+    vi.stubEnv("APP_ENV", "demo_readonly");
+
+    const evidence = buildEvidenceFromData(
+      makeDemoPilotDashboard(),
+      makeDemoGtmDashboard(),
+    );
+    const serialized = JSON.stringify(evidence);
+
+    expect(serialized).not.toMatch(/guaranteed scholarship/i);
+    expect(serialized).not.toMatch(/guaranteed NIL deal/i);
+    expect(serialized).not.toMatch(/\bGet Recruited\b/i);
+    expect(serialized).not.toMatch(/maria\.thompson@/i);
+    expect(serialized).not.toMatch(/postgresql:\/\//);
+    expect(serialized).not.toMatch(/\bsk-[a-zA-Z0-9]{10,}\b/);
+    expect(hasUnsafeGuaranteeLanguage(serialized)).toBe(false);
+
+    vi.unstubAllEnvs();
+  });
+
+  it("investor package page renders demo walkthrough bucket when present", () => {
+    const component = readFileSync(
+      path.join(process.cwd(), "src/components/pitch-deck/InvestorPackagePage.tsx"),
+      "utf8",
+    );
+    expect(component).toContain("demoWalkthroughData");
+    expect(component).toContain("Demo Walkthrough Data (Not Real Traction)");
   });
 });
 

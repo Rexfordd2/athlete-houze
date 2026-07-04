@@ -1,6 +1,11 @@
 import type { DbClient } from "@/db/client";
 import { getGtmProofDashboard } from "@/lib/gtm-proof/get-gtm-proof-dashboard";
 import { getPilotProofDashboard } from "@/lib/pilot-proof/get-pilot-proof-dashboard";
+import {
+  getDemoGtmContactIds,
+  isDemoGtmProofData,
+  isDemoPilotProofData,
+} from "./detect-demo-proof-data";
 import { PUBLIC_SAFE_CLOSING_LINE } from "./deck-slides";
 import type { InvestorProofSummaryDeck } from "./types";
 
@@ -8,35 +13,70 @@ export interface GetInvestorProofSummaryInput {
   db?: DbClient;
 }
 
-function buildEvidenceFromData(
+type EvidenceFields = Pick<
+  InvestorProofSummaryDeck,
+  "currentProof" | "notYetProven" | "nextMilestones" | "demoWalkthroughData"
+>;
+
+export function buildEvidenceFromData(
   pilot: Awaited<ReturnType<typeof getPilotProofDashboard>> | null,
   gtm: Awaited<ReturnType<typeof getGtmProofDashboard>> | null,
-): Pick<InvestorProofSummaryDeck, "currentProof" | "notYetProven" | "nextMilestones"> {
+): EvidenceFields {
   const currentProof: string[] = [];
   const notYetProven: string[] = [];
   const nextMilestones: string[] = [];
+  const demoWalkthroughData: string[] = [];
 
   if (pilot?.cohort) {
     const funnel = pilot.conversionFunnel;
-    currentProof.push(
-      `Pilot cohort "${pilot.cohort.name}" with ${pilot.counts.enrolledAthletes} enrolled athletes`,
-    );
-    if (funnel.registered > 0) {
-      currentProof.push(`${funnel.registered} assessment event registrations (evidenced)`);
-    }
-    if (funnel.passportPublished > 0) {
-      currentProof.push(`${funnel.passportPublished} passports linked to founding packages`);
-    }
-    if (funnel.sponsorReady > 0) {
-      currentProof.push(`${funnel.sponsorReady} sponsor-readiness records approved or share-ready`);
-    }
-    if (funnel.registered === 0) {
-      notYetProven.push("Assessment event registration funnel");
-      nextMilestones.push("Register athletes for the first assessment event");
-    }
-    if (funnel.passportPublished === 0) {
-      notYetProven.push("Published passports in pilot wedge");
-      nextMilestones.push("Publish at least one athlete passport from pilot cohort");
+    const pilotIsDemo = isDemoPilotProofData(pilot);
+
+    if (pilotIsDemo) {
+      demoWalkthroughData.push(
+        `Demo walkthrough pilot cohort (${pilot.counts.enrolledAthletes} enrolled athletes in demo seed data)`,
+      );
+      if (funnel.registered > 0) {
+        demoWalkthroughData.push(
+          `${funnel.registered} demo-seeded assessment event registrations (walkthrough only)`,
+        );
+      }
+      if (funnel.passportPublished > 0) {
+        demoWalkthroughData.push(
+          `${funnel.passportPublished} demo-seeded passport links in walkthrough data`,
+        );
+      }
+      if (funnel.sponsorReady > 0) {
+        demoWalkthroughData.push(
+          `${funnel.sponsorReady} demo-seeded sponsor-readiness records in walkthrough data`,
+        );
+      }
+      notYetProven.push(
+        "Real founding athlete pilot cohort traction (demo-seeded walkthrough data is present)",
+      );
+      nextMilestones.push("Initialize a non-demo pilot cohort with manually recorded proof");
+    } else {
+      currentProof.push(
+        `Pilot cohort "${pilot.cohort.name}" with ${pilot.counts.enrolledAthletes} enrolled athletes`,
+      );
+      if (funnel.registered > 0) {
+        currentProof.push(`${funnel.registered} assessment event registrations (evidenced)`);
+      }
+      if (funnel.passportPublished > 0) {
+        currentProof.push(`${funnel.passportPublished} passports linked to founding packages`);
+      }
+      if (funnel.sponsorReady > 0) {
+        currentProof.push(
+          `${funnel.sponsorReady} sponsor-readiness records approved or share-ready`,
+        );
+      }
+      if (funnel.registered === 0) {
+        notYetProven.push("Assessment event registration funnel");
+        nextMilestones.push("Register athletes for the first assessment event");
+      }
+      if (funnel.passportPublished === 0) {
+        notYetProven.push("Published passports in pilot wedge");
+        nextMilestones.push("Publish at least one athlete passport from pilot cohort");
+      }
     }
   } else {
     notYetProven.push("Pilot cohort proof layer");
@@ -44,36 +84,95 @@ function buildEvidenceFromData(
   }
 
   if (gtm) {
-    const completedInterviews = gtm.discoveryInterviews.filter(
-      (i) => i.status === "completed",
+    const gtmIsDemo = isDemoGtmProofData(gtm);
+    const demoContactIds = getDemoGtmContactIds(gtm);
+    const realContacts = (gtm.contacts ?? []).filter(
+      (contact) => !demoContactIds.has(contact.id),
+    );
+    const realCompletedInterviews = gtm.discoveryInterviews.filter(
+      (interview) =>
+        interview.status === "completed" &&
+        interview.contactId !== null &&
+        !demoContactIds.has(interview.contactId),
     ).length;
-    if (completedInterviews > 0) {
-      currentProof.push(`${completedInterviews} customer discovery interviews completed`);
-    } else {
-      notYetProven.push("Customer discovery interviews");
-      nextMilestones.push("Complete 3+ founder-led discovery interviews");
-    }
+    const demoCompletedInterviews = gtm.discoveryInterviews.filter(
+      (interview) =>
+        interview.status === "completed" &&
+        interview.contactId !== null &&
+        demoContactIds.has(interview.contactId),
+    ).length;
 
-    const qualified = gtm.latestMetrics?.qualifiedContactsCount ?? 0;
-    if (qualified > 0) {
-      currentProof.push(`${qualified} qualified GTM contacts tracked`);
-    } else if (gtm.contactSummary.length > 0) {
-      notYetProven.push("Qualified contact pipeline");
-      nextMilestones.push("Qualify at least 2 interested contacts");
-    }
-
-    const reservations = gtm.latestMetrics?.foundingReservationsCount ?? 0;
-    if (reservations > 0) {
-      currentProof.push(`${reservations} founding athlete reservations logged`);
-    }
-
-    const revenue = gtm.latestMetrics?.confirmedRevenueCents ?? 0;
-    if (revenue > 0) {
-      currentProof.push(
-        `Confirmed revenue evidenced: $${(revenue / 100).toFixed(2)} (manually recorded)`,
+    if (gtmIsDemo) {
+      if (demoCompletedInterviews > 0) {
+        demoWalkthroughData.push(
+          `${demoCompletedInterviews} demo-seeded customer discovery interviews (walkthrough only)`,
+        );
+      }
+      const demoQualified = (gtm.contacts ?? []).filter(
+        (contact) =>
+          demoContactIds.has(contact.id) &&
+          ["qualified", "converted"].includes(contact.status),
+      ).length;
+      if (demoQualified > 0) {
+        demoWalkthroughData.push(
+          `${demoQualified} demo-seeded qualified contacts in walkthrough data`,
+        );
+      }
+      const demoReservations = gtm.latestMetrics?.foundingReservationsCount ?? 0;
+      if (demoReservations > 0) {
+        demoWalkthroughData.push(
+          `${demoReservations} demo-seeded founding athlete reservations (walkthrough only)`,
+        );
+      }
+      const demoRevenue = gtm.latestMetrics?.confirmedRevenueCents ?? 0;
+      if (demoRevenue > 0) {
+        demoWalkthroughData.push(
+          `Demo walkthrough revenue figure present ($${(demoRevenue / 100).toFixed(2)} — not confirmed traction)`,
+        );
+      }
+      notYetProven.push(
+        "Demo-seeded GTM walkthrough data is present; real customer discovery traction is not yet proven",
       );
+      nextMilestones.push("Complete founder-led discovery interviews with non-demo contacts");
     } else {
-      notYetProven.push("Confirmed revenue at scale");
+      if (realCompletedInterviews > 0) {
+        currentProof.push(`${realCompletedInterviews} customer discovery interviews completed`);
+      } else if (demoCompletedInterviews > 0) {
+        demoWalkthroughData.push(
+          `${demoCompletedInterviews} demo-seeded discovery interviews excluded from traction proof`,
+        );
+        notYetProven.push("Customer discovery interviews with real contacts");
+        nextMilestones.push("Complete 3+ founder-led discovery interviews");
+      } else {
+        notYetProven.push("Customer discovery interviews");
+        nextMilestones.push("Complete 3+ founder-led discovery interviews");
+      }
+
+      const realQualified = realContacts.filter((contact) =>
+        ["qualified", "converted"].includes(contact.status),
+      ).length;
+      if (realQualified > 0) {
+        currentProof.push(`${realQualified} qualified GTM contacts tracked`);
+      } else if (gtm.contactSummary.length > 0) {
+        notYetProven.push("Qualified contact pipeline");
+        nextMilestones.push("Qualify at least 2 interested contacts");
+      }
+
+      if (!gtmIsDemo) {
+        const reservations = gtm.latestMetrics?.foundingReservationsCount ?? 0;
+        if (reservations > 0 && realContacts.length > 0) {
+          currentProof.push(`${reservations} founding athlete reservations logged`);
+        }
+
+        const revenue = gtm.latestMetrics?.confirmedRevenueCents ?? 0;
+        if (revenue > 0 && realContacts.length > 0) {
+          currentProof.push(
+            `Confirmed revenue evidenced: $${(revenue / 100).toFixed(2)} (manually recorded)`,
+          );
+        } else {
+          notYetProven.push("Confirmed revenue at scale");
+        }
+      }
     }
   } else {
     notYetProven.push("GTM proof pipeline");
@@ -93,7 +192,13 @@ function buildEvidenceFromData(
     PUBLIC_SAFE_CLOSING_LINE.split(". ").slice(-2).join(". "),
   );
 
-  return { currentProof, notYetProven, nextMilestones };
+  return {
+    currentProof,
+    notYetProven,
+    nextMilestones,
+    demoWalkthroughData:
+      demoWalkthroughData.length > 0 ? demoWalkthroughData : undefined,
+  };
 }
 
 export async function getInvestorProofSummary(

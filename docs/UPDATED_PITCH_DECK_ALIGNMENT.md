@@ -69,9 +69,18 @@
 | Proof → trust | `/dashboard/passport` | Share requires publish + review |
 | Fit not hope | Passport school-fit cards | Not coach-validated at scale |
 | Sponsor reliability | `/dashboard/pilot-proof` | No live campaign outcomes |
-| Growth Sprint wedge | Pilot + GTM proof | Single-cohort demo data |
+| Growth Sprint wedge | Pilot + GTM proof | Demo-seeded walkthrough data is not real traction |
 | Athlete Graph moat | `/dashboard` graph summary | Density/network effects unproven |
 | Momentum not magic | `/demo` trust line | Policy statement, not metric guarantee |
+
+---
+
+## Demo vs Real Traction on `/investor-package`
+
+- **Demo-seeded records** (`seedDemoPilotProof`, `seedDemoGtmProof`, demo cohort key, `source: "demo-seed"`, known walkthrough contacts) are **demonstration data** for founder walkthroughs.
+- They appear under **Demo Walkthrough Data (Not Real Traction)** — not in **What Is Built** / `currentProof`.
+- **Real/manual non-demo records** may appear as evidenced proof only when actually recorded and not synthetic.
+- Missing or demo-only data stays in **notYetProven** with explicit language.
 
 ---
 

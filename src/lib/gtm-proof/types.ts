@@ -215,6 +215,7 @@ export interface GtmInvestorProofSummary {
 
 export interface GtmProofDashboard {
   latestMetrics: SafeGtmProofMetrics | null;
+  contacts: SafeGtmContact[];
   contactSummary: ContactSegmentSummary[];
   discoveryInterviews: SafeDiscoveryInterview[];
   partnerPipeline: SafePartnerPipelineRecord[];
