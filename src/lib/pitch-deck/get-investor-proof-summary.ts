@@ -2,6 +2,7 @@ import type { DbClient } from "@/db/client";
 import { getGtmProofDashboard } from "@/lib/gtm-proof/get-gtm-proof-dashboard";
 import { getPilotProofDashboard } from "@/lib/pilot-proof/get-pilot-proof-dashboard";
 import {
+  computeSourceAwareGtmFinancialEvidence,
   getDemoGtmContactIds,
   isDemoGtmProofData,
   isDemoPilotProofData,
@@ -17,6 +18,71 @@ type EvidenceFields = Pick<
   InvestorProofSummaryDeck,
   "currentProof" | "notYetProven" | "nextMilestones" | "demoWalkthroughData"
 >;
+
+function formatUsd(cents: number): string {
+  return `$${(cents / 100).toFixed(2)}`;
+}
+
+function appendSourceAwareGtmFinancialEvidence(
+  gtm: NonNullable<
+    Awaited<ReturnType<typeof getGtmProofDashboard>>
+  >,
+  demoContactIds: Set<string>,
+  buckets: {
+    currentProof: string[];
+    demoWalkthroughData: string[];
+  },
+): void {
+  const financial = computeSourceAwareGtmFinancialEvidence(gtm, demoContactIds);
+
+  if (financial.real.foundingReservationsCount > 0) {
+    buckets.currentProof.push(
+      `${financial.real.foundingReservationsCount} founding athlete reservations logged`,
+    );
+  }
+
+  if (financial.demo.foundingReservationsCount > 0) {
+    buckets.demoWalkthroughData.push(
+      `${financial.demo.foundingReservationsCount} demo-seeded founding athlete reservations (walkthrough only)`,
+    );
+  }
+
+  if (financial.unattributed.foundingReservationsCount > 0) {
+    buckets.demoWalkthroughData.push(
+      `${financial.unattributed.foundingReservationsCount} founding athlete reservations in aggregate metrics cannot be attributed to real/manual records (demo walkthrough data / not real traction)`,
+    );
+  }
+
+  if (financial.real.confirmedRevenueCents > 0) {
+    buckets.currentProof.push(
+      `Confirmed revenue evidenced: ${formatUsd(financial.real.confirmedRevenueCents)} (manually recorded)`,
+    );
+  }
+
+  if (financial.demo.confirmedRevenueCents > 0) {
+    buckets.demoWalkthroughData.push(
+      `Demo walkthrough revenue figure present (${formatUsd(financial.demo.confirmedRevenueCents)} — not confirmed traction)`,
+    );
+  }
+
+  if (financial.unattributed.confirmedRevenueCents > 0) {
+    buckets.demoWalkthroughData.push(
+      `${formatUsd(financial.unattributed.confirmedRevenueCents)} confirmed revenue in aggregate metrics cannot be attributed to real/manual records (demo walkthrough data / not real traction)`,
+    );
+  }
+
+  if (financial.demo.pipelineValueCents > 0) {
+    buckets.demoWalkthroughData.push(
+      `${formatUsd(financial.demo.pipelineValueCents)} demo walkthrough pipeline value (not real traction)`,
+    );
+  }
+
+  if (financial.unattributed.pipelineValueCents > 0) {
+    buckets.demoWalkthroughData.push(
+      `${formatUsd(financial.unattributed.pipelineValueCents)} pipeline value in aggregate metrics cannot be attributed to real/manual records (demo walkthrough data / not real traction)`,
+    );
+  }
+}
 
 export function buildEvidenceFromData(
   pilot: Awaited<ReturnType<typeof getPilotProofDashboard>> | null,
@@ -118,18 +184,10 @@ export function buildEvidenceFromData(
           `${demoQualified} demo-seeded qualified contacts in walkthrough data`,
         );
       }
-      const demoReservations = gtm.latestMetrics?.foundingReservationsCount ?? 0;
-      if (demoReservations > 0) {
-        demoWalkthroughData.push(
-          `${demoReservations} demo-seeded founding athlete reservations (walkthrough only)`,
-        );
-      }
-      const demoRevenue = gtm.latestMetrics?.confirmedRevenueCents ?? 0;
-      if (demoRevenue > 0) {
-        demoWalkthroughData.push(
-          `Demo walkthrough revenue figure present ($${(demoRevenue / 100).toFixed(2)} — not confirmed traction)`,
-        );
-      }
+      appendSourceAwareGtmFinancialEvidence(gtm, demoContactIds, {
+        currentProof,
+        demoWalkthroughData,
+      });
       notYetProven.push(
         "Demo-seeded GTM walkthrough data is present; real customer discovery traction is not yet proven",
       );
@@ -137,14 +195,14 @@ export function buildEvidenceFromData(
     } else {
       if (realCompletedInterviews > 0) {
         currentProof.push(`${realCompletedInterviews} customer discovery interviews completed`);
-      } else if (demoCompletedInterviews > 0) {
+      }
+      if (demoCompletedInterviews > 0) {
         demoWalkthroughData.push(
           `${demoCompletedInterviews} demo-seeded discovery interviews excluded from traction proof`,
         );
+      }
+      if (realCompletedInterviews === 0) {
         notYetProven.push("Customer discovery interviews with real contacts");
-        nextMilestones.push("Complete 3+ founder-led discovery interviews");
-      } else {
-        notYetProven.push("Customer discovery interviews");
         nextMilestones.push("Complete 3+ founder-led discovery interviews");
       }
 
@@ -158,20 +216,18 @@ export function buildEvidenceFromData(
         nextMilestones.push("Qualify at least 2 interested contacts");
       }
 
-      if (!gtmIsDemo) {
-        const reservations = gtm.latestMetrics?.foundingReservationsCount ?? 0;
-        if (reservations > 0 && realContacts.length > 0) {
-          currentProof.push(`${reservations} founding athlete reservations logged`);
-        }
+      appendSourceAwareGtmFinancialEvidence(gtm, demoContactIds, {
+        currentProof,
+        demoWalkthroughData,
+      });
 
-        const revenue = gtm.latestMetrics?.confirmedRevenueCents ?? 0;
-        if (revenue > 0 && realContacts.length > 0) {
-          currentProof.push(
-            `Confirmed revenue evidenced: $${(revenue / 100).toFixed(2)} (manually recorded)`,
-          );
-        } else {
-          notYetProven.push("Confirmed revenue at scale");
-        }
+      const financial = computeSourceAwareGtmFinancialEvidence(gtm, demoContactIds);
+      if (
+        financial.real.confirmedRevenueCents === 0 &&
+        financial.unattributed.confirmedRevenueCents === 0 &&
+        realContacts.length > 0
+      ) {
+        notYetProven.push("Confirmed revenue at scale");
       }
     }
   } else {

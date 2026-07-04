@@ -367,7 +367,26 @@ function makeDemoGtmDashboard(): GtmDashboardFixture {
       },
     ],
     partnerPipeline: [],
-    pilotCommitments: [],
+    pilotCommitments: [
+      {
+        id: "commit-demo-reservation",
+        commitmentKey: "demo-founding-reservation",
+        commitmentType: "founding_athlete_reservation" as const,
+        contactId: "contact-1",
+        partnerId: null,
+        cohortId: "cohort-demo",
+        athleteId: DEMO_ATHLETE_ID,
+        packageId: "pkg-demo",
+        status: "verbal" as const,
+        amountCents: 29900,
+        isRevenueConfirmed: false,
+        evidenceType: "note" as const,
+        evidenceSummary: "Verbal interest from parent contact — not confirmed revenue",
+        startDate: null,
+        endDate: null,
+        createdAt: new Date().toISOString(),
+      },
+    ],
     outreachDrafts: [],
     conversionMilestones: [],
     investorProofSummary: {
@@ -440,7 +459,200 @@ function makeRealGtmDashboard(): GtmDashboardFixture {
       },
     ],
     partnerPipeline: [],
-    pilotCommitments: [],
+    pilotCommitments: [
+      {
+        id: "commit-live-reservation",
+        commitmentKey: "live-founding-reservation",
+        commitmentType: "founding_athlete_reservation" as const,
+        contactId: "contact-live",
+        partnerId: null,
+        cohortId: "cohort-live",
+        athleteId: "11111111-1111-4111-8111-111111111111",
+        packageId: "pkg-live",
+        status: "verbal" as const,
+        amountCents: 29900,
+        isRevenueConfirmed: false,
+        evidenceType: "note" as const,
+        evidenceSummary: "Manual founding athlete reservation recorded",
+        startDate: null,
+        endDate: null,
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: "commit-live-revenue",
+        commitmentKey: "live-confirmed-revenue",
+        commitmentType: "founding_athlete_reservation" as const,
+        contactId: "contact-live",
+        partnerId: null,
+        cohortId: "cohort-live",
+        athleteId: "11111111-1111-4111-8111-111111111111",
+        packageId: "pkg-live",
+        status: "active" as const,
+        amountCents: 50000,
+        isRevenueConfirmed: true,
+        evidenceType: "invoice" as const,
+        evidenceSummary: "Manual deposit recorded",
+        startDate: null,
+        endDate: null,
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    outreachDrafts: [],
+    conversionMilestones: [],
+    investorProofSummary: {
+      proven: [],
+      notProvenYet: [],
+      missingEvidence: [],
+      nextProofActions: [],
+    },
+    missingProofChecklist: [],
+  } as unknown as GtmDashboardFixture;
+}
+
+function makeMixedGtmDashboard(): GtmDashboardFixture {
+  const contacts = [
+    {
+      id: "contact-demo",
+      contactKey: "maria",
+      contactType: "parent" as const,
+      displayName: "Maria Thompson",
+      organizationName: null,
+      roleTitle: null,
+      location: null,
+      source: "demo-seed",
+      status: "qualified" as const,
+      relationshipStrength: "warm" as const,
+      createdAt: new Date().toISOString(),
+    },
+    {
+      id: "contact-live",
+      contactKey: "live-parent",
+      contactType: "parent" as const,
+      displayName: "Parent Contact",
+      organizationName: null,
+      roleTitle: null,
+      location: null,
+      source: "manual-entry",
+      status: "interested" as const,
+      relationshipStrength: null,
+      createdAt: new Date().toISOString(),
+    },
+  ];
+
+  return {
+    latestMetrics: {
+      metricKey: "mixed",
+      metricDate: "2026-07-01",
+      interviewsCompletedCount: 2,
+      parentInterviewsCount: 2,
+      athleteInterviewsCount: 0,
+      coachInterviewsCount: 0,
+      sponsorInterviewsCount: 0,
+      qualifiedContactsCount: 1,
+      foundingReservationsCount: 1,
+      activePackagesCount: 1,
+      completedPassportsCount: 0,
+      publishedPassportsCount: 0,
+      pilotCommitmentsCount: 2,
+      sponsorPipelineCount: 1,
+      sponsorLoiCount: 0,
+      confirmedRevenueCents: 250000,
+      pipelineValueCents: 1750000,
+    },
+    contacts,
+    contactSummary: [{ segment: "parent" as const, count: 2, qualified: 1 }],
+    discoveryInterviews: [
+      {
+        id: "int-demo",
+        contactId: "contact-demo",
+        interviewKey: "int-demo",
+        segment: "parent" as const,
+        status: "completed" as const,
+        interviewDate: "2026-06-15",
+        painScore: 4,
+        willingnessToPayScore: 3,
+        urgencyScore: null,
+        trustScore: null,
+        summary: "Demo interview summary",
+        keyPains: [],
+        objections: [],
+        requestedFeatures: [],
+        followUpNeeded: false,
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: "int-live",
+        contactId: "contact-live",
+        interviewKey: "int-live",
+        segment: "parent" as const,
+        status: "completed" as const,
+        interviewDate: "2026-07-01",
+        painScore: 4,
+        willingnessToPayScore: 4,
+        urgencyScore: null,
+        trustScore: null,
+        summary: "Live founder interview",
+        keyPains: [],
+        objections: [],
+        requestedFeatures: [],
+        followUpNeeded: false,
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    partnerPipeline: [
+      {
+        id: "partner-demo",
+        partnerKey: "demo-school",
+        partnerType: "school" as const,
+        name: "Mission Viejo High School",
+        primaryContactId: "contact-demo",
+        stage: "discovery_completed" as const,
+        priority: "high" as const,
+        estimatedValueCents: 1500000,
+        probability: 40,
+        targetCloseDate: null,
+        nextStep: "Schedule pilot proposal review",
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    pilotCommitments: [
+      {
+        id: "commit-demo-reservation",
+        commitmentKey: "demo-founding-reservation",
+        commitmentType: "founding_athlete_reservation" as const,
+        contactId: "contact-demo",
+        partnerId: null,
+        cohortId: "cohort-demo",
+        athleteId: DEMO_ATHLETE_ID,
+        packageId: "pkg-demo",
+        status: "verbal" as const,
+        amountCents: 29900,
+        isRevenueConfirmed: false,
+        evidenceType: "note" as const,
+        evidenceSummary: "Verbal interest from parent contact — not confirmed revenue",
+        startDate: null,
+        endDate: null,
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: "commit-demo-revenue",
+        commitmentKey: "demo-confirmed-revenue",
+        commitmentType: "sponsor_interest" as const,
+        contactId: "contact-demo",
+        partnerId: "partner-demo",
+        cohortId: null,
+        athleteId: null,
+        packageId: null,
+        status: "verbal" as const,
+        amountCents: 250000,
+        isRevenueConfirmed: true,
+        evidenceType: "note" as const,
+        evidenceSummary: "Demo sponsor interest — not confirmed revenue",
+        startDate: null,
+        endDate: null,
+        createdAt: new Date().toISOString(),
+      },
+    ],
     outreachDrafts: [],
     conversionMilestones: [],
     investorProofSummary: {
@@ -505,7 +717,115 @@ describe("Sprint 10 · investor proof safety", () => {
         item.includes("qualified GTM contacts tracked"),
       ),
     ).toBe(true);
+    expect(
+      evidence.currentProof.some((item) =>
+        item.includes("founding athlete reservations logged"),
+      ),
+    ).toBe(true);
+    expect(
+      evidence.currentProof.some((item) =>
+        item.includes("Confirmed revenue evidenced"),
+      ),
+    ).toBe(true);
     expect(evidence.demoWalkthroughData).toBeUndefined();
+
+    vi.unstubAllEnvs();
+  });
+
+  it("does not promote mixed demo aggregate reservations to currentProof", () => {
+    vi.stubEnv("APP_ENV", "local");
+    vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "false");
+
+    const evidence = buildEvidenceFromData(null, makeMixedGtmDashboard());
+
+    expect(
+      evidence.currentProof.some((item) =>
+        item.includes("founding athlete reservations logged"),
+      ),
+    ).toBe(false);
+    expect(
+      evidence.demoWalkthroughData?.some((item) =>
+        item.includes("demo-seeded founding athlete reservations"),
+      ),
+    ).toBe(true);
+    expect(
+      evidence.currentProof.some((item) =>
+        item.includes("Confirmed revenue evidenced"),
+      ),
+    ).toBe(false);
+    expect(
+      evidence.demoWalkthroughData?.some((item) =>
+        item.includes("Demo walkthrough revenue figure present"),
+      ),
+    ).toBe(true);
+    expect(
+      evidence.demoWalkthroughData?.some((item) =>
+        item.includes("demo walkthrough pipeline value"),
+      ),
+    ).toBe(true);
+
+    vi.unstubAllEnvs();
+  });
+
+  it("allows real reservations tied to real manual contacts in currentProof", () => {
+    vi.stubEnv("APP_ENV", "local");
+    vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "false");
+
+    const gtm = makeMixedGtmDashboard();
+    gtm.pilotCommitments = [
+      ...gtm.pilotCommitments,
+      {
+        id: "commit-live-reservation",
+        commitmentKey: "live-founding-reservation",
+        commitmentType: "founding_athlete_reservation",
+        contactId: "contact-live",
+        partnerId: null,
+        cohortId: "cohort-live",
+        athleteId: "11111111-1111-4111-8111-111111111111",
+        packageId: "pkg-live",
+        status: "verbal",
+        amountCents: 29900,
+        isRevenueConfirmed: false,
+        evidenceType: "note",
+        evidenceSummary: "Manual founding athlete reservation recorded",
+        startDate: null,
+        endDate: null,
+        createdAt: new Date().toISOString(),
+      },
+    ];
+
+    const evidence = buildEvidenceFromData(null, gtm);
+
+    expect(
+      evidence.currentProof.some((item) =>
+        item.includes("1 founding athlete reservations logged"),
+      ),
+    ).toBe(true);
+    expect(
+      evidence.demoWalkthroughData?.some((item) =>
+        item.includes("demo-seeded founding athlete reservations"),
+      ),
+    ).toBe(true);
+
+    vi.unstubAllEnvs();
+  });
+
+  it("counts demo and real completed interviews separately", () => {
+    vi.stubEnv("APP_ENV", "local");
+    vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "false");
+
+    const evidence = buildEvidenceFromData(null, makeMixedGtmDashboard());
+
+    expect(
+      evidence.currentProof.some((item) =>
+        item.includes("1 customer discovery interviews completed"),
+      ),
+    ).toBe(true);
+    expect(
+      evidence.demoWalkthroughData?.some((item) =>
+        item.includes("1 demo-seeded discovery interviews excluded from traction proof"),
+      ),
+    ).toBe(true);
 
     vi.unstubAllEnvs();
   });
