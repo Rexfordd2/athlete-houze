@@ -65,6 +65,19 @@ STRICT_AI_PROVIDER=false
 
 Requires [Wrangler](https://developers.cloudflare.com/workers/wrangler/) authentication (`wrangler login`).
 
+## External Demo
+
+Founder-led read-only demo (not full production):
+
+| Route | Description |
+|-------|-------------|
+| [/demo](https://athlete-houze.vercel.app/demo) | Public-safe founder demo |
+| [/investor-package](https://athlete-houze.vercel.app/investor-package) | Deck-aligned investor proof package |
+
+Deploy and verify: [docs/VERCEL_DEPLOYMENT.md](docs/VERCEL_DEPLOYMENT.md), [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md), [docs/EXTERNAL_DEMO_LAUNCH_REPORT.md](docs/EXTERNAL_DEMO_LAUNCH_REPORT.md).
+
+Environment posture: `APP_ENV=demo_readonly`, mutations/reset disabled, `AI_PROVIDER=mock`. Momentum, not magic — no outcome guarantees.
+
 ## Routes
 
 | Route | Description |
