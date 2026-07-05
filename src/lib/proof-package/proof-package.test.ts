@@ -170,6 +170,7 @@ describe("Sprint 11 · headers and robots", () => {
   it("noindex headers configured for /demo", () => {
     const config = readFileSync(path.join(rootDir, "next.config.ts"), "utf8");
     expect(config).toContain('source: "/demo"');
+    expect(config).toContain('source: "/ecosystem-demo"');
     expect(config).toContain("X-Robots-Tag");
     expect(config).toContain("noindex, nofollow");
   });
@@ -184,6 +185,7 @@ describe("Sprint 11 · headers and robots", () => {
     expect(config).toContain('source: "/dashboard/:path*"');
     const robots = readFileSync(path.join(rootDir, "src/app/robots.ts"), "utf8");
     expect(robots).toContain("/dashboard/");
+    expect(robots).toContain("/ecosystem-demo");
   });
 
   it("/api/healthz remains accessible and safe", () => {
@@ -389,5 +391,14 @@ describe("Sprint 11 · regression gates", () => {
       "utf8",
     );
     expect(source).toContain("getInvestorProofSummary");
+  });
+
+  it("Sprint 11.1 Ecosystem mockup tests exist", () => {
+    const source = readFileSync(
+      path.join(rootDir, "src/lib/ecosystem/ecosystem.test.ts"),
+      "utf8",
+    );
+    expect(source).toContain("Sprint 11.1");
+    expect(source).toContain("ecosystem-demo");
   });
 });

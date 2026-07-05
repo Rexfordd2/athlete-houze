@@ -26,6 +26,10 @@ const nextConfig: NextConfig = {
         headers: NOINDEX_HEADERS,
       },
       {
+        source: "/ecosystem-demo",
+        headers: NOINDEX_HEADERS,
+      },
+      {
         source: "/investor-package",
         headers: NOINDEX_HEADERS,
       },

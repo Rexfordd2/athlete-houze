@@ -47,6 +47,21 @@ export function PublicDemoPage() {
             </blockquote>
           </GlassPanel>
 
+          <GlassPanel className="space-y-4 border-gold/20 !p-8">
+            <h2 className="font-display text-lg tracking-wide text-white">
+              Start Here
+            </h2>
+            <p className="text-sm leading-relaxed text-muted">
+              If the live dashboard demo is unavailable, this ecosystem mockup
+              explains the end-state clearly without requiring backend services.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
+              <GlowButton href="/ecosystem-demo">
+                Explore the Ecosystem Mockup
+              </GlowButton>
+            </div>
+          </GlassPanel>
+
           <GlassPanel className="space-y-4 !p-8">
             <h2 className="font-display text-lg tracking-wide text-white">
               Positioning
@@ -100,6 +115,9 @@ export function PublicDemoPage() {
               <GlowButton href="/dashboard">Enter Command Center</GlowButton>
               <GlowButton href="/investor-package" variant="ghost">
                 Investor Package
+              </GlowButton>
+              <GlowButton href="/ecosystem-demo" variant="ghost">
+                Ecosystem Mockup
               </GlowButton>
             </div>
           </footer>

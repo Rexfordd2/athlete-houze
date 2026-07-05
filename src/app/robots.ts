@@ -7,6 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: [
         "/demo",
+        "/ecosystem-demo",
         "/investor-package",
         "/dashboard/",
         "/passport/share/",
