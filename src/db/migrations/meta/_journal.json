@@ -92,6 +92,20 @@
       "when": 1782925598566,
       "tag": "0012_sprint8_1_demo_readiness_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1782925598567,
+      "tag": "0013_recruiting_board_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1782925598568,
+      "tag": "0014_recruiting_board_external_engine",
+      "breakpoints": true
     }
   ]
 }

@@ -23,6 +23,14 @@ OPENAI_API_KEY=sk-placeholder-replace-me
 
 # Developer health diagnostics in production (optional)
 ENABLE_DEV_HEALTH=false
+
+# Recruiting Board Builder — mock/dev-seed session for external route QA
+# ENABLE_RECRUITING_BOARD_DEV_SEED=true
+
+# Optional live external recruiting-engine job during external:qa
+# LIVE_RECRUITING_ENGINE_QA=true
+# RECRUITING_ENGINE_SERVICE_URL=https://recruiting-engine.example.com
+# RECRUITING_ENGINE_SERVICE_TOKEN=replace-with-service-token
 ```
 
 ## Variable reference
@@ -37,6 +45,10 @@ ENABLE_DEV_HEALTH=false
 | `DATABASE_URL` | rotated demo DB | Use dedicated demo Postgres; rotate if ever committed |
 | `SITE_URL` | public HTTPS URL | Required for `npm run external:qa` |
 | `OPENAI_API_KEY` | unset or placeholder | Optional; not needed for mock mode |
+| `ENABLE_RECRUITING_BOARD_DEV_SEED` | `true` on demo hosts that allow mock boards | Enables `/api/recruiting-board/dev-seed` for seeded board/drafts/plan QA |
+| `LIVE_RECRUITING_ENGINE_QA` | unset by default | When `true`, external QA also runs a live engine job (requires service URL/token) |
+| `RECRUITING_ENGINE_SERVICE_URL` | engine base URL | Used by app `external` mode and optional live QA |
+| `RECRUITING_ENGINE_SERVICE_TOKEN` | shared bearer token | Never expose on `/health` or athlete UI |
 
 ## Vercel setup
 
@@ -73,4 +85,26 @@ npm run launch:check
 SITE_URL=https://your-demo-url.example npm run external:qa
 ```
 
-See also: `docs/SECRET_ROTATION_NOTICE.md`, `docs/EXTERNAL_DEMO_LAUNCH_REPORT.md`.
+### Recruiting Board Builder external QA
+
+`npm run external:qa` always includes Recruiting Board routes:
+
+- `/dashboard/recruiting-board` (+ empty board/drafts/plan)
+- Optional mock session via `/api/recruiting-board/dev-seed` (no local Python)
+- Banned technical/outreach language, safety banner, hydration markers, mobile overflow heuristics
+- In-process engine mode contracts (missing external config → safe public error; production local mode blocked)
+- Optional live engine job when `LIVE_RECRUITING_ENGINE_QA=true`
+
+```bash
+# Default — no live engine / no local Python
+SITE_URL=https://your-demo-url.example npm run external:qa
+
+# Optional live external engine (service must be reachable)
+LIVE_RECRUITING_ENGINE_QA=true \
+RECRUITING_ENGINE_SERVICE_URL=https://recruiting-engine.example.com \
+RECRUITING_ENGINE_SERVICE_TOKEN=replace-with-service-token \
+SITE_URL=https://your-demo-url.example \
+npm run external:qa:live
+```
+
+See also: `docs/SECRET_ROTATION_NOTICE.md`, `docs/EXTERNAL_DEMO_LAUNCH_REPORT.md`, `docs/ENVIRONMENT.md`, `docs/RECRUITING_BOARD_PRODUCTION_DEPLOYMENT.md` (production Cloudflare + external engine).

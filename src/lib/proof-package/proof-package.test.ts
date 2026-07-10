@@ -140,6 +140,117 @@ describe("Sprint 11 · external demo QA", () => {
     );
     expect(labeled.passed).toBe(true);
   });
+
+  it("external-demo-qa includes recruiting board builder routes", () => {
+    const qaSource = readFileSync(
+      path.join(rootDir, "scripts/external-demo-qa.ts"),
+      "utf8",
+    );
+    const moduleSource = readFileSync(
+      path.join(rootDir, "src/lib/proof-package/recruiting-board-external-qa.ts"),
+      "utf8",
+    );
+
+    expect(qaSource).toContain("runRecruitingBoardExternalQa");
+    expect(moduleSource).toContain("/dashboard/recruiting-board");
+    expect(moduleSource).toContain("/dashboard/recruiting-board/board");
+    expect(moduleSource).toContain("/dashboard/recruiting-board/drafts");
+    expect(moduleSource).toContain("/dashboard/recruiting-board/plan");
+    expect(moduleSource).toContain("/api/recruiting-board/dev-seed");
+    expect(moduleSource).toContain("runRecruitingEngineModeSafetyQa");
+    expect(moduleSource).toContain("runLiveRecruitingEngineExternalQa");
+    expect(moduleSource).toContain("LIVE_RECRUITING_ENGINE_QA");
+  });
+
+  it("recruiting board external QA covers engine mode safety and skips live by default", async () => {
+    const {
+      runLiveRecruitingEngineExternalQa,
+      runRecruitingEngineModeSafetyQa,
+    } = await import("@/lib/proof-package/recruiting-board-external-qa");
+
+    const modeResults = runRecruitingEngineModeSafetyQa();
+    expect(modeResults.every((result) => result.passed)).toBe(true);
+    expect(
+      modeResults.some((result) => result.path.includes("external-missing-url")),
+    ).toBe(true);
+    expect(
+      modeResults.some((result) =>
+        result.path.includes("production-local-blocked"),
+      ),
+    ).toBe(true);
+
+    const liveSkipped = await runLiveRecruitingEngineExternalQa({
+      enabled: false,
+    });
+    expect(liveSkipped).toHaveLength(1);
+    expect(liveSkipped[0]?.passed).toBe(true);
+    expect(liveSkipped[0]?.warnings[0]).toMatch(/LIVE_RECRUITING_ENGINE_QA/i);
+
+    const liveMissingCreds = await runLiveRecruitingEngineExternalQa({
+      enabled: true,
+      serviceUrl: null,
+      serviceToken: null,
+    });
+    expect(liveMissingCreds[0]?.passed).toBe(false);
+  });
+
+  it("recruiting board external QA flags banned technical and outreach language", async () => {
+    const {
+      analyzeRecruitingBoardRouteContent,
+      checkRecruitingBoardBannedUiLanguage,
+      checkRecruitingBoardOutreachLinks,
+    } = await import("@/lib/proof-package/recruiting-board-external-qa");
+
+    const safeBody = `<html><body class="overflow-x-hidden">
+      <p>${"You control every message. We never send email or texts for you."}</p>
+      <p>Open each source link in a new tab. Confirm it is the real team or school page before outreach.</p>
+      <p>Drafts are for copy and edit only — not auto-sent.</p>
+      <p>This board shows possible paths. It does not promise offers, scholarships, or replies.</p>
+      <h1>Recruiting Board Builder</h1>
+      <p>Answer a few questions. We build your weekly target board behind the scenes.</p>
+      <nav aria-label="Recruiting board sections"></nav>
+    </body></html>`;
+
+    const safe = analyzeRecruitingBoardRouteContent(
+      "/dashboard/recruiting-board",
+      200,
+      safeBody,
+      { expectEmptyState: true, expectSafetyBanner: true },
+    );
+    expect(safe.passed).toBe(true);
+
+    expect(
+      checkRecruitingBoardBannedUiLanguage(
+        "/dashboard/recruiting-board",
+        "<html>python run.py --build-weekly-package</html>",
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(
+      checkRecruitingBoardOutreachLinks(
+        "/dashboard/recruiting-board/board",
+        '<html><a href="mailto:coach@school.edu">Email</a></html>',
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(
+      analyzeRecruitingBoardRouteContent(
+        "/dashboard/recruiting-board/drafts",
+        200,
+        '<html><body class="overflow-x-hidden"><button>Send email now</button></body></html>',
+      ).blockers.some((blocker) => blocker.includes("outreach")),
+    ).toBe(true);
+  });
+
+  it("recruiting board external QA detects hydration failure markers", async () => {
+    const { checkRecruitingBoardHydrationSignals } = await import(
+      "@/lib/proof-package/recruiting-board-external-qa"
+    );
+    expect(
+      checkRecruitingBoardHydrationSignals(
+        "/dashboard/recruiting-board",
+        "<html>Hydration failed because the server HTML did not match.</html>",
+      ).length,
+    ).toBeGreaterThan(0);
+  });
 });
 
 describe("Sprint 11 · launch check", () => {

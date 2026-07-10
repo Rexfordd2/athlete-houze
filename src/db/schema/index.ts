@@ -16,3 +16,4 @@ export * from "./passport";
 export * from "./pilot-proof";
 export * from "./gtm-proof";
 export * from "./demo";
+export * from "./recruiting-board";

@@ -1,0 +1,136 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+import { NextBestActionBar } from "@/components/recruiting-board/NextBestActionBar";
+import { RecruitingBoardNav } from "@/components/recruiting-board/RecruitingBoardNav";
+import { GuidancePanel } from "@/components/recruiting-board/GuidancePanel";
+import { SafetyBanner } from "@/components/recruiting-board/SafetyBanner";
+import { TargetStatusProgressSummary } from "@/components/recruiting-board/TargetStatusProgressSummary";
+import { WeeklyPlanSummary } from "@/components/recruiting-board/WeeklyPlanSummary";
+import { WeeklyRecruitingTracker } from "@/components/recruiting-board/WeeklyRecruitingTracker";
+import { WhatDoIDoNext } from "@/components/recruiting-board/WhatDoIDoNext";
+import {
+  updateWeeklyTrackerDay,
+  useRecruitingSession,
+} from "@/components/recruiting-board/useRecruitingSession";
+import { RECRUITING_GUIDANCE } from "@/lib/recruiting-board/recruiting-guidance";
+import {
+  findNextTrackerDay,
+  recruitingTrackerDayElementId,
+  scrollToRecruitingElement,
+} from "@/lib/recruiting-board/next-best-action";
+import { getNextRecruitingActionFromClientPackage } from "@/lib/recruiting-board/next-recruiting-action";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+
+function PlanContent() {
+  const searchParams = useSearchParams();
+  const sessionId = searchParams.get("session");
+  const { data, loading, error, refresh } = useRecruitingSession(sessionId);
+  const [markingDone, setMarkingDone] = useState(false);
+
+  const nextTrackerDay = useMemo(
+    () => (data?.package ? findNextTrackerDay(data.weeklyTracker) : null),
+    [data],
+  );
+
+  const nextAction = useMemo(
+    () => getNextRecruitingActionFromClientPackage(sessionId, data, "plan"),
+    [sessionId, data],
+  );
+
+  const showNextAction = Boolean(!sessionId || data);
+
+  if (!sessionId) {
+    return (
+      <div className="space-y-6">
+        {showNextAction && <WhatDoIDoNext recommendation={nextAction} />}
+        <GlassPanel>
+          <p className="text-sm text-muted">
+            Build a board on the{" "}
+            <Link href="/dashboard/recruiting-board" className="text-gold underline">
+              start page
+            </Link>{" "}
+            to see your plan for the week.
+          </p>
+        </GlassPanel>
+      </div>
+    );
+  }
+
+  if (loading && !data) {
+    return <p className="text-sm text-muted">Loading your plan...</p>;
+  }
+
+  if (error) {
+    return <p className="text-sm text-red-300">{error}</p>;
+  }
+
+  if (!data?.package) {
+    return (
+      <div className="space-y-6">
+        {showNextAction && <WhatDoIDoNext recommendation={nextAction} />}
+        <GlassPanel>
+          <p className="text-sm text-muted">Your plan for the week shows up when your board is done building.</p>
+        </GlassPanel>
+      </div>
+    );
+  }
+
+  async function handleMarkNextTaskDone() {
+    if (!sessionId || !nextTrackerDay) return;
+    setMarkingDone(true);
+    try {
+      await updateWeeklyTrackerDay(sessionId, nextTrackerDay.id, { status: "done" });
+      scrollToRecruitingElement(recruitingTrackerDayElementId(nextTrackerDay.id));
+      refresh();
+    } finally {
+      setMarkingDone(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1 className="font-display text-2xl text-white">Weekly Plan</h1>
+        <p className="mt-1 text-sm text-muted">
+          Here is your plan for the week. Do one small step at a time.
+        </p>
+      </header>
+      {showNextAction && <WhatDoIDoNext recommendation={nextAction} />}
+      <GuidancePanel>{RECRUITING_GUIDANCE.plan}</GuidancePanel>
+      <TargetStatusProgressSummary progress={data.targetStatusProgress} />
+      <WeeklyPlanSummary
+        pkg={data.package}
+        setupHref={`/dashboard/recruiting-board?session=${encodeURIComponent(sessionId)}`}
+      />
+      <WeeklyRecruitingTracker
+        sessionId={sessionId}
+        tracker={data.weeklyTracker}
+        onUpdated={() => void refresh()}
+      />
+
+      <NextBestActionBar
+        hint={nextTrackerDay ? `${nextTrackerDay.label}: ${nextTrackerDay.tasks[0]}` : undefined}
+        actionLabel="Mark next task done"
+        onAction={() => void handleMarkNextTaskDone()}
+        disabled={markingDone}
+        hidden={!nextTrackerDay}
+      />
+    </div>
+  );
+}
+
+export function RecruitingPlanPage() {
+  return (
+    <div className="overflow-x-hidden space-y-6">
+      <SafetyBanner />
+      <RecruitingBoardNav />
+      <Suspense fallback={<p className="text-sm text-muted">Loading...</p>}>
+        <PlanContent />
+      </Suspense>
+    </div>
+  );
+}

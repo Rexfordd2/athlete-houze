@@ -1,0 +1,394 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+import { NextBestActionBar } from "@/components/recruiting-board/NextBestActionBar";
+import { ProofChecklistCompact } from "@/components/recruiting-board/ProofChecklistCompact";
+import { DevDemoRecruitingBanner } from "@/components/recruiting-board/DevDemoRecruitingBanner";
+import { GuidancePanel } from "@/components/recruiting-board/GuidancePanel";
+import { RecruitingBoardNav } from "@/components/recruiting-board/RecruitingBoardNav";
+import { SafetyBanner } from "@/components/recruiting-board/SafetyBanner";
+import { TargetStatusProgressSummary } from "@/components/recruiting-board/TargetStatusProgressSummary";
+import { TargetCard } from "@/components/recruiting-board/TargetCard";
+import { TopVerifySection } from "@/components/recruiting-board/TopVerifySection";
+import { WhatDoIDoNext } from "@/components/recruiting-board/WhatDoIDoNext";
+import { useRecruitingSession } from "@/components/recruiting-board/useRecruitingSession";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import {
+  collectBoardLevelOptions,
+  collectBoardRegionOptions,
+  filterBoardTargets,
+  sortBoardTargets,
+  type BoardSort,
+  type VerificationFilter,
+} from "@/lib/recruiting-board/target-board";
+import { getDefaultTargetStatus } from "@/lib/recruiting-board/target-status";
+import { RECRUITING_GUIDANCE } from "@/lib/recruiting-board/recruiting-guidance";
+import {
+  findNextUnverifiedBoardItem,
+  formatNextVerifyLabel,
+  recruitingBoardTargetElementId,
+  scrollToRecruitingElement,
+} from "@/lib/recruiting-board/next-best-action";
+import { getNextRecruitingActionFromClientPackage } from "@/lib/recruiting-board/next-recruiting-action";
+import {
+  addOpenedSourceId,
+  getOpenedSourceIdsServerSnapshot,
+  getOpenedSourceIdsSnapshot,
+  subscribeToOpenedSourceIds,
+} from "@/lib/recruiting-board/opened-sources-client";
+import { cn } from "@/lib/cn";
+
+function BoardControls({
+  verificationFilter,
+  levelFilter,
+  regionFilter,
+  sort,
+  levelOptions,
+  regionOptions,
+  resultCount,
+  totalCount,
+  onVerificationFilterChange,
+  onLevelFilterChange,
+  onRegionFilterChange,
+  onSortChange,
+}: {
+  verificationFilter: VerificationFilter;
+  levelFilter: string;
+  regionFilter: string;
+  sort: BoardSort;
+  levelOptions: string[];
+  regionOptions: string[];
+  resultCount: number;
+  totalCount: number;
+  onVerificationFilterChange: (value: VerificationFilter) => void;
+  onLevelFilterChange: (value: string) => void;
+  onRegionFilterChange: (value: string) => void;
+  onSortChange: (value: BoardSort) => void;
+}) {
+  const verificationOptions: { value: VerificationFilter; label: string }[] = [
+    { value: "all", label: "All" },
+    { value: "verified", label: "Verified" },
+    { value: "unverified", label: "Unverified" },
+    { value: "needs_review", label: "Needs review" },
+  ];
+
+  const sortOptions: { value: BoardSort; label: string }[] = [
+    { value: "rank", label: "Rank" },
+    { value: "verification", label: "Verification status" },
+    { value: "warnings", label: "Warnings first" },
+  ];
+
+  return (
+    <GlassPanel className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-white">
+          Showing {resultCount} of {totalCount} schools
+        </p>
+      </div>
+
+      <FilterChipGroup
+        label="Verification"
+        value={verificationFilter}
+        options={verificationOptions}
+        onChange={onVerificationFilterChange}
+      />
+
+      <FilterChipGroup
+        label="Level"
+        value={levelFilter}
+        options={[{ value: "all", label: "All levels" }, ...levelOptions.map((level) => ({
+          value: level,
+          label: level,
+        }))]}
+        onChange={onLevelFilterChange}
+      />
+
+      <FilterChipGroup
+        label="State / region"
+        value={regionFilter}
+        options={[{ value: "all", label: "All regions" }, ...regionOptions.map((region) => ({
+          value: region,
+          label: region,
+        }))]}
+        onChange={onRegionFilterChange}
+      />
+
+      <FilterChipGroup
+        label="Sort by"
+        value={sort}
+        options={sortOptions}
+        onChange={onSortChange}
+      />
+    </GlassPanel>
+  );
+}
+
+function FilterChipGroup<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-medium uppercase tracking-wider text-muted">{label}</p>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => onChange(option.value)}
+            aria-pressed={value === option.value}
+            className={cn(
+              "min-h-11 rounded-sm border px-3 py-2.5 text-sm transition",
+              value === option.value
+                ? "border-gold/40 bg-gold/10 text-gold"
+                : "border-white/10 bg-black/20 text-white hover:border-white/20",
+            )}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BoardContent() {
+  const searchParams = useSearchParams();
+  const sessionId = searchParams.get("session");
+  const { data, loading, error, refresh } = useRecruitingSession(sessionId);
+
+  const [verificationFilter, setVerificationFilter] = useState<VerificationFilter>("all");
+  const [levelFilter, setLevelFilter] = useState("all");
+  const [regionFilter, setRegionFilter] = useState("all");
+  const [sort, setSort] = useState<BoardSort>("rank");
+  const openedSourceIds = useSyncExternalStore(
+    (onStoreChange) =>
+      sessionId ? subscribeToOpenedSourceIds(sessionId, onStoreChange) : () => {},
+    () => (sessionId ? getOpenedSourceIdsSnapshot(sessionId) : new Set<string>()),
+    getOpenedSourceIdsServerSnapshot,
+  );
+
+  const boardItems = useMemo(() => {
+    if (!data?.package) return [];
+    const verifiedIds = new Set(data.verifications.map((v) => v.targetId));
+    return data.package.best25Targets.map((target) => ({
+      target,
+      verified: verifiedIds.has(target.id),
+      sourceOpened: openedSourceIds.has(target.id),
+    }));
+  }, [data, openedSourceIds]);
+
+  const levelOptions = useMemo(
+    () => collectBoardLevelOptions(data?.package?.best25Targets ?? []),
+    [data?.package?.best25Targets],
+  );
+
+  const regionOptions = useMemo(
+    () => collectBoardRegionOptions(data?.package?.best25Targets ?? []),
+    [data?.package?.best25Targets],
+  );
+
+  const visibleItems = useMemo(() => {
+    const filtered = filterBoardTargets(
+      boardItems,
+      verificationFilter,
+      levelFilter,
+      regionFilter,
+    );
+    return sortBoardTargets(filtered, sort);
+  }, [boardItems, verificationFilter, levelFilter, regionFilter, sort]);
+
+  const nextVerifyItem = useMemo(
+    () => findNextUnverifiedBoardItem(boardItems),
+    [boardItems],
+  );
+
+  const nextAction = useMemo(
+    () => getNextRecruitingActionFromClientPackage(sessionId, data, "board"),
+    [sessionId, data],
+  );
+
+  const showNextAction = Boolean(!sessionId || data);
+
+  if (!sessionId) {
+    return (
+      <div className="space-y-6">
+        {showNextAction && <WhatDoIDoNext recommendation={nextAction} />}
+        <GlassPanel>
+          <p className="text-sm text-muted">
+            Start on the{" "}
+            <Link href="/dashboard/recruiting-board" className="text-gold underline">
+              setup page
+            </Link>{" "}
+            to build your board first.
+          </p>
+        </GlassPanel>
+      </div>
+    );
+  }
+
+  if (loading && !data) {
+    return <p className="text-sm text-muted">Loading your board...</p>;
+  }
+
+  if (error) {
+    return <p className="text-sm text-red-300">{error}</p>;
+  }
+
+  if (!data || data.status !== "completed" || !data.package) {
+    return (
+      <div className="space-y-6">
+        {showNextAction && <WhatDoIDoNext recommendation={nextAction} />}
+        <GlassPanel>
+          <p className="text-sm text-muted">
+            Your board is still building.{" "}
+            <Link
+              href={`/dashboard/recruiting-board?session=${encodeURIComponent(sessionId)}`}
+              className="text-gold underline"
+            >
+              Check progress
+            </Link>
+            .
+          </p>
+        </GlassPanel>
+      </div>
+    );
+  }
+
+  const { verificationProgress } = data;
+
+  function handleSourceOpened(targetId: string) {
+    if (!sessionId) return;
+    addOpenedSourceId(sessionId, targetId);
+  }
+
+  function handleVerifyNextSource() {
+    if (!nextVerifyItem) return;
+    scrollToRecruitingElement(recruitingBoardTargetElementId(nextVerifyItem.target.id));
+  }
+
+  return (
+    <div className="space-y-6">
+      <header className="space-y-2">
+        <h1 className="font-display text-2xl text-white md:text-3xl">Best 25 Board</h1>
+        <p className="max-w-3xl text-sm text-muted">
+          Your Best 25 board is a starting point. Work through it one school at a time.
+        </p>
+      </header>
+
+      {data.isDevDemo ? <DevDemoRecruitingBanner /> : null}
+
+      {showNextAction && <WhatDoIDoNext recommendation={nextAction} />}
+
+      <GuidancePanel>{RECRUITING_GUIDANCE.board}</GuidancePanel>
+
+      <TargetStatusProgressSummary progress={data.targetStatusProgress} />
+
+      <GlassPanel className="space-y-2">
+        <p className="text-sm text-white">
+          Links opened: {openedSourceIds.size} · Confirmed current:{" "}
+          {verificationProgress.verified} / {verificationProgress.total}
+        </p>
+        <p className="text-xs text-muted">
+          Open each source link first, then confirm it is still the correct page. Confirmed
+          links unlock draft copy.
+        </p>
+        {verificationProgress.allVerified ? (
+          <span className="text-sm text-emerald-300">All sources confirmed — drafts unlocked</span>
+        ) : (
+          <span className="text-sm text-amber-200">
+            Verify each source before copying drafts
+          </span>
+        )}
+      </GlassPanel>
+
+      {data.package.missingProof.length > 0 && (
+        <ProofChecklistCompact
+          items={data.package.missingProof}
+          planHref={`/dashboard/recruiting-board/plan?session=${encodeURIComponent(sessionId)}`}
+        />
+      )}
+
+      <TopVerifySection
+        boardItems={boardItems}
+        sessionId={sessionId}
+        onSourceOpened={handleSourceOpened}
+        onVerified={() => void refresh()}
+      />
+
+      <BoardControls
+        verificationFilter={verificationFilter}
+        levelFilter={levelFilter}
+        regionFilter={regionFilter}
+        sort={sort}
+        levelOptions={levelOptions}
+        regionOptions={regionOptions}
+        resultCount={visibleItems.length}
+        totalCount={boardItems.length}
+        onVerificationFilterChange={setVerificationFilter}
+        onLevelFilterChange={setLevelFilter}
+        onRegionFilterChange={setRegionFilter}
+        onSortChange={setSort}
+      />
+
+      {visibleItems.length === 0 ? (
+        <GlassPanel>
+          <p className="text-sm text-muted">
+            No schools match these filters. Try another filter or reset to see your full board.
+          </p>
+        </GlassPanel>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {visibleItems.map(({ target, verified, sourceOpened }) => (
+            <TargetCard
+              key={target.id}
+              target={target}
+              sessionId={sessionId}
+              verified={verified}
+              sourceOpened={sourceOpened}
+              workflowStatus={
+                data.targetStatuses[target.id]?.status ?? getDefaultTargetStatus(target)
+              }
+              onSourceOpened={() => handleSourceOpened(target.id)}
+              onVerified={() => void refresh()}
+              onStatusUpdated={() => void refresh()}
+            />
+          ))}
+        </div>
+      )}
+
+      <NextBestActionBar
+        hint={
+          nextVerifyItem
+            ? `#${nextVerifyItem.target.targetRank} ${formatNextVerifyLabel(nextVerifyItem.target)}`
+            : undefined
+        }
+        actionLabel="Verify next source"
+        onAction={handleVerifyNextSource}
+        hidden={!nextVerifyItem}
+      />
+    </div>
+  );
+}
+
+export function RecruitingBoardPage() {
+  return (
+    <div className="overflow-x-hidden space-y-6">
+      <SafetyBanner />
+      <RecruitingBoardNav />
+      <Suspense fallback={<p className="text-sm text-muted">Loading...</p>}>
+        <BoardContent />
+      </Suspense>
+    </div>
+  );
+}
