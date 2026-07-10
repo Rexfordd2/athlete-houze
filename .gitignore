@@ -20,6 +20,14 @@
 # production
 /build
 
+# recruiting board session JSON (migrate to DB later)
+.data/
+
+# recruiting engine service local job workspaces
+services/recruiting-engine/.work/
+services/recruiting-engine/.work-test/
+tools/football-contact-engine/data/athletes/job_*.csv
+
 # misc
 .DS_Store
 *.pem
@@ -34,6 +42,7 @@ yarn-error.log*
 .env*
 !.env.example
 !.env.demo.example
+!services/recruiting-engine/.env.example
 
 # vercel
 .vercel
@@ -45,3 +54,5 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+services/recruiting-engine/node_modules/
