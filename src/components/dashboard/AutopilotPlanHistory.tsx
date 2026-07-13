@@ -1,6 +1,11 @@
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { ReviewBadge } from "@/components/dashboard/ReviewBadge";
 import type { AutopilotPlanOutput } from "@/lib/autopilot/schemas";
+import {
+  formatPlanHistoryCell,
+  formatPlanHistoryDate,
+  formatPlanHistorySnippet,
+} from "@/lib/athlete-graph/plan-history-display";
 
 interface PlanHistoryRow {
   id: string;
@@ -15,13 +20,17 @@ interface AutopilotPlanHistoryProps {
 }
 
 export function AutopilotPlanHistory({ plans }: AutopilotPlanHistoryProps) {
-  const pastPlans = plans.filter((p) => {
+  const safePlans = Array.isArray(plans) ? plans : [];
+  const pastPlans = safePlans.filter((p) => {
+    if (!(p.planDate instanceof Date) || Number.isNaN(p.planDate.getTime())) {
+      return false;
+    }
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     return p.planDate.getTime() < today.getTime();
   });
 
-  const rows = pastPlans.length > 0 ? pastPlans : plans.slice(1);
+  const rows = pastPlans.length > 0 ? pastPlans : safePlans.slice(1);
 
   return (
     <GlassPanel>
@@ -48,20 +57,28 @@ export function AutopilotPlanHistory({ plans }: AutopilotPlanHistoryProps) {
               {rows.map((row) => (
                 <tr key={row.id} className="border-b border-white/5">
                   <td className="py-3 pr-4 text-muted">
-                    {row.planDate.toLocaleDateString()}
+                    {formatPlanHistoryDate(row.planDate)}
                   </td>
-                  <td className="py-3 pr-4 text-white/90">{row.plan.focus}</td>
-                  <td className="py-3 pr-4 text-white/80">
-                    {row.plan.trainingMission.whatToTrain}
-                  </td>
-                  <td className="py-3 pr-4 text-white/80">
-                    {row.plan.contentMission.whatToCapture}
+                  <td className="py-3 pr-4 text-white/90">
+                    {formatPlanHistoryCell(row.plan?.focus)}
                   </td>
                   <td className="py-3 pr-4 text-white/80">
-                    {row.plan.recruitingMission.messageDraft.slice(0, 48)}…
+                    {formatPlanHistoryCell(row.plan?.trainingMission?.whatToTrain)}
                   </td>
                   <td className="py-3 pr-4 text-white/80">
-                    {row.plan.opportunityMission.currentUnlockCondition.slice(0, 40)}…
+                    {formatPlanHistoryCell(row.plan?.contentMission?.whatToCapture)}
+                  </td>
+                  <td className="py-3 pr-4 text-white/80">
+                    {formatPlanHistorySnippet(
+                      row.plan?.recruitingMission?.messageDraft,
+                      48,
+                    )}
+                  </td>
+                  <td className="py-3 pr-4 text-white/80">
+                    {formatPlanHistorySnippet(
+                      row.plan?.opportunityMission?.currentUnlockCondition,
+                      40,
+                    )}
                   </td>
                   <td className="py-3">
                     <ReviewBadge

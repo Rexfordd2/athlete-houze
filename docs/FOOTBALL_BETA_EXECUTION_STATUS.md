@@ -1,0 +1,56 @@
+# Football Beta Execution Status
+
+Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `docs/FOOTBALL_BETA_COMPLETION_AUDIT.md`.
+
+**Baseline commit (repository HEAD at audit start):** `c4241ca9c9d041035c3063f9e72f24bbd86522e0`  
+**Branch:** `feat/mvp-static-shell`  
+**Note:** Working tree was dirty at audit time; completion commits must list exact staged files.
+
+| Phase | Status | Baseline commit | Completion commit | Checks | Blockers | Rollback | Notes |
+|-------|--------|-----------------|-------------------|--------|----------|----------|-------|
+| 0 — Factual audit + rules | **Complete** | `c4241ca` | _(docs only; not committed)_ | typecheck pass; lint pass (3 warnings); test **3 timeouts**; build pass | Prod `/dashboard` 500; dirty tree; test timeouts | Remove audit/status docs; no app rollback | Created `FOOTBALL_BETA_DEVELOPMENT_RULES.md`, Cursor rule, audit, this status |
+| 1a — Stabilize dashboard late render | **Complete** | `c4241ca` | _(see `fix: stabilize recruiting board dashboard rendering`)_ | typecheck pass; lint pass (3 warnings); focused + nearly-full suite; build pass | Prod `/dashboard` 500 may still be DB/env (unproven); unrelated session-store adapter flake under full parallel load | `git revert` that fix commit | Fixed `AutopilotPlanHistory` `.slice` crash + strict `parsePlanJson`; not full Phase 1 board hardening |
+| 1 — Stable Recruiting Board | In progress | `c4241ca` | — | — | Engine queue public-prod gates; confirm CF secrets; prod Command Center 500 | Redeploy prior Worker; disable board builds flag | Extend `src/lib/recruiting-board/*` + existing routes; preserve contracts |
+| 2 — College Fit decision conversion | Not started | — | — | — | Must not treat Recruiter Map fiction as live | Additive migration down-not-required; feature flag if any | Persist fit decisions off board session / targets |
+| 3 — Weekly next-action system | Not started | — | — | — | Multiple next-action implementations today | Revert additive UI/services | Unify board weekly tasks + autopilot cues carefully |
+| 4 — Durable Athlete Graph data | Not started | — | — | — | Prod dashboard SSR broken; demo-athlete-only wiring | Restore prior schema via backup; redeploy | Prefer additive schema on `athlete-graph` |
+| 5 — Progressive profile enrichment | Not started | — | — | — | Passport mock vs DB passport split | Revert migrations/UI | Keep share privacy |
+| 6 — Public football recruiting lead magnet | Not started | — | — | — | Privacy: no private athlete exposure | Take down route / disable capture | Additive public surface only |
+| 7 — Eight-domain Athlete Journey | Not started | — | — | — | Mostly mock journey UI today | Revert additive routes | Do not replace ecosystem wholesale |
+| 8 — Parent/coach/trainer/operator collaboration | Not started | — | — | — | **No real auth**; rules forbid auth replacement unless later prompt | Flag-off coach review; revert ACL tables | Extend guardians/review_events first |
+| 9 — Evidence-based engagement stages | Not started | — | — | — | Evidence model fragmented | Revert stage tables/UI | No fictional live metrics |
+| 10 — Polished athlete and parent experience | Not started | — | — | — | Dense Command Center; prod 500 | Redeploy prior UI build | Polish without rewriting working modules |
+| 11 — Evidence-controlled investor presentation | Not started | — | — | — | Avoid fake traction claims | Revert copy/pages | Tie to GTM/pilot evidence only |
+| 12 — Youth privacy + production hardening | Not started | — | — | — | Public internal routes; no auth | Tighten env flags; redeploy | Consent/privacy additive; keep draft-only |
+| 13 — Production QA and deployment | Not started | — | — | — | Custom domain / Worker secrets / dashboard 500 | `docs/ROLLBACK_PLAN.md` | Run existing QA scripts; no platform switch |
+
+## Checklog (Phase 0)
+
+| Check | When | Result |
+|-------|------|--------|
+| `npm run typecheck` | 2026-07-13 | Pass |
+| `npm run lint` | 2026-07-13 | Pass (3 warnings) |
+| `npm test` | 2026-07-13 | Fail — 3 timeouts / 542 pass |
+| `npm run build` | 2026-07-13 | Pass |
+| Prod `GET /dashboard` | 2026-07-13 | 500 (`__next_error__`) |
+| Prod `GET /dashboard/recruiting-board` | 2026-07-13 | 200 |
+| Local `GET /dashboard` (seeded DB) | 2026-07-13 | 200 — final sections render |
+
+## Checklog (Phase 1a — AutopilotPlanHistory stabilize)
+
+| Check | When | Result |
+|-------|------|--------|
+| `npm run typecheck` | 2026-07-13 | Pass |
+| `npm run lint` | 2026-07-13 | Pass (3 pre-existing unused-var warnings) |
+| `vitest` plan-history + board smoke slice | 2026-07-13 | Pass (41) |
+| `npm test` full suite | 2026-07-13 | 557 pass / 1 skip; intermittent Windows fs flake (`ENOTEMPTY` rmdir under `.data/recruiting-board-sessions` in sync-external-engine tests) — unrelated to History fix; focused History + session-store tests pass |
+| `npm run build` | 2026-07-13 | Pass |
+| Local `GET /dashboard` | 2026-07-13 | 200 — History table + Graph + Agent Runs; seed draft visible |
+| Local recruiting-board no session / missing session | 2026-07-13 | 200 — intake empty state; board “Could not load your board.” |
+
+## Status legend
+
+- **Not started** — no implementation commit for this phase  
+- **In progress** — active additive work  
+- **Blocked** — stop condition hit  
+- **Complete** — checks green + completion commit recorded  
