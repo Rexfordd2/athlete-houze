@@ -277,8 +277,25 @@ function BoardContent() {
     return <p className="text-sm text-muted">Loading your board...</p>;
   }
 
-  if (error) {
-    return <p className="text-sm text-red-300">{error}</p>;
+  // Load failure with no cached package — keep one next action (no dead end).
+  if (error && !data) {
+    return (
+      <div className="space-y-6">
+        {showPrimaryAction && (
+          <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
+        )}
+        <GlassPanel className="space-y-2">
+          <p className="text-sm text-red-300">{error}</p>
+          <p className="text-sm text-muted">
+            Return to the{" "}
+            <Link href="/dashboard/recruiting-board" className="text-gold underline">
+              setup page
+            </Link>{" "}
+            to resume or start a new board. Your session stays durable when storage is configured.
+          </p>
+        </GlassPanel>
+      </div>
+    );
   }
 
   if (!data || data.status !== "completed" || !data.package) {
@@ -287,6 +304,13 @@ function BoardContent() {
         {showPrimaryAction && (
           <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
         )}
+        {error ? (
+          <GlassPanel>
+            <p className="text-sm text-amber-200">
+              Could not refresh just now ({error}). Showing the last loaded build status.
+            </p>
+          </GlassPanel>
+        ) : null}
         <GlassPanel>
           <p className="text-sm text-muted">
             Your board is still building.{" "}
@@ -329,6 +353,14 @@ function BoardContent() {
       {showPrimaryAction && (
         <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
       )}
+
+      {error ? (
+        <GlassPanel>
+          <p className="text-sm text-amber-200">
+            Could not refresh just now ({error}). Showing your last loaded board.
+          </p>
+        </GlassPanel>
+      ) : null}
 
       <GuidancePanel>{RECRUITING_GUIDANCE.board}</GuidancePanel>
 

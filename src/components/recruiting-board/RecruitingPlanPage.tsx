@@ -86,8 +86,24 @@ function PlanContent() {
     return <p className="text-sm text-muted">Loading your plan...</p>;
   }
 
-  if (error) {
-    return <p className="text-sm text-red-300">{error}</p>;
+  if (error && !data) {
+    return (
+      <div className="space-y-6">
+        {showPrimaryAction && (
+          <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
+        )}
+        <GlassPanel className="space-y-2">
+          <p className="text-sm text-red-300">{error}</p>
+          <p className="text-sm text-muted">
+            Return to the{" "}
+            <Link href="/dashboard/recruiting-board" className="text-gold underline">
+              setup page
+            </Link>{" "}
+            to resume or rebuild.
+          </p>
+        </GlassPanel>
+      </div>
+    );
   }
 
   if (!data?.package) {
@@ -96,6 +112,13 @@ function PlanContent() {
         {showPrimaryAction && (
           <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
         )}
+        {error ? (
+          <GlassPanel>
+            <p className="text-sm text-amber-200">
+              Could not refresh just now ({error}). Showing the last loaded status.
+            </p>
+          </GlassPanel>
+        ) : null}
         <GlassPanel>
           <p className="text-sm text-muted">Your plan for the week shows up when your board is done building.</p>
         </GlassPanel>
@@ -126,6 +149,13 @@ function PlanContent() {
       {showPrimaryAction && (
         <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
       )}
+      {error ? (
+        <GlassPanel>
+          <p className="text-sm text-amber-200">
+            Could not refresh just now ({error}). Showing your last loaded plan.
+          </p>
+        </GlassPanel>
+      ) : null}
       <GuidancePanel>{RECRUITING_GUIDANCE.plan}</GuidancePanel>
       <TargetStatusProgressSummary progress={data.targetStatusProgress} />
       <WeeklyPlanSummary

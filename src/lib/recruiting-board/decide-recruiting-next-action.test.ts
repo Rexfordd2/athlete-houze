@@ -251,6 +251,40 @@ describe("decideRecruitingNextAction priority branches", () => {
     expect(result.blocking).toBe(false);
   });
 
+  it("9b. missing optional GPA alone does not become the primary High proof action", () => {
+    const target = makeTarget();
+    const result = decideRecruitingNextAction({
+      sessionId: "sess-1",
+      status: "completed",
+      package: makePackage({
+        best25Targets: [target],
+        missingProof: [
+          {
+            athleteId: "athlete-next-action",
+            proofItem: "GPA",
+            priority: "Low",
+            notes: "",
+          },
+        ],
+        outreachDrafts: [],
+      }),
+      verifications: [verified(target.id)],
+      verificationProgress: { total: 1, verified: 1, allVerified: true },
+      intake: makeIntake({ academicGpaOptional: undefined, filmLinkOptional: "https://example.com/film" }),
+      targetStatusProgress: {
+        total: 1,
+        verified: 1,
+        draftReady: 0,
+        contactedManually: 0,
+        followUpNeeded: 0,
+        needsReview: 0,
+      },
+    });
+    // GPA defaults to Low priority — conversion stays progressive without treating optional GPA as blocking.
+    expect(result.actionKey).not.toBe("proof_gap");
+    expect(result.actionKey).not.toBe("incomplete_profile");
+  });
+
   it("10. drafts locked when Top Verify done but Best 25 not fully verified", () => {
     const targets = [
       makeTarget({ id: "org-1-1", targetRank: 1, organizationId: "org-1" }),

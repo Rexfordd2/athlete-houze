@@ -15,8 +15,8 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 | 2b — Safe school comparison | **Complete** | `7a4758b` | `8dc86b5` | typecheck; lint; school-comparison tests; build | localStorage-only selection | `git revert 8dc86b5` | Compare up to 3 safe Best 25; family verify panel; no new DB model |
 | 8a — Support team review (read-only) | **Complete** | `8dc86b5` | `0ba7b8e` | typecheck; lint; support-team-review tests; build | Not parent accounts / invitations / messaging | `git revert 0ba7b8e` | Printable discussion sheet; private-detail scrub; no PDF gen |
 | 1 — Stable Recruiting Board | In progress | `c4241ca` | — | — | Engine queue public-prod gates; confirm CF secrets; prod Command Center 500 | Redeploy prior Worker; disable board builds flag | Extend `src/lib/recruiting-board/*` + existing routes; preserve contracts |
-| 2 — College Fit decision conversion | In progress | `75e6b35` | — | — | Must not treat Recruiter Map fiction as live; shortlist is display-only | Revert shortlist UI/helpers | 2a shortlist + 2b compare; persistence of fit decisions still deferred |
-| 3 — Weekly next-action system | In progress | `f956468` | — | — | Older getNextRecruitingAction still present | Revert additive UI/services | 3a adds primary What You Should Do Next |
+| 2 — College Fit decision conversion | **QA: private-pilot ready** | `75e6b35` | _(conversion QA fix commit)_ | conversion matrix + gates 2026-07-13 | Fit decisions not persisted; Recruiter Map fiction must stay labeled | Revert shortlist/compare UI | Conversion UX shipped (2a+2b); full conversion QA below |
+| 3 — Weekly next-action system | **QA: private-pilot ready** | `f956468` | _(conversion QA fix commit)_ | conversion matrix + gates 2026-07-13 | Older WhatDoIDoNext still present | Revert additive UI/services | Dead-end session-error states closed in QA pass |
 | 4 — Durable Athlete Graph data | Not started | — | — | — | Prod dashboard SSR broken; demo-athlete-only wiring | Restore prior schema via backup; redeploy | Prefer additive schema on `athlete-graph` |
 | 5 — Progressive profile enrichment | Not started | — | — | — | Passport mock vs DB passport split | Revert migrations/UI | Keep share privacy |
 | 6 — Public football recruiting lead magnet | Not started | — | — | — | Privacy: no private athlete exposure | Take down route / disable capture | Additive public surface only |
@@ -93,9 +93,37 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 | `npm run build` | 2026-07-13 | Pass |
 | Scope guard | 2026-07-13 | No parent accounts, invitations, messaging, share automation, or PDF libs |
 
+## Conversion QA (no features — intake → support-team review)
+
+**Date:** 2026-07-13  
+**Scope:** Recruiting conversion path only (2a / 2b / 3a / 8a + drafts / plan / safety). No deploy.
+
+### Verdict: **private-pilot ready**
+
+Not **blocked** — conversion matrix and safety gates hold after QA corrections.  
+Not full **private-beta ready** yet for this conversion layer: fit decisions remain display-only (not persisted), support review is print/discuss-only (no parent accounts), Command Center prod `/dashboard` 500 remains outside this path, and public multi-replica engine queue is still incomplete.
+
+| Item | Result |
+|------|--------|
+| Flow | Intake → board build → source verify → College Fit shortlist → next action → school compare → proof-gap → draft personalization → weekly plan → support-team review |
+| Test matrix (1–16) | Covered by unit/integration assertions (no/incomplete session, running/failed build, safe-target filters, missing film/GPA, fallback/stale/do-not-use, zero shortlist, refresh/error durability, malformed optionals, mobile overflow wrappers) |
+| Verify checklist | One primary next action; explainable shortlist; unknowns retained; compare limited to safe targets; no guarantees / mailto / tel / SMS / auto-send; source verification still required; no phone/parent intake fields |
+| Defect fixed this pass | Board / Drafts / Plan session-error paths were dead ends (and wiped UI on refresh failure when cached data existed). Now show next action + recover path; soft banner when refresh fails with cached package |
+| Not fixed (out of scope) | Prod Command Center 500; fit-decision persistence; parent auth; Windows `ENOTEMPTY` flake under `.data` (retry passes) |
+
+| Check | When | Result |
+|-------|------|--------|
+| `npm run typecheck` | 2026-07-13 | Pass (re-run after build); transient race if `tsc` overlaps `next build` rewriting `.next/types` |
+| `npm run lint` | 2026-07-13 | Pass (3 pre-existing unused-var warnings) |
+| Conversion vitest slice | 2026-07-13 | Pass (77+ including new GPA optional regression) |
+| `npm test` full suite | 2026-07-13 | 611 pass / 1 skip; 3 intermittent `sync-external-engine-session` Windows `ENOTEMPTY` — **retry 10/10 pass** |
+| `npm run build` | 2026-07-13 | Pass |
+| Deploy | 2026-07-13 | **Not run** (per prompt) |
+
 ## Status legend
 
 - **Not started** — no implementation commit for this phase  
 - **In progress** — active additive work  
 - **Blocked** — stop condition hit  
 - **Complete** — checks green + completion commit recorded  
+- **QA: demo-ready / private-pilot ready / private-beta ready** — conversion or release verdict without claiming full phase completion  
