@@ -17,7 +17,7 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 | 1 — Stable Recruiting Board | In progress | `c4241ca` | — | — | Engine queue public-prod gates; confirm CF secrets; prod Command Center 500 | Redeploy prior Worker; disable board builds flag | Extend `src/lib/recruiting-board/*` + existing routes; preserve contracts |
 | 2 — College Fit decision conversion | **QA: private-pilot ready** | `75e6b35` | `8f3746a` | conversion matrix + gates 2026-07-13 | Fit decisions not persisted; Recruiter Map fiction must stay labeled | Revert shortlist/compare UI | Conversion UX shipped (2a+2b); full conversion QA below |
 | 3 — Weekly next-action system | **QA: private-pilot ready** | `f956468` | `8f3746a` | conversion matrix + gates 2026-07-13 | Older WhatDoIDoNext still present | Revert additive UI/services | Dead-end session-error states closed in QA pass |
-| 4 — Durable Athlete Graph data | Not started | — | — | — | Prod dashboard SSR broken; demo-athlete-only wiring | Restore prior schema via backup; redeploy | Prefer additive schema on `athlete-graph` |
+| 4 — Durable Athlete Graph data | **Schema + data-access complete** | design docs | `36c1b7b` | typecheck; lint; progressive-foundation 18; focused schema import retests; build; disposable DB schema push | Prod migrate **not** applied; UI wiring later; demo-athlete-only; historical `db:migrate` on empty DB still fails at `0002` | `docs/ATHLETE_GRAPH_ROLLBACK.md`; drop `0015` objects | Additive `0015_athlete_graph_progressive` + visibility-filtered repos; catalog seed only; demo fixtures gated |
 | 5 — Progressive profile enrichment | Not started | — | — | — | Passport mock vs DB passport split | Revert migrations/UI | Keep share privacy |
 | 6 — Public football recruiting lead magnet | Not started | — | — | — | Privacy: no private athlete exposure | Take down route / disable capture | Additive public surface only |
 | 7 — Eight-domain Athlete Journey | Not started | — | — | — | Mostly mock journey UI today | Revert additive routes | Do not replace ecosystem wholesale |
@@ -133,6 +133,22 @@ Not full **private-beta ready** yet for this conversion layer: fit decisions rem
 | `npm test` full suite | 2026-07-13 | 624 pass / 1 skip; 2 intermittent Windows flakes (`session-store-adapter` list; `sync-external` ENOTEMPTY) — **retry pass** after clean `.data` |
 | `npm run build` | 2026-07-13 | Pass (`/dashboard/recruiter-map` dynamic redirect; `/demo/contact-tools` static) |
 | Docs | 2026-07-13 | Created `docs/ROUTE_AND_NAVIGATION_MAP.md` |
+
+## Checklog (Phase 4 — Durable Athlete Graph data foundation)
+
+**Date:** 2026-07-14  
+**Scope:** Additive schema `0015_athlete_graph_progressive`, visibility-filtered repositories, observation validation (incl. confidence/interpretation/recommended action/owner/review), barriers separate from commitment evidence, passport share allowlist, demo-only seed fixtures, rollback doc. **No production migrate. No demo seed to production.**
+
+| Check | When | Result |
+|-------|------|--------|
+| `npm run typecheck` | 2026-07-14 | Pass |
+| `npm run lint` | 2026-07-14 | Pass |
+| `vitest` progressive-foundation | 2026-07-14 | Pass (18) — domains, valid/invalid obs, visibility, passport exclusion, trends, barriers, audit, demo labels, cross-athlete denial |
+| Schema import retests | 2026-07-14 | Pass (passport/demo/pilot/orchestration) — full-suite 5s import timeouts are intermittent under parallel load |
+| `npm run build` | 2026-07-14 | Pass |
+| Disposable Postgres (`postgres:16` on `:55432`) | 2026-07-14 | `drizzle-kit push --force` applied full schema incl. progressive tables + observation columns; catalog sample insert OK |
+| Production / remote `DATABASE_URL` migrate | 2026-07-14 | **Not run** (forbidden by prompt) |
+| Empty-DB full journal `db:migrate` | 2026-07-14 | Fails at historical `0002` action_status cast (pre-existing) — `0015` intended for DBs already at `0014` |
 
 ## Status legend
 

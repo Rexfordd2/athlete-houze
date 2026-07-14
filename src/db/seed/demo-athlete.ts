@@ -62,6 +62,11 @@ function daysAgo(n: number) {
 export async function seedDemoAthlete(db: DbClient) {
   await db.execute(sql`
     TRUNCATE TABLE
+      athlete_graph_audit_events, athlete_engagement_evidence,
+      athlete_profile_enrichment_requests, athlete_stakeholder_links,
+      athlete_domain_trends, athlete_domain_assessment_links,
+      athlete_graph_action_bindings, athlete_domain_barriers, athlete_domain_goals,
+      athlete_observations, athlete_graph_evidence,
       review_events, autopilot_actions, agent_runs, autopilot_plans, weekly_reports,
       alumni_impact_credits, alumni_funds,
       payments_or_rewards, approvals, campaign_deliverables, campaigns,
