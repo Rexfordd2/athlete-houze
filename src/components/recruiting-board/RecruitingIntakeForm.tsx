@@ -136,9 +136,18 @@ function PresetChip({
 
 interface RecruitingIntakeFormProps {
   onBuilt: (sessionId: string) => void;
+  /** Optional CTA label override (public lead magnet). */
+  submitLabel?: string;
+  submittingLabel?: string;
+  onIntakeStarted?: () => void;
 }
 
-export function RecruitingIntakeForm({ onBuilt }: RecruitingIntakeFormProps) {
+export function RecruitingIntakeForm({
+  onBuilt,
+  submitLabel = "Build my recruiting board",
+  submittingLabel = "Building your board...",
+  onIntakeStarted,
+}: RecruitingIntakeFormProps) {
   const [step, setStep] = useState(1);
   const [values, setValues] = useState<RecruitingIntakeWizardState>(
     RECRUITING_INTAKE_DEFAULTS,
@@ -151,11 +160,19 @@ export function RecruitingIntakeForm({ onBuilt }: RecruitingIntakeFormProps) {
   >({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [intakeStarted, setIntakeStarted] = useState(false);
+
+  function markIntakeStarted() {
+    if (intakeStarted) return;
+    setIntakeStarted(true);
+    onIntakeStarted?.();
+  }
 
   function updateField<K extends keyof RecruitingIntakeWizardState>(
     key: K,
     value: RecruitingIntakeWizardState[K],
   ) {
+    markIntakeStarted();
     setValues((prev) => ({ ...prev, [key]: value }));
     setFieldErrors((prev) => {
       if (!prev[key]) return prev;
@@ -169,6 +186,7 @@ export function RecruitingIntakeForm({ onBuilt }: RecruitingIntakeFormProps) {
     key: K,
     value: ProgressiveIntakeExtrasForm[K],
   ) {
+    markIntakeStarted();
     setExtras((prev) => ({ ...prev, [key]: value }));
   }
 
@@ -832,7 +850,7 @@ export function RecruitingIntakeForm({ onBuilt }: RecruitingIntakeFormProps) {
             disabled={submitting}
             className="w-full sm:ml-auto sm:w-auto"
           >
-            {submitting ? "Building your board..." : "Build my recruiting board"}
+            {submitting ? submittingLabel : submitLabel}
           </GlowButton>
         )}
       </div>

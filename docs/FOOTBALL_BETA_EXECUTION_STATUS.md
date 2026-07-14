@@ -19,7 +19,7 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 | 3 — Weekly next-action system | **QA: private-pilot ready** | `f956468` | `8f3746a` | conversion matrix + gates 2026-07-13 | Older WhatDoIDoNext still present | Revert additive UI/services | Dead-end session-error states closed in QA pass |
 | 4 — Durable Athlete Graph data | **Schema + data-access complete** | design docs | `f54d652` | typecheck; lint; progressive-foundation 18; focused schema import retests; build; disposable DB schema push | Prod migrate **not** applied; UI wiring later; demo-athlete-only; historical `db:migrate` on empty DB still fails at `0002` | `docs/ATHLETE_GRAPH_ROLLBACK.md`; drop `0015` objects | Additive `0015_athlete_graph_progressive` + visibility-filtered repos; catalog seed only; demo fixtures gated |
 | 5 — Progressive profile enrichment | **Design + deterministic engine complete** | `f54d652` | `0835f18` | typecheck; lint (focused); progressive-profile 26; intake-wizard 7; build | Full Graph UI wiring later; localStorage persistence (session-scoped); no DB enrichment writers yet; no parent auth invites | Revert commit; remove progressive-profile lib/UI | Deterministic triggers/decision; outcome groups (no global %); soft intake extras; one primary ask at a time |
-| 6 — Public football recruiting lead magnet | Not started | — | — | — | Privacy: no private athlete exposure | Take down route / disable capture | Additive public surface only |
+| 6 — Public football recruiting lead magnet | **Complete** | `0835f18` | _(this commit)_ | typecheck; lint (focused); football-lead-magnet tests; build | Privacy: no private athlete exposure | Take down `/football` + public API; remove lib/components | `/football` + gated game-plan API; ≤3 preview; no fictional schools; session resume save; guardian save gate; privacy analytics |
 | 7 — Eight-domain Athlete Journey | Not started | — | — | — | Mostly mock journey UI today | Revert additive routes | Do not replace ecosystem wholesale |
 | 8 — Parent/coach/trainer/operator collaboration | In progress | `8dc86b5` | — | — | **No real auth**; rules forbid auth replacement unless later prompt | Flag-off coach review; revert ACL tables | 8a read-only support sheet only — no parent accounts |
 | 9 — Evidence-based engagement stages | Not started | — | — | — | Evidence model fragmented | Revert stage tables/UI | No fictional live metrics |
@@ -164,6 +164,20 @@ Not full **private-beta ready** yet for this conversion layer: fit decisions rem
 | `npm run build` | 2026-07-14 | Pass |
 | Engine/build payload contract | 2026-07-14 | Unchanged — progressive extras stored client-side per session |
 | Limitations | 2026-07-14 | No `athlete_profile_enrichment_requests` DB writes yet; guardian path is acknowledge-only (no invite accounts); Continue uses coarse complete helpers |
+
+## Checklog (Phase 6 — Public football recruiting lead magnet)
+
+**Date:** 2026-07-14  
+**Scope:** Public `/football` lead magnet — anonymous intake → real engine game plan (stage, readiness, proof, 3 actions, ≤3 school cards) → consentful save into existing recruiting-board session resume. Privacy-conscious analytics. Docs: `FOOTBALL_LEAD_MAGNET_FUNNEL.md`. **No new auth. No engine contract changes. No fictional schools.**
+
+| Check | When | Result |
+|-------|------|--------|
+| `npm run typecheck` | 2026-07-14 | Pass |
+| `eslint` football-lead-magnet + football UI + progressive panel | 2026-07-14 | Pass |
+| `vitest` football-lead-magnet | 2026-07-14 | Pass (11) — preview, empty, engine fail, no fictional, consent/minor, analytics |
+| `npm run build` | 2026-07-14 | Pass |
+| Migration | 2026-07-14 | None |
+| Limitations | 2026-07-14 | Save uses device session resume (no end-user login yet); public poll still requires session id knowledge; engine coverage may yield empty preview |
 
 ## Status legend
 

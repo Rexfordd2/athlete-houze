@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { ProfileCompletionGroups } from "@/components/progressive-profile/ProfileCompletionGroups";
 import { ProgressiveProfileCard } from "@/components/progressive-profile/ProgressiveProfileCard";
 import { decideProgressiveProfile } from "@/lib/progressive-profile/decide-enrichment-requests";
@@ -32,6 +32,10 @@ interface ProgressiveProfilePanelProps {
   schoolSelectedForOutreach?: boolean;
   selectedSchoolId?: string | null;
   shareOrSaveAttempted?: boolean;
+  /** Public lead magnets must omit private completion strips. */
+  hideCompletionGroups?: boolean;
+  onModuleOpened?: (moduleId: string) => void;
+  onModuleCompleted?: (moduleId: string) => void;
 }
 
 export function ProgressiveProfilePanel({
@@ -43,6 +47,9 @@ export function ProgressiveProfilePanel({
   schoolSelectedForOutreach = false,
   selectedSchoolId = null,
   shareOrSaveAttempted = false,
+  hideCompletionGroups = false,
+  onModuleOpened,
+  onModuleCompleted,
 }: ProgressiveProfilePanelProps) {
   const state = useSyncExternalStore(
     (onStoreChange) => subscribeToProgressiveProfile(sessionId, onStoreChange),
@@ -83,11 +90,22 @@ export function ProgressiveProfilePanel({
     return decideProgressiveProfile(state, runtime);
   }, [state, runtime]);
 
+  const openedModuleRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const moduleId = decision?.primaryRequest?.module;
+    if (!moduleId || !onModuleOpened) return;
+    if (openedModuleRef.current === moduleId) return;
+    openedModuleRef.current = moduleId;
+    onModuleOpened(moduleId);
+  }, [decision?.primaryRequest?.module, onModuleOpened]);
+
   if (!decision) {
     return null;
   }
 
   if (!decision.primaryRequest) {
+    if (hideCompletionGroups) return null;
     return (
       <div className="space-y-3">
         <ProfileCompletionGroups groups={decision.completionGroups} />
@@ -117,18 +135,22 @@ export function ProgressiveProfilePanel({
     const current = ensureQueued(readProgressiveProfileState(sessionId), now);
     if (primary.triggerKey === "minor_saving_or_sharing_profile") {
       persist(acknowledgeGuardianPath(current, now));
+      onModuleCompleted?.(primary.module);
       return;
     }
     if (primary.triggerKey === "missing_film" || primary.triggerKey === "proof_gap_next_action") {
       persist(completeRequest(current, primary.id, { filmStatus: "raw-clips" }, now));
+      onModuleCompleted?.(primary.module);
       return;
     }
     if (primary.triggerKey === "missing_gpa_for_academic_fit") {
       persist(completeRequest(current, primary.id, { gpaBand: "3.0_3.4" }, now));
+      onModuleCompleted?.(primary.module);
       return;
     }
     if (primary.attributeKey === "height_in") {
       persist(completeRequest(current, primary.id, { heightIn: 71 }, now));
+      onModuleCompleted?.(primary.module);
       return;
     }
     if (primary.triggerKey === "suspected_barrier") {
@@ -140,6 +162,7 @@ export function ProgressiveProfilePanel({
           now,
         ),
       );
+      onModuleCompleted?.(primary.module);
       return;
     }
     if (primary.triggerKey === "new_position") {
@@ -154,9 +177,11 @@ export function ProgressiveProfilePanel({
           now,
         ),
       );
+      onModuleCompleted?.(primary.module);
       return;
     }
     persist(completeRequest(current, primary.id, {}, now));
+    onModuleCompleted?.(primary.module);
   }
 
   function handleDismiss() {
@@ -175,7 +200,9 @@ export function ProgressiveProfilePanel({
 
   return (
     <div className="space-y-4">
-      <ProfileCompletionGroups groups={decision.completionGroups} />
+      {hideCompletionGroups ? null : (
+        <ProfileCompletionGroups groups={decision.completionGroups} />
+      )}
       <ProgressiveProfileCard
         request={primary}
         onContinue={handleContinue}
