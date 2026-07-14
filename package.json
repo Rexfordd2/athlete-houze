@@ -15,6 +15,8 @@
     "db:studio": "drizzle-kit studio",
     "test": "vitest run",
     "test:recruiting-engine": "vitest run --config services/recruiting-engine/vitest.config.ts",
+    "migrate:validate:static": "tsx scripts/validate-migrations-0015-0017.ts",
+    "migrate:validate:e2e": "tsx scripts/validate-migrations-0015-0017-e2e.ts",
     "recruiting-engine:dev": "node --require ./services/recruiting-engine/src/preload.cjs --import tsx --watch services/recruiting-engine/src/index.ts",
     "recruiting-engine:serve": "node --require ./services/recruiting-engine/src/preload.cjs --import tsx services/recruiting-engine/src/index.ts",
     "recruiting-engine:test": "vitest run --config services/recruiting-engine/vitest.config.ts",
