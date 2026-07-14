@@ -223,6 +223,38 @@ Not full **private-beta ready** yet for this conversion layer: fit decisions rem
 | Limitations | 2026-07-14 | Overview without live board session shows “Getting started”; Passport nav remains `demo`; Camp or Visit / Strong Interest sparse unless outcome tags set; Progress is evidence counts not Phase 9 engagement stages; prod dashboard 500 not claimed fixed |
 | Rollback | 2026-07-14 | `git revert` Phase 10 completion commit; remove `/dashboard/progress` + overview composition |
 
+## Release candidate reconciliation (2026-07-14)
+
+**Purpose:** Local/remote RC sync for preview readiness. **No production deploy. No preview deploy. No DNS change.**
+
+| Field | Value |
+|-------|--------|
+| Candidate branch | `feat/mvp-static-shell` |
+| Containment SHA | `4cc7365` (`fix: block legacy recruiting data from public surfaces`) — ancestor of candidate tip |
+| Candidate tip | Tip of `feat/mvp-static-shell` after `chore: finalize football beta preview candidate` (this finalize commit) |
+| Upstream | `origin/feat/mvp-static-shell` |
+| Push status | Local was ahead of origin by `4cc7365` + finalize; pushed this session (no force) |
+| Stale production | Apex + `workers.dev` still on July-8 Worker: `/football` 404, `/investors` 404, `/dashboard/recruiter-map` 200 obsolete HTML — **not** treated as RC failure |
+| Next required action | **Preview deployment** (after nested Windows FS gate flake is cleared or accepted with retry evidence) |
+| Remaining blockers | Nested `predeploy:check` / `launch:check` intermittently fail Windows `EPERM` rename under `.data/recruiting-board-sessions`; untracked local `tools/football-contact-engine` source/data (not Worker package); prod still stale |
+
+### Local gate results (this reconciliation)
+
+| Command | Result | Exit | Notes |
+|---------|--------|------|-------|
+| `npm run typecheck` | Pass | 0 | |
+| `npm run lint` | Pass | 0 | Pre-existing unused-var warnings |
+| `npm test` (isolated) | Pass on retry | 1 then 0 | First run: 7 Windows FS/timeout fails; retry after `.data` cleanup: 787 pass / 1 skip |
+| `npm run test:recruiting-engine` | Pass | 0 | 6 pass / 1 skip |
+| `npm run build` | Pass on retry | 1 then 0 | First attempts: `kill EPERM`; after clearing `workerd` / `.open-next`: exit 0 — routes include `/football`, `/investors`, `/dashboard/recruiter-map` |
+| `npm run build:sites` | Pass | 0 | OpenNext Worker bundle written |
+| `npm run predeploy:check` | Fail (×3) | 1 | Nested `npm test` Windows `EPERM` / timeout flakes despite env isolation |
+| `npm run launch:check` | Fail | 1 | Stops at nested `npm test` (same FS class); typecheck+lint green inside |
+
+### Behavior gates (code + focused tests)
+
+Public-surface safety, draft-only outreach, operator UI guards, football lead-magnet empty state: **Pass** (`public-surface-safety`, `safety-gates`, `mvp-guards`, `football-lead-magnet` — 58/58). Recruiter Map page is redirect-only to Recruiting Board.
+
 ## Status legend
 
 - **Not started** — no implementation commit for this phase  

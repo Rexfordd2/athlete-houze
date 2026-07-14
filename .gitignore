@@ -32,6 +32,11 @@ services/recruiting-engine/.work/
 services/recruiting-engine/.work-test/
 tools/football-contact-engine/data/athletes/job_*.csv
 
+# football-contact-engine local generated artifacts (reproducible via engine runs)
+tools/football-contact-engine/outputs/
+tools/football-contact-engine/**/__pycache__/
+*.py[cod]
+
 # misc
 .DS_Store
 *.pem

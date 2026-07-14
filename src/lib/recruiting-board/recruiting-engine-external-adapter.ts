@@ -142,9 +142,16 @@ function resolveCredentials(options: ExternalRecruitingEngineClientOptions): {
   serviceUrl: string;
   serviceToken: string;
 } | null {
-  const serviceUrl = options.serviceUrl ?? getRecruitingEngineServiceUrl();
+  // `null` means explicitly unconfigured (do not fall through to process.env).
+  // `undefined` means “use environment defaults”.
+  const serviceUrl =
+    options.serviceUrl === undefined
+      ? getRecruitingEngineServiceUrl()
+      : options.serviceUrl;
   const serviceToken =
-    options.serviceToken ?? getRecruitingEngineServiceToken();
+    options.serviceToken === undefined
+      ? getRecruitingEngineServiceToken()
+      : options.serviceToken;
   if (!serviceUrl || !serviceToken) return null;
   return { serviceUrl, serviceToken };
 }

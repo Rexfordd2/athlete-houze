@@ -27,6 +27,20 @@ const TEST_SESSION_DIR = path.join(
   "recruiting-board-sessions",
 );
 
+async function resetTestSessionDir(): Promise<void> {
+  // Windows can briefly keep directory handles after parallel FS writes (ENOTEMPTY).
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      await rm(TEST_SESSION_DIR, { recursive: true, force: true });
+      await mkdir(TEST_SESSION_DIR, { recursive: true });
+      return;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 40 * (attempt + 1)));
+    }
+  }
+  await mkdir(TEST_SESSION_DIR, { recursive: true });
+}
+
 function makeBuildingExternalSession(
   overrides: Partial<RecruitingBoardSession> = {},
 ): RecruitingBoardSession {
@@ -68,14 +82,14 @@ describe("durable external engine polling", () => {
     vi.stubEnv("RECRUITING_BOARD_SESSION_STORE", "json");
     vi.stubEnv("DATABASE_URL", "");
     resetRecruitingSessionStoreForTests();
-    await mkdir(TEST_SESSION_DIR, { recursive: true });
+    await resetTestSessionDir();
   });
 
   afterEach(async () => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
     resetRecruitingSessionStoreForTests();
-    await rm(TEST_SESSION_DIR, { recursive: true, force: true });
+    await resetTestSessionDir();
   });
 
   it("marks session building after external job is queued", async () => {

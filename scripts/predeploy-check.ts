@@ -5,12 +5,33 @@ import { spawnSync } from "node:child_process";
 
 dotenv.config({ path: ".env.local" });
 
-function run(command: string, args: string[]) {
+/** Ops/local vars that contaminate Vitest store/engine defaults when inherited. */
+const TEST_ISOLATION_KEYS = [
+  "RECRUITING_BOARD_SESSION_STORE",
+  "RECRUITING_BOARD_STORAGE",
+  "RECRUITING_ENGINE_MODE",
+  "RECRUITING_ENGINE_SERVICE_URL",
+  "RECRUITING_ENGINE_SERVICE_TOKEN",
+  "DATABASE_URL",
+] as const;
+
+function run(
+  command: string,
+  args: string[],
+  options?: { isolateTests?: boolean },
+) {
   console.log(`\n> ${command} ${args.join(" ")}`);
+  const env = { ...process.env };
+  if (options?.isolateTests) {
+    for (const key of TEST_ISOLATION_KEYS) {
+      delete env[key];
+    }
+    env.NODE_ENV = "test";
+  }
   const result = spawnSync(command, args, {
     stdio: "inherit",
     shell: process.platform === "win32",
-    env: process.env,
+    env,
   });
   if (result.status !== 0) {
     process.exit(result.status ?? 1);
@@ -19,7 +40,7 @@ function run(command: string, args: string[]) {
 
 run("npm", ["run", "typecheck"]);
 run("npm", ["run", "lint"]);
-run("npm", ["run", "test"]);
+run("npm", ["run", "test"], { isolateTests: true });
 run("npm", ["run", "build"]);
 
 if (process.env.DATABASE_URL) {
