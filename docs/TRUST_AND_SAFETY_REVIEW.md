@@ -26,6 +26,17 @@ Additive product hardening landed (env soft-gates, Privacy/Terms placeholders, c
 | Database identifiers / ownership | **pass** (allowlisted athlete mutations) |
 | Internal paths | **pass** (opaque CTA labels) |
 
+## Update — 2026-07-14 legal-document readiness (fail closed)
+
+Production private athlete onboarding requires `LEGAL_PRIVACY_VERSION`, `LEGAL_TERMS_VERSION`, `LEGAL_APPROVED_AT`, and `LEGAL_APPROVED_BY` (`src/lib/privacy/legal-documents.ts`). Missing or placeholder versions → private save blocked with an honest message; marketing + anonymous preview remain open; existing authorized users are not deleted. Consent records store Privacy + Terms versions and timestamp; version changes require renewed acknowledgement. Public pages label **private beta**. Placeholder `/privacy` and `/terms` say **pending legal review** when unconfigured. UI must not claim “legally approved,” “compliant,” or COPPA compliance. Under-13 self-service remains unavailable; youth paths still require guardian acknowledgement.
+
+| Area | Post-gate classification |
+|------|--------------------------|
+| Privacy policy / Terms | **pass** (fail-closed readiness + pending-review labels) · **legal review** (counsel body) |
+| Consent | **pass** (versioned durable records + renew-on-change) · **legal review** (verifiable elements) |
+| Under-13 handling | **pass** (self-service unavailable) · **legal review** (counsel posture) |
+| Guardian acknowledgement | **pass** (required on youth save) · **legal review** (verification) |
+
 ---
 
 **Companion docs:**
@@ -97,31 +108,31 @@ Phase 12 is the planned home for consent/privacy additive work. Until that lands
 
 | Field | Content |
 |-------|---------|
-| **Finding** | Consent is product acknowledgment (privacy checkbox on football save; guardian path ack; progressive `minor_saving_or_sharing_profile` trigger). No durable server consent ledger, versioned policy acceptance, or Phase 12 consent tables. |
-| **Classification** | **fix before beta** · **legal review** |
-| **Evidence** | `src/components/football/FootballSaveBoardPanel.tsx`, `src/lib/progressive-profile/triggers.ts`, `docs/FOOTBALL_LEAD_MAGNET_FUNNEL.md` |
-| **Residual risk** | localStorage acknowledgments are not auditable proof of informed consent. |
-| **Recommended next step** | Additive consent records after counsel defines required elements; preserve draft-only and share-safe rules. |
+| **Finding** | Durable consent ledger (`.data/privacy`) records Privacy + Terms versions, timestamp, age gate, youth/guardian flags on private save. Client localStorage mirrors football save consent. Not verified parental identity. Counsel still owns required legal elements. |
+| **Classification** | **pass** (product durability + version renew) · **legal review** (elements / verifiability) |
+| **Evidence** | `src/lib/privacy/store.ts`, `src/app/actions/privacy-actions.ts`, `src/components/football/FootballSaveBoardPanel.tsx`, `docs/FOOTBALL_LEAD_MAGNET_FUNNEL.md` |
+| **Residual risk** | Self-attested checkboxes are not counsel-verified consent. |
+| **Recommended next step** | Align recorded fields to counsel requirements; keep draft-only and share-safe rules. |
 
 ### 5. Privacy policy
 
 | Field | Content |
 |-------|---------|
-| **Finding** | No `/privacy` route, no `PRIVACY.md`, no published privacy policy page. Demand CRM PRD references a published privacy policy for implied opt-in — product does not ship one. In-product privacy reassurance copy exists on intake/football surfaces. |
-| **Classification** | **fix before beta** · **legal review** |
-| **Evidence** | Route inventory / docs search; `src/components/recruiting-board/RecruitingIntakeForm.tsx` (`PrivacyReassuranceBox`); `docs/DEMAND_VALIDATION_CRM_PRD.md` |
-| **Residual risk** | Users cannot read a durable privacy notice before sharing youth data. |
-| **Recommended next step** | Counsel draft → additive public page + links from intake/football/save flows. |
+| **Finding** | `/privacy` ships with pending-legal-review labeling when `LEGAL_*` unset. Production private save fails closed until non-placeholder `LEGAL_PRIVACY_VERSION` (+ peers) configured. Counsel body still pending. |
+| **Classification** | **pass** (honest placeholder + fail-closed gate) · **legal review** (final body) |
+| **Evidence** | `src/app/privacy/page.tsx`, `src/lib/privacy/legal-documents.ts`, `docs/LEGAL_REVIEW_QUEUE.md` |
+| **Residual risk** | Placeholder body is not a counsel Privacy Policy. |
+| **Recommended next step** | Counsel draft → replace body; set `LEGAL_*` versions without claiming compliance. |
 
 ### 6. Terms
 
 | Field | Content |
 |-------|---------|
-| **Finding** | No `/terms` route or Terms of Service document in the repo. |
-| **Classification** | **fix before beta** · **legal review** |
-| **Evidence** | Docs/app route search (absent) |
-| **Residual risk** | No enforceable product terms surface for beta users. |
-| **Recommended next step** | Counsel draft → additive `/terms` + acceptance checkpoint when accounts exist. |
+| **Finding** | `/terms` placeholder with pending-legal-review labeling; save requires Terms acknowledgement of current version; production gated by `LEGAL_TERMS_VERSION` with privacy peers. |
+| **Classification** | **pass** (surface + acknowledgement gate) · **legal review** (final body) |
+| **Evidence** | `src/app/terms/page.tsx`, `src/lib/privacy/legal-documents.ts` |
+| **Residual risk** | Placeholder is not an enforceable counsel Terms document. |
+| **Recommended next step** | Counsel draft → replace body; configure `LEGAL_TERMS_VERSION`. |
 
 ### 7. Data-use explanations
 
@@ -400,11 +411,11 @@ Phase 12 is the planned home for consent/privacy additive work. Until that lands
 | Area | Classification |
 |------|----------------|
 | Age-band capture | pass (cohort) · fix before beta (chronological) |
-| Under-13 handling | fix before beta · legal review |
-| Guardian-aware accounts | fix before beta |
-| Consent | fix before beta · legal review |
-| Privacy policy | fix before beta · legal review |
-| Terms | fix before beta · legal review |
+| Under-13 handling | pass (self-service block) · legal review |
+| Guardian-aware accounts | pass (ack gates) · fix before beta (auth) |
+| Consent | pass (versioned durable) · legal review |
+| Privacy policy | pass (fail-closed + pending label) · legal review |
+| Terms | pass (fail-closed + pending label) · legal review |
 | Data-use explanations | fix before beta (if durable PII) · legal review · later hardening |
 | Deletion request | fix before beta · legal review |
 | Export request | fix before beta · legal review |
@@ -438,11 +449,11 @@ Phase 12 is the planned home for consent/privacy additive work. Until that lands
 ## Top blockers before real youth beta
 
 1. HTTP access control for dashboard / founder / GTM / pilot surfaces  
-2. Durable guardian/consent model (counsel + engineering)  
-3. Privacy Policy and Terms product surfaces  
-4. Deletion and export request paths + operator SOP  
-5. Passport share-link revoke product path  
-6. Production mutation/parse-existing gates confirmed off for public Workers  
+2. Counsel-authored Privacy/Terms body + configured `LEGAL_*` (engineering fail-closed gate already landed)  
+3. Verifiable guardian consent (counsel) beyond self-attested acknowledgement  
+4. Deletion and export SLA + operator SOP (queue UI exists; no auto-fulfill)  
+5. Production mutation/parse-existing gates confirmed off for public Workers  
+6. AuthN binding for real youth ownership of capability URLs  
 
 ---
 

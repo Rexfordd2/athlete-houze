@@ -3,6 +3,10 @@ import {
   evaluateAgeGate,
   isYouthGuardianRequired,
 } from "@/lib/privacy/age-gate";
+import {
+  evaluatePrivateProfileSaveLegalGate,
+  type LegalDocumentsStatus,
+} from "@/lib/privacy/legal-documents";
 import type { AgeGateValue } from "@/lib/privacy/types";
 
 export const FOOTBALL_ANON_SESSION_KEY = "athlete-houze-football-anon-session";
@@ -63,6 +67,10 @@ export function recordFootballSaveConsent(input: {
   guardianAcknowledged: boolean;
   unlockAcknowledged: boolean;
   ageGate?: AgeGateValue;
+  privacyVersion?: string;
+  termsVersion?: string;
+  termsAcknowledged?: boolean;
+  privacyNoticeAcknowledged?: boolean;
 }): FootballSaveConsentRecord {
   const record: FootballSaveConsentRecord = {
     consentedAt: new Date().toISOString(),
@@ -72,6 +80,10 @@ export function recordFootballSaveConsent(input: {
     guardianAcknowledged: input.guardianAcknowledged,
     unlockAcknowledged: input.unlockAcknowledged,
     ageGate: input.ageGate,
+    privacyVersion: input.privacyVersion,
+    termsVersion: input.termsVersion,
+    termsAcknowledged: input.termsAcknowledged,
+    privacyNoticeAcknowledged: input.privacyNoticeAcknowledged,
   };
 
   if (typeof window !== "undefined") {
@@ -90,13 +102,50 @@ export function canSaveFootballBoard(input: {
   youthPath: boolean;
   guardianAcknowledged: boolean;
   ageGate?: AgeGateValue | null;
+  termsAcknowledged?: boolean;
+  privacyNoticeAcknowledged?: boolean;
+  acknowledgedPrivacyVersion?: string | null;
+  acknowledgedTermsVersion?: string | null;
+  legalStatus?: LegalDocumentsStatus;
+  isProduction?: boolean;
 }): { ok: true } | { ok: false; reason: string } {
-  if (!input.unlockAcknowledged) {
-    return {
-      ok: false,
-      reason: "Confirm what saving unlocks before continuing.",
-    };
-  }
+  // Backward-compatible defaults for existing unit/e2e callers that only
+  // exercised unlock / youth / age gates (non-production placeholder docs).
+  const legalStatus: LegalDocumentsStatus =
+    input.legalStatus ??
+    ({
+      ready: true,
+      mode: "configured",
+      privacyVersion: "test-privacy-v1",
+      termsVersion: "test-terms-v1",
+      approvedAt: "2026-07-14T00:00:00.000Z",
+      approvedBy: "test-operator",
+    } satisfies LegalDocumentsStatus);
+
+  const privacyVersion = legalStatus.privacyVersion;
+  const termsVersion = legalStatus.termsVersion;
+  const termsAcknowledged = input.termsAcknowledged ?? true;
+  const privacyNoticeAcknowledged = input.privacyNoticeAcknowledged ?? true;
+  const acknowledgedPrivacyVersion =
+    input.acknowledgedPrivacyVersion ??
+    (termsAcknowledged && privacyNoticeAcknowledged ? privacyVersion : null);
+  const acknowledgedTermsVersion =
+    input.acknowledgedTermsVersion ??
+    (termsAcknowledged && privacyNoticeAcknowledged ? termsVersion : null);
+
+  const legal = evaluatePrivateProfileSaveLegalGate({
+    unlockAcknowledged: input.unlockAcknowledged,
+    youthPath: input.youthPath,
+    guardianAcknowledged: input.guardianAcknowledged,
+    termsAcknowledged,
+    privacyNoticeAcknowledged,
+    acknowledgedPrivacyVersion,
+    acknowledgedTermsVersion,
+    legalStatus,
+    isProduction: Boolean(input.isProduction),
+  });
+  if (!legal.ok) return legal;
+
   const age = evaluateAgeGate(input.ageGate);
   if (!age.ok) return age;
 

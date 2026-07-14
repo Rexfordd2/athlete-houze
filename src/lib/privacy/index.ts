@@ -5,3 +5,4 @@
  */
 export * from "./types";
 export * from "./age-gate";
+export * from "./legal-documents";

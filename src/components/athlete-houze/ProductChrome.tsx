@@ -46,7 +46,7 @@ export function ProductChrome({ children }: ProductChromeProps) {
             <div className="hidden sm:block">
               <p className="font-display text-[10px] tracking-[0.35em] text-gold">ATHLETE HOUZE</p>
               <p className="font-hud text-[9px] uppercase tracking-wider text-muted">
-                AI Growth Staff
+                AI Growth Staff · Private beta
               </p>
             </div>
           </Link>
@@ -83,7 +83,9 @@ export function ProductChrome({ children }: ProductChromeProps) {
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
             <p className="font-display text-sm text-white">Athlete Houze</p>
-            <p className="mt-1 text-xs text-muted">Momentum, not magic.</p>
+            <p className="mt-1 text-xs text-muted">
+              Private beta · Momentum, not magic.
+            </p>
           </div>
           <div className="flex flex-wrap gap-4 font-hud text-[10px] uppercase tracking-wider">
             <Link href="/privacy" className="text-muted transition hover:text-gold">

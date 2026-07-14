@@ -119,6 +119,12 @@ export interface FootballSaveConsentRecord {
   guardianAcknowledged: boolean;
   unlockAcknowledged: boolean;
   ageGate?: "thirteen_plus" | "under_thirteen" | "prefer_not";
+  /** Privacy notice version acknowledged at save time. */
+  privacyVersion?: string;
+  /** Terms version acknowledged at save time. */
+  termsVersion?: string;
+  termsAcknowledged?: boolean;
+  privacyNoticeAcknowledged?: boolean;
 }
 
 export interface BuildFootballGamePlanInput {

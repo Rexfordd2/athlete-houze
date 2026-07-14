@@ -9,7 +9,8 @@ import type {
   DsarRequest,
   DsarRequestInput,
 } from "./types";
-import { CONSENT_RECORD_VERSION, PRIVACY_POLICY_VERSION } from "./types";
+import { CONSENT_RECORD_VERSION } from "./types";
+import { getCurrentLegalDocumentVersions } from "./legal-documents";
 
 const DATA_DIR = path.join(process.cwd(), ".data", "privacy");
 const CONSENT_FILE = path.join(DATA_DIR, "consent-records.json");
@@ -51,24 +52,51 @@ export function scrubPrivacyNotes(notes: string | null | undefined): string | nu
 }
 
 export function recordConsentEvent(input: ConsentRecordInput): ConsentRecord {
+  const current = getCurrentLegalDocumentVersions();
+  const policyVersion = input.policyVersion?.trim() || current.privacyVersion;
+  const termsVersion = input.termsVersion?.trim() || current.termsVersion;
+  const createdAt = new Date().toISOString();
+
   const record: ConsentRecord = {
     id: randomUUID(),
     source: input.source,
     version: CONSENT_RECORD_VERSION,
-    policyVersion: input.policyVersion ?? PRIVACY_POLICY_VERSION,
+    policyVersion,
+    termsVersion,
     sessionId: input.sessionId?.trim() || null,
     athleteId: input.athleteId?.trim() || null,
     youthPath: Boolean(input.youthPath),
     guardianAcknowledged: Boolean(input.guardianAcknowledged),
     ageGate: input.ageGate ?? null,
-    metadata: input.metadata ?? {},
-    createdAt: new Date().toISOString(),
+    metadata: {
+      ...(input.metadata ?? {}),
+      privacyVersion: policyVersion,
+      termsVersion,
+      acknowledgedAt: createdAt,
+    },
+    createdAt,
   };
 
   const rows = readJsonArray<ConsentRecord>(CONSENT_FILE);
   rows.unshift(record);
   writeJsonArray(CONSENT_FILE, rows.slice(0, 500));
   return record;
+}
+
+/** Latest durable consent for a session (consent durability / version renewals). */
+export function findLatestConsentForSession(
+  sessionId: string,
+  source?: ConsentRecord["source"],
+): ConsentRecord | null {
+  const id = sessionId.trim();
+  if (!id) return null;
+  const rows = readJsonArray<ConsentRecord>(CONSENT_FILE);
+  return (
+    rows.find(
+      (row) =>
+        row.sessionId === id && (source ? row.source === source : true),
+    ) ?? null
+  );
 }
 
 export function createDataSubjectRequest(

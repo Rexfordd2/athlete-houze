@@ -5,6 +5,9 @@ export function AnnouncementBar() {
       role="banner"
       aria-label="Athlete Houze mission"
     >
+      <p className="font-hud text-[10px] uppercase tracking-[0.25em] text-gold">
+        Private beta
+      </p>
       <p className="font-display text-sm tracking-wide text-white md:text-base">
         Get Better. Get Seen. Organize Proof. Build Trusted Momentum.
       </p>

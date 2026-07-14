@@ -1,4 +1,13 @@
-export const PRIVACY_POLICY_VERSION = "placeholder-v1" as const;
+import {
+  PLACEHOLDER_PRIVACY_VERSION,
+  PLACEHOLDER_TERMS_VERSION,
+} from "./legal-documents";
+
+/** @deprecated Prefer getCurrentLegalDocumentVersions() — kept for non-prod placeholder fallback. */
+export const PRIVACY_POLICY_VERSION = PLACEHOLDER_PRIVACY_VERSION;
+/** @deprecated Prefer getCurrentLegalDocumentVersions() — kept for non-prod placeholder fallback. */
+export const TERMS_POLICY_VERSION = PLACEHOLDER_TERMS_VERSION;
+
 export const CONSENT_RECORD_VERSION = "consent-v1" as const;
 
 export type AgeGateValue =
@@ -27,7 +36,10 @@ export interface ConsentRecordInput {
   youthPath?: boolean;
   guardianAcknowledged?: boolean;
   ageGate?: AgeGateValue | null;
+  /** Privacy policy / notice version acknowledged. */
   policyVersion?: string;
+  /** Terms version acknowledged. */
+  termsVersion?: string;
   metadata?: Record<string, unknown>;
 }
 
@@ -36,6 +48,7 @@ export interface ConsentRecord {
   source: ConsentSource;
   version: string;
   policyVersion: string;
+  termsVersion: string;
   sessionId: string | null;
   athleteId: string | null;
   youthPath: boolean;

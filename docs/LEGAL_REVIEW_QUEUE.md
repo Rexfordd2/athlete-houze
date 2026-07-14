@@ -12,6 +12,19 @@ It is **not** legal advice. It does **not** assert that the product is or is not
 
 Do not copy product marketing or fundraising language from this queue as if it were a legal certification.
 
+### Engineering gate (2026-07-14) — not counsel sign-off
+
+Production private athlete onboarding **fails closed** until operator-configured document versions are set:
+
+| Env var | Role |
+|---------|------|
+| `LEGAL_PRIVACY_VERSION` | Current Privacy document version |
+| `LEGAL_TERMS_VERSION` | Current Terms document version |
+| `LEGAL_APPROVED_AT` | ISO timestamp when counsel-supplied docs were loaded into config |
+| `LEGAL_APPROVED_BY` | Operator/counsel contact label (internal; not rendered as “legally approved”) |
+
+Placeholder `/privacy` and `/terms` pages remain available and must say **pending legal review** when unset. Marketing homepage and anonymous football preview stay available. Configuring these vars is **not** a compliance claim and does **not** close counsel items below.
+
 ---
 
 ## How to use
@@ -47,10 +60,10 @@ Do not copy product marketing or fundraising language from this queue as if it w
 |-------|---------|
 | **Priority** | `before youth beta` · `before public marketing` |
 | **Owner** | Counsel (draft) · Founder (facts) · Eng (page + links) |
-| **Product facts** | No `/privacy` route or PRIVACY.md today. Intake and football surfaces show in-product privacy reassurance, not a durable policy. Demand CRM PRD assumes a published privacy policy for some opt-in narratives. |
-| **Exhibits** | `docs/SAFETY_AND_TRUST_RULES.md`; `docs/FOOTBALL_LEAD_MAGNET_FUNNEL.md`; `src/components/recruiting-board/RecruitingIntakeForm.tsx`; `src/components/football/FootballSaveBoardPanel.tsx`; `docs/DEMAND_VALIDATION_CRM_PRD.md`; retention inventory in `DATA_RETENTION_AND_DELETION.md` |
+| **Product facts** | `/privacy` exists as a product transparency page. When `LEGAL_*` is unset it labels **pending legal review** (placeholder). Production private save fails closed until `LEGAL_PRIVACY_VERSION` (+ Terms peers) are set to non-placeholder values. Demand CRM PRD assumes a published privacy policy for some opt-in narratives. |
+| **Exhibits** | `src/app/privacy/page.tsx`; `src/lib/privacy/legal-documents.ts`; `docs/SAFETY_AND_TRUST_RULES.md`; `docs/FOOTBALL_LEAD_MAGNET_FUNNEL.md`; `src/components/football/FootballSaveBoardPanel.tsx`; `docs/DEMAND_VALIDATION_CRM_PRD.md`; retention inventory in `DATA_RETENTION_AND_DELETION.md` |
 | **Open questions for counsel** | What categories of data, purposes, processors, retention periods, and contact method for privacy requests must appear? Which jurisdictions apply to a US football recruiting demo vs future multi-state youth users? |
-| **Engineering after counsel** | Additive `/privacy` (or hosted policy URL) linked from `/`, `/football`, intake, and save flows. |
+| **Engineering after counsel** | Replace placeholder body with counsel text; set `LEGAL_PRIVACY_VERSION` / approval env; keep links from `/`, `/football`, intake, and save flows. |
 
 ### 2. Terms of Service
 
@@ -58,10 +71,10 @@ Do not copy product marketing or fundraising language from this queue as if it w
 |-------|---------|
 | **Priority** | `before youth beta` · `before public marketing` |
 | **Owner** | Counsel · Founder · Eng |
-| **Product facts** | No `/terms` route or Terms document. Accounts are largely demo/`DEMO_ATHLETE_ID`-scoped; collaboration tokens exist. |
-| **Exhibits** | `docs/SUPPORT_TEAM_PERMISSIONS.md`; `src/app/invite/[token]/page.tsx`; passport share routes; `docs/STAKEHOLDER_INVITATION_DESIGN.md` |
+| **Product facts** | `/terms` placeholder exists (pending legal review when unset). Private save requires Terms acknowledgement of the current `LEGAL_TERMS_VERSION`. Accounts remain largely demo/`DEMO_ATHLETE_ID`-scoped; collaboration tokens exist. |
+| **Exhibits** | `src/app/terms/page.tsx`; `src/lib/privacy/legal-documents.ts`; `docs/SUPPORT_TEAM_PERMISSIONS.md`; `src/app/invite/[token]/page.tsx`; passport share routes; `docs/STAKEHOLDER_INVITATION_DESIGN.md` |
 | **Open questions for counsel** | What terms apply to athletes, parents/guardians, coaches, and operators? How should capability URLs (invite/share/session IDs) be treated? Limitation of liability and “no recruiting outcomes” disclaimers — counsel wording vs current safety copy? |
-| **Engineering after counsel** | Additive `/terms` + acceptance checkpoint when real accounts ship. |
+| **Engineering after counsel** | Replace placeholder body; set `LEGAL_TERMS_VERSION` + approval env; keep save-time acknowledgement checkpoint. |
 
 ### 3. Youth / guardian consent model
 
@@ -69,10 +82,10 @@ Do not copy product marketing or fundraising language from this queue as if it w
 |-------|---------|
 | **Priority** | `before youth beta` |
 | **Owner** | Counsel · Founder · Eng |
-| **Product facts** | Consent today is self-asserted checkboxes / localStorage acknowledgment (`guardianPathAcknowledged`, football guardian save gate). Schema has `guardians` rows. No durable consent ledger or verified parental identity. Progressive rules reserve `u14` and Phase 12 consent for public share. |
-| **Exhibits** | `src/lib/progressive-profile/age-band.ts`; `src/lib/progressive-profile/triggers.ts`; `src/lib/football-lead-magnet/anonymous-store.ts`; `src/db/schema/core.ts`; `docs/PROGRESSIVE_PROFILE_RULES.md`; `docs/SUPPORT_TEAM_PERMISSIONS.md` §9 |
+| **Product facts** | Durable consent events (file store `.data/privacy`) record Privacy + Terms versions, timestamp, youth path, guardian ack, age gate. Guardian path remains self-asserted checkbox (not verified parental identity). Progressive `guardianPathAcknowledged` still local. Schema `consent_records` exists; runtime file store is primary. |
+| **Exhibits** | `src/lib/privacy/store.ts`; `src/app/actions/privacy-actions.ts`; `src/lib/football-lead-magnet/anonymous-store.ts`; `src/db/schema/privacy.ts`; `docs/PROGRESSIVE_PROFILE_RULES.md`; `docs/SUPPORT_TEAM_PERMISSIONS.md` §9 |
 | **Open questions for counsel** | When is parental consent required for this product’s data practices? What constitutes verifiable consent vs acknowledgment? May a guardian checkbox alone gate high-school paths? What must be logged and retained? |
-| **Engineering after counsel** | Additive consent records + guardian auth/linking; keep draft-only and share-safe allowlists. |
+| **Engineering after counsel** | Keep versioned consent ledger; add guardian auth/linking if counsel requires verification; keep draft-only and share-safe allowlists. |
 
 ### 4. Under-13 product posture
 
@@ -80,8 +93,8 @@ Do not copy product marketing or fundraising language from this queue as if it w
 |-------|---------|
 | **Priority** | `before youth beta` |
 | **Owner** | Counsel · Founder |
-| **Product facts** | No chronological under-13 verification. DOB is banned/scrubbed rather than collected for gating. `u14` type exists but is not derived from inputs. Contact engine forbids private minor/parent scraping. |
-| **Exhibits** | `docs/SAFETY_AND_TRUST_RULES.md` (minor data handling); `docs/PROGRESSIVE_PROFILE_RULES.md`; `tools/football-contact-engine/docs/PUBLIC_USE_POLICY.md`; `tools/football-contact-engine/docs/PLAYER_OUTREACH_RULES.md` |
+| **Product facts** | Self-attested under-13 blocks durable save/share. Under-13 self-service remains unavailable unless counsel-approved handling is configured (none today). DOB is banned/scrubbed rather than collected for gating. Contact engine forbids private minor/parent scraping. |
+| **Exhibits** | `src/lib/privacy/age-gate.ts`; `docs/SAFETY_AND_TRUST_RULES.md` (minor data handling); `docs/PROGRESSIVE_PROFILE_RULES.md`; `tools/football-contact-engine/docs/PUBLIC_USE_POLICY.md`; `tools/football-contact-engine/docs/PLAYER_OUTREACH_RULES.md` |
 | **Open questions for counsel** | Should the product block under-13 users, allow only with verified parental consent, or avoid collecting under-13 data entirely? What age signal is legally appropriate if DOB is not collected? |
 | **Engineering after counsel** | Additive block or guardian-only path matching counsel posture — no inventing DOB collection without explicit design. |
 

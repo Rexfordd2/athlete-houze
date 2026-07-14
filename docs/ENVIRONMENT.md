@@ -69,6 +69,19 @@ npm run external:qa
 
 Do **not** share `https://athletehouze.com` publicly until external QA passes on that host.
 
+## Legal document readiness (`LEGAL_*`)
+
+Required in `NODE_ENV=production` before **private** athlete profile / board save. Marketing homepage and anonymous football preview stay available when unset.
+
+| Variable | Purpose |
+|----------|---------|
+| `LEGAL_PRIVACY_VERSION` | Non-placeholder Privacy document version string |
+| `LEGAL_TERMS_VERSION` | Non-placeholder Terms document version string |
+| `LEGAL_APPROVED_AT` | ISO-8601 timestamp when counsel-supplied docs were configured |
+| `LEGAL_APPROVED_BY` | Operator/counsel contact label (internal gate only — not shown as “legally approved”) |
+
+Do **not** set versions to `placeholder-v1` / `terms-placeholder-v1` (or other `placeholder*` values) — those keep private onboarding fail-closed. This gate is **not** a COPPA/compliance claim.
+
 ## Secret Handling Rules
 
 1. Never log raw `DATABASE_URL` or API keys.

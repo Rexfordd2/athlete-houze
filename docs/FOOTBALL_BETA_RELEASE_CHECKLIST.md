@@ -87,7 +87,7 @@ Customer / athlete surfaces present in build:
 | Route | Class |
 |-------|--------|
 | `/`, `/football`, `/demo`, `/demo/walkthrough`, `/demo/contact-tools` | Public / demo |
-| `/privacy`, `/privacy/request`, `/terms` | Public policy placeholders (counsel body pending) |
+| `/privacy`, `/privacy/request`, `/terms` | Public policy pages — **pending legal review** unless `LEGAL_*` configured; counsel body still may be placeholder |
 | `/dashboard`, `/dashboard/recruiting-board/*`, `/dashboard/journey`, `/dashboard/support-team`, `/dashboard/progress`, `/dashboard/passport`, `/dashboard/profile` | Athlete product (no HTTP AuthN) |
 | `/investors`, `/investor-package` → investors, `/investor-deck`, `/ecosystem-demo` | Investor / marketing |
 | `/passport/share/[token]`, `/invite/[token]` | Capability URLs |
@@ -108,7 +108,9 @@ Customer / athlete surfaces present in build:
 | PII scrubbers in logs / football analytics | **Pass** (helpers + tests) |
 | Passport share-safe allowlist + revoke path | **Pass** (allowlist + revoke action/UI landed in Phase 12) |
 | Operator routes unprotected | Soft gate **pass**; full AuthN **still a youth-beta blocker** |
-| Internal paths in client UI | **Warn** — `/privacy` still cites `docs/LEGAL_REVIEW_QUEUE.md` (operator doc path). Investor proof sources still cite `tools/football-contact-engine/...` |
+| Internal paths in client UI | **Warn** — Investor proof sources may still cite `tools/football-contact-engine/...` (`/privacy` no longer cites operator doc paths) |
+| Legal document readiness (`LEGAL_*`) | **Fail closed in production** for private board/profile save when unset or placeholder. Marketing + anonymous preview stay open. See `docs/ENVIRONMENT.md` |
+| Public beta labeling | **Pass** — homepage announcement + product chrome + policy pages label private beta |
 | `ENABLE_PARSE_EXISTING` | Keep **false** in production |
 | `ENABLE_DEMO_MUTATIONS` / `ENABLE_DEMO_RESET` | Keep **false** for public/pilot |
 | `ENABLE_OPERATOR_UI` | Keep **false** unless token unlock intended |
@@ -147,9 +149,8 @@ Customer / athlete surfaces present in build:
 3. **Pending DB migrations `0015`–`0017` not applied** — Command Center / Graph / support-team DB / consent DDL may differ from local schema; file-store fallbacks exist for some features.
 4. **Worker DB reachability** — preview `healthz` shows `dbConfigured:true` / `dbReachable:false` on local workerd; SSR now times out instead of hanging. Confirm Postgres reachable from the Worker before production cut.
 5. **Full AuthN absent** — dashboard/capability URLs are not private for real youth data.
-6. **Counsel Privacy/Terms body** — product placeholders only; not a compliance claim.
+6. **Counsel Privacy/Terms body** — product placeholders until counsel text; production private save also requires non-placeholder `LEGAL_PRIVACY_VERSION`, `LEGAL_TERMS_VERSION`, `LEGAL_APPROVED_AT`, `LEGAL_APPROVED_BY` (operator config — not a compliance claim).
 7. **Full suite intermittent failures on Windows** — green focused slices + retry discipline required before tagging a release.
-8. **Internal doc path on `/privacy`** — remove or replace before broad public marketing.
 
 ### Preview blockers closed this pass
 
@@ -162,17 +163,17 @@ Customer / athlete surfaces present in build:
 
 ## Legal-review blockers (from queue + post–Phase 12)
 
-Still owned by counsel / founder (engineering placeholders do **not** close these):
+Still owned by counsel / founder (engineering fail-closed gate does **not** close these):
 
-1. Published Privacy Policy body  
-2. Terms of Service body  
-3. Youth / guardian verifiable consent model  
+1. Published Privacy Policy body (replace placeholder; then set `LEGAL_PRIVACY_VERSION`)  
+2. Terms of Service body (replace placeholder; then set `LEGAL_TERMS_VERSION`)  
+3. Youth / guardian verifiable consent model beyond self-attested acknowledgement  
 4. Under-13 legal posture beyond product self-attest block  
 5. Retention periods + deletion/export SLAs (queue UI is not auto-fulfillment)  
 6. Capability-URL risk framing in notices  
 7. Demand CRM / outreach opt-in language (if marketing youth-adjacent contacts)
 
-See `docs/LEGAL_REVIEW_QUEUE.md`. Soft product hardening (Phase 12) updated trust review classifications but **does not** assert COPPA/GDPR compliance.
+See `docs/LEGAL_REVIEW_QUEUE.md`. Soft product hardening + legal readiness gate update trust review classifications but **do not** assert COPPA/GDPR compliance.
 
 ---
 
@@ -187,6 +188,7 @@ See `docs/LEGAL_REVIEW_QUEUE.md`. Soft product hardening (Phase 12) updated trus
 - [ ] Operator UI off or token set only for operators
 - [ ] Custom domain QA **or** explicit decision to remain workers.dev-only
 - [ ] Legal placeholders accepted for audience (investor-only vs youth beta)
+- [ ] If youth private onboarding: `LEGAL_PRIVACY_VERSION`, `LEGAL_TERMS_VERSION`, `LEGAL_APPROVED_AT`, `LEGAL_APPROVED_BY` set to non-placeholder values (or accept production private-save fail-closed)
 - [ ] Smoke test signed off (`docs/FOOTBALL_BETA_SMOKE_TEST.md`)
 - [ ] Rollback owner named (`docs/FOOTBALL_BETA_ROLLBACK.md`)
 

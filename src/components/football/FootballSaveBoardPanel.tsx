@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { GlowButton } from "@/components/ui/GlowButton";
@@ -19,7 +19,16 @@ import {
 } from "@/lib/progressive-profile/profile-store-client";
 import type { FootballGamePlanResult } from "@/lib/football-lead-magnet/types";
 import type { AgeGateValue } from "@/lib/privacy/types";
-import { recordPrivacyConsentAction } from "@/app/actions/privacy-actions";
+import {
+  PLACEHOLDER_PRIVACY_VERSION,
+  PLACEHOLDER_TERMS_VERSION,
+  PRIVATE_ONBOARDING_LEGAL_BLOCKED_MESSAGE,
+  type LegalDocumentsStatus,
+} from "@/lib/privacy/legal-documents";
+import {
+  getLegalOnboardingStatusAction,
+  recordPrivateAthleteSaveConsentAction,
+} from "@/app/actions/privacy-actions";
 
 interface FootballSaveBoardPanelProps {
   plan: FootballGamePlanResult;
@@ -28,6 +37,7 @@ interface FootballSaveBoardPanelProps {
 /**
  * Save-board conversion uses the existing recruiting-board session resume key
  * (device-local session id). No new auth stack — we do not invent insecure login.
+ * Production private saves fail closed until LEGAL_* document config is present.
  */
 export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
   const router = useRouter();
@@ -38,16 +48,71 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
       readProgressiveProfileState(plan.sessionId).extras.guardianPathAcknowledged,
     );
   });
-  const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false);
+  const [privacyNoticeAcknowledged, setPrivacyNoticeAcknowledged] =
+    useState(false);
+  const [termsAcknowledged, setTermsAcknowledged] = useState(false);
+  const [noMassOutreachAcknowledged, setNoMassOutreachAcknowledged] =
+    useState(false);
   const [ageGate, setAgeGate] = useState<AgeGateValue | "">("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [, startTransition] = useTransition();
+  const [legalStatus, setLegalStatus] = useState<LegalDocumentsStatus | null>(
+    null,
+  );
+  const [legalReady, setLegalReady] = useState(false);
+  const [statusLoaded, setStatusLoaded] = useState(false);
+  const [privacyVersion, setPrivacyVersion] = useState<string>(
+    PLACEHOLDER_PRIVACY_VERSION,
+  );
+  const [termsVersion, setTermsVersion] = useState<string>(
+    PLACEHOLDER_TERMS_VERSION,
+  );
+  const [pendingLegalReview, setPendingLegalReview] = useState(true);
 
-  function handleSave() {
+  useEffect(() => {
+    let cancelled = false;
+    void getLegalOnboardingStatusAction().then((status) => {
+      if (cancelled) return;
+      setPrivacyVersion(status.privacyVersion);
+      setTermsVersion(status.termsVersion);
+      setPendingLegalReview(status.pendingLegalReview);
+      setLegalReady(status.privateOnboardingAllowed);
+      setStatusLoaded(true);
+      if (status.mode === "configured") {
+        setLegalStatus({
+          ready: true,
+          mode: "configured",
+          privacyVersion: status.privacyVersion,
+          termsVersion: status.termsVersion,
+          approvedAt: "configured",
+          approvedBy: "configured",
+        });
+      } else {
+        setLegalStatus({
+          ready: false,
+          mode: "pending_legal_review",
+          privacyVersion: PLACEHOLDER_PRIVACY_VERSION,
+          termsVersion: PLACEHOLDER_TERMS_VERSION,
+          missing: [],
+          reason: status.message,
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function handleSave() {
     setError(null);
-    if (!privacyAcknowledged) {
+    if (!noMassOutreachAcknowledged) {
       setError("Confirm you understand we never auto-send outreach.");
+      return;
+    }
+
+    if (!legalReady) {
+      setError(PRIVATE_ONBOARDING_LEGAL_BLOCKED_MESSAGE);
       return;
     }
 
@@ -56,6 +121,21 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
       youthPath: plan.youthPath,
       guardianAcknowledged,
       ageGate: ageGate || null,
+      termsAcknowledged,
+      privacyNoticeAcknowledged,
+      acknowledgedPrivacyVersion: privacyVersion,
+      acknowledgedTermsVersion: termsVersion,
+      legalStatus:
+        legalStatus ??
+        ({
+          ready: false,
+          mode: "pending_legal_review",
+          privacyVersion: PLACEHOLDER_PRIVACY_VERSION,
+          termsVersion: PLACEHOLDER_TERMS_VERSION,
+          missing: [],
+          reason: "Legal status loading",
+        } satisfies LegalDocumentsStatus),
+      isProduction: !legalReady,
     });
     if (!gate.ok) {
       setError(gate.reason);
@@ -71,22 +151,34 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
     });
 
     try {
+      const serverResult = await recordPrivateAthleteSaveConsentAction({
+        sessionId: plan.sessionId,
+        youthPath: plan.youthPath,
+        guardianAcknowledged,
+        unlockAcknowledged: true,
+        termsAcknowledged: true,
+        privacyNoticeAcknowledged: true,
+        ageGate: ageGate as AgeGateValue,
+        privacyVersion,
+        termsVersion,
+      });
+
+      if (!serverResult.success) {
+        setError(serverResult.error);
+        setSaving(false);
+        return;
+      }
+
       recordFootballSaveConsent({
         sessionId: plan.sessionId,
         youthPath: plan.youthPath,
         guardianAcknowledged,
         unlockAcknowledged: true,
         ageGate: ageGate as AgeGateValue,
-      });
-
-      startTransition(() => {
-        void recordPrivacyConsentAction({
-          source: "football_save",
-          sessionId: plan.sessionId,
-          youthPath: plan.youthPath,
-          guardianAcknowledged,
-          ageGate: ageGate as AgeGateValue,
-        });
+        privacyVersion: serverResult.privacyVersion,
+        termsVersion: serverResult.termsVersion,
+        termsAcknowledged: true,
+        privacyNoticeAcknowledged: true,
       });
 
       if (plan.youthPath && guardianAcknowledged) {
@@ -94,15 +186,6 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
         writeProgressiveProfileState(
           acknowledgeGuardianPath(state, new Date()),
         );
-        startTransition(() => {
-          void recordPrivacyConsentAction({
-            source: "progressive_guardian",
-            sessionId: plan.sessionId,
-            youthPath: true,
-            guardianAcknowledged: true,
-            ageGate: ageGate as AgeGateValue,
-          });
-        });
       }
 
       writeStoredRecruitingSessionId(plan.sessionId);
@@ -116,9 +199,11 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
         previewCount: plan.targetPreview.length,
       });
 
-      router.push(
-        `/dashboard/recruiting-board/board?session=${encodeURIComponent(plan.sessionId)}`,
-      );
+      startTransition(() => {
+        router.push(
+          `/dashboard/recruiting-board/board?session=${encodeURIComponent(plan.sessionId)}`,
+        );
+      });
     } catch {
       setError("Could not save your board on this device. Try again.");
       setSaving(false);
@@ -129,22 +214,34 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
     <GlassPanel className="space-y-4 border border-gold/25 bg-gold/5 p-5">
       <div className="space-y-2">
         <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
-          Save your board
+          Save your board · Private beta
         </p>
         <h3 className="font-display text-xl text-white">Keep this work and unlock the full plan</h3>
         <p className="text-sm text-muted">
           Saving uses Athlete Houze’s existing recruiting-board session on this device —
-          not a new password system. Your anonymous game-plan session is preserved and
-          promoted into the Recruiting Board. See{" "}
+          not a new password system. Your anonymous game-plan preview stays available without
+          saving. See{" "}
           <Link href="/privacy" className="text-electric hover:underline">
             Privacy
           </Link>{" "}
-          and{" "}
+          ({privacyVersion}) and{" "}
           <Link href="/terms" className="text-electric hover:underline">
             Terms
-          </Link>
-          .
+          </Link>{" "}
+          ({termsVersion}).
         </p>
+        {pendingLegalReview ? (
+          <p className="rounded-sm border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-50">
+            Privacy and Terms notices are pending legal review. Private profile saving stays
+            closed in production until operator-configured document versions are set. This is
+            not a compliance claim.
+          </p>
+        ) : null}
+        {!legalReady ? (
+          <p className="rounded-sm border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-100">
+            {PRIVATE_ONBOARDING_LEGAL_BLOCKED_MESSAGE}
+          </p>
+        ) : null}
       </div>
 
       <div>
@@ -172,11 +269,11 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
 
       {ageGate === "under_thirteen" ? (
         <p className="rounded-sm border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-50">
-          Under-13 athletes cannot save a durable board here. A parent/guardian can submit a{" "}
+          Under-13 self-service saving is unavailable. A parent/guardian can submit a{" "}
           <Link href="/privacy/request" className="text-electric hover:underline">
             privacy request
           </Link>{" "}
-          instead.
+          instead. Counsel-approved under-13 handling is not configured in-product.
         </p>
       ) : null}
 
@@ -194,12 +291,44 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
         <input
           type="checkbox"
           className="mt-1"
-          checked={privacyAcknowledged}
-          onChange={(e) => setPrivacyAcknowledged(e.target.checked)}
+          checked={privacyNoticeAcknowledged}
+          onChange={(e) => setPrivacyNoticeAcknowledged(e.target.checked)}
+        />
+        <span>
+          I have reviewed the current{" "}
+          <Link href="/privacy" className="text-electric hover:underline">
+            Privacy notice
+          </Link>{" "}
+          (version {privacyVersion}).
+        </span>
+      </label>
+
+      <label className="flex cursor-pointer items-start gap-3 text-sm text-white/90">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={termsAcknowledged}
+          onChange={(e) => setTermsAcknowledged(e.target.checked)}
+        />
+        <span>
+          I have reviewed the current{" "}
+          <Link href="/terms" className="text-electric hover:underline">
+            Terms
+          </Link>{" "}
+          (version {termsVersion}).
+        </span>
+      </label>
+
+      <label className="flex cursor-pointer items-start gap-3 text-sm text-white/90">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={noMassOutreachAcknowledged}
+          onChange={(e) => setNoMassOutreachAcknowledged(e.target.checked)}
         />
         <span>
           I will not use Athlete Houze for mass email/SMS. Contact is individual and
-          human-reviewed only. I have reviewed the Privacy summary.
+          human-reviewed only.
         </span>
       </label>
 
@@ -223,11 +352,17 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
 
       <GlowButton
         type="button"
-        onClick={handleSave}
-        disabled={saving}
+        onClick={() => {
+          void handleSave();
+        }}
+        disabled={saving || !statusLoaded || !legalReady}
         className="min-h-12 w-full px-4 py-3 text-sm sm:w-auto"
       >
-        {saving ? "Saving…" : "Save board & continue"}
+        {saving
+          ? "Saving…"
+          : !statusLoaded
+            ? "Checking document status…"
+            : "Save board & continue"}
       </GlowButton>
     </GlassPanel>
   );
