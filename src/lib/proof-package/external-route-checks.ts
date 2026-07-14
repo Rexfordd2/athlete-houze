@@ -2,10 +2,15 @@ import { containsUnsafePii, hasUnsafeGuaranteeLanguage } from "@/lib/demo/types"
 import { containsBannedClaim } from "@/lib/athlete-houze/safety";
 import { containsSecretLeak, redactStringForLogs } from "@/lib/deployment";
 import type { ExternalRouteCheckResult } from "./types";
+import {
+  checkLegacyRecruiterMapSurface,
+  findPublicSurfaceLeaks,
+} from "./public-surface-safety";
 
 export const EXTERNAL_DEMO_ROUTES = [
   { path: "/", label: "MVP landing" },
   { path: "/api/healthz", label: "Health check" },
+  { path: "/football", label: "Football recruiting game plan" },
   { path: "/demo", label: "Public demo" },
   { path: "/demo/walkthrough", label: "Demo walkthrough guide" },
   { path: "/demo/contact-tools", label: "Demo contact tools" },
@@ -134,10 +139,14 @@ export function analyzeExternalRouteContent(
     blockers.push(`${path}: unexpected status ${status}`);
   }
 
+  // Legacy Recruiter Map must redirect even when status is in the redirect set.
+  blockers.push(...checkLegacyRecruiterMapSurface(path, status, body));
+
   if (status === 200) {
     const common = checkCommonSafety(path, body);
     blockers.push(...common.blockers);
     warnings.push(...common.warnings);
+    blockers.push(...findPublicSurfaceLeaks(path, body));
 
     if (path === "/demo") {
       blockers.push(...checkDemoPage(body));
@@ -150,6 +159,13 @@ export function analyzeExternalRouteContent(
     }
     if (path === "/api/healthz") {
       blockers.push(...checkHealthz(body));
+    }
+    if (path === "/football") {
+      if (/Fictional sample schools/i.test(body)) {
+        blockers.push(
+          `${path}: football lead magnet must not show fictional sample schools`,
+        );
+      }
     }
   } else if (SAFE_REDIRECT_STATUSES.has(status)) {
     warnings.push(`${path}: returned redirect status ${status} (documented safe redirect)`);

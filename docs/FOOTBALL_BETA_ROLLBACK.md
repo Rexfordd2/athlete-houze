@@ -6,6 +6,38 @@
 
 ---
 
+## Stale-host containment (public hosts serving obsolete Recruiter Map)
+
+**Problem (observed 2026-07-14):** `athlete-houze.athlete-houze.workers.dev` and `athletehouze.com` both served Worker version **`a933e108-…` (2026-07-08)** — not the football-beta RC. Public symptoms:
+
+- `/football` and `/investors` → **404**
+- `/dashboard/recruiter-map` → **200** obsolete Recruiter Map with **“Fictional sample schools”** and **`tools/football-contact-engine` / contact_lake CSV path** leakage
+- `www` → 301 apex (redirect OK)
+
+**RC HEAD behavior (do not regress):** `/dashboard/recruiter-map` **redirects** to Recruiting Board; fiction stays under explicit `/demo*` surfaces; client graph copy uses opaque labels only. Enforcement: `src/lib/proof-package/public-surface-safety.ts`.
+
+**Smallest safe option before any production cut** (pick one; do **not** leave a publicly advertised host on the stale build):
+
+| Option | Action | When |
+|--------|--------|------|
+| **A — Preferred at production cut** | Deploy the approved RC (or newer) with `npm run build:sites` + `npm run deploy:sites` so apex + workers.dev both leave the July-8 build. Confirm `/dashboard/recruiter-map` redirects and `/football` + `/investors` return 200. | Only after go/no-go + preview smoke |
+| **B — Emergency containment (no new beta features)** | If a full beta cut must wait: deploy a **minimal containment build from a branch that only** (1) redirects `/dashboard/recruiter-map` → Recruiting Board or a static maintenance page, (2) removes obsolete Recruiter Map UI from that bookmark, (3) keeps kill switches off. Still use existing OpenNext/Worker architecture — no DNS edits. | When stale fiction is customer-visible and RC cut is blocked |
+| **C — Disable route traffic** | Not available as a first-class Cloudflare toggle without deploy; do **not** rely on robots.txt. Prefer A or B. | — |
+
+**Explicitly out of scope for containment:** DNS changes; deleting demo fixtures from the repo; breaking labeled `/demo*` routes; migrating production DB.
+
+**Verify after any containment/deploy:**
+
+```powershell
+$env:SITE_URL="https://athlete-houze.athlete-houze.workers.dev"
+npm run external:qa
+# Expect: /dashboard/recruiter-map redirect; fail if HTML still has Fictional sample schools / tools/football-contact-engine on non-demo paths
+```
+
+Roll **forward** to RC when ready; do not advertise apex until external QA passes on the intended host.
+
+---
+
 ## Preview rollback (local OpenNext)
 
 If `preview:sites` is unhealthy:

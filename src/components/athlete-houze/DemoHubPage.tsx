@@ -12,11 +12,17 @@ export function DemoHubPage() {
       <CarbonBackground className="border-b border-white/10 pt-20">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 md:py-10">
           <div className="mx-auto mb-6 max-w-2xl text-center">
-            <p className="font-display text-xs tracking-[0.35em] text-gold">GROWTH EXPERIENCE</p>
+            <p className="font-hud text-[10px] uppercase tracking-[0.35em] text-amber-200/90">
+              Demo
+            </p>
+            <p className="mt-2 font-display text-xs tracking-[0.35em] text-gold">
+              GROWTH EXPERIENCE
+            </p>
             <h1 className="mt-3 font-display text-2xl text-white md:text-3xl">
               Walk the connected athlete loop
             </h1>
             <p className="mt-2 text-sm text-muted">
+              Demo walkthrough only — fictional sample schools stay inside this Demo surface.
               Switch roles, follow the journey, and open each surface — the same spine, different
               vantage points.
             </p>

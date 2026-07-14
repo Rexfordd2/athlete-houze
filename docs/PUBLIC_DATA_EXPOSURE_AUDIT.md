@@ -1,11 +1,29 @@
 # Public Data Exposure Audit
 
 **Created:** 2026-07-14  
-**Scope:** Documentation-only matrix of public vs soft-gated routes and APIs, what data they can expose, and classifications.  
-**Companions:** [`TRUST_AND_SAFETY_REVIEW.md`](./TRUST_AND_SAFETY_REVIEW.md), [`DATA_RETENTION_AND_DELETION.md`](./DATA_RETENTION_AND_DELETION.md)  
-**Prior inventory:** `docs/FOOTBALL_BETA_COMPLETION_AUDIT.md` §§2, 11
+**Updated:** 2026-07-14 (stale-host inventory + public-surface leak rules)  
+**Scope:** Matrix of public vs soft-gated routes/APIs, live host inventory, and classifications.  
+**Companions:** [`TRUST_AND_SAFETY_REVIEW.md`](./TRUST_AND_SAFETY_REVIEW.md), [`DATA_RETENTION_AND_DELETION.md`](./DATA_RETENTION_AND_DELETION.md), [`FOOTBALL_BETA_ROLLBACK.md`](./FOOTBALL_BETA_ROLLBACK.md)  
+**Prior inventory:** `docs/FOOTBALL_BETA_COMPLETION_AUDIT.md` §§2, 11  
+**Enforcement:** `src/lib/proof-package/public-surface-safety.ts` + `analyzeExternalRouteContent` (external QA / release scans)
 
 **Disclaimer:** Crawl rules (`robots.ts`) are **not** access control. “Internal” labels are **not** authentication. This audit does not make legal claims.
+
+---
+
+## Live host inventory (2026-07-14 probe — no deploy this pass)
+
+| Host | What serves it today | Matches RC `b2da3fe`? | Notes |
+|------|----------------------|------------------------|-------|
+| `https://athletehouze.com` | **Same stale Athlete Houze HTML** as workers.dev for dashboard routes (byte-identical Recruiter Map page observed) | **No** | `/football` **404**, `/investors` **404**, `/dashboard/recruiter-map` **200** with obsolete UI |
+| `https://www.athletehouze.com` | **301 →** `https://athletehouze.com/` | n/a (redirect only) | Middleware / edge redirect works |
+| `https://athlete-houze.athlete-houze.workers.dev` | Cloudflare Worker `athlete-houze` | **No** | Active deployment **`a933e108-…` (2026-07-08)** — not the football-beta RC |
+| Local `preview:sites` (`127.0.0.1:8787`) | OpenNext workerd from local build | Only when rebuilt from HEAD | Not a public host |
+| Legacy Netlify / Vercel | Referenced in optional docs only | Unknown / unused for RC-4C handoff | Do not treat as current production; no active inventory binding found in `wrangler.jsonc` |
+
+**Wrangler:** Worker name `athlete-houze`; `workers_dev: true`; custom domain patterns declared in `wrangler.jsonc` for apex/`www`. Secrets are bound on the Worker (names only in ops docs — never print values).
+
+**Stale content confirmed on apex + workers.dev `/dashboard/recruiter-map`:** “Fictional sample schools”, obsolete Recruiter Map / Opportunity Graph UI, and `tools/football-contact-engine` / `contact_lake` / `.csv` path leakage. **RC HEAD redirects that route** and must not ship that surface live.
 
 ---
 
@@ -34,8 +52,9 @@
 | Passport share tokens | Capability share of allowlisted fields | **pass** content · **fix before beta** revoke | Revoke UI; expiry; noindex |
 | `/invite/[token]` | Capability invite peek | **pass** with soft revoke · **later hardening** auth | Keep revoke; noindex |
 | `/dev/health` | Soft env gate; ops diagnostics | **later hardening** · **fix before beta** if enabled in prod | Keep `ENABLE_DEV_HEALTH=false` |
-| Client-bundled internal paths | Repo layout disclosure | **later hardening** | Opaque labels |
-| `/football` | Intentional public lead magnet | **pass** (scrubbed) | Keep no lake dump; guardian save gate |
+| Client-bundled internal paths | Repo layout disclosure | **fix before beta** on stale hosts · **pass** on RC opaque labels | Block via public-surface scan |
+| Stale `/dashboard/recruiter-map` (live) | Fiction + engine paths as “live” product | **fix before beta** | Contain stale Worker (rollback §); RC redirects |
+| `/football` | Intentional public lead magnet | **pass** (scrubbed) · **fail** if missing on public host | RC has route; stale hosts 404 |
 
 ---
 
@@ -69,7 +88,7 @@ Crawlers may still not index noindex pages; **anyone can still fetch** disallowe
 | `/dashboard/progress` | Athlete | none | Progress / progressive | Demo | **fix before beta** |
 | `/dashboard/journey` | Athlete | none | Journey overview | Demo / optional graph | **fix before beta** |
 | `/dashboard/support-team` | Athlete/collab | none | Invites, roles, check-ins | File store + demo ID | **fix before beta** |
-| `/dashboard/recruiter-map` | Athlete | none | Fit board + lake **preview** | Mix real orgs / fiction | **pass** labeling · **later hardening** clarity |
+| `/dashboard/recruiter-map` | Legacy bookmark | **RC: redirect** → Recruiting Board | Must not render fiction / engine paths | — | **pass** (RC redirect) · **fix before beta** while stale hosts still return **200** obsolete UI |
 | `/dashboard/recruiting-board` (+ board/drafts/plan/review) | Athlete | none (UI); builds env-gated | Sessions, drafts | Session capability | **fix before beta** ownership |
 | `/dashboard/demand-crm` | Redirect | redirect → founder | — | — | **fix before beta** (founder) |
 | `/dashboard/gtm-proof` | Operator | none | GTM metrics | Operator DB | **fix before beta** |
@@ -145,7 +164,7 @@ Enforcement references: `src/lib/recruiting-board/safety-gates.ts`, `src/lib/ath
 
 | Exposure | Finding | Classification |
 |----------|---------|----------------|
-| Internal filesystem path strings in client modules | e.g. contact-lake CSV path citations in opportunity graph / investor sources | **later hardening** |
+| Internal filesystem path strings in client modules | RC client graph copy uses opaque labels; **stale live hosts** still leak `tools/football-contact-engine` / CSV paths | **fix before beta** (live stale) · **pass** (RC source) |
 | `sessionId` / athlete UUID / share token in client | Intentional capability IDs | **pass** (demo model) · **fix before beta** (ownership for real athletes) |
 | Stack traces in client JSON | Production redaction helpers present | **pass** |
 | Hard-coded `DEMO_ATHLETE_ID` | `00000000-0000-4000-8000-000000000001` widely used | **fix before beta** if real youth stored there |
@@ -193,6 +212,10 @@ Enforcement references: `src/lib/recruiting-board/safety-gates.ts`, `src/lib/ath
 ### Update — 2026-07-14
 
 `ENABLE_OPERATOR_UI` / `OPERATOR_ACCESS_TOKEN` soft-gates founder, GTM, pilot, deployment, and founder demo dashboards. `ENABLE_PARSE_EXISTING` defaults off in production. In-memory rate limits on build/resume/game-plan/parse-existing/share. Not a substitute for account auth.
+
+### Update — 2026-07-14 stale public surfaces
+
+Automated leak rules (`findPublicSurfaceLeaks` / `checkLegacyRecruiterMapSurface`) fail external QA when public live-beta HTML contains fictional sample schools (outside Demo), `tools/football-contact-engine`, absolute user paths, contact-lake CSV paths, or a **200** Recruiter Map body. Explicit `/demo*` (and ecosystem demo) may keep labeled fiction. **Containment plan:** [`FOOTBALL_BETA_ROLLBACK.md`](./FOOTBALL_BETA_ROLLBACK.md) § Stale-host containment — replace stale Worker before advertising any host; this pass did **not** deploy.
 
 ---
 

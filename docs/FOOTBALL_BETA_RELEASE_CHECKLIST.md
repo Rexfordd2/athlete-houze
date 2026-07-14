@@ -102,13 +102,15 @@ Customer / athlete surfaces present in build:
 
 | Gate | Status |
 |------|--------|
-| No live fictional data presented as production truth | **Pass for product patterns** — Demo labels / registry; keep Recruiter Map fiction labeled |
-| No unsupported investor claims | **Pass** — evidence registry + `/investors` |
+| No live fictional data presented as production truth | **RC pass** (fiction only on labeled `/demo*`). **Live hosts FAIL** — stale Worker still serves Recruiter Map fiction (see exposure audit) |
+| No unsupported investor claims | **Pass** — evidence registry + `/investors` (RC; live `/investors` 404 on stale hosts) |
 | No secrets in repo examples | **Pass** |
 | PII scrubbers in logs / football analytics | **Pass** (helpers + tests) |
 | Passport share-safe allowlist + revoke path | **Pass** (allowlist + revoke action/UI landed in Phase 12) |
 | Operator routes unprotected | Soft gate **pass**; full AuthN **still a youth-beta blocker** |
-| Internal paths in client UI | **Warn** — Investor proof sources may still cite `tools/football-contact-engine/...` (`/privacy` no longer cites operator doc paths) |
+| Internal paths in client UI | **RC pass** (opaque labels). **Live hosts FAIL** — stale HTML still leaks `tools/football-contact-engine` / CSV paths |
+| Public-surface leak scan | **Pass in RC tests** — `public-surface-safety` + `external:qa` analyzers fail on fiction/path leaks and on Recruiter Map **200** |
+| Legacy `/dashboard/recruiter-map` | **RC: redirect** to Recruiting Board. **Live: still 200** obsolete UI — containment required before advertising any host |
 | Legal document readiness (`LEGAL_*`) | **Fail closed in production** for private board/profile save when unset or placeholder. Marketing + anonymous preview stay open. See `docs/ENVIRONMENT.md` |
 | Public beta labeling | **Pass** — homepage announcement + product chrome + policy pages label private beta |
 | `ENABLE_PARSE_EXISTING` | Keep **false** in production |
@@ -144,13 +146,14 @@ Customer / athlete surfaces present in build:
 
 ## Release blockers
 
-1. **Dirty working tree** — stabilize + commit (or stash) only intended release artifacts before build/deploy. Preview blocker commits may land independently of full tree cleanup.
-2. **Apex domain not on Worker** — do not share `athletehouze.com`.
-3. **Pending DB migrations `0015`–`0017` not applied** — Command Center / Graph / support-team DB / consent DDL may differ from local schema; file-store fallbacks exist for some features.
-4. **Worker DB reachability** — preview `healthz` shows `dbConfigured:true` / `dbReachable:false` on local workerd; SSR now times out instead of hanging. Confirm Postgres reachable from the Worker before production cut.
-5. **Full AuthN absent** — dashboard/capability URLs are not private for real youth data.
-6. **Counsel Privacy/Terms body** — product placeholders until counsel text; production private save also requires non-placeholder `LEGAL_PRIVACY_VERSION`, `LEGAL_TERMS_VERSION`, `LEGAL_APPROVED_AT`, `LEGAL_APPROVED_BY` (operator config — not a compliance claim).
-7. **Full suite intermittent failures on Windows** — green focused slices + retry discipline required before tagging a release.
+1. **Stale public Worker (`a933e108-…`, 2026-07-08)** — apex + workers.dev still expose obsolete Recruiter Map (fiction + engine paths); `/football` and `/investors` 404. Contain per `docs/FOOTBALL_BETA_ROLLBACK.md` § Stale-host containment **before advertising any host**. Do not treat these hosts as the football-beta RC.
+2. **Dirty working tree** — stabilize + commit (or stash) only intended release artifacts before build/deploy. Preview blocker commits may land independently of full tree cleanup.
+3. **Apex / DNS** — do not change DNS in this pass; do not share apex until a non-stale Worker is verified with `external:qa`.
+4. **Pending DB migrations `0015`–`0017` not applied** — Command Center / Graph / support-team DB / consent DDL may differ from local schema; file-store fallbacks exist for some features.
+5. **Worker DB reachability** — preview `healthz` shows `dbConfigured:true` / `dbReachable:false` on local workerd; SSR now times out instead of hanging. Confirm Postgres reachable from the Worker before production cut.
+6. **Full AuthN absent** — dashboard/capability URLs are not private for real youth data.
+7. **Counsel Privacy/Terms body** — product placeholders until counsel text; production private save also requires non-placeholder `LEGAL_*` (operator config — not a compliance claim).
+8. **Full suite intermittent failures on Windows** — green focused slices + retry discipline required before tagging a release.
 
 ### Preview blockers closed this pass
 

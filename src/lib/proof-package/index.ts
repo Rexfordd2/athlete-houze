@@ -14,6 +14,13 @@ export {
 } from "./external-route-checks";
 
 export {
+  PUBLIC_SURFACE_LEAK_RULES,
+  checkLegacyRecruiterMapSurface,
+  findPublicSurfaceLeaks,
+  isExplicitDemoSurface,
+} from "./public-surface-safety";
+
+export {
   RECRUITING_BOARD_EXTERNAL_QA_PATHS,
   analyzeRecruitingBoardRouteContent,
   checkRecruitingBoardBannedUiLanguage,
