@@ -120,6 +120,13 @@
       "when": 1784000000016,
       "tag": "0016_support_team_collaboration",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1784000000017,
+      "tag": "0017_privacy_consent_and_dsar",
+      "breakpoints": true
     }
   ]
 }

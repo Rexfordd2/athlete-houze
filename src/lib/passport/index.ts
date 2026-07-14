@@ -11,6 +11,7 @@ export {
   rejectPassport,
 } from "./publish-athlete-passport";
 export { createPassportShareLink } from "./create-passport-share-link";
+export { revokePassportShareLink } from "./revoke-passport-share-link";
 export { getPassportByShareToken } from "./get-passport-by-share-token";
 export {
   generateAssessmentReport,

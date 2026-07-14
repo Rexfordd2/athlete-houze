@@ -22,6 +22,10 @@ import {
   RecruitingBoardBuildConfigError,
   redactErrorForClient,
 } from "@/lib/dev/mvp-guards";
+import {
+  checkRateLimit,
+  clientKeyFromRequest,
+} from "@/lib/security/rate-limit";
 
 const bodySchema = recruitingIntakeSchema;
 
@@ -33,6 +37,26 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: redactErrorForClient(err) },
       { status },
+    );
+  }
+
+  const ip =
+    request.headers.get("cf-connecting-ip") ??
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    null;
+  const limited = checkRateLimit(
+    clientKeyFromRequest({ ip, route: "recruiting-build" }),
+    { limit: 20, windowMs: 60_000 },
+  );
+  if (!limited.ok) {
+    return NextResponse.json(
+      { error: "Too many requests" },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(Math.ceil(limited.retryAfterMs / 1000)),
+        },
+      },
     );
   }
 

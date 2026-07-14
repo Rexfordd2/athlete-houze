@@ -86,6 +86,12 @@ export function ProductChrome({ children }: ProductChromeProps) {
             <p className="mt-1 text-xs text-muted">Momentum, not magic.</p>
           </div>
           <div className="flex flex-wrap gap-4 font-hud text-[10px] uppercase tracking-wider">
+            <Link href="/privacy" className="text-muted transition hover:text-gold">
+              Privacy
+            </Link>
+            <Link href="/terms" className="text-muted transition hover:text-gold">
+              Terms
+            </Link>
             <Link href="/ecosystem-demo" className="text-muted transition hover:text-gold">
               Ecosystem
             </Link>

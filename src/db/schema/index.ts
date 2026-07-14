@@ -18,3 +18,4 @@ export * from "./gtm-proof";
 export * from "./demo";
 export * from "./recruiting-board";
 export * from "./athlete-graph";
+export * from "./privacy";

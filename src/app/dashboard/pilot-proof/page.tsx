@@ -3,10 +3,16 @@ import { db } from "@/db/client";
 import { PilotProofDashboard } from "@/components/pilot-proof/PilotProofDashboard";
 import { getPilotProofDashboard } from "@/lib/pilot-proof";
 import { getDeploymentReadiness } from "@/lib/deployment";
+import { requireOperatorUiPage } from "@/lib/dev/require-operator-ui";
 
 export const dynamic = "force-dynamic";
 
-export default async function PilotProofPage() {
+export default async function PilotProofPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ token?: string }>;
+}) {
+  await requireOperatorUiPage(await searchParams);
   const deployment = getDeploymentReadiness();
   const dashboard = await getPilotProofDashboard(db, {});
 

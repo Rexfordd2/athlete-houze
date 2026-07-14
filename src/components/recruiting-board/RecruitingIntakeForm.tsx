@@ -57,6 +57,20 @@ function PrivacyReassuranceBox() {
         We only ask for public recruiting info here. Do not add phone numbers, home
         addresses, parent info, or private details.
       </p>
+      <p className="mt-2 text-xs text-emerald-100/70">
+        Data use summary:{" "}
+        <a href="/privacy" className="underline hover:text-white">
+          Privacy
+        </a>
+        {" · "}
+        <a href="/terms" className="underline hover:text-white">
+          Terms
+        </a>
+        {" · "}
+        <a href="/privacy/request" className="underline hover:text-white">
+          Deletion / export request
+        </a>
+      </p>
     </div>
   );
 }

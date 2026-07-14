@@ -4,10 +4,15 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { athletePassports } from "@/db/schema";
 import {
+  assertAthleteIdAllowed,
   assertDemoMutationAllowed,
   redactErrorForClient,
 } from "@/lib/dev/mvp-guards";
 import { createPassportShareLink } from "@/lib/passport";
+import {
+  checkRateLimit,
+  clientKeyFromRequest,
+} from "@/lib/security/rate-limit";
 
 const bodySchema = z.object({
   passportId: z.string().uuid(),
@@ -23,6 +28,26 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: redactErrorForClient(err) },
       { status: 403 },
+    );
+  }
+
+  const ip =
+    request.headers.get("cf-connecting-ip") ??
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    null;
+  const limited = checkRateLimit(
+    clientKeyFromRequest({ ip, route: "passport-share-link" }),
+    { limit: 20, windowMs: 60_000 },
+  );
+  if (!limited.ok) {
+    return NextResponse.json(
+      { error: "Too many requests" },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(Math.ceil(limited.retryAfterMs / 1000)),
+        },
+      },
     );
   }
 
@@ -42,6 +67,7 @@ export async function POST(request: Request) {
     if (!passport) {
       return NextResponse.json({ error: "Passport not found" }, { status: 404 });
     }
+    assertAthleteIdAllowed(passport.athleteId);
     const result = await createPassportShareLink(db, {
       athleteId: passport.athleteId,
       passportId: body.passportId,

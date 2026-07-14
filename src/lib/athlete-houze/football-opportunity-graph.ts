@@ -1,8 +1,6 @@
 /**
  * Static subset of Football Opportunity Graph data for Next.js Recruiter Map preview.
- *
- * Full CSV exports live at: tools/football-contact-engine/outputs/
- * Import via --export-google-sheets or --export-nil-roster.
+ * Operator contact exports are maintained offline — client copy uses opaque labels only.
  */
 
 export type OpportunityLevelFilter =
@@ -94,11 +92,11 @@ export const FOOTBALL_OPPORTUNITY_GRAPH_CTA = {
   title: "Football Opportunity Graph",
   subtitle:
     "Complete Contact Lake + Athlete Ready Contacts across college, high school, youth/flag, adult/rec, semi-pro, and international pathways.",
-  dataPath: "tools/football-contact-engine/outputs/",
+  dataPath: "Operator contact export (offline)",
   importNote:
-    "Import athlete boards from tools/football-contact-engine/outputs/athlete_best_25_targets.csv or google_sheets_urgent_athlete_board.csv",
-  contactLakePath: "tools/football-contact-engine/outputs/contact_lake_all_contacts.csv",
-  athleteReadyPath: "tools/football-contact-engine/outputs/athlete_ready_verified_contacts.csv",
+    "Import athlete boards from the operator Athlete-ready export or urgent board export (operator tooling only).",
+  contactLakePath: "Operator contact lake export",
+  athleteReadyPath: "Athlete-ready verified contacts export",
 };
 
 export const OPPORTUNITY_LEVEL_FILTERS: { id: OpportunityLevelFilter; label: string }[] = [

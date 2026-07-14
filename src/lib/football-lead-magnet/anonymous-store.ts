@@ -1,4 +1,9 @@
 import type { FootballSaveConsentRecord } from "./types";
+import {
+  evaluateAgeGate,
+  isYouthGuardianRequired,
+} from "@/lib/privacy/age-gate";
+import type { AgeGateValue } from "@/lib/privacy/types";
 
 export const FOOTBALL_ANON_SESSION_KEY = "athlete-houze-football-anon-session";
 export const FOOTBALL_SAVE_CONSENT_KEY = "athlete-houze-football-save-consent";
@@ -57,6 +62,7 @@ export function recordFootballSaveConsent(input: {
   youthPath: boolean;
   guardianAcknowledged: boolean;
   unlockAcknowledged: boolean;
+  ageGate?: AgeGateValue;
 }): FootballSaveConsentRecord {
   const record: FootballSaveConsentRecord = {
     consentedAt: new Date().toISOString(),
@@ -65,6 +71,7 @@ export function recordFootballSaveConsent(input: {
     youthPath: input.youthPath,
     guardianAcknowledged: input.guardianAcknowledged,
     unlockAcknowledged: input.unlockAcknowledged,
+    ageGate: input.ageGate,
   };
 
   if (typeof window !== "undefined") {
@@ -82,6 +89,7 @@ export function canSaveFootballBoard(input: {
   unlockAcknowledged: boolean;
   youthPath: boolean;
   guardianAcknowledged: boolean;
+  ageGate?: AgeGateValue | null;
 }): { ok: true } | { ok: false; reason: string } {
   if (!input.unlockAcknowledged) {
     return {
@@ -89,12 +97,14 @@ export function canSaveFootballBoard(input: {
       reason: "Confirm what saving unlocks before continuing.",
     };
   }
-  if (input.youthPath && !input.guardianAcknowledged) {
-    return {
-      ok: false,
-      reason:
-        "Parent/guardian path acknowledgment is required for high-school athletes before saving.",
-    };
-  }
+  const age = evaluateAgeGate(input.ageGate);
+  if (!age.ok) return age;
+
+  const guardian = isYouthGuardianRequired({
+    youthPath: input.youthPath,
+    guardianAcknowledged: input.guardianAcknowledged,
+  });
+  if (!guardian.ok) return guardian;
+
   return { ok: true };
 }

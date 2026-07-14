@@ -304,6 +304,7 @@ describe("Sprint 11 · headers and robots", () => {
     expect(config).toContain('source: "/dashboard/:path*"');
     const robots = readFileSync(path.join(rootDir, "src/app/robots.ts"), "utf8");
     expect(robots).toContain("/dashboard/");
+    expect(robots).toContain("/founder/");
     expect(robots).toContain("/ecosystem-demo");
   });
 

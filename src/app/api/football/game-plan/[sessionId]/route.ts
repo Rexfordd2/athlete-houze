@@ -4,6 +4,10 @@ import { isDevDemoRecruitingSession } from "@/lib/recruiting-board/dev-seed-sess
 import { loadSession } from "@/lib/recruiting-board/session-store";
 import { recruitingBoardStoreErrorResponse } from "@/lib/recruiting-board/session-store-http";
 import { syncExternalEngineSessionIfNeeded } from "@/lib/recruiting-board/sync-external-engine-session";
+import {
+  checkRateLimit,
+  clientKeyFromRequest,
+} from "@/lib/security/rate-limit";
 
 interface RouteContext {
   params: Promise<{ sessionId: string }>;
@@ -14,11 +18,31 @@ interface RouteContext {
  * Returns a limited, anonymous-safe game plan — never drafts, never contact URLs,
  * never bulk contact lake data, never fictional schools.
  */
-export async function GET(_request: Request, context: RouteContext) {
+export async function GET(request: Request, context: RouteContext) {
   try {
     const { sessionId } = await context.params;
     if (!sessionId?.trim()) {
       return NextResponse.json({ error: "Session id is required." }, { status: 400 });
+    }
+
+    const ip =
+      request.headers.get("cf-connecting-ip") ??
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+      null;
+    const limited = checkRateLimit(
+      clientKeyFromRequest({ ip, route: "football-game-plan" }),
+      { limit: 60, windowMs: 60_000 },
+    );
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: "Too many requests" },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(Math.ceil(limited.retryAfterMs / 1000)),
+          },
+        },
+      );
     }
 
     const session =

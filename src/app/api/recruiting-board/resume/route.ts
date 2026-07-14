@@ -5,6 +5,10 @@ import {
 } from "@/lib/recruiting-board/session-resume";
 import { loadSession } from "@/lib/recruiting-board/session-store";
 import { recruitingBoardStoreErrorResponse } from "@/lib/recruiting-board/session-store-http";
+import {
+  checkRateLimit,
+  clientKeyFromRequest,
+} from "@/lib/security/rate-limit";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -12,6 +16,26 @@ export async function GET(request: Request) {
 
   if (!sessionId) {
     return NextResponse.json({ error: "Session id is required." }, { status: 400 });
+  }
+
+  const ip =
+    request.headers.get("cf-connecting-ip") ??
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    null;
+  const limited = checkRateLimit(
+    clientKeyFromRequest({ ip, route: "recruiting-resume" }),
+    { limit: 60, windowMs: 60_000 },
+  );
+  if (!limited.ok) {
+    return NextResponse.json(
+      { error: "Too many requests" },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(Math.ceil(limited.retryAfterMs / 1000)),
+        },
+      },
+    );
   }
 
   try {

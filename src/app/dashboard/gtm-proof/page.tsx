@@ -3,10 +3,16 @@ import { db } from "@/db/client";
 import { GtmProofDashboard } from "@/components/gtm-proof/GtmProofDashboard";
 import { getGtmProofDashboard } from "@/lib/gtm-proof";
 import { getDeploymentReadiness } from "@/lib/deployment";
+import { requireOperatorUiPage } from "@/lib/dev/require-operator-ui";
 
 export const dynamic = "force-dynamic";
 
-export default async function GtmProofPage() {
+export default async function GtmProofPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ token?: string }>;
+}) {
+  await requireOperatorUiPage(await searchParams);
   const deployment = getDeploymentReadiness();
   const dashboard = await getGtmProofDashboard(db, {});
 

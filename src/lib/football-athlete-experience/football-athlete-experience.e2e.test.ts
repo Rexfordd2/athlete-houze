@@ -278,6 +278,7 @@ describe("football athlete experience funnel e2e", () => {
         unlockAcknowledged: false,
         youthPath: false,
         guardianAcknowledged: false,
+        ageGate: "thirteen_plus",
       }).ok,
     ).toBe(false);
     expect(
@@ -285,6 +286,7 @@ describe("football athlete experience funnel e2e", () => {
         unlockAcknowledged: true,
         youthPath: true,
         guardianAcknowledged: false,
+        ageGate: "thirteen_plus",
       }).ok,
     ).toBe(false);
     expect(
@@ -292,6 +294,15 @@ describe("football athlete experience funnel e2e", () => {
         unlockAcknowledged: true,
         youthPath: false,
         guardianAcknowledged: false,
+        ageGate: "under_thirteen",
+      }).ok,
+    ).toBe(false);
+    expect(
+      canSaveFootballBoard({
+        unlockAcknowledged: true,
+        youthPath: false,
+        guardianAcknowledged: false,
+        ageGate: "thirteen_plus",
       }).ok,
     ).toBe(true);
 

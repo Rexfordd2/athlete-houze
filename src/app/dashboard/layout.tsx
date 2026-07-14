@@ -15,6 +15,24 @@ export default function DashboardLayout({
           <p className="text-xs text-muted">Momentum, not magic.</p>
           <div className="flex flex-wrap gap-4 font-hud text-[10px] uppercase tracking-wider text-muted">
             <Link
+              href="/privacy"
+              className="hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+            >
+              Privacy
+            </Link>
+            <Link
+              href="/terms"
+              className="hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+            >
+              Terms
+            </Link>
+            <Link
+              href="/privacy/request"
+              className="hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+            >
+              Data request
+            </Link>
+            <Link
               href="/demo"
               className="hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
             >

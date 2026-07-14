@@ -171,6 +171,7 @@ describe("football save consent gates", () => {
       unlockAcknowledged: false,
       youthPath: false,
       guardianAcknowledged: false,
+      ageGate: "thirteen_plus",
     });
     expect(gate.ok).toBe(false);
   });
@@ -180,15 +181,27 @@ describe("football save consent gates", () => {
       unlockAcknowledged: true,
       youthPath: true,
       guardianAcknowledged: false,
+      ageGate: "thirteen_plus",
     });
     expect(gate.ok).toBe(false);
   });
 
-  it("allows adult save with unlock consent", () => {
+  it("blocks under-13 self-attestation", () => {
+    const gate = canSaveFootballBoard({
+      unlockAcknowledged: true,
+      youthPath: true,
+      guardianAcknowledged: true,
+      ageGate: "under_thirteen",
+    });
+    expect(gate.ok).toBe(false);
+  });
+
+  it("allows adult save with unlock consent and age gate", () => {
     const gate = canSaveFootballBoard({
       unlockAcknowledged: true,
       youthPath: false,
       guardianAcknowledged: false,
+      ageGate: "thirteen_plus",
     });
     expect(gate.ok).toBe(true);
   });
