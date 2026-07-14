@@ -241,6 +241,8 @@ export class DemoSessionNotFoundError extends Error {
   }
 }
 
+import { containsBannedClaim } from "@/lib/athlete-houze/safety";
+
 const GUARANTEE_PATTERNS = [
   /guaranteed?\s+(scholarship|nil|deal|follower|money|offer|recruiting\s+result|sponsor)/i,
   /will\s+(get|earn|receive)\s+(a\s+)?(scholarship|nil|deal|followers?|money|offer|recruited)/i,
@@ -252,6 +254,7 @@ const GUARANTEE_PATTERNS = [
 ];
 
 export function hasUnsafeGuaranteeLanguage(text: string): boolean {
+  if (containsBannedClaim(text)) return true;
   return GUARANTEE_PATTERNS.some((pattern) => pattern.test(text));
 }
 

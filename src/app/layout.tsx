@@ -40,11 +40,11 @@ export const metadata: Metadata = {
     "The athlete trains. Athlete Houze runs the growth engine — proof, readiness, and opportunity documentation. Momentum, not magic.",
   keywords: [
     "Athlete Houze",
-    "virtual performance campus",
-    "future of sports",
+    "AI growth staff",
+    "athlete development",
+    "athlete passport",
+    "recruiting readiness",
     "NIL tools for athletes",
-    "athlete development platform",
-    "investor briefing",
   ],
   alternates: {
     canonical: "/",
@@ -86,10 +86,10 @@ export default function RootLayout({
     >
       <body className="min-h-full bg-carbon font-sans text-foreground antialiased">
         <a
-          href="#campus-map"
+          href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[200] focus:rounded-sm focus:border focus:border-gold/50 focus:bg-carbon focus:px-4 focus:py-2 focus:font-hud focus:text-sm focus:text-white focus:outline-none focus:ring-2 focus:ring-gold/60"
         >
-          Skip to campus content
+          Skip to main content
         </a>
         {children}
       </body>

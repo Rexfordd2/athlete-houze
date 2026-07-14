@@ -20,7 +20,7 @@ export function CarbonBackground({
       {showGrid && <div className="grid-overlay absolute inset-0 opacity-40" aria-hidden />}
       {showVignette && <div className="vignette absolute inset-0" aria-hidden />}
       <ScanLines />
-      {children}
+      <div className="relative z-20">{children}</div>
     </div>
   );
 }

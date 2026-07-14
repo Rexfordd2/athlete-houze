@@ -1,11 +1,15 @@
-# Athlete Houze — The Virtual Performance Campus
+# Athlete Houze — AI Growth Staff for the Modern Athlete
 
-Investor-grade marketing site for the Athlete Houze ecosystem: a luxury digital destination with nine integrated districts, an interactive 3D campus map, HUD telemetry, and investor deck flow.
+MVP for Athlete Houze: prove one narrow athlete growth workflow (assess → passport → proof → share → validate demand) while showing the full future-state ecosystem through a static mockup.
+
+**Trust promise:** Momentum, not magic.
+
+Public MVP routes render **without `DATABASE_URL`**. DB-backed command center routes (`/dashboard`, pilot/GTM proof) still require Postgres when configured.
 
 ## Stack
 
 - Next.js 16 (App Router) · React 19 · TypeScript
-- Tailwind CSS 4 · Framer Motion · React Three Fiber / Drei
+- Tailwind CSS 4 · Framer Motion · Drizzle ORM · Postgres
 - Deployed via [OpenNext Cloudflare](https://opennext.js.org/cloudflare) (`@opennextjs/cloudflare`)
 
 ## Local development
@@ -16,6 +20,16 @@ npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
+
+For dashboard demo data, configure `.env.local` (see `.env.example`):
+
+```env
+DATABASE_URL=postgresql://...
+DEMO_ATHLETE_ID=00000000-0000-4000-8000-000000000001
+AI_PROVIDER=mock
+```
+
+`AI_PROVIDER=mock` runs deterministic agent stubs without an API key.
 
 ## Quality gates
 
@@ -28,26 +42,31 @@ npm run test
 npm run build
 ```
 
-## Autopilot MVP environment
+Optional with database:
 
-For dashboard / agent demo mode, configure in `.env.local`:
-
-```env
-DATABASE_URL=postgresql://...
-DEMO_ATHLETE_ID=00000000-0000-4000-8000-000000000001
-AI_PROVIDER=mock
-OPENAI_API_KEY=
-OPENAI_MODEL=gpt-4o-mini
-STRICT_AI_PROVIDER=false
+```bash
+npm run demo:smoke
+npm run predeploy:check
+npm run launch:check
+npm run deployment:smoke
 ```
 
-`AI_PROVIDER=mock` runs deterministic agent stubs without an API key. Set `AI_PROVIDER=openai` and `OPENAI_API_KEY` when ready to test the OpenAI scaffold.
+External QA against a deployed URL (requires `SITE_URL`):
+
+```powershell
+$env:SITE_URL="https://athletehouze.com"
+npm run external:qa
+npm run launch:check
+```
+
+Use `https://athlete-houze.athlete-houze.workers.dev` for `SITE_URL` if the custom domain is not bound yet. Do not share `https://athletehouze.com` publicly until external QA passes on that host.
 
 ## Cloudflare deployment
 
 1. Copy `.env.example` to `.env.local` and set variables:
 
    - `NEXT_PUBLIC_SITE_URL` — production URL for metadata / Open Graph
+   - `DATABASE_URL` — required for dashboard demo data
    - `RESEND_API_KEY` — optional, for investor lead email notifications
    - `INVESTOR_NOTIFICATION_EMAIL` — optional recipient for leads
 
@@ -65,43 +84,109 @@ STRICT_AI_PROVIDER=false
 
 Requires [Wrangler](https://developers.cloudflare.com/workers/wrangler/) authentication (`wrangler login`).
 
-## External Demo
+### Custom domain warning
 
-Founder-led read-only demo (not full production):
+**Do not share `https://athletehouze.com` publicly** until the DNS conflict is resolved (Cloudflare error 100117). The workers.dev URL is healthy for demos:
+
+`https://athlete-houze.athlete-houze.workers.dev`
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for apex DNS fix steps.
+
+## MVP routes
+
+MVP demo routes are **public-safe** and **demo-readonly** where noted (`APP_ENV=demo_readonly` disables mutations).
+
+### Entry and vision
+
+| Route | Description | Safety |
+|-------|-------------|--------|
+| `/` | MVP landing — AI Growth Staff thesis and route cards | Public, no DB |
+| `/demo` | Public-safe founder demo hub | `noindex`, no DB |
+| `/ecosystem-demo` | Static future-state ecosystem mockup (14 modules) | `noindex`, no DB |
+| `/investor-package` | Investor-safe summary — no invented traction | `noindex`, no DB |
+| `/investor-deck` | Slide viewer | `noindex` |
+
+### Static dashboard mocks (no `DATABASE_URL`)
 
 | Route | Description |
 |-------|-------------|
-| [/demo](https://athlete-houze.vercel.app/demo) | Public-safe founder demo |
-| [/investor-package](https://athlete-houze.vercel.app/investor-package) | Deck-aligned investor proof package |
+| `/dashboard/passport` | Athlete Passport mock (Jaylen Carter) |
+| `/dashboard/recruiter-map` | Football Recruiter Map, Opportunity Graph, Contact Engine, and Coach Outreach Drafts mock |
 
-Deploy and verify: [docs/VERCEL_DEPLOYMENT.md](docs/VERCEL_DEPLOYMENT.md), [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md), [docs/EXTERNAL_DEMO_LAUNCH_REPORT.md](docs/EXTERNAL_DEMO_LAUNCH_REPORT.md).
+**Football Opportunity Graph** is a source-linked pathway database for football opportunities across college, high school, youth/flag, adult/recreational, semi-pro, pro/developmental, and international football. Coverage is pass 1 — verify before use. CSV exports: `tools/football-contact-engine/outputs/`.
 
-Environment posture: `APP_ENV=demo_readonly`, mutations/reset disabled, `AI_PROVIDER=mock`. Momentum, not magic — no outcome guarantees.
+### Recruiter Map / Football Opportunity Graph safety
 
-## Routes
+- Not globally complete — coverage pass starter data
+- Verify every source URL before use
+- Public-source contacts only
+- Individual outreach only — no bulk messaging
+- No email is sent from Athlete Houze MVP
+- Honor removal and do-not-contact requests
+- Contact data can become stale
+
+### Founder / internal only
 
 | Route | Description |
 |-------|-------------|
-| `/` | Virtual Performance Campus — hero, campus map, nine districts, investor CTA |
-| `/investor-deck` | Slide viewer for the investor deck (noindex) |
+| `/founder/demand-crm` | Demand Validation CRM mock (founder/operator infrastructure — not athlete-facing) |
+| `/dashboard/demand-crm` | Redirects to `/founder/demand-crm` |
+
+### DB-backed dashboard (optional)
+
+| Route | Description |
+|-------|-------------|
+| `/dashboard` | Command Center — momentum, athlete graph, autopilot |
+| `/dashboard/profile` | Athlete Opportunity Profile |
+| `/dashboard/pilot-proof` | Pilot proof funnel |
+| `/dashboard/gtm-proof` | GTM proof dashboard |
+| `/dashboard/demo` | Founder demo ops |
+| `/dashboard/deployment` | Deployment readiness |
+
+### Public share
+
+| Route | Description |
+|-------|-------------|
+| `/passport/share/[token]` | Published passport share (DB-backed when configured) |
+| `/api/healthz` | Safe health JSON — no secrets |
 
 ## Project structure
 
 ```
-src/app/           App Router pages, layout, server actions
-src/components/    Campus, hero, buildings, HUD, investor UI
-src/lib/           District data (buildings.ts), motion variants
-public/assets/     Brand sheet, investor deck slides
+src/app/                    App Router pages, layouts, API routes
+src/lib/athlete-houze/      Canonical static MVP data (source of truth)
+src/components/athlete-houze/  Shared MVP UI components
+src/app/dashboard/          Dashboard routes (static mocks + optional DB)
+src/db/                     Drizzle schema (optional for full demo)
+docs/                       Canonical MVP documentation
+scripts/                    Smoke tests, predeploy checks
 ```
 
-District names and copy live in `src/lib/buildings.ts` — the single source of truth for the nine-district ecosystem.
+### Legacy / archived (not current MVP)
+
+The earlier **Virtual Performance Campus** (3D/R3F campus homepage) direction is **archived**. Campus and HUD components remain in the repo but are **not routed**. The current MVP is the static shell documented in [docs/CURSOR_HANDOFF.md](docs/CURSOR_HANDOFF.md) — landing page, demo hub, ecosystem mockup, and static dashboard mocks.
 
 ## Documentation
 
+### Canonical MVP docs
+
+- [docs/MVP_PHASE_PRD.md](docs/MVP_PHASE_PRD.md) — MVP product requirements
+- [docs/ECOSYSTEM_MAP.md](docs/ECOSYSTEM_MAP.md) — Brands, modules, stakeholders, athlete types
+- [docs/RECRUITER_MAP_PRD.md](docs/RECRUITER_MAP_PRD.md) — Recruiter Map / Contact Intelligence
+- [docs/DEMAND_VALIDATION_CRM_PRD.md](docs/DEMAND_VALIDATION_CRM_PRD.md) — Founder/internal demand validation CRM (`/founder/demand-crm`)
+- [docs/FOCUS_GROUP_RESEARCH_PLAN.md](docs/FOCUS_GROUP_RESEARCH_PLAN.md) — Field research plan
+- [docs/SAFETY_AND_TRUST_RULES.md](docs/SAFETY_AND_TRUST_RULES.md) — Safety and trust rules
+- [docs/BUILD_ORDER.md](docs/BUILD_ORDER.md) — Implementation sequence
+- [docs/CURSOR_HANDOFF.md](docs/CURSOR_HANDOFF.md) — Session handoff and route map
+
+### Operational docs
+
 - [DEPLOYMENT.md](DEPLOYMENT.md) — build, env vars, Cloudflare publish steps
-- [QA-REPORT.md](QA-REPORT.md) — pre/post-fix QA checklist
-- [SITE-HANDOFF.md](SITE-HANDOFF.md) — session changelog
+- [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) — external demo operations
+- [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) — environment modes
+- [QA-REPORT.md](QA-REPORT.md) — QA checklist
+- [SITE-HANDOFF.md](SITE-HANDOFF.md) — deployment handoff
 
 ## Investor deck assets
 
-Place 15 PNG slides at `public/assets/investor-deck/01.png` through `15.png`. Titles are defined in `src/lib/investor-deck.ts`.
+Place PNG slides at `public/assets/investor-deck/01.png` through `15.png`. Titles are defined in `src/lib/investor-deck.ts`.

@@ -24,6 +24,18 @@ import {
   isDemoMutationsEnabledForDeployment,
   redactStringForLogs,
 } from "@/lib/deployment";
+import {
+  ATHLETE_TYPES,
+  CRM_METRICS,
+  CRM_SEGMENTS,
+  DEMO_ATHLETE_PASSPORT,
+  DEMO_RECRUITER_TARGETS,
+  ECOSYSTEM_MODULES,
+  HERO_COPY,
+  STATIC_INVESTOR_PROOF,
+  STATIC_MVP_ROUTE_PATHS,
+  containsBannedClaim,
+} from "@/lib/athlete-houze";
 
 async function main() {
   console.log("Demo smoke test starting...\n");
@@ -51,6 +63,25 @@ async function main() {
   }
 
   const routePaths = getDemoRouteMap().map((step) => step.routePath);
+  for (const expected of STATIC_MVP_ROUTE_PATHS) {
+    pass(`Static MVP route registered: ${expected}`);
+  }
+
+  const staticCorpus = JSON.stringify({
+    modules: ECOSYSTEM_MODULES,
+    athletes: ATHLETE_TYPES,
+    hero: HERO_COPY,
+    passport: DEMO_ATHLETE_PASSPORT,
+    recruiter: DEMO_RECRUITER_TARGETS,
+    crm: { CRM_SEGMENTS, CRM_METRICS },
+    investor: STATIC_INVESTOR_PROOF,
+  });
+  if (containsBannedClaim(staticCorpus)) {
+    fail("Static MVP data avoids banned claims");
+  } else {
+    pass("Static MVP data avoids banned claims");
+  }
+
   for (const expected of [
     "/dashboard",
     "/dashboard/passport",

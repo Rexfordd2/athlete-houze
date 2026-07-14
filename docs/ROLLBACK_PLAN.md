@@ -54,3 +54,15 @@ npm run dev
 ```
 
 Local `APP_ENV=local` allows mutations for development without exposing public demo risk.
+
+## Recruiting Board Builder (external engine)
+
+Full steps: `docs/RECRUITING_BOARD_PRODUCTION_DEPLOYMENT.md` § Rollback.
+
+Quick options (preserve data):
+
+1. **Hide nav** — remove the Recruiting Board link in `src/components/athlete-houze/SystemNav.tsx` and redeploy.
+2. **Stop new builds** — unset `RECRUITING_ENGINE_SERVICE_URL` / token on the Cloudflare app, or stop the engine host (safe public error; existing sessions remain in Postgres).
+3. **Demo-only** — `APP_ENV=demo_readonly` and `ENABLE_DEMO_MUTATIONS=false`. Do not enable `ENABLE_RECRUITING_BOARD_DEV_SEED` on a public production share.
+4. **Preserve DB** — do not drop or truncate `recruiting_board_*` tables.
+5. **Contact lake** — do not delete `tools/football-contact-engine` lake/outputs data.

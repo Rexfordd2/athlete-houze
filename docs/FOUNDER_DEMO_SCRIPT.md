@@ -1,135 +1,250 @@
-# Founder Demo Script — Pitch Deck Alignment (Sprint 10)
+# Founder Demo Script
 
-Deck source of truth: **The AI Growth Staff for the Modern Athlete** (20 slides).
+Controlled demo walkthrough for the Athlete Houze MVP. **No new product features** — this is a founder-led narrative layer over existing routes.
 
-Public-safe closing line (slide 20):
+**Live guide:** `/demo/walkthrough` (read-only, no submissions)  
+**Deck source of truth:** *The AI Growth Staff for the Modern Athlete* (20 slides)
+
+Public-safe closing line:
 
 > Get Better. Get Seen. Get Followed. Get Recruiting-Ready. Get Opportunity-Ready.
 
 Do **not** use "Get Recruited" in public app or docs copy.
 
----
-
-## Slide 1 — Open `/demo`
-
-**Say:** "Athlete Houze is the AI Growth Staff for the Modern Athlete."
-
-**Show:** `/demo` headline, subheadline, proof line, trust line, moat line.
-
-**Transition:** "Before the product tour, here is why this system exists."
+Label all seeded data: **Demo Walkthrough Data (Not Real Traction)**.
 
 ---
 
-## Slides 2–5 — Why the System Exists
+## Pre-demo checklist (15 minutes before)
 
-### Slide 2 — Athletes Are Training Hard But Most Are Still Invisible
-
-**Say:** "Athletes train hard but remain invisible. Highlights scatter across apps, DMs, and static profiles."
-
-**Do not say:** guaranteed visibility, guaranteed recruiting, guaranteed followers.
-
-### Slide 3 — Families Do Not Want Another Profile — They Want Momentum
-
-**Say:** "Families do not need another static profile. They need momentum — proof, next steps, and clarity."
-
-**Reference:** `docs/BUYER_ONE_PAGER.md` (Parent persona).
-
-### Slide 4 — Focus on Training — Athlete Houze Runs the Growth Engine
-
-**Say:** "The athlete focuses on training. Athlete Houze runs the growth engine around them."
-
-**Show:** `/demo` positioning block.
-
-### Slide 5 — Effort Becomes Proof — Proof Becomes Trust — Trust Becomes Opportunity
-
-**Say:** "Effort becomes proof. Proof becomes trust. Trust becomes opportunity."
-
-**Transition:** "Now let me show where the agents and proof live in the app."
+- [ ] Open `/demo/walkthrough` — confirm audience, flow, and safety reminders
+- [ ] Run `npm run launch:check` or confirm CI passed on deploy commit
+- [ ] Confirm `SITE_URL` matches the live URL guests will use
+- [ ] If using DB routes: confirm `DATABASE_URL` + seed; prefer `APP_ENV=demo_readonly`
+- [ ] Open `/demo` — verify thesis headline and trust line
+- [ ] Open `/investor-package` — verify demo data labeled "Not Real Traction"
+- [ ] Hit `/api/healthz` — `ok: true`, no secrets in JSON
+- [ ] Close unrelated tabs; disable notifications
 
 ---
 
-## Slides 6–14 — App Walkthrough
+## Route order
 
-| Slide | Title | Route | What to Show |
-|-------|-------|-------|--------------|
-| 6 | Every Place Work Exists, Athlete Houze Adds an Agent | `/dashboard` | Command center, AI Growth Staff orchestration, agent runs |
-| 7 | Athletes Should Know Exactly What to Train… | `/dashboard` | Today's missions, autopilot plan, assessment context |
-| 8 | Recruiting Should Be Based on Fit, Not Hope | `/dashboard/passport` | School-fit cards, proof cards — fit documentation, not guarantees |
-| 9 | The Athlete Trains — Athlete Houze Turns the Work Into Content | `/dashboard` | Autopilot actions, content drafts, review queue |
-| 10 | Posting Is Not Enough — Athletes Need Distribution | `/dashboard` | Notification drafts (draft-only) |
-| 11 | Social Media Creates Attention — NILRoster Converts It | `/dashboard/passport` | Share links, sponsor readiness path |
-| 12 | Sponsors Need More Than Access — They Need Reliability | `/dashboard/pilot-proof` | Sponsor readiness records, funnel |
-| 13 | Alumni Should Be a Growth Channel… | `/dashboard` | Alumni impact unlock panel |
-| 14 | One System, Multiple Stakeholders, Shared Momentum | `/dashboard` | Parent review queue, multi-stakeholder surfaces |
+### 8-minute flow (teaser)
 
-**Optional deep routes:**
+| Min | Route | Focus |
+| --- | --- | --- |
+| 0–2 | `/demo` | Thesis: AI Growth Staff; athlete trains / Houze runs growth engine |
+| 2–4 | `/dashboard/passport` | Effort → proof → share-safe passport (static mock works without DB) |
+| 4–6 | `/investor-package` | Built vs walkthrough vs not yet proven |
+| 6–8 | Q&A | Objections + closing questions |
 
-- `/dashboard/pilot-proof` — cohort wedge, founding packages
-- `/dashboard/gtm-proof` — discovery interviews, pipeline (evidenced only)
-- `/passport/share/[token]` — public share-safe passport view
-- `/dashboard/demo` — demo readiness checks before live sessions
+**Optional if DB available:** swap minute 2–4 for `/dashboard` command center, then passport.
 
----
+### 15-minute flow (full walkthrough)
 
-## Slides 15–16 — Pilot / Revenue Wedge
+| Min | Route | Focus |
+| --- | --- | --- |
+| 0–2 | `/demo` | Hook — momentum, not magic; Athlete Graph moat |
+| 2–4 | `/dashboard` | Command center — missions, momentum, AI Growth Staff (DB) |
+| 4–6 | `/dashboard/passport` | Proof layer — passport, readiness, share-safe review |
+| 6–7 | `/dashboard/recruiter-map` | Fit documentation — opt-in contact rules (static mock) |
+| 7–9 | `/dashboard/pilot-proof` | Founding athlete wedge — assessment, packages (DB) |
+| 9–11 | `/dashboard/gtm-proof` | Discovery, pipeline — draft-only outreach (DB) |
+| 11–12 | `/founder/demand-crm` | Opt-in demand validation mock (founder/internal — optional) |
+| 12–14 | `/investor-package` | Honest proof package |
+| 14–15 | Q&A | Closing questions + next steps |
 
-### Slide 15 — Athlete Houze Monetizes the Growth Engine
+**Optional operator stop:** `/dashboard/demo` for readiness checks (DB) or `/dashboard/deployment` for env blockers.
 
-**Route:** `/dashboard/pilot-proof`
+### DB-backed deep sequence (operator / seeded environment)
 
-**Say:** "Revenue starts with assessments, founding athlete packages, pilot cohorts, and sponsor-readiness — recorded only when evidenced in the app."
+When database is seeded, use the canonical 7-step sequence from `DEMO_ROUTE_MAP`:
 
-**Do not say:** guaranteed revenue, guaranteed sponsor money.
-
-### Slide 16 — Start Narrow — Prove the Growth Sprint — Expand the Ecosystem
-
-**Route:** `/dashboard/pilot-proof` and `/dashboard/gtm-proof`
-
-**Say:** "We start narrow with the Growth Sprint, prove the wedge, then expand stakeholder by stakeholder."
-
----
-
-## Slides 17–18 — Safety / Claims Discipline
-
-### Slide 17 — We Operate Around Minors, Money, Schools, Sponsors, and Claims
-
-**Route:** `/dashboard/demo` (readiness checks) + `docs/SAFETY_CLAIMS.md`
-
-**Say:** "Every external-facing surface goes through review. Demo mode is draft-only."
-
-### Slide 18 — The Guarantee Is Momentum, Not Magic
-
-**Route:** `/demo` trust line
-
-**Say:** "Momentum, not magic. We organize proof and readiness — we do not promise outcomes."
+1. `/dashboard` — Command Center
+2. `/dashboard` — AI Growth Staff (scroll to orchestration)
+3. `/dashboard/passport` — Athlete Passport
+4. `/dashboard/pilot-proof` — Pilot Proof
+5. `/dashboard/gtm-proof` — GTM Proof
+6. `/passport/share/[token]` — Public share (if published)
+7. `/dev/health` — System health (optional)
 
 ---
 
-## Slide 19 — Athlete Graph Moat
+## What to say (all audiences)
 
-**Route:** `/dashboard` (Athlete Graph summary)
+- "The athlete trains. Athlete Houze runs the growth engine."
+- "Effort becomes proof. Proof becomes trust. Trust becomes opportunity."
+- "We guarantee momentum, not magic — no scholarship or NIL outcome promises."
+- "Demo-seeded data is labeled walkthrough-only — not real traction."
+- "The moat is the Athlete Graph — connected proof that compounds."
+- "Outreach and notifications are drafts for human review — not auto-sent."
 
-**Say:** "The moat is the Athlete Graph — training signals, proof, momentum, and stakeholder context that compounds."
+## What not to say
 
-**Do not say:** guaranteed network effects or guaranteed recruiting from graph density.
+- Do not promise scholarships, NIL deals, followers, or revenue outcomes.
+- Do not claim NCAA approval or compliance guarantees.
+- Do not present demo-seeded metrics as live customer traction.
+- Do not share `DATABASE_URL`, API keys, or internal review notes.
+- Do not quote raw contact emails or phone numbers from the dashboard.
+- Do not claim production-ready auth, payments, email, SMS, or live AI in MVP.
+- Do not invent LOIs, pilot commitments, or investor traction.
 
 ---
 
-## Slide 20 — Close (Public-Safe)
+## Parent version
+
+**Open:** "We help your athlete develop, organize proof, and understand next steps — without hype."
+
+**Route emphasis:** `/demo` → `/dashboard/passport` → parent review queue on `/dashboard` (if DB) → `/investor-package` safety section.
 
 **Say:**
 
-> Get Better. Get Seen. Get Followed. Get Recruiting-Ready. Get Opportunity-Ready.
+- "Families do not need another static profile. They need momentum — proof, next steps, and clarity."
+- "You stay in control of what gets shared. Share-safe review before anything goes external."
+- "This is structure and visibility for your family — not recruiting guarantees."
 
-**Route:** `/demo` closing footer
+**Do not say:** guaranteed scholarship, guaranteed recruiting, guaranteed followers.
 
-**CTA:** `/investor-package` for deck-aligned investor narrative; `/dashboard/demo` for operator prep.
+**Closing questions:**
+
+- "Would you trust this with your athlete's development workflow?"
+- "What proof would you need before a founding athlete assessment?"
+- "Who else in your family or program should see this?"
 
 ---
 
-## Pre-Demo Checklist
+## Coach version
 
-1. Run demo readiness checks at `/dashboard/demo`
-2. Confirm demo mutations policy for the environment
-3. Review `docs/SAFETY_CLAIMS.md` — no banned guarantee language
-4. Use audience-specific talk tracks from `getDemoScript()` when needed
+**Open:** "This gives structure around development, visibility, documentation, and family communication."
+
+**Route emphasis:** `/dashboard/passport` → `/dashboard/recruiter-map` → `/dashboard/pilot-proof` (cohort tools).
+
+**Say:**
+
+- "Structured development view instead of scattered highlights."
+- "Passport and assessment report for documentation — fit, not hope."
+- "Better structure for development conversations with families."
+
+**Do not say:** guaranteed offers, guaranteed recruiting results.
+
+**Closing questions:**
+
+- "Would this reduce back-and-forth with parents about progress and proof?"
+- "Would you pilot with one athlete or one team this season?"
+- "What would your AD or club director need to see?"
+
+---
+
+## Sponsor version
+
+**Open:** "This creates a safer way to understand athlete fit, proof, and campaign readiness."
+
+**Route emphasis:** `/dashboard/passport` (sponsor readiness) → `/dashboard/pilot-proof` (funnel) → `/dashboard/gtm-proof` (pipeline drafts).
+
+**Say:**
+
+- "Evaluate fit and proof before committing — drafts and review, not auto-send."
+- "Sponsor readiness records — brand-safe athlete profiles."
+- "No invented revenue or follower guarantees."
+
+**Do not say:** guaranteed deals, guaranteed ROI, guaranteed follower growth.
+
+**Closing questions:**
+
+- "What proof layer would your brand team need before a pilot campaign?"
+- "Would you intro a brand contact for a discovery conversation?"
+- "What would make you say no — trust, compliance, or timing?"
+
+---
+
+## School / club / facility version
+
+**Open:** "This gives your program structure around development, visibility, documentation, and family communication."
+
+**Route emphasis:** `/dashboard/passport` → `/dashboard/recruiter-map` → `/dashboard/pilot-proof` (assessment events).
+
+**Say:**
+
+- "Athlete development operating system for your program — not another siloed app."
+- "Documentation and proof for family and stakeholder communication."
+- "Pilot cohort tools for assessment events — evidenced only."
+
+**Do not say:** guaranteed enrollment, guaranteed recruiting placement.
+
+**Closing questions:**
+
+- "Would an assessment event with 10–20 athletes be feasible this season?"
+- "Who owns athlete development technology decisions at your school or club?"
+- "What compliance or guardian-consent workflow would you require?"
+
+---
+
+## Investor version
+
+**Open:** "This proves the wedge: athlete assessment, passport, proof, pilot traction, and GTM pipeline."
+
+**Route emphasis:** 8-minute or 15-minute flow ending at `/investor-package`.
+
+**Say:**
+
+- "Command center → AI Growth Staff orchestration → passport proof → pilot wedge → GTM pipeline."
+- "We track what is proven vs. not proven yet. No fabricated traction metrics."
+- "Revenue starts with assessments and founding packages — evidenced only."
+- "The moat is the Athlete Graph."
+
+**Do not say:** guaranteed market outcomes, invented ARR, fake LOI counts.
+
+**Closing questions:**
+
+- "What proof milestone would unlock your next conversation — pilots, LOIs, or paid founding packages?"
+- "Who else in your network should see the wedge?"
+- "What would make this a clear no for your thesis?"
+
+---
+
+## Common objections
+
+| They say | You respond |
+| --- | --- |
+| "My athlete already has Hudl / MaxPreps / social." | "Those store highlights. We organize development, proof, and next steps into one share-safe system." |
+| "Will this get my kid recruited?" | "We do not guarantee recruiting results. We help athletes build documented proof evaluators can trust." |
+| "Is this NCAA compliant?" | "We do not claim NCAA approval. We focus on structure, documentation, and human review." |
+| "Why pay before traction?" | "Founding packages start with assessment and proof. We show built vs. validated — no invented metrics." |
+| "We already use a team app." | "Team apps manage schedules. We run the growth engine — missions, proof, and stakeholder documentation." |
+
+Full list: `/demo/walkthrough` or `docs/DEMO_FEEDBACK_CAPTURE.md`.
+
+---
+
+## Closing questions (pick 1–2)
+
+1. If we solved [their top pain] in 90 days, would you pilot with one athlete or program?
+2. Who else should see this — parent, AD, sponsor, or investor intro?
+3. What would you need in 30 days to move from interest to commitment?
+4. Is there a season window that makes timing work?
+5. Can we schedule a 20-minute follow-up to review proof milestones?
+
+---
+
+## Pitch deck alignment (slides 1–20)
+
+| Slide | Title | Route |
+| --- | --- | --- |
+| 1 | Open | `/demo` |
+| 2–5 | Why the system exists | `/demo` positioning |
+| 6–14 | App walkthrough | `/dashboard`, `/dashboard/passport`, `/dashboard/pilot-proof` |
+| 15–16 | Pilot / revenue wedge | `/dashboard/pilot-proof`, `/dashboard/gtm-proof` |
+| 17–18 | Safety / claims discipline | `/demo/walkthrough`, `docs/SAFETY_AND_TRUST_RULES.md` |
+| 19 | Athlete Graph moat | `/dashboard` |
+| 20 | Close | `/demo`, `/investor-package` |
+
+---
+
+## Related docs
+
+- [DEMO_FEEDBACK_CAPTURE.md](./DEMO_FEEDBACK_CAPTURE.md) — post-demo fields and privacy
+- [NEXT_10_DEMOS_PLAN.md](./NEXT_10_DEMOS_PLAN.md) — who to demo first, success criteria
+- [DEMO_RUNBOOK.md](./DEMO_RUNBOOK.md) — environment and readonly setup
+- [FIRST_DEMO_CALL_CHECKLIST.md](./FIRST_DEMO_CALL_CHECKLIST.md) — pre-call checks
+- [SAFETY_AND_TRUST_RULES.md](./SAFETY_AND_TRUST_RULES.md) — banned claims

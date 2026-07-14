@@ -26,7 +26,7 @@
 | 14 | One System, Multiple Stakeholders, Shared Momentum | `/dashboard` | — | Multi-stakeholder UI | Full ecosystem adoption |
 | 15 | Athlete Houze Monetizes the Growth Engine | `/dashboard/pilot-proof` | Evidenced revenue only | Founding packages, assessments | Repeatable revenue at scale |
 | 16 | Start Narrow — Prove the Growth Sprint — Expand the Ecosystem | `/dashboard/pilot-proof`, `/dashboard/gtm-proof` | — | Pilot + GTM dashboards | Multi-cohort Growth Sprint proof |
-| 17 | We Operate Around Minors, Money, Schools, Sponsors, and Claims | `/dashboard/demo`, `docs/SAFETY_CLAIMS.md` | — | Readiness checks, sanitization | Formal compliance certs |
+| 17 | We Operate Around Minors, Money, Schools, Sponsors, and Claims | `/dashboard/demo`, `docs/SAFETY_AND_TRUST_RULES.md` | — | Readiness checks, sanitization | Formal compliance certs |
 | 18 | The Guarantee Is Momentum, Not Magic | `/demo` | — | Trust line on public demo | Momentum as validated predictor |
 | 19 | The Moat Is the Athlete Graph | `/dashboard` | — | Graph snapshots, momentum | Network effects at density |
 | 20 | Get Better… Get Opportunity Ready | `/demo` | **Replace "Get Recruited" → "Get Recruiting-Ready"** | Public closing line | End-to-end readiness at scale |
@@ -53,9 +53,9 @@
 - [x] `getPublicDemoSummary()` — headline, subheadline, proof, trust, moat
 - [x] `getInvestorProofSummary()` — 19 deck sections + evidence fields
 - [x] `docs/FOUNDER_DEMO_SCRIPT.md` — route-by-route walkthrough
-- [x] `docs/INVESTOR_PACKAGE.md` — built / stubbed / to prove
+- [x] `docs/MVP_PHASE_PRD.md` — built / stubbed / to prove
 - [x] `docs/BUYER_ONE_PAGER.md` — buyer-safe personas
-- [x] `docs/SAFETY_CLAIMS.md` — allowed/banned deck rules
+- [x] `docs/SAFETY_AND_TRUST_RULES.md` — allowed/banned deck rules
 - [x] Sprint 10 tests in `src/lib/pitch-deck/pitch-deck.test.ts`
 
 ---
@@ -89,4 +89,4 @@
 - `src/lib/pitch-deck/` — summary functions and slide metadata
 - `src/lib/investor-deck.ts` — 20-slide deck titles (viewer)
 - `docs/FOUNDER_DEMO_SCRIPT.md` — live demo script
-- `docs/SAFETY_CLAIMS.md` — language guardrails
+- `docs/SAFETY_AND_TRUST_RULES.md` — language guardrails

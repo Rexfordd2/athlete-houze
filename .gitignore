@@ -13,6 +13,10 @@
 # testing
 /coverage
 
+# local generated QA captures (reproducible via npm scripts / smoke runs)
+.qa-*
+.gate-*.log
+
 # next.js
 /.next/
 /out/

@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Node service CommonJS preload (must use require for Module hook)
+    "services/recruiting-engine/**/*.cjs",
   ]),
 ]);
 

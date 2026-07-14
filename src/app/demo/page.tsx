@@ -1,13 +1,12 @@
-import type { Metadata } from "next";
-import { PublicDemoPage } from "@/components/pitch-deck/PublicDemoPage";
+import { DemoHubPage } from "@/components/athlete-houze/DemoHubPage";
 
-export const metadata: Metadata = {
-  title: "Demo | Athlete Houze — AI Growth Staff",
+export const metadata = {
+  title: "Growth Experience | Athlete Houze",
   description:
-    "Athlete Houze is the AI Growth Staff for the Modern Athlete. The athlete trains; Athlete Houze runs the growth engine.",
+    "Walk the connected athlete growth loop — role-based product experience for Athlete Houze.",
   robots: { index: false, follow: false },
 };
 
 export default function DemoPage() {
-  return <PublicDemoPage />;
+  return <DemoHubPage />;
 }

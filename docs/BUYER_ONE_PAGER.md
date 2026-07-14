@@ -1,6 +1,6 @@
 # Buyer One-Pager — Sprint 10 (Deck-Aligned, Buyer-Safe)
 
-All copy below avoids outcome guarantees. See `docs/SAFETY_CLAIMS.md`.
+All copy below avoids outcome guarantees. See `docs/SAFETY_AND_TRUST_RULES.md`.
 
 ---
 

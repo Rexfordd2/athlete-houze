@@ -4,12 +4,14 @@ interface GlassPanelProps {
   children: React.ReactNode;
   className?: string;
   accentColor?: string;
+  id?: string;
 }
 
-export function GlassPanel({ children, className, accentColor }: GlassPanelProps) {
+export function GlassPanel({ children, className, accentColor, id }: GlassPanelProps) {
   return (
     <div
-      className={cn("glass-hud hud-bracket rounded-sm p-6", className)}
+      id={id}
+      className={cn("glass-hud hud-bracket rounded-sm p-4 sm:p-6", className)}
       style={
         accentColor
           ? { borderTopColor: accentColor, borderTopWidth: 2 }

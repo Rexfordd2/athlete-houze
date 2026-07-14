@@ -12,6 +12,8 @@ import {
   TIMELINE_BUCKETS,
   USE_CASE_MATRIX,
 } from "@/lib/ecosystem";
+import { ECOSYSTEM_PUBLIC_DISCLAIMER, BANNED_CLAIMS, containsBannedClaim } from "@/lib/athlete-houze";
+import { ECOSYSTEM_MODULES as CANONICAL_MODULES } from "@/lib/athlete-houze/ecosystem-data";
 
 const rootDir = process.cwd();
 const docsDir = path.join(rootDir, "docs");
@@ -19,18 +21,9 @@ const ecosystemDir = path.join(rootDir, "src/lib/ecosystem");
 const componentsDir = path.join(rootDir, "src/components/ecosystem");
 const appRoute = path.join(rootDir, "src/app/ecosystem-demo/page.tsx");
 
-const BANNED_DOC_PATTERNS = [
-  /guaranteed scholarship/i,
-  /guaranteed recruiting result/i,
-  /guaranteed NIL deal/i,
-  /guaranteed sponsor money/i,
-  /guaranteed followers/i,
-  /guaranteed offer/i,
-  /ncaa approved/i,
-  /compliance guaranteed/i,
-  /injury proof/i,
-  /prevents injury/i,
-];
+const BANNED_DOC_PATTERNS = BANNED_CLAIMS.map(
+  (phrase) => new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"),
+);
 
 const REQUIRED_MODULE_NAMES = [
   "Athlete Houze Command Center",
@@ -44,6 +37,9 @@ const REQUIRED_MODULE_NAMES = [
   "Iron Grid",
   "Alumni Impact Network",
   "Houze Wallet",
+  "FitMap",
+  "Recruiter Map",
+  "Demand Validation CRM",
 ];
 
 const REQUIRED_ATHLETE_TYPE_NAMES = [
@@ -105,13 +101,19 @@ function collectEcosystemSources(): string[] {
 
 describe("Sprint 11.1 · ecosystem route exists", () => {
   it("ecosystem-demo page and orchestrator exist", () => {
-    expect(readFileSync(appRoute, "utf8")).toContain("EcosystemDemoPageContent");
+    expect(readFileSync(appRoute, "utf8")).toContain("AthleteHouzeEcosystemPage");
     expect(
       readFileSync(
-        path.join(componentsDir, "EcosystemDemoPageContent.tsx"),
+        path.join(rootDir, "src/components/athlete-houze/AthleteHouzeEcosystemPage.tsx"),
         "utf8",
       ),
-    ).toContain("EcosystemHero");
+    ).toContain("EcosystemVisualExperience");
+    expect(
+      readFileSync(
+        path.join(rootDir, "src/components/ecosystem/EcosystemMindMap.tsx"),
+        "utf8",
+      ),
+    ).toContain("EcosystemMindMap");
   });
 });
 
@@ -132,14 +134,27 @@ describe("Sprint 11.1 · no database dependency", () => {
 });
 
 describe("Sprint 11.1 · brand modules", () => {
-  it("includes all 11 major brand modules", () => {
+  it("includes all 14 major brand modules", () => {
     const names = ECOSYSTEM_MODULES.map((m) => m.name);
     for (const required of REQUIRED_MODULE_NAMES) {
       expect(names.some((n) => n.includes(required.split(" ")[0]!) || n === required)).toBe(true);
     }
-    expect(ECOSYSTEM_MODULES).toHaveLength(11);
+    expect(ECOSYSTEM_MODULES).toHaveLength(14);
     for (const required of REQUIRED_MODULE_NAMES) {
       expect(names).toContain(required);
+    }
+  });
+
+  it("includes NIL Monster and The Grid Iron module aliases", () => {
+    const nilroster = ECOSYSTEM_MODULES.find((m) => m.id === "nilroster");
+    const ironGrid = ECOSYSTEM_MODULES.find((m) => m.id === "iron-grid");
+    expect(nilroster?.aliases).toContain("NIL Monster");
+    expect(ironGrid?.aliases).toContain("The Grid Iron");
+  });
+
+  it("assigns mvp, near-term, or future-state to every module", () => {
+    for (const mod of CANONICAL_MODULES) {
+      expect(["mvp", "near-term", "future-state"]).toContain(mod.status);
     }
   });
 });
@@ -155,7 +170,7 @@ describe("Sprint 11.1 · athlete types", () => {
 
   it("athlete type explorer renders all types", () => {
     const explorer = readFileSync(
-      path.join(componentsDir, "AthleteTypeExplorer.tsx"),
+      path.join(rootDir, "src/components/athlete-houze/AthleteTypeGrid.tsx"),
       "utf8",
     );
     expect(explorer).toContain("ATHLETE_TYPES");
@@ -175,7 +190,7 @@ describe("Sprint 11.1 · journey and stakeholders", () => {
 
   it("includes stakeholder map section", () => {
     const source = readFileSync(
-      path.join(componentsDir, "StakeholderMap.tsx"),
+      path.join(rootDir, "src/components/athlete-houze/StakeholderMap.tsx"),
       "utf8",
     );
     expect(STAKEHOLDERS.length).toBeGreaterThanOrEqual(7);
@@ -187,11 +202,7 @@ describe("Sprint 11.1 · journey and stakeholders", () => {
 
   it("includes MVP vs future-state distinction", () => {
     const orchestrator = readFileSync(
-      path.join(componentsDir, "EcosystemDemoPageContent.tsx"),
-      "utf8",
-    );
-    const timeline = readFileSync(
-      path.join(componentsDir, "CurrentVsFutureState.tsx"),
+      path.join(rootDir, "src/components/ecosystem/EcosystemVisualExperience.tsx"),
       "utf8",
     );
     expect(TIMELINE_BUCKETS).toHaveLength(3);
@@ -201,7 +212,6 @@ describe("Sprint 11.1 · journey and stakeholders", () => {
       "future-state",
     ]);
     expect(orchestrator).toContain("Now vs Future-State");
-    expect(timeline).toContain("TIMELINE_BUCKETS");
   });
 });
 
@@ -213,46 +223,37 @@ describe("Sprint 11.1 · use case matrix", () => {
     }
   });
 
-  it("use case matrix component exists", () => {
-    const orchestrator = readFileSync(
-      path.join(componentsDir, "EcosystemDemoPageContent.tsx"),
-      "utf8",
-    );
-    expect(orchestrator).toContain("UseCaseMatrix");
-    expect(orchestrator).toContain("Use Case Matrix");
+  it("use case matrix data exists in ecosystem layer", () => {
+    expect(USE_CASE_MATRIX.length).toBeGreaterThan(0);
   });
 });
 
 describe("Sprint 11.1 · required copy", () => {
-  it("includes Future-State Mockup and AI Growth Staff thesis", () => {
-    const sources = collectEcosystemSources().join("\n");
-    expect(sources).toContain("Future-State Mockup");
+  it("includes ecosystem disclaimer and AI Growth Staff thesis", () => {
+    expect(ECOSYSTEM_PUBLIC_DISCLAIMER).toContain("Future-state ecosystem mockup");
     expect(HERO_COPY.subheadline).toBe(
       "The AI Growth Staff for the Modern Athlete.",
     );
-    expect(sources).toContain("The AI Growth Staff for the Modern Athlete");
   });
 });
 
 describe("Sprint 11.1 · /demo links to ecosystem mockup", () => {
-  it("PublicDemoPage links to /ecosystem-demo", () => {
+  it("DemoHubPage links to /ecosystem-demo", () => {
     const source = readFileSync(
-      path.join(rootDir, "src/components/pitch-deck/PublicDemoPage.tsx"),
+      path.join(rootDir, "src/components/athlete-houze/DemoHubPage.tsx"),
       "utf8",
     );
-    expect(source).toContain("/ecosystem-demo");
-    expect(source).toContain("Explore the Ecosystem Mockup");
-    expect(source).toContain(
-      "If the live dashboard demo is unavailable",
+    const routes = readFileSync(
+      path.join(rootDir, "src/lib/athlete-houze/route-map.ts"),
+      "utf8",
     );
+    expect(routes).toContain("/ecosystem-demo");
+    expect(source).toContain("Works now");
   });
 });
 
 describe("Sprint 11.1 · docs", () => {
-  const SPRINT_11_1_DOCS = [
-    "ECOSYSTEM_MOCKUP_GUIDE.md",
-    "ATHLETE_TYPE_USE_CASE_MAP.md",
-  ];
+  const SPRINT_11_1_DOCS = ["ECOSYSTEM_MAP.md"];
 
   it("docs exist", () => {
     for (const file of SPRINT_11_1_DOCS) {
@@ -284,6 +285,7 @@ describe("Sprint 11.1 · public copy safety", () => {
       hero: HERO_COPY,
     });
     expect(hasUnsafeGuaranteeLanguage(payload)).toBe(false);
+    expect(containsBannedClaim(payload)).toBe(false);
   });
 
   it("ecosystem data contains no secrets or PII", () => {

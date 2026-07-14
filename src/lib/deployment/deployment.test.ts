@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildStaticHealthPayload } from "@/lib/athlete-houze/health";
 import {
   buildPublicHealthPayload,
   containsSecretLeak,
@@ -97,6 +98,7 @@ describe("healthz public payload", () => {
   it("/api/healthz returns safe shape", async () => {
     vi.stubEnv("APP_ENV", "demo_readonly");
     const payload = await buildPublicHealthPayload();
+    const staticPayload = buildStaticHealthPayload();
 
     expect(payload).toMatchObject({
       ok: expect.any(Boolean),
@@ -108,9 +110,51 @@ describe("healthz public payload", () => {
       warningsCount: expect.any(Number),
       blockersCount: expect.any(Number),
     });
+
+    expect(staticPayload).toMatchObject({
+      ok: true,
+      appName: "Athlete Houze",
+      routeCount: expect.any(Number),
+      demoReadonly: expect.any(Boolean),
+      readinessLabels: expect.any(Array),
+    });
   });
 
-  it("/api/healthz does not include secrets, DB URL, or private metadata", async () => {
+  it("/api/healthz static payload does not include secrets, DB URL, graph JSON, or contact info", async () => {
+    vi.stubEnv("DATABASE_URL", "postgresql://user:pass@host/db");
+    vi.stubEnv("OPENAI_API_KEY", "sk-abcdefghijklmnop");
+
+    const staticPayload = buildStaticHealthPayload();
+    const serialized = JSON.stringify(staticPayload);
+
+    expect(serialized).not.toContain("postgresql://");
+    expect(serialized).not.toContain("sk-abc");
+    expect(serialized).not.toContain("@host");
+    expect(serialized).not.toMatch(/DATABASE_URL/i);
+    expect(serialized).not.toMatch(/"athleteGraph"/i);
+    expect(serialized).not.toMatch(/"nodes"\s*:/);
+    expect(containsUnsafePii(staticPayload)).toBe(false);
+
+    const allowedKeys = new Set([
+      "ok",
+      "status",
+      "appName",
+      "appMode",
+      "routeCount",
+      "demoReadonly",
+      "timestamp",
+      "readinessLabels",
+      "dbConfigured",
+      "dbReachable",
+      "warningsCount",
+      "blockersCount",
+    ]);
+    for (const key of Object.keys(staticPayload)) {
+      expect(allowedKeys.has(key), `unexpected key: ${key}`).toBe(true);
+    }
+  });
+
+  it("/api/healthz DB payload does not include secrets or DB URL", async () => {
     vi.stubEnv("DATABASE_URL", "postgresql://user:pass@host/db");
     vi.stubEnv("OPENAI_API_KEY", "sk-abcdefghijklmnop");
 
@@ -171,7 +215,7 @@ describe("deployment docs safety", () => {
     "DEPLOYMENT_CHECKLIST.md",
     "ENVIRONMENT.md",
     "ROLLBACK_PLAN.md",
-    "SAFETY_CLAIMS.md",
+    "SAFETY_AND_TRUST_RULES.md",
   ];
 
   it("docs contain no placeholder mistakes like real DATABASE_URL", () => {
@@ -254,11 +298,12 @@ describe("deployment env runtime config", () => {
 });
 
 describe("healthz route file", () => {
-  it("route uses buildPublicHealthPayload only", () => {
+  it("route merges static and DB health payloads safely", () => {
     const source = readFileSync(
       path.join(process.cwd(), "src/app/api/healthz/route.ts"),
       "utf8",
     );
+    expect(source).toContain("buildStaticHealthPayload");
     expect(source).toContain("buildPublicHealthPayload");
     expect(source).not.toContain("process.env.DATABASE_URL");
   });

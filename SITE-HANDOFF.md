@@ -1,7 +1,8 @@
-# Site Handoff — Athlete Houze
+# Site Handoff — Athlete Houze (RC-4C)
 
 **Status:** **LIVE on workers.dev** — custom domain blocked by DNS conflict  
-**Date:** 2026-06-23
+**Date:** 2026-07-07 (production domain prep)  
+**Product:** Football Opportunity Graph / athlete growth MVP
 
 ---
 
@@ -9,11 +10,11 @@
 
 | Item | Value |
 |------|-------|
-| **Target production URL** | https://athletehouze.com *(not routed to Worker yet)* |
-| **Healthy Worker URL** | https://athlete-houze.athlete-houze.workers.dev |
+| **Target production URL** | https://athletehouze.com *(not routed to Worker yet — do not share publicly)* |
+| **Workers.dev URL (testing only)** | https://athlete-houze.athlete-houze.workers.dev |
 | **Worker** | `athlete-houze` |
-| **Version** | `5acc2438-1ae9-444c-ad76-8ba195c40319` |
 | **Build env** | `NEXT_PUBLIC_SITE_URL=https://athletehouze.com` |
+| **QA env** | `SITE_URL=https://athletehouze.com` (after DNS bind) or workers.dev (pre-DNS) |
 
 ---
 
@@ -25,13 +26,28 @@
 
 ---
 
-## What passed (workers.dev — verified 2026-06-23)
+## What passed (workers.dev — testing only)
 
-- All routes: `/` (200), `/investor-deck` (200), `/opengraph-image` (307→PNG)
-- All 15 deck slides return 200
-- Launch copy: announcement bar, hero, platform section, campus areas, investor CTA
+RC-4C customer-facing routes are verified by `npm run external:qa` when `SITE_URL` is set. Core checks from prior deploy:
+
 - Metadata/canonical/OG URLs point to `https://athletehouze.com`
 - Form works without Resend env vars (returns success + deck URL)
+
+### RC-4C production routes (must pass on apex after DNS)
+
+| Route | Surface |
+|-------|---------|
+| `/` | Landing |
+| `/demo` | Public demo hub |
+| `/demo/walkthrough` | Walkthrough |
+| `/dashboard` | Command center |
+| `/dashboard/passport` | Athlete Passport |
+| `/dashboard/recruiter-map` | Recruiter Map / Opportunity Graph |
+| `/ecosystem-demo` | Ecosystem vision |
+| `/investor-package` | Investor package |
+| `/api/healthz` | Health check |
+
+`/dashboard/demand-crm` is founder/internal only — not customer-facing.
 
 ---
 
@@ -57,9 +73,17 @@ Cloudflare error **100117**: apex has externally managed A/AAAA records. Worker 
 1. **DNS** → delete A + AAAA on `athletehouze.com` only
 2. **Workers & Pages** → `athlete-houze` → **Domains & Routes** → add `athletehouze.com` and `www.athletehouze.com`
 3. **Rules** → **Redirect Rules** → `www.athletehouze.com` → `https://athletehouze.com` (301)
-4. Run `npm run deploy:sites` and verify four routes in `DEPLOYMENT.md`
+4. Run `npm run deploy:sites`, then external QA:
 
-Full steps: `DEPLOYMENT.md` → “Custom domain DNS conflict (error 100117)”.
+```powershell
+$env:SITE_URL="https://athletehouze.com"
+npm run external:qa
+npm run launch:check
+```
+
+5. Update this file after external QA passes on apex.
+
+Full steps: `DEPLOYMENT.md` → “Custom domain production checklist (RC-4C)”.
 
 ---
 

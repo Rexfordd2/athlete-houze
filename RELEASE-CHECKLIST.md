@@ -1,10 +1,9 @@
-# Release Checklist — Athlete Houze
+# Release Checklist — Athlete Houze (RC-4C)
 
 **Status:** **PUBLISHED** (workers.dev) — custom domain **BLOCKED**  
-**Date:** 2026-06-23  
-**Workers.dev URL:** https://athlete-houze.athlete-houze.workers.dev  
-**Target production URL:** https://athletehouze.com *(DNS conflict)*  
-**Version:** `5acc2438-1ae9-444c-ad76-8ba195c40319`
+**Date:** 2026-07-07  
+**Workers.dev URL (testing only):** https://athlete-houze.athlete-houze.workers.dev  
+**Target production URL:** https://athletehouze.com *(DNS conflict — do not share publicly until external QA passes)*
 
 ---
 
@@ -32,19 +31,31 @@
 
 ---
 
-## Production verification (workers.dev)
+## Production verification (RC-4C routes)
 
-| Route | Status |
-|-------|--------|
-| `/` | **200** |
-| `/investor-deck` | **200** |
-| `/opengraph-image` | **307 → 200** |
-| Deck slides `01.png`–`15.png` | **200** (all 15) |
+Run after deploy with `SITE_URL` set (workers.dev pre-DNS, apex post-DNS):
+
+```powershell
+$env:SITE_URL="https://athlete-houze.athlete-houze.workers.dev"
+npm run external:qa
+```
+
+| Route | Required |
+|-------|----------|
+| `/` | **Yes** |
+| `/demo` | **Yes** |
+| `/demo/walkthrough` | **Yes** |
+| `/dashboard` | **Yes** |
+| `/dashboard/passport` | **Yes** |
+| `/dashboard/recruiter-map` | **Yes** |
+| `/ecosystem-demo` | **Yes** |
+| `/investor-package` | **Yes** |
+| `/api/healthz` | **Yes** |
 
 | Metadata check | Status |
 |----------------|--------|
-| Canonical → `https://athletehouze.com` | **PASS** |
-| OG image → `https://athletehouze.com/...` | **PASS** |
+| Canonical → `https://athletehouze.com` | **PASS** (build-time) |
+| OG image → `https://athletehouze.com/...` | **PASS** (build-time) |
 
 ---
 
@@ -80,13 +91,15 @@ npm run deploy:sites
 
 ## Manual tasks remaining
 
+- [ ] Deploy latest RC-4C build (`npm run build:sites` + `npm run deploy:sites`)
+- [ ] Verify workers.dev with `external:qa`
 - [ ] Delete apex A/AAAA on `athletehouze.com` (keep MX/TXT/SPF/DKIM/DMARC)
 - [ ] Attach Worker custom domains in dashboard
 - [ ] Add www → apex 301 Redirect Rule
-- [ ] Verify all four custom-domain routes with valid HTTPS
+- [ ] Run `external:qa` + `launch:check` with `SITE_URL=https://athletehouze.com`
+- [ ] Update `SITE-HANDOFF.md` after apex QA passes
 - [ ] Configure Resend for lead email notifications
 - [ ] Browser form submission test on custom domain
-- [ ] Social OG preview on custom domain
 
 ---
 
