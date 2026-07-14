@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { BuildProgressPanel } from "@/components/recruiting-board/BuildProgressPanel";
 import { ContinueRecruitingBoardCard } from "@/components/recruiting-board/ContinueRecruitingBoardCard";
 import { DevRecruitingBoardSeedPanel } from "@/components/recruiting-board/DevRecruitingBoardSeedPanel";
@@ -9,8 +9,13 @@ import { GuidancePanel } from "@/components/recruiting-board/GuidancePanel";
 import { RecruitingIntakeForm } from "@/components/recruiting-board/RecruitingIntakeForm";
 import { RecruitingBoardNav } from "@/components/recruiting-board/RecruitingBoardNav";
 import { SafetyBanner } from "@/components/recruiting-board/SafetyBanner";
+import { WhatYouShouldDoNext } from "@/components/recruiting-board/WhatYouShouldDoNext";
 import { useRecruitingSession } from "@/components/recruiting-board/useRecruitingSession";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import {
+  buildReadyToActChecklist,
+  decideRecruitingNextActionFromClientPackage,
+} from "@/lib/recruiting-board/decide-recruiting-next-action";
 import { RECRUITING_GUIDANCE } from "@/lib/recruiting-board/recruiting-guidance";
 import {
   clearStoredRecruitingSessionId,
@@ -76,6 +81,28 @@ function RecruitingBoardStartContent() {
     (!data || data.status === "pending" || data.status === "running");
   const isFailed = data?.status === "failed";
   const isCompleted = data?.status === "completed";
+
+  const primaryAction = useMemo(
+    () =>
+      decideRecruitingNextActionFromClientPackage(sessionId, data, {
+        sessionUnavailable: resumeLoadState === "unavailable",
+      }),
+    [sessionId, data, resumeLoadState],
+  );
+
+  const readyChecklist = useMemo(
+    () =>
+      buildReadyToActChecklist({
+        sessionId,
+        status: data?.status,
+        package: data?.package ?? null,
+        verifications: data?.verifications ?? [],
+        verificationProgress: data?.verificationProgress ?? null,
+        targetStatuses: data?.targetStatuses ?? null,
+        targetStatusProgress: data?.targetStatusProgress ?? null,
+      }),
+    [sessionId, data],
+  );
 
   useEffect(() => {
     if (!sessionId || !isCompleted) return;
@@ -163,6 +190,8 @@ function RecruitingBoardStartContent() {
 
       <SafetyBanner />
       <RecruitingBoardNav />
+
+      <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
 
       {!sessionId && !showResumeChecking && !resumeSummary ? (
         <DevRecruitingBoardSeedPanel onSeeded={setResumeSummary} />

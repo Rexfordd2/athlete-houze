@@ -11,7 +11,7 @@ import { SafetyBanner } from "@/components/recruiting-board/SafetyBanner";
 import { TargetStatusProgressSummary } from "@/components/recruiting-board/TargetStatusProgressSummary";
 import { WeeklyPlanSummary } from "@/components/recruiting-board/WeeklyPlanSummary";
 import { WeeklyRecruitingTracker } from "@/components/recruiting-board/WeeklyRecruitingTracker";
-import { WhatDoIDoNext } from "@/components/recruiting-board/WhatDoIDoNext";
+import { WhatYouShouldDoNext } from "@/components/recruiting-board/WhatYouShouldDoNext";
 import {
   updateWeeklyTrackerDay,
   useRecruitingSession,
@@ -22,7 +22,10 @@ import {
   recruitingTrackerDayElementId,
   scrollToRecruitingElement,
 } from "@/lib/recruiting-board/next-best-action";
-import { getNextRecruitingActionFromClientPackage } from "@/lib/recruiting-board/next-recruiting-action";
+import {
+  buildReadyToActChecklist,
+  decideRecruitingNextActionFromClientPackage,
+} from "@/lib/recruiting-board/decide-recruiting-next-action";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 
 function PlanContent() {
@@ -36,17 +39,36 @@ function PlanContent() {
     [data],
   );
 
-  const nextAction = useMemo(
-    () => getNextRecruitingActionFromClientPackage(sessionId, data, "plan"),
+  const primaryAction = useMemo(
+    () =>
+      decideRecruitingNextActionFromClientPackage(sessionId, data, {
+        sessionUnavailable: Boolean(sessionId && error && !data),
+      }),
+    [sessionId, data, error],
+  );
+
+  const readyChecklist = useMemo(
+    () =>
+      buildReadyToActChecklist({
+        sessionId,
+        status: data?.status,
+        package: data?.package ?? null,
+        verifications: data?.verifications ?? [],
+        verificationProgress: data?.verificationProgress ?? null,
+        targetStatuses: data?.targetStatuses ?? null,
+        targetStatusProgress: data?.targetStatusProgress ?? null,
+      }),
     [sessionId, data],
   );
 
-  const showNextAction = Boolean(!sessionId || data);
+  const showPrimaryAction = Boolean(!sessionId || data || error);
 
   if (!sessionId) {
     return (
       <div className="space-y-6">
-        {showNextAction && <WhatDoIDoNext recommendation={nextAction} />}
+        {showPrimaryAction && (
+          <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
+        )}
         <GlassPanel>
           <p className="text-sm text-muted">
             Build a board on the{" "}
@@ -71,7 +93,9 @@ function PlanContent() {
   if (!data?.package) {
     return (
       <div className="space-y-6">
-        {showNextAction && <WhatDoIDoNext recommendation={nextAction} />}
+        {showPrimaryAction && (
+          <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
+        )}
         <GlassPanel>
           <p className="text-sm text-muted">Your plan for the week shows up when your board is done building.</p>
         </GlassPanel>
@@ -99,7 +123,9 @@ function PlanContent() {
           Here is your plan for the week. Do one small step at a time.
         </p>
       </header>
-      {showNextAction && <WhatDoIDoNext recommendation={nextAction} />}
+      {showPrimaryAction && (
+        <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
+      )}
       <GuidancePanel>{RECRUITING_GUIDANCE.plan}</GuidancePanel>
       <TargetStatusProgressSummary progress={data.targetStatusProgress} />
       <WeeklyPlanSummary

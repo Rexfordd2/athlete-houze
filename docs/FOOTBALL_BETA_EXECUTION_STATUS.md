@@ -10,10 +10,11 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 |-------|--------|-----------------|-------------------|--------|----------|----------|-------|
 | 0 — Factual audit + rules | **Complete** | `c4241ca` | _(docs only; not committed)_ | typecheck pass; lint pass (3 warnings); test **3 timeouts**; build pass | Prod `/dashboard` 500; dirty tree; test timeouts | Remove audit/status docs; no app rollback | Created `FOOTBALL_BETA_DEVELOPMENT_RULES.md`, Cursor rule, audit, this status |
 | 1a — Stabilize dashboard late render | **Complete** | `c4241ca` | `75e6b35` | typecheck pass; lint pass (3 warnings); focused + nearly-full suite; build pass | Prod `/dashboard` 500 may still be DB/env (unproven); unrelated Windows fs flake in sync-external-engine tests | `git revert 75e6b35` | Fixed `AutopilotPlanHistory` `.slice` crash + strict `parsePlanJson`; not full Phase 1 board hardening |
-| 2a — Explainable College Fit Shortlist | **Complete** | `75e6b35` | _(pending commit)_ | typecheck; lint; college-fit + board tests | Persisted fit decisions still later | `git revert` shortlist commit | Additive interpretation over Best 25; no engine/schema change |
+| 2a — Explainable College Fit Shortlist | **Complete** | `75e6b35` | `f956468` | typecheck; lint; college-fit + board tests; full suite; build | Persisted fit decisions still later | `git revert f956468` | Additive interpretation over Best 25; no engine/schema change |
+| 3a — Deterministic recruiting next action | **Complete** | `f956468` | _(pending commit)_ | typecheck; lint; decide-next-action tests | Unifying with older WhatDoIDoNext still optional | `git revert` next-action commit | Pure priority decision + Ready to act checklist; no AI |
 | 1 — Stable Recruiting Board | In progress | `c4241ca` | — | — | Engine queue public-prod gates; confirm CF secrets; prod Command Center 500 | Redeploy prior Worker; disable board builds flag | Extend `src/lib/recruiting-board/*` + existing routes; preserve contracts |
 | 2 — College Fit decision conversion | In progress | `75e6b35` | — | — | Must not treat Recruiter Map fiction as live; shortlist is display-only | Revert shortlist UI/helpers | 2a adds explainable shortlist; persistence still deferred |
-| 3 — Weekly next-action system | Not started | — | — | — | Multiple next-action implementations today | Revert additive UI/services | Unify board weekly tasks + autopilot cues carefully |
+| 3 — Weekly next-action system | In progress | `f956468` | — | — | Older getNextRecruitingAction still present | Revert additive UI/services | 3a adds primary What You Should Do Next |
 | 4 — Durable Athlete Graph data | Not started | — | — | — | Prod dashboard SSR broken; demo-athlete-only wiring | Restore prior schema via backup; redeploy | Prefer additive schema on `athlete-graph` |
 | 5 — Progressive profile enrichment | Not started | — | — | — | Passport mock vs DB passport split | Revert migrations/UI | Keep share privacy |
 | 6 — Public football recruiting lead magnet | Not started | — | — | — | Privacy: no private athlete exposure | Take down route / disable capture | Additive public surface only |
@@ -57,6 +58,16 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 | `npm run lint` | 2026-07-13 | Pass (3 pre-existing unused-var warnings) |
 | `vitest` college-fit + board slice | 2026-07-13 | Pass (49) |
 | `npm test` full suite | 2026-07-13 | Pass |
+| `npm run build` | 2026-07-13 | Pass |
+
+## Checklog (Phase 3a — Deterministic recruiting next action)
+
+| Check | When | Result |
+|-------|------|--------|
+| `npm run typecheck` | 2026-07-13 | Pass |
+| `npm run lint` | 2026-07-13 | Pass (3 pre-existing unused-var warnings) |
+| `vitest` decide-next-action + related | 2026-07-13 | Pass (49) |
+| `npm test` full suite | 2026-07-13 | 593 pass / 1 skip; 3 unrelated flakes (passport/demo schema import timeouts; sync-external ENOTEMPTY) |
 | `npm run build` | 2026-07-13 | Pass |
 
 ## Status legend

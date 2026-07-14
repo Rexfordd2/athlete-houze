@@ -14,10 +14,14 @@ import { SafetyBanner } from "@/components/recruiting-board/SafetyBanner";
 import { TargetStatusProgressSummary } from "@/components/recruiting-board/TargetStatusProgressSummary";
 import { TargetCard } from "@/components/recruiting-board/TargetCard";
 import { TopVerifySection } from "@/components/recruiting-board/TopVerifySection";
-import { WhatDoIDoNext } from "@/components/recruiting-board/WhatDoIDoNext";
+import { WhatYouShouldDoNext } from "@/components/recruiting-board/WhatYouShouldDoNext";
 import { useRecruitingSession } from "@/components/recruiting-board/useRecruitingSession";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { buildCollegeFitShortlist } from "@/lib/recruiting-board/college-fit-shortlist";
+import {
+  buildReadyToActChecklist,
+  decideRecruitingNextActionFromClientPackage,
+} from "@/lib/recruiting-board/decide-recruiting-next-action";
 import {
   collectBoardLevelOptions,
   collectBoardRegionOptions,
@@ -34,7 +38,6 @@ import {
   recruitingBoardTargetElementId,
   scrollToRecruitingElement,
 } from "@/lib/recruiting-board/next-best-action";
-import { getNextRecruitingActionFromClientPackage } from "@/lib/recruiting-board/next-recruiting-action";
 import {
   addOpenedSourceId,
   getOpenedSourceIdsServerSnapshot,
@@ -215,8 +218,25 @@ function BoardContent() {
     [boardItems],
   );
 
-  const nextAction = useMemo(
-    () => getNextRecruitingActionFromClientPackage(sessionId, data, "board"),
+  const primaryAction = useMemo(
+    () =>
+      decideRecruitingNextActionFromClientPackage(sessionId, data, {
+        sessionUnavailable: Boolean(sessionId && error && !data),
+      }),
+    [sessionId, data, error],
+  );
+
+  const readyChecklist = useMemo(
+    () =>
+      buildReadyToActChecklist({
+        sessionId,
+        status: data?.status,
+        package: data?.package ?? null,
+        verifications: data?.verifications ?? [],
+        verificationProgress: data?.verificationProgress ?? null,
+        targetStatuses: data?.targetStatuses ?? null,
+        targetStatusProgress: data?.targetStatusProgress ?? null,
+      }),
     [sessionId, data],
   );
 
@@ -230,12 +250,14 @@ function BoardContent() {
     [data?.package?.best25Targets, data?.verifications, data?.targetStatuses],
   );
 
-  const showNextAction = Boolean(!sessionId || data);
+  const showPrimaryAction = Boolean(!sessionId || data || error);
 
   if (!sessionId) {
     return (
       <div className="space-y-6">
-        {showNextAction && <WhatDoIDoNext recommendation={nextAction} />}
+        {showPrimaryAction && (
+          <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
+        )}
         <GlassPanel>
           <p className="text-sm text-muted">
             Start on the{" "}
@@ -260,7 +282,9 @@ function BoardContent() {
   if (!data || data.status !== "completed" || !data.package) {
     return (
       <div className="space-y-6">
-        {showNextAction && <WhatDoIDoNext recommendation={nextAction} />}
+        {showPrimaryAction && (
+          <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
+        )}
         <GlassPanel>
           <p className="text-sm text-muted">
             Your board is still building.{" "}
@@ -300,7 +324,9 @@ function BoardContent() {
 
       {data.isDevDemo ? <DevDemoRecruitingBanner /> : null}
 
-      {showNextAction && <WhatDoIDoNext recommendation={nextAction} />}
+      {showPrimaryAction && (
+        <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
+      )}
 
       <GuidancePanel>{RECRUITING_GUIDANCE.board}</GuidancePanel>
 

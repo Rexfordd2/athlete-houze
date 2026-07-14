@@ -10,7 +10,7 @@ import { NextBestActionBar } from "@/components/recruiting-board/NextBestActionB
 import { TargetStatusProgressSummary } from "@/components/recruiting-board/TargetStatusProgressSummary";
 import { RecruitingBoardNav } from "@/components/recruiting-board/RecruitingBoardNav";
 import { SafetyBanner } from "@/components/recruiting-board/SafetyBanner";
-import { WhatDoIDoNext } from "@/components/recruiting-board/WhatDoIDoNext";
+import { WhatYouShouldDoNext } from "@/components/recruiting-board/WhatYouShouldDoNext";
 import { useRecruitingSession } from "@/components/recruiting-board/useRecruitingSession";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import {
@@ -23,7 +23,10 @@ import {
   recruitingDraftElementId,
   scrollToRecruitingElement,
 } from "@/lib/recruiting-board/next-best-action";
-import { getNextRecruitingActionFromClientPackage } from "@/lib/recruiting-board/next-recruiting-action";
+import {
+  buildReadyToActChecklist,
+  decideRecruitingNextActionFromClientPackage,
+} from "@/lib/recruiting-board/decide-recruiting-next-action";
 
 function DraftsContent() {
   const searchParams = useSearchParams();
@@ -45,17 +48,36 @@ function DraftsContent() {
     [data, outreachUnlocked],
   );
 
-  const nextAction = useMemo(
-    () => getNextRecruitingActionFromClientPackage(sessionId, data, "drafts"),
+  const primaryAction = useMemo(
+    () =>
+      decideRecruitingNextActionFromClientPackage(sessionId, data, {
+        sessionUnavailable: Boolean(sessionId && error && !data),
+      }),
+    [sessionId, data, error],
+  );
+
+  const readyChecklist = useMemo(
+    () =>
+      buildReadyToActChecklist({
+        sessionId,
+        status: data?.status,
+        package: data?.package ?? null,
+        verifications: data?.verifications ?? [],
+        verificationProgress: data?.verificationProgress ?? null,
+        targetStatuses: data?.targetStatuses ?? null,
+        targetStatusProgress: data?.targetStatusProgress ?? null,
+      }),
     [sessionId, data],
   );
 
-  const showNextAction = Boolean(!sessionId || data);
+  const showPrimaryAction = Boolean(!sessionId || data || error);
 
   if (!sessionId) {
     return (
       <div className="space-y-6">
-        {showNextAction && <WhatDoIDoNext recommendation={nextAction} />}
+        {showPrimaryAction && (
+          <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
+        )}
         <GlassPanel>
           <p className="text-sm text-muted">
             Build a board first on the{" "}
@@ -80,7 +102,9 @@ function DraftsContent() {
   if (!data?.package) {
     return (
       <div className="space-y-6">
-        {showNextAction && <WhatDoIDoNext recommendation={nextAction} />}
+        {showPrimaryAction && (
+          <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
+        )}
         <GlassPanel>
           <p className="text-sm text-muted">Drafts appear after your board build finishes.</p>
         </GlassPanel>
@@ -103,7 +127,9 @@ function DraftsContent() {
         </p>
       </header>
 
-      {showNextAction && <WhatDoIDoNext recommendation={nextAction} />}
+      {showPrimaryAction && (
+        <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
+      )}
 
       <GuidancePanel>{RECRUITING_GUIDANCE.drafts}</GuidancePanel>
 
