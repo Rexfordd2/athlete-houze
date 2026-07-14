@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import { CollegeFitShortlist } from "@/components/recruiting-board/CollegeFitShortlist";
 import { NextBestActionBar } from "@/components/recruiting-board/NextBestActionBar";
 import { ProofChecklistCompact } from "@/components/recruiting-board/ProofChecklistCompact";
 import { DevDemoRecruitingBanner } from "@/components/recruiting-board/DevDemoRecruitingBanner";
@@ -16,6 +17,7 @@ import { TopVerifySection } from "@/components/recruiting-board/TopVerifySection
 import { WhatDoIDoNext } from "@/components/recruiting-board/WhatDoIDoNext";
 import { useRecruitingSession } from "@/components/recruiting-board/useRecruitingSession";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { buildCollegeFitShortlist } from "@/lib/recruiting-board/college-fit-shortlist";
 import {
   collectBoardLevelOptions,
   collectBoardRegionOptions,
@@ -218,6 +220,16 @@ function BoardContent() {
     [sessionId, data],
   );
 
+  const collegeFitShortlist = useMemo(
+    () =>
+      buildCollegeFitShortlist({
+        targets: data?.package?.best25Targets,
+        verifications: data?.verifications,
+        targetStatuses: data?.targetStatuses,
+      }),
+    [data?.package?.best25Targets, data?.verifications, data?.targetStatuses],
+  );
+
   const showNextAction = Boolean(!sessionId || data);
 
   if (!sessionId) {
@@ -291,6 +303,8 @@ function BoardContent() {
       {showNextAction && <WhatDoIDoNext recommendation={nextAction} />}
 
       <GuidancePanel>{RECRUITING_GUIDANCE.board}</GuidancePanel>
+
+      <CollegeFitShortlist items={collegeFitShortlist} />
 
       <TargetStatusProgressSummary progress={data.targetStatusProgress} />
 

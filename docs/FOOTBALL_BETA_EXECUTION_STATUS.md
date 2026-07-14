@@ -9,9 +9,10 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 | Phase | Status | Baseline commit | Completion commit | Checks | Blockers | Rollback | Notes |
 |-------|--------|-----------------|-------------------|--------|----------|----------|-------|
 | 0 — Factual audit + rules | **Complete** | `c4241ca` | _(docs only; not committed)_ | typecheck pass; lint pass (3 warnings); test **3 timeouts**; build pass | Prod `/dashboard` 500; dirty tree; test timeouts | Remove audit/status docs; no app rollback | Created `FOOTBALL_BETA_DEVELOPMENT_RULES.md`, Cursor rule, audit, this status |
-| 1a — Stabilize dashboard late render | **Complete** | `c4241ca` | _(see `fix: stabilize recruiting board dashboard rendering`)_ | typecheck pass; lint pass (3 warnings); focused + nearly-full suite; build pass | Prod `/dashboard` 500 may still be DB/env (unproven); unrelated session-store adapter flake under full parallel load | `git revert` that fix commit | Fixed `AutopilotPlanHistory` `.slice` crash + strict `parsePlanJson`; not full Phase 1 board hardening |
+| 1a — Stabilize dashboard late render | **Complete** | `c4241ca` | `75e6b35` | typecheck pass; lint pass (3 warnings); focused + nearly-full suite; build pass | Prod `/dashboard` 500 may still be DB/env (unproven); unrelated Windows fs flake in sync-external-engine tests | `git revert 75e6b35` | Fixed `AutopilotPlanHistory` `.slice` crash + strict `parsePlanJson`; not full Phase 1 board hardening |
+| 2a — Explainable College Fit Shortlist | **Complete** | `75e6b35` | _(pending commit)_ | typecheck; lint; college-fit + board tests | Persisted fit decisions still later | `git revert` shortlist commit | Additive interpretation over Best 25; no engine/schema change |
 | 1 — Stable Recruiting Board | In progress | `c4241ca` | — | — | Engine queue public-prod gates; confirm CF secrets; prod Command Center 500 | Redeploy prior Worker; disable board builds flag | Extend `src/lib/recruiting-board/*` + existing routes; preserve contracts |
-| 2 — College Fit decision conversion | Not started | — | — | — | Must not treat Recruiter Map fiction as live | Additive migration down-not-required; feature flag if any | Persist fit decisions off board session / targets |
+| 2 — College Fit decision conversion | In progress | `75e6b35` | — | — | Must not treat Recruiter Map fiction as live; shortlist is display-only | Revert shortlist UI/helpers | 2a adds explainable shortlist; persistence still deferred |
 | 3 — Weekly next-action system | Not started | — | — | — | Multiple next-action implementations today | Revert additive UI/services | Unify board weekly tasks + autopilot cues carefully |
 | 4 — Durable Athlete Graph data | Not started | — | — | — | Prod dashboard SSR broken; demo-athlete-only wiring | Restore prior schema via backup; redeploy | Prefer additive schema on `athlete-graph` |
 | 5 — Progressive profile enrichment | Not started | — | — | — | Passport mock vs DB passport split | Revert migrations/UI | Keep share privacy |
@@ -47,6 +48,16 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 | `npm run build` | 2026-07-13 | Pass |
 | Local `GET /dashboard` | 2026-07-13 | 200 — History table + Graph + Agent Runs; seed draft visible |
 | Local recruiting-board no session / missing session | 2026-07-13 | 200 — intake empty state; board “Could not load your board.” |
+
+## Checklog (Phase 2a — College Fit Shortlist)
+
+| Check | When | Result |
+|-------|------|--------|
+| `npm run typecheck` | 2026-07-13 | Pass |
+| `npm run lint` | 2026-07-13 | Pass (3 pre-existing unused-var warnings) |
+| `vitest` college-fit + board slice | 2026-07-13 | Pass (49) |
+| `npm test` full suite | 2026-07-13 | Pass |
+| `npm run build` | 2026-07-13 | Pass |
 
 ## Status legend
 
