@@ -1,0 +1,101 @@
+import type { SurfaceStatus } from "./types";
+
+export const RECRUITING_BOARD_START_PATH = "/dashboard/recruiting-board";
+export const RECRUITER_MAP_LEGACY_PATH = "/dashboard/recruiter-map";
+export const DEMO_CONTACT_TOOLS_PATH = "/demo/contact-tools";
+
+export interface AthleteNavItem {
+  id: string;
+  label: string;
+  href: string;
+  status: SurfaceStatus;
+  /** Append ?session= when a board session is active */
+  sessionAware?: boolean;
+}
+
+/** Athlete-facing destinations that are live enough to show in product nav. */
+export const ATHLETE_PRODUCT_NAV: readonly AthleteNavItem[] = [
+  {
+    id: "overview",
+    label: "Overview",
+    href: "/dashboard",
+    status: "live_beta",
+  },
+  {
+    id: "recruiting-board",
+    label: "Recruiting Board",
+    href: RECRUITING_BOARD_START_PATH,
+    status: "live_beta",
+    sessionAware: true,
+  },
+  {
+    id: "weekly-plan",
+    label: "Weekly Plan",
+    href: "/dashboard/recruiting-board/plan",
+    status: "live_beta",
+    sessionAware: true,
+  },
+  {
+    id: "passport",
+    label: "Passport",
+    href: "/dashboard/passport",
+    status: "demo",
+  },
+] as const;
+
+/** Future athlete destinations — not linked until a live route exists. */
+export const ATHLETE_NAV_FUTURE: readonly AthleteNavItem[] = [
+  {
+    id: "athlete-journey",
+    label: "Athlete Journey",
+    href: "/dashboard/journey",
+    status: "future",
+  },
+  {
+    id: "progress",
+    label: "Progress",
+    href: "/dashboard/progress",
+    status: "future",
+  },
+  {
+    id: "support-team",
+    label: "Support Team",
+    href: "/dashboard/support-team",
+    status: "future",
+  },
+] as const;
+
+const SAFE_QUERY_KEYS = new Set(["session", "new"]);
+
+/**
+ * Build Recruiting Board destination for legacy Recruiter Map bookmarks.
+ * Preserves only safe session/query context (`session`, `new`).
+ */
+export function buildRecruiterMapRedirectTarget(
+  searchParams: URLSearchParams | Record<string, string | string[] | undefined | null>,
+): string {
+  const params = new URLSearchParams();
+
+  if (searchParams instanceof URLSearchParams) {
+    for (const key of SAFE_QUERY_KEYS) {
+      const value = searchParams.get(key)?.trim();
+      if (value) params.set(key, value);
+    }
+  } else {
+    for (const key of SAFE_QUERY_KEYS) {
+      const raw = searchParams[key];
+      const value = Array.isArray(raw) ? raw[0] : raw;
+      const trimmed = typeof value === "string" ? value.trim() : "";
+      if (trimmed) params.set(key, trimmed);
+    }
+  }
+
+  const qs = params.toString();
+  return qs ? `${RECRUITING_BOARD_START_PATH}?${qs}` : RECRUITING_BOARD_START_PATH;
+}
+
+/** Session-aware href for athlete product nav links. */
+export function athleteNavHref(item: AthleteNavItem, sessionId: string | null): string {
+  if (!item.sessionAware || !sessionId) return item.href;
+  return `${item.href}?session=${encodeURIComponent(sessionId)}`;
+}

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { DashboardHeader } from "@/components/athlete-houze/DashboardHeader";
-import { FOUNDER_TOOLS_LINK } from "@/components/athlete-houze/SystemNav";
 
 export default function DashboardLayout({
   children,
@@ -15,23 +14,11 @@ export default function DashboardLayout({
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p className="text-xs text-muted">Momentum, not magic.</p>
           <div className="flex flex-wrap gap-4 font-hud text-[10px] uppercase tracking-wider text-muted">
-            <Link href="/demo" className="hover:text-gold">
+            <Link
+              href="/demo"
+              className="hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+            >
               Experience
-            </Link>
-            <Link href="/dashboard/profile" className="hover:text-gold">
-              Opportunity Profile
-            </Link>
-            <Link href="/dashboard/pilot-proof" className="hover:text-gold">
-              Pilot Proof
-            </Link>
-            <Link href="/dashboard/gtm-proof" className="hover:text-gold">
-              GTM Pipeline
-            </Link>
-            <Link href="/dashboard/deployment" className="hover:text-gold">
-              Deployment
-            </Link>
-            <Link href={FOUNDER_TOOLS_LINK.href} className="hover:text-gold">
-              {FOUNDER_TOOLS_LINK.label}
             </Link>
           </div>
         </div>

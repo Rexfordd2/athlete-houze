@@ -5,20 +5,16 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AHMonogram } from "@/components/brand/Logo";
 import { cn } from "@/lib/cn";
-import { SystemNav } from "./SystemNav";
+import { AthleteProductNav } from "./AthleteProductNav";
 
 const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> = {
   "/dashboard": {
-    title: "Command Center",
+    title: "Overview",
     subtitle: "Athlete Graph · Momentum · Autopilot — live context",
   },
   "/dashboard/passport": {
     title: "Athlete Passport",
-    subtitle: "Proof artifact · momentum ring · share-safe profile",
-  },
-  "/dashboard/recruiter-map": {
-    title: "Recruiter Map",
-    subtitle: "Target board · fit tiers · outreach drafts",
+    subtitle: "Proof artifact · momentum ring · share-safe profile · Demo",
   },
   "/dashboard/recruiting-board": {
     title: "Recruiting Board",
@@ -74,7 +70,7 @@ export function DashboardHeader() {
             <p className="mt-0.5 text-xs text-muted">{route.subtitle}</p>
           </div>
         </div>
-        <SystemNav />
+        <AthleteProductNav />
       </div>
     </header>
   );

@@ -1,11 +1,11 @@
 import Link from "next/link";
 
+/** Public / marketing chrome — not the athlete product nav. */
 const PRIMARY_LINKS = [
   { href: "/", label: "Home" },
   { href: "/demo", label: "Demo" },
   { href: "/dashboard/passport", label: "Passport" },
-  { href: "/dashboard/recruiter-map", label: "Recruiter Map" },
-  // Recruiting Board: private beta — direct URL only until nav exposure is approved.
+  { href: "/dashboard/recruiting-board", label: "Recruiting Board" },
   { href: "/ecosystem-demo", label: "Ecosystem" },
   { href: "/investor-package", label: "Investors" },
 ] as const;
@@ -18,12 +18,15 @@ export const FOUNDER_TOOLS_LINK = {
 
 export function SystemNav() {
   return (
-    <nav className="flex flex-wrap gap-3 font-hud text-xs uppercase tracking-wider">
+    <nav
+      className="flex flex-wrap gap-3 font-hud text-xs uppercase tracking-wider"
+      aria-label="Site navigation"
+    >
       {PRIMARY_LINKS.map((link) => (
         <Link
           key={link.href}
           href={link.href}
-          className="text-muted transition hover:text-gold"
+          className="text-muted transition hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
         >
           {link.label}
         </Link>

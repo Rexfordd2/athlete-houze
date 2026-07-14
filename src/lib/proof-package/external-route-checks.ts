@@ -8,10 +8,11 @@ export const EXTERNAL_DEMO_ROUTES = [
   { path: "/api/healthz", label: "Health check" },
   { path: "/demo", label: "Public demo" },
   { path: "/demo/walkthrough", label: "Demo walkthrough guide" },
+  { path: "/demo/contact-tools", label: "Demo contact tools" },
   { path: "/ecosystem-demo", label: "Ecosystem vision" },
   { path: "/investor-package", label: "Investor package" },
   { path: "/dashboard/passport", label: "Athlete Passport" },
-  { path: "/dashboard/recruiter-map", label: "Recruiter Map" },
+  { path: "/dashboard/recruiter-map", label: "Legacy Recruiter Map redirect" },
   { path: "/dashboard/recruiting-board", label: "Recruiting Board Builder" },
   { path: "/dashboard", label: "Command center" },
   { path: "/dashboard/demo", label: "Demo readiness" },
@@ -80,13 +81,16 @@ function checkInvestorPackage(body: string): string[] {
   return blockers;
 }
 
-function checkRecruiterMap(body: string): string[] {
+function checkContactToolsDemo(body: string): string[] {
   const blockers: string[] = [];
+  if (!/\bDemo\b/i.test(body)) {
+    blockers.push("/demo/contact-tools: missing Demo label");
+  }
   if (!body.includes("human-reviewed") && !body.includes("human review")) {
-    blockers.push("/dashboard/recruiter-map: missing human-review safety copy");
+    blockers.push("/demo/contact-tools: missing human-review safety copy");
   }
   if (/\b\d{3}[-.\s]?\d{3}[-.\s]?\d{4}\b/.test(body)) {
-    blockers.push("/dashboard/recruiter-map: response contains phone number pattern");
+    blockers.push("/demo/contact-tools: response contains phone number pattern");
   }
   return blockers;
 }
@@ -140,14 +144,19 @@ export function analyzeExternalRouteContent(
     if (path === "/investor-package") {
       blockers.push(...checkInvestorPackage(body));
     }
-    if (path === "/dashboard/recruiter-map") {
-      blockers.push(...checkRecruiterMap(body));
+    if (path === "/demo/contact-tools") {
+      blockers.push(...checkContactToolsDemo(body));
     }
     if (path === "/api/healthz") {
       blockers.push(...checkHealthz(body));
     }
   } else if (SAFE_REDIRECT_STATUSES.has(status)) {
     warnings.push(`${path}: returned redirect status ${status} (documented safe redirect)`);
+    if (path === "/dashboard/recruiter-map") {
+      warnings.push(
+        `${path}: legacy Recruiter Map path redirects to Recruiting Board (documented)`,
+      );
+    }
   }
 
   return {
