@@ -307,6 +307,32 @@ export async function listTrendsForAthlete(
     .orderBy(desc(athleteDomainTrends.computedAt));
 }
 
+export async function listEvidenceForAthlete(
+  db: DbExecutor,
+  access: GraphAccessContext,
+  options?: { domain?: AthleteGraphDomain; includeArchived?: boolean },
+) {
+  const scopes = allowedScopes(access);
+  if (scopes.length === 0) return [];
+
+  const conditions = [
+    eq(athleteGraphEvidence.athleteId, access.authorizedAthleteId),
+    inArray(athleteGraphEvidence.visibility, [...scopes]),
+  ];
+  if (!options?.includeArchived) {
+    conditions.push(isNull(athleteGraphEvidence.archivedAt));
+  }
+  if (options?.domain) {
+    conditions.push(eq(athleteGraphEvidence.domain, options.domain));
+  }
+
+  return db
+    .select()
+    .from(athleteGraphEvidence)
+    .where(and(...conditions))
+    .orderBy(desc(athleteGraphEvidence.createdAt));
+}
+
 export async function listShareSafeEvidenceForPassport(
   db: DbExecutor,
   authorizedAthleteId: string,

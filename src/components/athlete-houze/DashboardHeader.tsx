@@ -32,6 +32,10 @@ const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> = {
     title: "Weekly Plan",
     subtitle: "Simple steps for this week",
   },
+  "/dashboard/journey": {
+    title: "Athlete Journey",
+    subtitle: "Floor · Gap · Edge · Strategy Lab · recruiting-linked decisions",
+  },
 };
 
 const DEFAULT_ROUTE = ROUTE_TITLES["/dashboard"]!;

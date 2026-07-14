@@ -126,5 +126,11 @@ describe("athlete recruiting navigation", () => {
       "live_beta",
     );
     expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "weekly-plan")?.status).toBe("live_beta");
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "athlete-journey")?.status).toBe(
+      "live_beta",
+    );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "athlete-journey")?.href).toBe(
+      "/dashboard/journey",
+    );
   });
 });

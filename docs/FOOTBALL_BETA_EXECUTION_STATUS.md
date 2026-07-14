@@ -19,8 +19,8 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 | 3 — Weekly next-action system | **QA: private-pilot ready** | `f956468` | `8f3746a` | conversion matrix + gates 2026-07-13 | Older WhatDoIDoNext still present | Revert additive UI/services | Dead-end session-error states closed in QA pass |
 | 4 — Durable Athlete Graph data | **Schema + data-access complete** | design docs | `f54d652` | typecheck; lint; progressive-foundation 18; focused schema import retests; build; disposable DB schema push | Prod migrate **not** applied; UI wiring later; demo-athlete-only; historical `db:migrate` on empty DB still fails at `0002` | `docs/ATHLETE_GRAPH_ROLLBACK.md`; drop `0015` objects | Additive `0015_athlete_graph_progressive` + visibility-filtered repos; catalog seed only; demo fixtures gated |
 | 5 — Progressive profile enrichment | **Design + deterministic engine complete** | `f54d652` | `0835f18` | typecheck; lint (focused); progressive-profile 26; intake-wizard 7; build | Full Graph UI wiring later; localStorage persistence (session-scoped); no DB enrichment writers yet; no parent auth invites | Revert commit; remove progressive-profile lib/UI | Deterministic triggers/decision; outcome groups (no global %); soft intake extras; one primary ask at a time |
-| 6 — Public football recruiting lead magnet | **Complete** | `0835f18` | _(this commit)_ | typecheck; lint (focused); football-lead-magnet tests; build | Privacy: no private athlete exposure | Take down `/football` + public API; remove lib/components | `/football` + gated game-plan API; ≤3 preview; no fictional schools; session resume save; guardian save gate; privacy analytics |
-| 7 — Eight-domain Athlete Journey | Not started | — | — | — | Mostly mock journey UI today | Revert additive routes | Do not replace ecosystem wholesale |
+| 6 — Public football recruiting lead magnet | **Complete** | `0835f18` | `0d5b088` | typecheck; lint (focused); football-lead-magnet 11; build | Privacy: no private athlete exposure | Take down `/football` + public API; remove lib/components | `/football` + gated game-plan API; ≤3 preview; no fictional schools; session resume save; guardian save gate; privacy analytics |
+| 7 — Eight-domain Athlete Journey | **Decision layer + overview UI complete** | design docs | _(pending commit)_ | typecheck; lint focused; athlete-journey 15; athlete-nav; progressive-foundation; build | DB progressive rows optional (empty onboarding if schema missing); Board signals not fully wired from live sessions yet | Revert journey lib/UI/nav; leave Graph/Board | `/dashboard/journey` overview (not 8 empty boards); Floor/Gap/Edge decisions; Strategy Lab via Graph evidence metadata; visibility projections |
 | 8 — Parent/coach/trainer/operator collaboration | In progress | `8dc86b5` | — | — | **No real auth**; rules forbid auth replacement unless later prompt | Flag-off coach review; revert ACL tables | 8a read-only support sheet only — no parent accounts |
 | 9 — Evidence-based engagement stages | Not started | — | — | — | Evidence model fragmented | Revert stage tables/UI | No fictional live metrics |
 | 10 — Polished athlete and parent experience | In progress | `8f3746a` | `bdeaf8b` (nav) | typecheck; lint; athlete-nav tests; build | Dense Command Center; prod 500 | Redeploy prior UI build | **Nav unify 2026-07-13:** Recruiting Board-only athlete name; see checklog below |
@@ -178,6 +178,21 @@ Not full **private-beta ready** yet for this conversion layer: fit decisions rem
 | `npm run build` | 2026-07-14 | Pass |
 | Migration | 2026-07-14 | None |
 | Limitations | 2026-07-14 | Save uses device session resume (no end-user login yet); public poll still requires session id knowledge; engine coverage may yield empty preview |
+
+## Checklog (Phase 7 — Eight-domain Athlete Journey)
+
+**Date:** 2026-07-14  
+**Scope:** Deterministic Journey↔Recruiting decision engine (`src/lib/athlete-journey/*`), Strategy & Creativity Lab on Graph evidence metadata, `/dashboard/journey` overview UI (strengths, limiter, trends, barriers, Lab, support, recruiting actions, evidence, next review; domain onboarding not zero scores), visibility/passport projections, nav promote. Docs: `JOURNEY_RECRUITING_DECISION_RULES.md`, `STRATEGY_CREATIVITY_LAB.md`. **No engine contract changes. No auto outreach. No eight empty domain dashboards.**
+
+| Check | When | Result |
+|-------|------|--------|
+| `npm run typecheck` | 2026-07-14 | Pass |
+| `eslint` athlete-journey + journey UI + nav/header + listEvidence | 2026-07-14 | Pass |
+| `vitest` athlete-journey | 2026-07-14 | Pass (15) — domains/empty, R1–R7, visibility, passport allowlist, recovery≠commitment, academic, coach verify, no-reply, Lab lifecycle |
+| `vitest` athlete-nav | 2026-07-14 | Pass — Journey in product nav |
+| `npm run build` | 2026-07-14 | Pass |
+| Migration | 2026-07-14 | None — Lab uses evidence metadata; Graph `0015` reused |
+| Limitations | 2026-07-14 | Live Board session signals not auto-hydrated into Journey page yet; empty/onboarding when progressive Graph unavailable |
 
 ## Status legend
 

@@ -1,6 +1,6 @@
 # Route and Navigation Map
 
-**Updated:** 2026-07-13  
+**Updated:** 2026-07-14  
 **Product rule:** Athlete-facing recruiting product name is **Recruiting Board** only.
 
 ## Status legend (`SurfaceStatus`)
@@ -22,8 +22,9 @@ Rendered by `AthleteProductNav` in the dashboard header (`DashboardHeader`).
 | Recruiting Board | `/dashboard/recruiting-board` | `live_beta` | Session-aware (`?session=`) |
 | Weekly Plan | `/dashboard/recruiting-board/plan` | `live_beta` | Session-aware |
 | Passport | `/dashboard/passport` | `demo` | Mock / value UX |
+| Athlete Journey | `/dashboard/journey` | `live_beta` | Floor/Gap/Edge overview + Strategy Lab |
 
-**Not in athlete nav yet** (no live dedicated route): Athlete Journey, Progress, Support Team. Support-team review remains on the board page.
+**Not in athlete nav yet** (no live dedicated route): Progress, Support Team. Support-team review remains on the board page.
 
 **Excluded from athlete chrome:** Founder Tools, Pilot Proof, GTM, Deployment, Opportunity Profile.
 
