@@ -1,4 +1,5 @@
 import type { DbExecutor } from "@/db/client";
+import { withDbTimeout } from "@/db/client";
 import {
   listAttributeDefinitions,
   listBarriersForAthlete,
@@ -112,13 +113,17 @@ export async function loadJourneyOverview(
 ): Promise<JourneyOverview> {
   try {
     const [observations, barriers, trends, evidence, attributeDefs] =
-      await Promise.all([
-        listObservationsForAthlete(db, access),
-        listBarriersForAthlete(db, access),
-        listTrendsForAthlete(db, access),
-        listEvidenceForAthlete(db, access),
-        listAttributeDefinitions(db),
-      ]);
+      await withDbTimeout(
+        Promise.all([
+          listObservationsForAthlete(db, access),
+          listBarriersForAthlete(db, access),
+          listTrendsForAthlete(db, access),
+          listEvidenceForAthlete(db, access),
+          listAttributeDefinitions(db),
+        ]),
+        6_000,
+        "journey graph queries",
+      );
 
     const attributeKeyById = new Map(
       attributeDefs.map((d) => [d.id, d.attributeKey] as const),

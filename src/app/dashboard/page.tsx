@@ -1,4 +1,4 @@
-import { db } from "@/db/client";
+import { db, withDbTimeout } from "@/db/client";
 import { AgentRunsList } from "@/components/dashboard/AgentRunsList";
 import { AthleteGraphSummary } from "@/components/dashboard/AthleteGraphSummary";
 import { AutopilotPlanHistory } from "@/components/dashboard/AutopilotPlanHistory";
@@ -42,7 +42,10 @@ async function safeLoad<T>(label: string, fn: () => Promise<T>): Promise<{
   error: string | null;
 }> {
   try {
-    return { value: await fn(), error: null };
+    return {
+      value: await withDbTimeout(fn(), 6_000, label),
+      error: null,
+    };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return { value: null, error: `${label}: ${message.slice(0, 120)}` };

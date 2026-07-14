@@ -10,9 +10,38 @@ function createDb() {
   if (!connectionString) {
     throw new Error("DATABASE_URL is not set");
   }
-  client = postgres(connectionString, { prepare: false });
+  // Fail fast on Workers/preview when Postgres is unreachable instead of
+  // hanging until the runtime cancels the request (~60s).
+  client = postgres(connectionString, {
+    prepare: false,
+    connect_timeout: 5,
+    idle_timeout: 20,
+    max: 1,
+  });
   database = drizzle(client, { schema });
   return database;
+}
+
+/** Race a DB promise so SSR routes can fall back to empty/error UI. */
+export async function withDbTimeout<T>(
+  promise: Promise<T>,
+  ms = 6_000,
+  label = "database",
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`${label} timed out after ${ms}ms`)),
+          ms,
+        );
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export function getDb() {

@@ -1,4 +1,4 @@
-import { db } from "@/db/client";
+import { db, withDbTimeout } from "@/db/client";
 import { AthleteProgressSummary } from "@/components/athlete-houze/AthleteProgressSummary";
 import {
   buildAthleteProgressSummary,
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 async function safeLoad<T>(fn: () => Promise<T>): Promise<T | null> {
   try {
-    return await fn();
+    return await withDbTimeout(fn(), 6_000, "progress data");
   } catch {
     return null;
   }

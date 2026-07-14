@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { db } from "@/db/client";
+import { db, withDbTimeout } from "@/db/client";
 import { buildPublicHealthPayload } from "@/lib/deployment";
 import { buildStaticHealthPayload } from "@/lib/athlete-houze/health";
 import { STATIC_MVP_ROUTE_COUNT } from "@/lib/athlete-houze/route-map";
@@ -14,10 +14,15 @@ export async function GET() {
 
     if (readiness.dbConfigured) {
       try {
-        const dbPayload = await buildPublicHealthPayload(db);
+        const dbPayload = await withDbTimeout(
+          buildPublicHealthPayload(db),
+          5_000,
+          "healthz database probe",
+        );
         return NextResponse.json(
           {
             ...staticPayload,
+            dbConfigured: true,
             dbReachable: dbPayload.dbReachable,
             warningsCount: dbPayload.warningsCount,
             blockersCount: dbPayload.blockersCount,
@@ -25,7 +30,14 @@ export async function GET() {
           { status: staticPayload.ok ? 200 : 503 },
         );
       } catch {
-        // fall through to static-only payload
+        return NextResponse.json(
+          {
+            ...staticPayload,
+            dbConfigured: true,
+            dbReachable: false,
+          },
+          { status: 200 },
+        );
       }
     }
 

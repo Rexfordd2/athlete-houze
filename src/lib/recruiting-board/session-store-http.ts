@@ -27,6 +27,16 @@ export function recruitingBoardStoreErrorResponse(
     return NextResponse.json({ error: fallback }, { status: 500 });
   }
 
+  if (/timed out after/i.test(raw)) {
+    return NextResponse.json(
+      {
+        error:
+          "Recruiting storage is taking too long right now. Try again in a moment — we never invent schools.",
+      },
+      { status: 503 },
+    );
+  }
+
   return NextResponse.json(
     { error: redactErrorForClient(error, fallback) },
     { status: 500 },

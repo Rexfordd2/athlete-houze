@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { withDbTimeout } from "@/db/client";
 import {
   runRecruitingBoardBuild,
   startRecruitingBoardBuild,
@@ -83,19 +84,32 @@ export async function POST(request: Request) {
 
     const athleteId = buildAthleteIdFromIntake();
     const intake = toRecruitingIntakeInput(body, athleteId);
-    const session = await createSession(intake, {
-      sourceType: sourceTypeForEngineMode(engineMode),
-    });
+    const session = await withDbTimeout(
+      createSession(intake, {
+        sourceType: sourceTypeForEngineMode(engineMode),
+      }),
+      8_000,
+      "create recruiting board session",
+    );
 
     if (engineMode === "external") {
       // Await job creation so the session has a durable external_job_id before
       // the client starts polling. Long-running completion still happens on GET.
-      await runRecruitingBoardBuild(session.id);
+      await withDbTimeout(
+        runRecruitingBoardBuild(session.id),
+        12_000,
+        "start recruiting board engine job",
+      );
     } else {
       startRecruitingBoardBuild(session.id);
     }
 
-    const latest = (await loadSession(session.id)) ?? session;
+    const latest =
+      (await withDbTimeout(
+        loadSession(session.id),
+        6_000,
+        "load recruiting board session",
+      ).catch(() => null)) ?? session;
 
     return NextResponse.json(
       gatePackageForClient(
@@ -111,6 +125,9 @@ export async function POST(request: Request) {
       { status: 202 },
     );
   } catch (error) {
-    return recruitingBoardStoreErrorResponse(error, "Could not start your board build.");
+    return recruitingBoardStoreErrorResponse(
+      error,
+      "Could not start your board build.",
+    );
   }
 }

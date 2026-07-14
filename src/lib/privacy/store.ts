@@ -32,8 +32,12 @@ function readJsonArray<T>(file: string): T[] {
 }
 
 function writeJsonArray<T>(file: string, rows: T[]): void {
-  ensureDir();
-  writeFileSync(file, JSON.stringify(rows, null, 2), "utf8");
+  try {
+    ensureDir();
+    writeFileSync(file, JSON.stringify(rows, null, 2), "utf8");
+  } catch {
+    // Workers / read-only preview FS: in-memory only for this isolate.
+  }
 }
 
 /** Scrub free-text notes before persistence (emails/phones already separate). */

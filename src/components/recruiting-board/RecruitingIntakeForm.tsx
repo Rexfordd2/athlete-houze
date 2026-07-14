@@ -250,9 +250,22 @@ export function RecruitingIntakeForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const json = (await res.json()) as ClientRecruitingPackage & { error?: string };
+      const raw = await res.text();
+      let json: (ClientRecruitingPackage & { error?: string }) | null = null;
+      try {
+        json = raw ? (JSON.parse(raw) as ClientRecruitingPackage & { error?: string }) : null;
+      } catch {
+        throw new Error(
+          res.ok
+            ? "Could not start build."
+            : "Build service is temporarily unavailable. Try again in a moment — we never invent schools.",
+        );
+      }
       if (!res.ok) {
-        throw new Error(json.error ?? "Could not start build.");
+        throw new Error(json?.error ?? "Could not start build.");
+      }
+      if (!json?.sessionId) {
+        throw new Error("Could not start build.");
       }
       saveIntakeExtrasForSession(
         json.sessionId,

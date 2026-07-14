@@ -67,11 +67,16 @@ export async function saveSupportTeamState(
   memoryStores.set(state.athleteId, structuredClone(state));
   if (useMemoryOnly) return;
 
-  await ensureDir();
-  const target = filePath(state.athleteId);
-  const temp = `${target}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile(temp, JSON.stringify(state, null, 2), "utf8");
-  await rename(temp, target);
+  try {
+    await ensureDir();
+    const target = filePath(state.athleteId);
+    const temp = `${target}.${process.pid}.${Date.now()}.tmp`;
+    await writeFile(temp, JSON.stringify(state, null, 2), "utf8");
+    await rename(temp, target);
+  } catch {
+    // Cloudflare Workers / read-only preview FS: keep in-memory state for the
+    // isolate lifetime instead of crashing SSR (parent invite UX still works).
+  }
 }
 
 export async function withSupportTeamState<T>(
