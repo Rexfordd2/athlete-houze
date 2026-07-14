@@ -130,6 +130,48 @@ export const graphAuditActions = [
   "enrichment_complete",
   "bind_action",
   "seed_import",
+  "invite_issued",
+  "invite_accepted",
+  "invite_expired",
+  "role_change",
+  "operator_access",
+] as const;
+
+export const stakeholderInvitationStatuses = [
+  "pending",
+  "accepted",
+  "expired",
+  "revoked",
+  "superseded",
+] as const;
+
+export const stakeholderDeliveryChannels = [
+  "copy_link",
+  "email",
+  "operator_hand_off",
+] as const;
+
+export const stakeholderDeliveryStatuses = [
+  "link_ready",
+  "email_queued",
+  "email_sent",
+  "email_failed",
+  "not_applicable",
+] as const;
+
+export const supportCheckInKinds = [
+  "athlete_checkin",
+  "parent_pulse",
+  "coach_verification",
+  "trainer_checkin",
+  "operator_review",
+] as const;
+
+export const supportCheckInRequestStatuses = [
+  "open",
+  "completed",
+  "dismissed",
+  "expired",
 ] as const;
 
 export const athleteGraphDomainEnum = pgEnum(
@@ -172,6 +214,26 @@ export const graphAuditActionEnum = pgEnum(
   "graph_audit_action",
   graphAuditActions,
 );
+export const stakeholderInvitationStatusEnum = pgEnum(
+  "stakeholder_invitation_status",
+  stakeholderInvitationStatuses,
+);
+export const stakeholderDeliveryChannelEnum = pgEnum(
+  "stakeholder_delivery_channel",
+  stakeholderDeliveryChannels,
+);
+export const stakeholderDeliveryStatusEnum = pgEnum(
+  "stakeholder_delivery_status",
+  stakeholderDeliveryStatuses,
+);
+export const supportCheckInKindEnum = pgEnum(
+  "support_check_in_kind",
+  supportCheckInKinds,
+);
+export const supportCheckInRequestStatusEnum = pgEnum(
+  "support_check_in_request_status",
+  supportCheckInRequestStatuses,
+);
 
 export type AthleteGraphDomain = (typeof athleteGraphDomains)[number];
 export type AthleteDataVisibility = (typeof athleteDataVisibilities)[number];
@@ -179,6 +241,17 @@ export type ObservationSource = (typeof observationSources)[number];
 export type ObservationValueType = (typeof observationValueTypes)[number];
 export type EvidenceKind = (typeof evidenceKinds)[number];
 export type GraphAuditAction = (typeof graphAuditActions)[number];
+export type StakeholderRole = (typeof stakeholderRoles)[number];
+export type StakeholderLinkStatus = (typeof stakeholderLinkStatuses)[number];
+export type StakeholderInvitationStatus =
+  (typeof stakeholderInvitationStatuses)[number];
+export type StakeholderDeliveryChannel =
+  (typeof stakeholderDeliveryChannels)[number];
+export type StakeholderDeliveryStatus =
+  (typeof stakeholderDeliveryStatuses)[number];
+export type SupportCheckInKind = (typeof supportCheckInKinds)[number];
+export type SupportCheckInRequestStatus =
+  (typeof supportCheckInRequestStatuses)[number];
 
 export const athleteGraphAttributeDefinitions = pgTable(
   "athlete_graph_attribute_definitions",
@@ -576,6 +649,10 @@ export const athleteStakeholderLinks = pgTable(
       .$type<AthleteDataVisibility[]>()
       .notNull()
       .default([]),
+    authorizedDomains: jsonb("authorized_domains")
+      .$type<AthleteGraphDomain[]>()
+      .notNull()
+      .default([]),
     invitedAt: timestamp("invited_at", { withTimezone: true }),
     activatedAt: timestamp("activated_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
@@ -605,6 +682,150 @@ export const athleteStakeholderLinks = pgTable(
       table.status,
     ),
     index("athlete_stakeholder_links_guardian_idx").on(table.guardianId),
+  ],
+);
+
+export const athleteStakeholderInvitations = pgTable(
+  "athlete_stakeholder_invitations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    stakeholderLinkId: uuid("stakeholder_link_id")
+      .notNull()
+      .references(() => athleteStakeholderLinks.id),
+    athleteId: uuid("athlete_id")
+      .notNull()
+      .references(() => athletes.id),
+    role: stakeholderRoleEnum("role").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    tokenPrefix: text("token_prefix"),
+    status: stakeholderInvitationStatusEnum("status")
+      .notNull()
+      .default("pending"),
+    deliveryChannel: stakeholderDeliveryChannelEnum("delivery_channel")
+      .notNull()
+      .default("copy_link"),
+    deliveryStatus: stakeholderDeliveryStatusEnum("delivery_status")
+      .notNull()
+      .default("link_ready"),
+    deliveryDetail: text("delivery_detail"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    acceptedUserId: uuid("accepted_user_id").references(() => users.id),
+    createdByUserId: uuid("created_by_user_id").references(() => users.id),
+    createdByLabel: text("created_by_label"),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    metadata: jsonb("metadata")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("athlete_stakeholder_invitations_token_hash_unique").on(
+      table.tokenHash,
+    ),
+    index("athlete_stakeholder_invitations_link_status_idx").on(
+      table.stakeholderLinkId,
+      table.status,
+    ),
+    index("athlete_stakeholder_invitations_athlete_status_expires_idx").on(
+      table.athleteId,
+      table.status,
+      table.expiresAt,
+    ),
+  ],
+);
+
+export const athleteSupportCheckInRequests = pgTable(
+  "athlete_support_check_in_requests",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    athleteId: uuid("athlete_id")
+      .notNull()
+      .references(() => athletes.id),
+    stakeholderLinkId: uuid("stakeholder_link_id").references(
+      () => athleteStakeholderLinks.id,
+    ),
+    kind: supportCheckInKindEnum("kind").notNull(),
+    triggerKey: text("trigger_key").notNull(),
+    status: supportCheckInRequestStatusEnum("status")
+      .notNull()
+      .default("open"),
+    visibility: athleteDataVisibilityEnum("visibility").notNull(),
+    dueAt: timestamp("due_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    completedCheckInId: uuid("completed_check_in_id"),
+    metadata: jsonb("metadata")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("athlete_support_check_in_requests_athlete_status_idx").on(
+      table.athleteId,
+      table.status,
+    ),
+    index("athlete_support_check_in_requests_kind_status_idx").on(
+      table.kind,
+      table.status,
+    ),
+  ],
+);
+
+export const athleteSupportCheckIns = pgTable(
+  "athlete_support_check_ins",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    athleteId: uuid("athlete_id")
+      .notNull()
+      .references(() => athletes.id),
+    stakeholderLinkId: uuid("stakeholder_link_id").references(
+      () => athleteStakeholderLinks.id,
+    ),
+    requestId: uuid("request_id").references(
+      () => athleteSupportCheckInRequests.id,
+    ),
+    kind: supportCheckInKindEnum("kind").notNull(),
+    role: stakeholderRoleEnum("role"),
+    visibility: athleteDataVisibilityEnum("visibility").notNull(),
+    payload: jsonb("payload")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    actorUserId: uuid("actor_user_id").references(() => users.id),
+    actorLabel: text("actor_label"),
+    submittedAt: timestamp("submitted_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    metadata: jsonb("metadata")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("athlete_support_check_ins_athlete_submitted_idx").on(
+      table.athleteId,
+      table.submittedAt,
+    ),
+    index("athlete_support_check_ins_kind_idx").on(table.kind),
+    index("athlete_support_check_ins_visibility_idx").on(table.visibility),
   ],
 );
 

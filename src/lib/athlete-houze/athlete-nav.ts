@@ -47,6 +47,12 @@ export const ATHLETE_PRODUCT_NAV: readonly AthleteNavItem[] = [
     href: "/dashboard/journey",
     status: "live_beta",
   },
+  {
+    id: "support-team",
+    label: "Support Team",
+    href: "/dashboard/support-team",
+    status: "live_beta",
+  },
 ] as const;
 
 /** Future athlete destinations — not linked until a live route exists. */
@@ -55,12 +61,6 @@ export const ATHLETE_NAV_FUTURE: readonly AthleteNavItem[] = [
     id: "progress",
     label: "Progress",
     href: "/dashboard/progress",
-    status: "future",
-  },
-  {
-    id: "support-team",
-    label: "Support Team",
-    href: "/dashboard/support-team",
     status: "future",
   },
 ] as const;

@@ -132,5 +132,16 @@ describe("athlete recruiting navigation", () => {
     expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "athlete-journey")?.href).toBe(
       "/dashboard/journey",
     );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "support-team")?.status).toBe(
+      "live_beta",
+    );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "support-team")?.href).toBe(
+      "/dashboard/support-team",
+    );
+  });
+
+  it("support-team page exists", () => {
+    const pagePath = path.join(rootDir, "src/app/dashboard/support-team/page.tsx");
+    expect(existsSync(pagePath)).toBe(true);
   });
 });
