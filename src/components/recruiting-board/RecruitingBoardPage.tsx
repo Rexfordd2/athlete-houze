@@ -15,6 +15,7 @@ import { SafetyBanner } from "@/components/recruiting-board/SafetyBanner";
 import { TargetStatusProgressSummary } from "@/components/recruiting-board/TargetStatusProgressSummary";
 import { TargetCard } from "@/components/recruiting-board/TargetCard";
 import { TopVerifySection } from "@/components/recruiting-board/TopVerifySection";
+import { SupportTeamReview } from "@/components/recruiting-board/SupportTeamReview";
 import { WhatYouShouldDoNext } from "@/components/recruiting-board/WhatYouShouldDoNext";
 import { useRecruitingSession } from "@/components/recruiting-board/useRecruitingSession";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -339,6 +340,16 @@ function BoardContent() {
         verifications={data.verifications}
         targetStatuses={data.targetStatuses}
         missingProof={data.package.missingProof}
+      />
+
+      <SupportTeamReview
+        sessionId={sessionId}
+        status={data.status}
+        pkg={data.package}
+        verifications={data.verifications}
+        verificationProgress={data.verificationProgress}
+        targetStatuses={data.targetStatuses}
+        targetStatusProgress={data.targetStatusProgress}
       />
 
       <TargetStatusProgressSummary progress={data.targetStatusProgress} />
