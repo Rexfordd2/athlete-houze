@@ -11,9 +11,10 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 | 0 — Factual audit + rules | **Complete** | `c4241ca` | _(docs only; not committed)_ | typecheck pass; lint pass (3 warnings); test **3 timeouts**; build pass | Prod `/dashboard` 500; dirty tree; test timeouts | Remove audit/status docs; no app rollback | Created `FOOTBALL_BETA_DEVELOPMENT_RULES.md`, Cursor rule, audit, this status |
 | 1a — Stabilize dashboard late render | **Complete** | `c4241ca` | `75e6b35` | typecheck pass; lint pass (3 warnings); focused + nearly-full suite; build pass | Prod `/dashboard` 500 may still be DB/env (unproven); unrelated Windows fs flake in sync-external-engine tests | `git revert 75e6b35` | Fixed `AutopilotPlanHistory` `.slice` crash + strict `parsePlanJson`; not full Phase 1 board hardening |
 | 2a — Explainable College Fit Shortlist | **Complete** | `75e6b35` | `f956468` | typecheck; lint; college-fit + board tests; full suite; build | Persisted fit decisions still later | `git revert f956468` | Additive interpretation over Best 25; no engine/schema change |
-| 3a — Deterministic recruiting next action | **Complete** | `f956468` | _(pending commit)_ | typecheck; lint; decide-next-action tests | Unifying with older WhatDoIDoNext still optional | `git revert` next-action commit | Pure priority decision + Ready to act checklist; no AI |
+| 3a — Deterministic recruiting next action | **Complete** | `f956468` | `7a4758b` | typecheck; lint; decide-next-action tests; build | Unifying with older WhatDoIDoNext still optional | `git revert 7a4758b` | Pure priority decision + Ready to act checklist; no AI |
+| 2b — Safe school comparison | **Complete** | `7a4758b` | _(pending commit)_ | typecheck; lint; school-comparison tests; build | localStorage-only selection | `git revert` comparison commit | Compare up to 3 safe Best 25; family verify panel; no new DB model |
 | 1 — Stable Recruiting Board | In progress | `c4241ca` | — | — | Engine queue public-prod gates; confirm CF secrets; prod Command Center 500 | Redeploy prior Worker; disable board builds flag | Extend `src/lib/recruiting-board/*` + existing routes; preserve contracts |
-| 2 — College Fit decision conversion | In progress | `75e6b35` | — | — | Must not treat Recruiter Map fiction as live; shortlist is display-only | Revert shortlist UI/helpers | 2a adds explainable shortlist; persistence still deferred |
+| 2 — College Fit decision conversion | In progress | `75e6b35` | — | — | Must not treat Recruiter Map fiction as live; shortlist is display-only | Revert shortlist UI/helpers | 2a shortlist + 2b compare; persistence of fit decisions still deferred |
 | 3 — Weekly next-action system | In progress | `f956468` | — | — | Older getNextRecruitingAction still present | Revert additive UI/services | 3a adds primary What You Should Do Next |
 | 4 — Durable Athlete Graph data | Not started | — | — | — | Prod dashboard SSR broken; demo-athlete-only wiring | Restore prior schema via backup; redeploy | Prefer additive schema on `athlete-graph` |
 | 5 — Progressive profile enrichment | Not started | — | — | — | Passport mock vs DB passport split | Revert migrations/UI | Keep share privacy |
@@ -69,6 +70,17 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 | `vitest` decide-next-action + related | 2026-07-13 | Pass (49) |
 | `npm test` full suite | 2026-07-13 | 593 pass / 1 skip; 3 unrelated flakes (passport/demo schema import timeouts; sync-external ENOTEMPTY) |
 | `npm run build` | 2026-07-13 | Pass |
+
+## Checklog (Phase 2b — Safe school comparison)
+
+| Check | When | Result |
+|-------|------|--------|
+| Persistence inspection | 2026-07-13 | No compatible session UI-pref field; used namespaced localStorage (same pattern as opened-sources) |
+| `npm run typecheck` | 2026-07-13 | Pass |
+| `npm run lint` | 2026-07-13 | Pass (3 pre-existing unused-var warnings) |
+| `vitest` school-comparison + related | 2026-07-13 | Pass (48) |
+| `npm run build` | 2026-07-13 | Pass |
+| Manual mobile viewport (390px) | 2026-07-13 | Board route loads; no document-level horizontal overflow; Compare UI uses stacked tabs on `md:hidden` |
 
 ## Status legend
 

@@ -5,6 +5,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { CollegeFitShortlist } from "@/components/recruiting-board/CollegeFitShortlist";
+import { CompareTopSchools } from "@/components/recruiting-board/CompareTopSchools";
 import { NextBestActionBar } from "@/components/recruiting-board/NextBestActionBar";
 import { ProofChecklistCompact } from "@/components/recruiting-board/ProofChecklistCompact";
 import { DevDemoRecruitingBanner } from "@/components/recruiting-board/DevDemoRecruitingBanner";
@@ -331,6 +332,14 @@ function BoardContent() {
       <GuidancePanel>{RECRUITING_GUIDANCE.board}</GuidancePanel>
 
       <CollegeFitShortlist items={collegeFitShortlist} />
+
+      <CompareTopSchools
+        sessionId={sessionId}
+        targets={data.package.best25Targets}
+        verifications={data.verifications}
+        targetStatuses={data.targetStatuses}
+        missingProof={data.package.missingProof}
+      />
 
       <TargetStatusProgressSummary progress={data.targetStatusProgress} />
 
