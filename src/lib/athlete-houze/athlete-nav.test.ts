@@ -126,6 +126,10 @@ describe("athlete recruiting navigation", () => {
       "live_beta",
     );
     expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "weekly-plan")?.status).toBe("live_beta");
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "progress")?.status).toBe("live_beta");
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "progress")?.href).toBe(
+      "/dashboard/progress",
+    );
     expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "athlete-journey")?.status).toBe(
       "live_beta",
     );
@@ -140,8 +144,10 @@ describe("athlete recruiting navigation", () => {
     );
   });
 
-  it("support-team page exists", () => {
-    const pagePath = path.join(rootDir, "src/app/dashboard/support-team/page.tsx");
-    expect(existsSync(pagePath)).toBe(true);
+  it("support-team and progress pages exist", () => {
+    expect(existsSync(path.join(rootDir, "src/app/dashboard/support-team/page.tsx"))).toBe(
+      true,
+    );
+    expect(existsSync(path.join(rootDir, "src/app/dashboard/progress/page.tsx"))).toBe(true);
   });
 });

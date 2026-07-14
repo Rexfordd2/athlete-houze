@@ -12,6 +12,11 @@ import {
   type PersonalizationCheckState,
   validateEditedDraftForCopy,
 } from "@/lib/recruiting-board/draft-personalization";
+import {
+  OUTREACH_NO_AUTO_SEND,
+  OUTREACH_NO_BULK,
+  OUTREACH_OUTCOME_OPTIONS,
+} from "@/lib/recruiting-board/outreach-outcomes";
 import type { OutreachDraft } from "@/lib/recruiting-board/types";
 import { recruitingDraftElementId } from "@/lib/recruiting-board/next-best-action";
 import { cn } from "@/lib/cn";
@@ -20,9 +25,15 @@ interface DraftCopyCardProps {
   draft: OutreachDraft;
   outreachUnlocked: boolean;
   draftHidden?: boolean;
+  followUpDays?: number | null;
 }
 
-export function DraftCopyCard({ draft, outreachUnlocked, draftHidden = false }: DraftCopyCardProps) {
+export function DraftCopyCard({
+  draft,
+  outreachUnlocked,
+  draftHidden = false,
+  followUpDays = null,
+}: DraftCopyCardProps) {
   const [editedText, setEditedText] = useState(() =>
     formatDraftForEditing(draft.draftSubject, draft.draftBody),
   );
@@ -30,6 +41,7 @@ export function DraftCopyCard({ draft, outreachUnlocked, draftHidden = false }: 
     createEmptyPersonalizationChecks(),
   );
   const [copied, setCopied] = useState(false);
+  const [loggedOutcome, setLoggedOutcome] = useState<string | null>(null);
 
   const safety = useMemo(() => validateEditedDraftForCopy(editedText), [editedText]);
   const checklistComplete = useMemo(
@@ -69,10 +81,19 @@ export function DraftCopyCard({ draft, outreachUnlocked, draftHidden = false }: 
       <p className="rounded-sm border border-amber-500/25 bg-amber-500/5 px-3 py-2.5 text-sm leading-relaxed text-amber-100">
         {DRAFT_COPY_ONLY_WARNING}
       </p>
+      <p className="sr-only">{OUTREACH_NO_AUTO_SEND}</p>
+      <p className="sr-only">{OUTREACH_NO_BULK}</p>
 
       {draft.warnings && (
         <p className="text-sm leading-relaxed text-amber-200">{draft.warnings}</p>
       )}
+
+      {followUpDays != null && followUpDays > 0 ? (
+        <p className="text-xs text-muted" data-follow-up="true">
+          Suggested follow-up window: about {followUpDays} day{followUpDays === 1 ? "" : "s"} after
+          you send — still manual, never auto-sent.
+        </p>
+      ) : null}
 
       {draftHidden ? (
         <p className="text-xs text-red-200">
@@ -123,11 +144,11 @@ export function DraftCopyCard({ draft, outreachUnlocked, draftHidden = false }: 
               value={editedText}
               onChange={(event) => setEditedText(event.target.value)}
               rows={10}
-              className="min-h-[10rem] w-full rounded-sm border border-white/15 bg-black/30 p-3 text-base leading-relaxed text-white/90 outline-none focus:border-gold/40 sm:text-sm"
+              className="min-h-[10rem] w-full rounded-sm border border-white/15 bg-black/30 p-3 text-base leading-relaxed text-white/90 outline-none focus:border-gold/40 focus-visible:ring-2 focus-visible:ring-gold/60 sm:text-sm"
             />
             <p className="text-xs text-muted">
               Copy uses this edited version only. Do not add private contact info or automated
-              outreach links.
+              outreach links. Draft text is kept in this card until you leave the page.
             </p>
           </section>
 
@@ -147,7 +168,7 @@ export function DraftCopyCard({ draft, outreachUnlocked, draftHidden = false }: 
             onClick={() => void handleCopy()}
             disabled={!canCopy}
             className={cn(
-              "min-h-12 w-full rounded-sm border px-3 py-2.5 text-sm font-hud uppercase tracking-wider",
+              "min-h-12 w-full rounded-sm border px-3 py-2.5 text-sm font-hud uppercase tracking-wider focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
               canCopy
                 ? "border-gold/40 bg-gold/10 text-gold hover:bg-gold/20"
                 : "cursor-not-allowed border-white/10 bg-white/5 text-muted",
@@ -161,6 +182,46 @@ export function DraftCopyCard({ draft, outreachUnlocked, draftHidden = false }: 
                   ? "Fix draft issues to copy"
                   : "Complete checklist to copy"}
           </button>
+
+          <section
+            className="space-y-2 rounded-sm border border-white/10 bg-black/20 p-3"
+            aria-labelledby={`outcome-${draft.id}`}
+            data-outcome-logging="true"
+          >
+            <h4
+              id={`outcome-${draft.id}`}
+              className="text-xs font-medium uppercase tracking-wider text-gold"
+            >
+              Log outcome (manual)
+            </h4>
+            <p className="text-xs text-muted">
+              After you send outside Athlete Houze, mark what happened. Update the school status on
+              the Recruiting Board to match.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {OUTREACH_OUTCOME_OPTIONS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setLoggedOutcome(option.label)}
+                  className={cn(
+                    "min-h-11 rounded-sm border px-3 py-2 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
+                    loggedOutcome === option.label
+                      ? "border-gold/40 bg-gold/10 text-gold"
+                      : "border-white/15 bg-white/5 text-white/85",
+                  )}
+                >
+                  <span className="font-medium">{option.label}</span>
+                  <span className="mt-0.5 block text-[10px] text-muted">{option.hint}</span>
+                </button>
+              ))}
+            </div>
+            {loggedOutcome ? (
+              <p className="text-xs text-emerald-200" role="status">
+                Noted: {loggedOutcome}. Confirm the matching status on your Recruiting Board.
+              </p>
+            ) : null}
+          </section>
         </>
       )}
     </GlassPanel>

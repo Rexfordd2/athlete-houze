@@ -12,6 +12,7 @@ import { TargetStatusProgressSummary } from "@/components/recruiting-board/Targe
 import { WeeklyPlanSummary } from "@/components/recruiting-board/WeeklyPlanSummary";
 import { WeeklyRecruitingTracker } from "@/components/recruiting-board/WeeklyRecruitingTracker";
 import { WhatYouShouldDoNext } from "@/components/recruiting-board/WhatYouShouldDoNext";
+import { WeeklyPlanActionCards } from "@/components/recruiting-board/WeeklyPlanActionCards";
 import {
   updateWeeklyTrackerDay,
   useRecruitingSession,
@@ -26,6 +27,7 @@ import {
   buildReadyToActChecklist,
   decideRecruitingNextActionFromClientPackage,
 } from "@/lib/recruiting-board/decide-recruiting-next-action";
+import { buildWeeklyPlanActions } from "@/lib/recruiting-board/build-weekly-plan-actions";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 
 function PlanContent() {
@@ -59,6 +61,17 @@ function PlanContent() {
         targetStatusProgress: data?.targetStatusProgress ?? null,
       }),
     [sessionId, data],
+  );
+
+  const weeklyActions = useMemo(
+    () =>
+      buildWeeklyPlanActions({
+        sessionId,
+        primaryAction,
+        package: data?.package ?? null,
+        weeklyTracker: data?.weeklyTracker ?? null,
+      }),
+    [sessionId, primaryAction, data],
   );
 
   const showPrimaryAction = Boolean(!sessionId || data || error);
@@ -156,6 +169,10 @@ function PlanContent() {
           </p>
         </GlassPanel>
       ) : null}
+      <WeeklyPlanActionCards
+        primary={weeklyActions.primary}
+        secondary={weeklyActions.secondary}
+      />
       <GuidancePanel>{RECRUITING_GUIDANCE.plan}</GuidancePanel>
       <TargetStatusProgressSummary progress={data.targetStatusProgress} />
       <WeeklyPlanSummary

@@ -148,6 +148,13 @@ function DraftsContent() {
           Personalize each draft, complete the checklist, then copy it yourself. Nothing is sent from
           Athlete Houze.
         </p>
+        <p className="mt-2 text-xs text-amber-100/90" data-outreach-guarantee="no-auto-send">
+          Athlete Houze never auto-sends recruiting messages. Copy one draft at a time and send it
+          yourself.
+        </p>
+        <p className="mt-1 text-xs text-muted" data-outreach-guarantee="no-bulk">
+          Work one school at a time. There is no bulk send, mail-merge, or spam tool.
+        </p>
       </header>
 
       {showPrimaryAction && (
@@ -192,6 +199,9 @@ function DraftsContent() {
               draft={draft}
               outreachUnlocked={outreachUnlocked}
               draftHidden={draftHidden}
+              followUpDays={
+                typeof draft.followUpDays === "number" ? draft.followUpDays : null
+              }
             />
           );
         })}

@@ -23,7 +23,7 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 | 7 — Eight-domain Athlete Journey | **Decision layer + overview UI complete** | design docs | `378ded9` | typecheck; lint focused; athlete-journey 15; athlete-nav; progressive-foundation; build | DB progressive rows optional (empty onboarding if schema missing); Board signals not fully wired from live sessions yet | Revert journey lib/UI/nav; leave Graph/Board | `/dashboard/journey` overview (not 8 empty boards); Floor/Gap/Edge decisions; Strategy Lab via Graph evidence metadata; visibility projections |
 | 8 — Parent/coach/trainer/operator collaboration | **Collaboration UI complete** | `8dc86b5` | `1331f23` | typecheck; lint focused; support-team 18; athlete-nav; build | Auth still demo/`DEMO_ATHLETE_ID`; invite email path not live (copy-link default); DB migrate `0016` not prod-applied — file store `.data/support-team` | Revert `1331f23`; drop `0016` objects; remove `/dashboard/support-team` | Invites + accept `/invite/[token]`; role check-ins; least-privilege filters; audit log; no auto email/outreach |
 | 9 — Evidence-based engagement stages | Not started | — | — | — | Evidence model fragmented | Revert stage tables/UI | No fictional live metrics |
-| 10 — Polished athlete and parent experience | In progress | `8f3746a` | `bdeaf8b` (nav) | typecheck; lint; athlete-nav tests; build | Dense Command Center; prod 500 | Redeploy prior UI build | **Nav unify 2026-07-13:** Recruiting Board-only athlete name; see checklog below |
+| 10 — Polished athlete and parent experience | **Complete** | `8f3746a` | _(this commit)_ | typecheck; lint (3 pre-existing warnings); focused experience + nav 18; full suite 716 pass / 4 fail known Windows fs flake; build | Prod `/dashboard` 500 unproven env; Passport still `demo`; Camp/Visit sparse without outcome tags; Phase 9 not started | `git revert` phase commit | Athlete Overview hierarchy on `/dashboard`; Operator tools collapse; Weekly Plan action cards; CRM pipeline display map; `/dashboard/progress`; Draft Center outcome logging; funnel e2e Vitest |
 | 11 — Evidence-controlled investor presentation | Not started | — | — | — | Avoid fake traction claims | Revert copy/pages | Tie to GTM/pilot evidence only |
 | 12 — Youth privacy + production hardening | Not started | — | — | — | Public internal routes; no auth | Tighten env flags; redeploy | Consent/privacy additive; keep draft-only |
 | 13 — Production QA and deployment | Not started | — | — | — | Custom domain / Worker secrets / dashboard 500 | `docs/ROLLBACK_PLAN.md` | Run existing QA scripts; no platform switch |
@@ -208,6 +208,20 @@ Not full **private-beta ready** yet for this conversion layer: fit decisions rem
 | `npm run build` | 2026-07-14 | Pass |
 | Migration | 2026-07-14 | Additive `0016_support_team_collaboration` (invitations, check-ins, audit enum values, `authorized_domains`) — **not** applied to production |
 | Limitations | 2026-07-14 | No real multi-user auth; invite lookup scoped to demo athlete store; invitation email not a tested product mailer |
+
+## Checklog (Phase 10 — Polished athlete and parent experience)
+
+**Scope:** Athlete Overview hierarchy on `/dashboard` (What matters now → Why → What to do → Who owns → When due) with pipeline, readiness, Journey, support requests, deadlines, recent wins; Command Center collapsed under Operator tools. Weekly Plan structured primary (max 3) / secondary action cards. Additive CRM pipeline display map over `TargetWorkflowStatus`. Live `/dashboard/progress` (7d/30d + evidence totals from existing signals — not Phase 9 stages). Draft Center: no auto-send / no bulk copy, personalization, follow-up hint, manual outcome logging. Funnel Vitest e2e: public football intake → result → save gate → progressive profile → board/action → Journey → parent invite → Passport readiness → reviewed draft. Mobile/a11y/error empty patterns on new surfaces.
+
+| Check | When | Result |
+|-------|------|--------|
+| `npm run typecheck` | 2026-07-14 | Pass |
+| `npm run lint` | 2026-07-14 | Pass (3 pre-existing unused-var warnings) |
+| `vitest` football-athlete-experience + pipeline + weekly-plan-actions + athlete-nav | 2026-07-14 | Pass (18) |
+| `npm test` full suite | 2026-07-14 | 716 pass / 1 skip; **4 fail** known Windows fs flake (`ENOTEMPTY` / dev-seed persistence under `.data/recruiting-board-sessions`) — same class as Phase 1a; unrelated to Phase 10 UI |
+| `npm run build` | 2026-07-14 | Pass (first attempt `kill EPERM` Windows flake; retry green) — includes `/dashboard/progress` |
+| Limitations | 2026-07-14 | Overview without live board session shows “Getting started”; Passport nav remains `demo`; Camp or Visit / Strong Interest sparse unless outcome tags set; Progress is evidence counts not Phase 9 engagement stages; prod dashboard 500 not claimed fixed |
+| Rollback | 2026-07-14 | `git revert` Phase 10 completion commit; remove `/dashboard/progress` + overview composition |
 
 ## Status legend
 

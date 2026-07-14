@@ -13,6 +13,8 @@ import { GuidancePanel } from "@/components/recruiting-board/GuidancePanel";
 import { RecruitingBoardNav } from "@/components/recruiting-board/RecruitingBoardNav";
 import { SafetyBanner } from "@/components/recruiting-board/SafetyBanner";
 import { TargetStatusProgressSummary } from "@/components/recruiting-board/TargetStatusProgressSummary";
+import { SchoolPipelineStrip } from "@/components/recruiting-board/SchoolPipelineStrip";
+import { buildSchoolPipelineSummary } from "@/lib/recruiting-board/pipeline-stages";
 import { TargetCard } from "@/components/recruiting-board/TargetCard";
 import { TopVerifySection } from "@/components/recruiting-board/TopVerifySection";
 import { SupportTeamReview } from "@/components/recruiting-board/SupportTeamReview";
@@ -243,6 +245,15 @@ function BoardContent() {
     [sessionId, data],
   );
 
+  const schoolPipeline = useMemo(() => {
+    if (!data?.package?.best25Targets) return null;
+    return buildSchoolPipelineSummary({
+      targets: data.package.best25Targets,
+      statuses: data.targetStatuses ?? {},
+      hasProofGaps: (data.package.missingProof?.length ?? 0) > 0,
+    });
+  }, [data]);
+
   const collegeFitShortlist = useMemo(
     () =>
       buildCollegeFitShortlist({
@@ -409,6 +420,7 @@ function BoardContent() {
       />
 
       <TargetStatusProgressSummary progress={data.targetStatusProgress} />
+      {schoolPipeline ? <SchoolPipelineStrip pipeline={schoolPipeline} /> : null}
 
       <GlassPanel className="space-y-2">
         <p className="text-sm text-white">

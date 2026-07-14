@@ -36,6 +36,12 @@ export const ATHLETE_PRODUCT_NAV: readonly AthleteNavItem[] = [
     sessionAware: true,
   },
   {
+    id: "progress",
+    label: "Progress",
+    href: "/dashboard/progress",
+    status: "live_beta",
+  },
+  {
     id: "passport",
     label: "Passport",
     href: "/dashboard/passport",
@@ -56,14 +62,7 @@ export const ATHLETE_PRODUCT_NAV: readonly AthleteNavItem[] = [
 ] as const;
 
 /** Future athlete destinations — not linked until a live route exists. */
-export const ATHLETE_NAV_FUTURE: readonly AthleteNavItem[] = [
-  {
-    id: "progress",
-    label: "Progress",
-    href: "/dashboard/progress",
-    status: "future",
-  },
-] as const;
+export const ATHLETE_NAV_FUTURE: readonly AthleteNavItem[] = [] as const;
 
 const SAFE_QUERY_KEYS = new Set(["session", "new"]);
 
