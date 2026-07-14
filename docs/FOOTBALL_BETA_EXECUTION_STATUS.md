@@ -23,7 +23,7 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 | 7 — Eight-domain Athlete Journey | Not started | — | — | — | Mostly mock journey UI today | Revert additive routes | Do not replace ecosystem wholesale |
 | 8 — Parent/coach/trainer/operator collaboration | In progress | `8dc86b5` | — | — | **No real auth**; rules forbid auth replacement unless later prompt | Flag-off coach review; revert ACL tables | 8a read-only support sheet only — no parent accounts |
 | 9 — Evidence-based engagement stages | Not started | — | — | — | Evidence model fragmented | Revert stage tables/UI | No fictional live metrics |
-| 10 — Polished athlete and parent experience | In progress | `8f3746a` | _(nav unify)_ | typecheck; lint; athlete-nav tests; build | Dense Command Center; prod 500 | Redeploy prior UI build | **Nav unify 2026-07-13:** Recruiting Board-only athlete name; see checklog below |
+| 10 — Polished athlete and parent experience | In progress | `8f3746a` | `bdeaf8b` (nav) | typecheck; lint; athlete-nav tests; build | Dense Command Center; prod 500 | Redeploy prior UI build | **Nav unify 2026-07-13:** Recruiting Board-only athlete name; see checklog below |
 | 11 — Evidence-controlled investor presentation | Not started | — | — | — | Avoid fake traction claims | Revert copy/pages | Tie to GTM/pilot evidence only |
 | 12 — Youth privacy + production hardening | Not started | — | — | — | Public internal routes; no auth | Tighten env flags; redeploy | Consent/privacy additive; keep draft-only |
 | 13 — Production QA and deployment | Not started | — | — | — | Custom domain / Worker secrets / dashboard 500 | `docs/ROLLBACK_PLAN.md` | Run existing QA scripts; no platform switch |
