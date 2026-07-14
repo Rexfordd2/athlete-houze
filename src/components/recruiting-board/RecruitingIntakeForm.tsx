@@ -32,6 +32,16 @@ import {
   WIZARD_STEP_TITLES,
   WIZARD_TOTAL_STEPS,
 } from "@/lib/recruiting-board/intake-wizard";
+import { ageBandHelperLabel, deriveAgeBand } from "@/lib/progressive-profile/age-band";
+import {
+  DEFAULT_PROGRESSIVE_INTAKE_EXTRAS,
+  FILM_STATUS_OPTIONS,
+  GPA_BAND_OPTIONS,
+  PRIMARY_GOAL_OPTIONS,
+  toProgressiveExtrasPayload,
+  type ProgressiveIntakeExtrasForm,
+} from "@/lib/progressive-profile/intake-extras";
+import { saveIntakeExtrasForSession } from "@/lib/progressive-profile/profile-store-client";
 import type { ClientRecruitingPackage } from "@/lib/recruiting-board/types";
 import { cn } from "@/lib/cn";
 
@@ -133,6 +143,9 @@ export function RecruitingIntakeForm({ onBuilt }: RecruitingIntakeFormProps) {
   const [values, setValues] = useState<RecruitingIntakeWizardState>(
     RECRUITING_INTAKE_DEFAULTS,
   );
+  const [extras, setExtras] = useState<ProgressiveIntakeExtrasForm>(
+    DEFAULT_PROGRESSIVE_INTAKE_EXTRAS,
+  );
   const [fieldErrors, setFieldErrors] = useState<
     Partial<Record<keyof RecruitingIntakeWizardState, string>>
   >({});
@@ -151,6 +164,15 @@ export function RecruitingIntakeForm({ onBuilt }: RecruitingIntakeFormProps) {
       return next;
     });
   }
+
+  function updateExtra<K extends keyof ProgressiveIntakeExtrasForm>(
+    key: K,
+    value: ProgressiveIntakeExtrasForm[K],
+  ) {
+    setExtras((prev) => ({ ...prev, [key]: value }));
+  }
+
+  const derivedBand = deriveAgeBand(values.currentLevel, values.gradYear);
 
   function runStepValidation(targetStep: number): boolean {
     const errors = getWizardStepFieldErrors(targetStep, values);
@@ -200,6 +222,10 @@ export function RecruitingIntakeForm({ onBuilt }: RecruitingIntakeFormProps) {
       if (!res.ok) {
         throw new Error(json.error ?? "Could not start build.");
       }
+      saveIntakeExtrasForSession(
+        json.sessionId,
+        toProgressiveExtrasPayload(extras, values, new Date().toISOString()),
+      );
       onBuilt(json.sessionId);
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "Could not start build.");
@@ -230,7 +256,8 @@ export function RecruitingIntakeForm({ onBuilt }: RecruitingIntakeFormProps) {
           </h2>
           {step === 1 && (
             <p className="mt-1 text-sm text-muted">
-              Start with the basics so we can match you to the right programs.
+              About a minute. We will ask for deeper profile details only when they improve
+              your next step.
             </p>
           )}
           {step === 2 && (
@@ -257,6 +284,28 @@ export function RecruitingIntakeForm({ onBuilt }: RecruitingIntakeFormProps) {
 
         {step === 1 && (
           <div className="grid gap-5 sm:grid-cols-2">
+            <fieldset className="space-y-2 sm:col-span-2">
+              <legend className="text-sm text-white">I am the…</legend>
+              <FieldHelper>
+                Parents/guardians can fill athlete facts. We still won’t ask for private
+                phone numbers here.
+              </FieldHelper>
+              <div className="flex flex-wrap gap-2">
+                <PresetChip
+                  active={extras.actorRole === "athlete"}
+                  onClick={() => updateExtra("actorRole", "athlete")}
+                >
+                  Athlete
+                </PresetChip>
+                <PresetChip
+                  active={extras.actorRole === "parent"}
+                  onClick={() => updateExtra("actorRole", "parent")}
+                >
+                  Parent / guardian
+                </PresetChip>
+              </div>
+            </fieldset>
+
             <div className="space-y-2 sm:col-span-2">
               <span className="text-sm text-white">Sport</span>
               <FieldHelper>Football recruiting is supported today.</FieldHelper>
@@ -310,6 +359,9 @@ export function RecruitingIntakeForm({ onBuilt }: RecruitingIntakeFormProps) {
                 placeholder="2027"
               />
               <FieldHelper>The year you finish high school or your current program.</FieldHelper>
+              {ageBandHelperLabel(derivedBand) ? (
+                <FieldHelper>{ageBandHelperLabel(derivedBand)}</FieldHelper>
+              ) : null}
               <FieldError message={fieldErrors.gradYear} />
             </label>
 
@@ -352,7 +404,25 @@ export function RecruitingIntakeForm({ onBuilt }: RecruitingIntakeFormProps) {
                     {preset.label}
                   </PresetChip>
                 ))}
+                <PresetChip
+                  active={extras.exploringUnsure}
+                  onClick={() => {
+                    const next = !extras.exploringUnsure;
+                    updateExtra("exploringUnsure", next);
+                    if (next && values.desiredLevels.length === 0) {
+                      updateField(
+                        "desiredLevels",
+                        DESIRED_LEVEL_OPTIONS.map((option) => option.value),
+                      );
+                    }
+                  }}
+                >
+                  Unsure / still exploring
+                </PresetChip>
               </div>
+              <FieldHelper>
+                Unsure is valid. We’ll keep options broad and explain fit with more unknowns.
+              </FieldHelper>
               <p className="text-xs text-muted">Fine-tune specific levels (optional)</p>
               <div className="grid gap-2 sm:grid-cols-2">
                 {DESIRED_LEVEL_OPTIONS.map((opt) => {
@@ -482,18 +552,40 @@ export function RecruitingIntakeForm({ onBuilt }: RecruitingIntakeFormProps) {
 
         {step === 3 && (
           <div className="grid gap-5 sm:grid-cols-2">
-            <label className="block space-y-1.5 sm:col-span-2">
-              <span className="text-sm text-white">Public film link</span>
-              <input
-                type="url"
-                value={values.filmLinkOptional}
-                onChange={(e) => updateField("filmLinkOptional", e.target.value)}
-                className={inputClassName}
-                placeholder="https://www.hudl.com/..."
-              />
-              <FieldHelper>Link to Hudl, YouTube, or another public highlight page.</FieldHelper>
-              <FieldError message={fieldErrors.filmLinkOptional} />
-            </label>
+            <fieldset className="space-y-2 sm:col-span-2">
+              <legend className="text-sm text-white">Film status</legend>
+              <FieldHelper>
+                Honest status helps the next action — “none yet” is OK. Links stay optional.
+              </FieldHelper>
+              <div className="flex flex-wrap gap-2">
+                {FILM_STATUS_OPTIONS.map((option) => (
+                  <PresetChip
+                    key={option.value}
+                    active={extras.filmStatus === option.value}
+                    onClick={() => updateExtra("filmStatus", option.value)}
+                  >
+                    {option.label}
+                  </PresetChip>
+                ))}
+              </div>
+            </fieldset>
+
+            {extras.filmStatus !== "no-film" ? (
+              <label className="block space-y-1.5 sm:col-span-2">
+                <span className="text-sm text-white">Public film link (optional)</span>
+                <input
+                  type="url"
+                  value={values.filmLinkOptional}
+                  onChange={(e) => updateField("filmLinkOptional", e.target.value)}
+                  className={inputClassName}
+                  placeholder="https://www.hudl.com/..."
+                />
+                <FieldHelper>
+                  Public highlight page only — no private folders with personal info.
+                </FieldHelper>
+                <FieldError message={fieldErrors.filmLinkOptional} />
+              </label>
+            ) : null}
 
             <label className="block space-y-1.5 sm:col-span-2">
               <span className="text-sm text-white">Public profile or resume link</span>
@@ -508,23 +600,67 @@ export function RecruitingIntakeForm({ onBuilt }: RecruitingIntakeFormProps) {
               <FieldError message={fieldErrors.profileLinkOptional} />
             </label>
 
-            <label className="block space-y-1.5">
-              <span className="text-sm text-white">GPA (optional)</span>
-              <input
-                value={values.academicGpaOptional}
-                onChange={(e) => updateField("academicGpaOptional", e.target.value)}
-                className={inputClassName}
-                placeholder="3.5"
-                inputMode="decimal"
-              />
-              <FieldHelper>Only if you are comfortable sharing it publicly.</FieldHelper>
-              <FieldError message={fieldErrors.academicGpaOptional} />
-            </label>
+            <fieldset className="space-y-2 sm:col-span-2">
+              <legend className="text-sm text-white">GPA range (optional)</legend>
+              <FieldHelper>Skip if you don’t want to share yet. Exact home address is never required.</FieldHelper>
+              <div className="flex flex-wrap gap-2">
+                {GPA_BAND_OPTIONS.map((option) => (
+                  <PresetChip
+                    key={option.value}
+                    active={!extras.gpaSeasonSkipped && extras.gpaBand === option.value}
+                    onClick={() => {
+                      updateExtra("gpaSeasonSkipped", false);
+                      updateExtra("gpaBand", option.value);
+                      updateField("academicGpaOptional", "");
+                    }}
+                  >
+                    {option.label}
+                  </PresetChip>
+                ))}
+                <PresetChip
+                  active={extras.gpaSeasonSkipped}
+                  onClick={() => {
+                    updateExtra("gpaSeasonSkipped", true);
+                    updateExtra("gpaBand", null);
+                  }}
+                >
+                  Skip for now
+                </PresetChip>
+              </div>
+            </fieldset>
           </div>
         )}
 
         {step === 4 && (
           <div className="space-y-5">
+            <fieldset className="space-y-2">
+              <legend className="text-sm text-white">Primary goal this season</legend>
+              <FieldHelper>One focus for weekly next steps.</FieldHelper>
+              <div className="flex flex-wrap gap-2">
+                {PRIMARY_GOAL_OPTIONS.map((goal) => (
+                  <PresetChip
+                    key={goal}
+                    active={extras.primaryGoal === goal}
+                    onClick={() => updateExtra("primaryGoal", goal)}
+                  >
+                    {goal}
+                  </PresetChip>
+                ))}
+              </div>
+              <input
+                value={
+                  PRIMARY_GOAL_OPTIONS.includes(
+                    extras.primaryGoal as (typeof PRIMARY_GOAL_OPTIONS)[number],
+                  )
+                    ? ""
+                    : extras.primaryGoal
+                }
+                onChange={(e) => updateExtra("primaryGoal", e.target.value)}
+                className={inputClassName}
+                placeholder="Or write one short goal"
+                maxLength={120}
+              />
+            </fieldset>
             <div className="space-y-2">
               <span className="text-sm text-white">How soon do you need help?</span>
               <FieldHelper>Pick the timeline that fits you best.</FieldHelper>

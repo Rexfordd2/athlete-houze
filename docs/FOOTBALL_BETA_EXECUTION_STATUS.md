@@ -18,7 +18,7 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 | 2 — College Fit decision conversion | **QA: private-pilot ready** | `75e6b35` | `8f3746a` | conversion matrix + gates 2026-07-13 | Fit decisions not persisted; Recruiter Map fiction must stay labeled | Revert shortlist/compare UI | Conversion UX shipped (2a+2b); full conversion QA below |
 | 3 — Weekly next-action system | **QA: private-pilot ready** | `f956468` | `8f3746a` | conversion matrix + gates 2026-07-13 | Older WhatDoIDoNext still present | Revert additive UI/services | Dead-end session-error states closed in QA pass |
 | 4 — Durable Athlete Graph data | **Schema + data-access complete** | design docs | `f54d652` | typecheck; lint; progressive-foundation 18; focused schema import retests; build; disposable DB schema push | Prod migrate **not** applied; UI wiring later; demo-athlete-only; historical `db:migrate` on empty DB still fails at `0002` | `docs/ATHLETE_GRAPH_ROLLBACK.md`; drop `0015` objects | Additive `0015_athlete_graph_progressive` + visibility-filtered repos; catalog seed only; demo fixtures gated |
-| 5 — Progressive profile enrichment | Not started | — | — | — | Passport mock vs DB passport split | Revert migrations/UI | Keep share privacy |
+| 5 — Progressive profile enrichment | **Design + deterministic engine complete** | `f54d652` | `70f2179` | typecheck; lint (focused); progressive-profile 26; intake-wizard 7; build | Full Graph UI wiring later; localStorage persistence (session-scoped); no DB enrichment writers yet; no parent auth invites | Revert commit; remove progressive-profile lib/UI | Deterministic triggers/decision; outcome groups (no global %); soft intake extras; one primary ask at a time |
 | 6 — Public football recruiting lead magnet | Not started | — | — | — | Privacy: no private athlete exposure | Take down route / disable capture | Additive public surface only |
 | 7 — Eight-domain Athlete Journey | Not started | — | — | — | Mostly mock journey UI today | Revert additive routes | Do not replace ecosystem wholesale |
 | 8 — Parent/coach/trainer/operator collaboration | In progress | `8dc86b5` | — | — | **No real auth**; rules forbid auth replacement unless later prompt | Flag-off coach review; revert ACL tables | 8a read-only support sheet only — no parent accounts |
@@ -149,6 +149,21 @@ Not full **private-beta ready** yet for this conversion layer: fit decisions rem
 | Disposable Postgres (`postgres:16` on `:55432`) | 2026-07-14 | `drizzle-kit push --force` applied full schema incl. progressive tables + observation columns; catalog sample insert OK |
 | Production / remote `DATABASE_URL` migrate | 2026-07-14 | **Not run** (forbidden by prompt) |
 | Empty-DB full journal `db:migrate` | 2026-07-14 | Fails at historical `0002` action_status cast (pre-existing) — `0015` intended for DBs already at `0014` |
+
+## Checklog (Phase 5 — Progressive profile enrichment)
+
+**Date:** 2026-07-14  
+**Scope:** Deterministic progressive profiling docs → engine (`src/lib/progressive-profile/*`), session-scoped save/resume, soft intake extras (actor role / film status / GPA band / primary goal / Unsure) without replacing engine intake contract, board panel showing one primary request + outcome groups. **No AI ranking. No global completion %. No phone/address/parent contact capture.**
+
+| Check | When | Result |
+|-------|------|--------|
+| `npm run typecheck` | 2026-07-14 | Pass |
+| `eslint` progressive-profile + intake/board wires | 2026-07-14 | Pass (pre-existing unrelated warnings remain elsewhere) |
+| `vitest` progressive-profile | 2026-07-14 | Pass (26) — triggers, conflict/priority, skip, save/resume, dismiss, re-prompt, minor, no all-modules-at-once, visibility |
+| `vitest` intake-wizard | 2026-07-14 | Pass (7) — existing intake still valid |
+| `npm run build` | 2026-07-14 | Pass |
+| Engine/build payload contract | 2026-07-14 | Unchanged — progressive extras stored client-side per session |
+| Limitations | 2026-07-14 | No `athlete_profile_enrichment_requests` DB writes yet; guardian path is acknowledge-only (no invite accounts); Continue uses coarse complete helpers |
 
 ## Status legend
 

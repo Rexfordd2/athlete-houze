@@ -17,6 +17,7 @@ import { TargetCard } from "@/components/recruiting-board/TargetCard";
 import { TopVerifySection } from "@/components/recruiting-board/TopVerifySection";
 import { SupportTeamReview } from "@/components/recruiting-board/SupportTeamReview";
 import { WhatYouShouldDoNext } from "@/components/recruiting-board/WhatYouShouldDoNext";
+import { ProgressiveProfilePanel } from "@/components/progressive-profile/ProgressiveProfilePanel";
 import { useRecruitingSession } from "@/components/recruiting-board/useRecruitingSession";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { buildCollegeFitShortlist } from "@/lib/recruiting-board/college-fit-shortlist";
@@ -353,6 +354,29 @@ function BoardContent() {
       {showPrimaryAction && (
         <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
       )}
+
+      <ProgressiveProfilePanel
+        sessionId={sessionId}
+        hasShortlist={(data.package.best25Targets?.length ?? 0) > 0}
+        missingFilmProof={data.package.missingProof.some((item) =>
+          /film/i.test(item.proofItem),
+        )}
+        proofGapNextAction={primaryAction.actionKey === "proof_gap"}
+        schoolSelectedForOutreach={Object.values(data.targetStatuses ?? {}).some(
+          (row) =>
+            row.status === "draft_ready" ||
+            row.status === "contacted_manually" ||
+            row.status === "follow_up_needed",
+        )}
+        selectedSchoolId={
+          Object.entries(data.targetStatuses ?? {}).find(
+            ([, row]) =>
+              row.status === "draft_ready" ||
+              row.status === "contacted_manually" ||
+              row.status === "follow_up_needed",
+          )?.[0] ?? null
+        }
+      />
 
       {error ? (
         <GlassPanel>
