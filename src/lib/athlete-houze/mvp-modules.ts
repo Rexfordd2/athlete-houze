@@ -73,10 +73,10 @@ export const MVP_MODULES: MvpModule[] = [
   },
   {
     id: "investor-package",
-    name: "Investor Package",
-    routePath: "/investor-package",
+    name: "Investor Presentation",
+    routePath: "/investors",
     phase: "mvp",
-    description: "Deck-aligned proof without invented traction.",
+    description: "Evidence-controlled narrative without invented traction.",
   },
   {
     id: "pilot-proof",

@@ -10,7 +10,8 @@ export const EXTERNAL_DEMO_ROUTES = [
   { path: "/demo/walkthrough", label: "Demo walkthrough guide" },
   { path: "/demo/contact-tools", label: "Demo contact tools" },
   { path: "/ecosystem-demo", label: "Ecosystem vision" },
-  { path: "/investor-package", label: "Investor package" },
+  { path: "/investors", label: "Investor presentation" },
+  { path: "/investor-package", label: "Investor package (legacy redirect)" },
   { path: "/dashboard/passport", label: "Athlete Passport" },
   { path: "/dashboard/recruiter-map", label: "Legacy Recruiter Map redirect" },
   { path: "/dashboard/recruiting-board", label: "Recruiting Board Builder" },
@@ -67,16 +68,16 @@ function checkDemoPage(body: string): string[] {
   return blockers;
 }
 
-function checkInvestorPackage(body: string): string[] {
+function checkInvestorPresentation(body: string, path: string): string[] {
   const blockers: string[] = [];
   if (
     !body.includes("No invented revenue") &&
     !body.includes("Demo Walkthrough Data (Not Real Traction)")
   ) {
-    blockers.push("/investor-package: missing investor safety banner");
+    blockers.push(`${path}: missing investor safety banner`);
   }
   if (!body.includes("not yet proven") && !body.includes("Not Real Traction")) {
-    blockers.push("/investor-package: missing not-yet-proven traction labeling");
+    blockers.push(`${path}: missing not-yet-proven traction labeling`);
   }
   return blockers;
 }
@@ -141,8 +142,8 @@ export function analyzeExternalRouteContent(
     if (path === "/demo") {
       blockers.push(...checkDemoPage(body));
     }
-    if (path === "/investor-package") {
-      blockers.push(...checkInvestorPackage(body));
+    if (path === "/investors" || path === "/investor-package") {
+      blockers.push(...checkInvestorPresentation(body, path));
     }
     if (path === "/demo/contact-tools") {
       blockers.push(...checkContactToolsDemo(body));
@@ -155,6 +156,11 @@ export function analyzeExternalRouteContent(
     if (path === "/dashboard/recruiter-map") {
       warnings.push(
         `${path}: legacy Recruiter Map path redirects to Recruiting Board (documented)`,
+      );
+    }
+    if (path === "/investor-package") {
+      warnings.push(
+        `${path}: legacy investor package path redirects to /investors (documented)`,
       );
     }
   }

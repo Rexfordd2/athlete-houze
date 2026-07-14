@@ -26,7 +26,7 @@ describe("athlete-houze static data", () => {
       "Recruiter Contact Engine",
       "Coach Outreach Drafts",
       "Ecosystem Demo",
-      "Investor Package",
+      "Investor Presentation",
     ]);
   });
 

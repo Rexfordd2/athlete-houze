@@ -3,7 +3,7 @@
 **Source of truth:** [`src/data/investor-proof.ts`](../src/data/investor-proof.ts)  
 **Audit companion:** [`docs/INVESTOR_CLAIM_AUDIT.md`](INVESTOR_CLAIM_AUDIT.md)  
 **Verified as of:** 2026-07-14  
-**UI status:** Registry is **not wired** into investor presentation pages. `/investor-package` still uses `STATIC_INVESTOR_PROOF`.
+**UI status:** Canonical investor UI is `/investors` ([`InvestorPresentation`](../src/components/investor/InvestorPresentation.tsx)). Legacy `/investor-package` redirects to `/investors`.
 
 ## Purpose
 

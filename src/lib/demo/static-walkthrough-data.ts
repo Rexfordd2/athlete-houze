@@ -109,14 +109,14 @@ export const STATIC_WALKTHROUGH_ROUTES: StaticWalkthroughRoute[] = [
     durationMin: 2,
   },
   {
-    stepKey: "investor-package",
+    stepKey: "investors",
     stepOrder: 7,
-    title: "Investor Proof Package",
-    routePath: "/investor-package",
+    title: "Investor Presentation",
+    routePath: "/investors",
     operatorNotes:
-      "Close with built vs walkthrough vs not-yet-proven. Send this link post-call — public URL only.",
+      "Close on evidence-controlled /investors (legacy /investor-package redirects here). Show Live / Verified / Still validating labels. Send this link post-call — public URL only.",
     sayThis:
-      "Here is what is built, what is demo walkthrough data, and what we are validating next.",
+      "Here is what is live product, what is verified internal build evidence, and what remains not yet proven — no invented traction.",
     flows: ["8min", "15min"],
     requiresDb: false,
     durationMin: 2,
@@ -143,7 +143,7 @@ export const FEEDBACK_QUESTIONS: string[] = [
 
 export const NEXT_STEP_CHECKLIST: string[] = [
   "Capture feedback in your external CRM — not in this repo.",
-  "Send /investor-package or /demo link (public URL only).",
+  "Send /investors or /demo link (public URL only). Legacy /investor-package redirects to /investors.",
   "Log stakeholder type, pain score, and follow-up date.",
   "Log stakeholder type, pain score, and follow-up date in your external CRM.",
   "Schedule next proof milestone or second demo if interest is real.",

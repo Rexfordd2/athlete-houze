@@ -64,6 +64,7 @@ const REQUIRED_ROUTE_PATHS = [
   "/dashboard/passport",
   "/dashboard/recruiter-map",
   "/ecosystem-demo",
+  "/investors",
   "/investor-package",
   "/api/healthz",
 ] as const;
@@ -76,6 +77,7 @@ const ROUTE_TO_FILE: Record<(typeof REQUIRED_ROUTE_PATHS)[number], string> = {
   "/ecosystem-demo": "src/app/ecosystem-demo/page.tsx",
   "/dashboard/passport": "src/app/dashboard/passport/page.tsx",
   "/dashboard/recruiter-map": "src/app/dashboard/recruiter-map/page.tsx",
+  "/investors": "src/app/investors/page.tsx",
   "/investor-package": "src/app/investor-package/page.tsx",
   "/api/healthz": "src/app/api/healthz/route.ts",
 };
@@ -180,9 +182,9 @@ describe("MVP safety · athlete types", () => {
 });
 
 describe("MVP safety · route map", () => {
-  it("lists all 9 static MVP routes", () => {
+  it("lists all 10 static MVP routes", () => {
     expect([...STATIC_MVP_ROUTE_PATHS]).toEqual([...REQUIRED_ROUTE_PATHS]);
-    expect(STATIC_MVP_ROUTE_PATHS).toHaveLength(9);
+    expect(STATIC_MVP_ROUTE_PATHS).toHaveLength(10);
   });
 
   it("maps each route to an existing app file", () => {

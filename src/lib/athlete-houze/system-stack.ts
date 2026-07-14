@@ -114,11 +114,11 @@ export const SYSTEM_MODULES: SystemModule[] = [
   },
   {
     id: "investor-package",
-    name: "Investor Package",
-    role: "Honest proof narrative",
+    name: "Investor Presentation",
+    role: "Evidence-controlled narrative",
     description:
-      "Deck-aligned thesis, proof plan, and explicit not-yet-proven labels.",
-    href: "/investor-package",
+      "Thesis, football wedge, proof labels, and explicit not-yet-proven metrics.",
+    href: "/investors",
     layer: "vision",
     availability: "live",
   },

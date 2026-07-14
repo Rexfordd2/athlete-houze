@@ -44,6 +44,7 @@ export const STATIC_MVP_ROUTE_PATHS = [
   "/dashboard/passport",
   "/dashboard/recruiter-map",
   "/ecosystem-demo",
+  "/investors",
   "/investor-package",
   "/api/healthz",
 ] as const;

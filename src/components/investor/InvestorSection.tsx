@@ -47,7 +47,7 @@ export function InvestorSection() {
             <p className="mt-2 font-hud text-xs leading-relaxed text-muted">
               Want to browse first?{" "}
               <a
-                href="/investor-package"
+                href="/investors"
                 className="text-gold-light underline-offset-2 transition-colors hover:text-gold hover:underline"
               >
                 View the investor package
@@ -82,7 +82,7 @@ export function InvestorSection() {
             expand the growth engine stakeholder by stakeholder.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <GlowButton href="/investor-package">Investor Package</GlowButton>
+            <GlowButton href="/investors">Investor Package</GlowButton>
             <GlowButton href="/investor-deck" variant="ghost">
               View Deck
             </GlowButton>

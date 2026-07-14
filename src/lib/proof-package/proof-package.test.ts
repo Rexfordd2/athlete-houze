@@ -125,20 +125,26 @@ describe("Sprint 11 · external demo QA", () => {
     expect(good.passed).toBe(true);
   });
 
-  it("external-demo-qa requires /investor-package demo data labeling when demo data present", () => {
+  it("external-demo-qa requires /investors safety labeling", () => {
     const unlabeled = analyzeExternalRouteContent(
-      "/investor-package",
+      "/investors",
       200,
       "<html>demo-seeded pilot cohort walkthrough only</html>",
     );
     expect(unlabeled.passed).toBe(false);
 
     const labeled = analyzeExternalRouteContent(
-      "/investor-package",
+      "/investors",
       200,
-      `<html>Demo Walkthrough Data (Not Real Traction) demo-seeded walkthrough only not presented as evidenced customer traction</html>`,
+      `<html>No invented revenue Demo Walkthrough Data (Not Real Traction) not yet proven</html>`,
     );
     expect(labeled.passed).toBe(true);
+  });
+
+  it("external-demo-qa treats legacy /investor-package redirect as safe", () => {
+    const redirected = analyzeExternalRouteContent("/investor-package", 308, "");
+    expect(redirected.passed).toBe(true);
+    expect(redirected.warnings.some((w) => w.includes("/investors"))).toBe(true);
   });
 
   it("external-demo-qa includes recruiting board builder routes", () => {
@@ -286,9 +292,11 @@ describe("Sprint 11 · headers and robots", () => {
     expect(config).toContain("noindex, nofollow");
   });
 
-  it("noindex headers configured for /investor-package", () => {
+  it("noindex headers configured for /investors and legacy /investor-package", () => {
     const config = readFileSync(path.join(rootDir, "next.config.ts"), "utf8");
+    expect(config).toContain('source: "/investors"');
     expect(config).toContain('source: "/investor-package"');
+    expect(config).toContain('destination: "/investors"');
   });
 
   it("noindex headers configured for dashboard routes", () => {

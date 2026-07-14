@@ -230,6 +230,40 @@ describe("getDemoDashboard safe payload", () => {
   });
 });
 
+describe("static walkthrough", () => {
+  it("8-minute flow is public-safe without DB routes", async () => {
+    const { getStaticWalkthroughRoutes } = await import(
+      "./static-walkthrough-data"
+    );
+    const routes = getStaticWalkthroughRoutes("8min");
+    expect(routes.length).toBeGreaterThanOrEqual(3);
+    expect(routes.every((r) => !r.requiresDb)).toBe(true);
+    expect(routes.map((r) => r.routePath)).toContain("/demo");
+    expect(routes.map((r) => r.routePath)).toContain("/investors");
+  });
+
+  it("walkthrough page is static and read-only", () => {
+    const pageSource = readFileSync(
+      path.join(process.cwd(), "src/app/demo/walkthrough/page.tsx"),
+      "utf8",
+    );
+    expect(pageSource).toContain('dynamic = "force-static"');
+    expect(pageSource).not.toContain("getDemoDashboard");
+    expect(pageSource).not.toContain("prepareDemo");
+  });
+
+  it("static walkthrough scripts pass guarantee safety", async () => {
+    const { SAFETY_REMINDERS, COMMON_OBJECTIONS } = await import(
+      "./static-walkthrough-data"
+    );
+    const text = [
+      ...SAFETY_REMINDERS,
+      ...COMMON_OBJECTIONS.flatMap((o) => [o.objection, o.response]),
+    ].join(" ");
+    expect(hasUnsafeGuaranteeLanguage(text)).toBe(false);
+  });
+});
+
 describe("demo script", () => {
   it("parent, sponsor, and investor scripts exist", () => {
     expect(getDemoScript("parent").opening).toContain("athlete");

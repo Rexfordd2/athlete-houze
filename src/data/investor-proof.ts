@@ -54,13 +54,13 @@ export const INVESTOR_EVIDENCE_CLAIMS: readonly InvestorEvidenceClaim[] = [
     id: "inv-banner-no-invented-traction",
     label: "Investor package safety banner",
     value:
-      "Static investor summary. No invented revenue, waitlist, or partner traction.",
-    source: "src/components/athlete-houze/AthleteHouzeInvestorPage.tsx",
+      "Evidence-controlled investor summary. No invented revenue, waitlist, or partner traction.",
+    source: "src/app/investors/page.tsx; src/components/investor/InvestorPresentation.tsx",
     verifiedDate: VERIFIED,
     environment: "workers.dev",
     proofType: "live_product",
     publicDisplayPermission: true,
-    notes: "Public honesty guard on /investor-package; robots noindex.",
+    notes: "Public honesty guard on /investors; legacy /investor-package redirects; robots noindex.",
   },
 
   // ── Narrative positioning (STATIC_INVESTOR_PROOF) ───────────────────────
@@ -262,13 +262,13 @@ export const INVESTOR_EVIDENCE_CLAIMS: readonly InvestorEvidenceClaim[] = [
   {
     id: "inv-module-investor-package",
     label: "MVP module — Investor Package",
-    value: "Investor Package (honest proof narrative) at /investor-package",
-    source: "src/app/investor-package/page.tsx; SITE-HANDOFF.md",
+    value: "Investor Presentation (honest proof narrative) at /investors",
+    source: "src/app/investors/page.tsx; SITE-HANDOFF.md",
     verifiedDate: VERIFIED,
     environment: "workers.dev",
     proofType: "live_product",
     publicDisplayPermission: true,
-    notes: "Static investor-safe summary live on workers.dev; noindex.",
+    notes: "Evidence-controlled investor narrative live on workers.dev; noindex. /investor-package redirects here.",
   },
 
   // ── Proof plan / limitations / milestones ──────────────────────────────

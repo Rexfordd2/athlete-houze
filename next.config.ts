@@ -19,6 +19,15 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(__dirname),
   },
+  async redirects() {
+    return [
+      {
+        source: "/investor-package",
+        destination: "/investors",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {
@@ -27,6 +36,10 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/ecosystem-demo",
+        headers: NOINDEX_HEADERS,
+      },
+      {
+        source: "/investors",
         headers: NOINDEX_HEADERS,
       },
       {
