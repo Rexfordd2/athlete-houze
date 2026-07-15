@@ -13,10 +13,10 @@
 |------|--------|
 | Package | `@clerk/nextjs` |
 | Version | `7.5.18` |
-| Interception file | `src/middleware.ts` (Edge; required by OpenNext Cloudflare — Node `proxy.ts` not supported yet) |
+| Interception file | `src/middleware.ts` (Edge; OpenNext Cloudflare — Node `proxy.ts` unsupported) |
 | ClerkProvider | `src/components/auth/AppClerkProvider.tsx` → root `src/app/layout.tsx` |
-| Sign-in | `/sign-in/[[...sign-in]]` |
-| Sign-up | `/sign-up/[[...sign-up]]` |
+| Sign-in UI | `src/components/auth/SignInPanel.tsx` (client) → `/sign-in/[[...sign-in]]` |
+| Sign-up UI | `src/components/auth/SignUpPanel.tsx` (client) → `/sign-up/[[...sign-up]]` |
 | After sign-in / sign-up | `/dashboard/auth-check` (fallback redirect env + component props) |
 | After sign-out | `/football` (`SignOutButton` `redirectUrl`) |
 
@@ -43,8 +43,8 @@
 |------|--------|
 | `/`, `/football`, `/investors` | Public |
 | `/sign-in`, `/sign-up` | Public |
-| `/dashboard/auth-check` | Protected (Clerk session) |
-| `/api/auth/check` | Protected (401 if anonymous) |
+| `/dashboard/auth-check` | Protected (Edge middleware + page redirect) |
+| `/api/auth/check` | Protected (route handler 401; not middleware) |
 | Existing `/dashboard/*` athlete routes | **Unchanged** — still demo/capability identity until ownership ships |
 
 Protecting all dashboards before ownership would falsely present shared demo athlete data as belonging to the signed-in user.
@@ -73,3 +73,22 @@ Identity is read only from Clerk `auth()`. Request body, query string, and local
 - No automated email/SMS recruiting outreach
 
 **Next phase:** authenticated user-to-athlete ownership and resource authorization.
+
+---
+
+## Preview verification (2026-07-15)
+
+| Check | Result |
+|-------|--------|
+| `npm run preview:env:verify` | Pass — five Clerk public vars present |
+| Preview deploy SHA | `929d7da` |
+| Preview Worker version | `355e3473-807c-4ce0-9398-c544d24ec3e6` |
+| `/football`, `/investors` anonymous | 200 |
+| `/api/auth/check` anonymous | **401** `{"error":"Unauthorized"}` |
+| `/sign-in`, `/sign-up` | **500** — Clerk runtime on workers.dev (dashboard origin allowlist likely required) |
+| `/dashboard/auth-check` anonymous | **404** until sign-in route is healthy (middleware protect cascade) |
+| Interactive Clerk login | **Not completed** — blocked by sign-in 500 |
+| Production Worker | Not deployed |
+
+**Operator action:** In Clerk dashboard for the Football Beta Preview instance, allow origin  
+`https://athlete-houze-football-beta-preview.athlete-houze.workers.dev` and confirm `CLERK_SECRET_KEY` matches the publishable key instance. Add `SITE_URL` to `.env.preview.local` for `smoke:preview`.
