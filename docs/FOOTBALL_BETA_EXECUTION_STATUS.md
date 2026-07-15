@@ -26,7 +26,7 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 | 10 — Polished athlete and parent experience | **Complete** | `8f3746a` | `b12395b` | typecheck; lint (3 pre-existing warnings); focused experience + nav 18; full suite 716 pass / 4 fail known Windows fs flake; build | Prod `/dashboard` 500 unproven env; Passport still `demo`; Camp/Visit sparse without outcome tags; Phase 9 not started | `git revert b12395b` | Athlete Overview hierarchy on `/dashboard`; Operator tools collapse; Weekly Plan action cards; CRM pipeline display map; `/dashboard/progress`; Draft Center outcome logging; funnel e2e Vitest |
 | 11 — Evidence-controlled investor presentation | **Complete (presentation)** | registry | _(this commit)_ | typecheck; lint; investor-presentation + proof/safety/demo/pitch slices | Apex domain blocked; prod `/dashboard` 500 | Revert presentation commit; keep registry | `/investors` evidence-controlled UI; `/investor-package` → `/investors`; registry-enforced narrative |
 | 12 — Youth privacy + production hardening | **Partial (2026-07-14)** | audit docs | _(trust harden commit)_ | typecheck; lint; privacy + mvp-guards + passport revoke tests; build | Counsel Privacy/Terms body; full AuthN; auto DSAR fulfillment | Revert harden commit; disable OPERATOR_UI / PARSE_EXISTING | Soft gates: ENABLE_OPERATOR_UI, parse-existing block, /privacy+/terms+/privacy/request, consent+DSAR file queue + migration 0017, age self-attest block, share revoke, rate limits, opaque contact paths. Not a legal compliance claim. |
-| 13 — Production QA and deployment | **Local preview smoke complete (no prod deploy)** | `ecc8ec7` | _(preview blocker commit)_ | typecheck; lint; focused tests; `build:sites`; `preview:sites` smoke 28-item matrix | Apex DNS; youth AuthN/legal; pending `0015`–`0017`; Worker DB reachability; dirty unrelated tree files | `docs/FOOTBALL_BETA_ROLLBACK.md` | Preview at `127.0.0.1:8787`; hang/timeout fixes; **no prod migrate; no `deploy:sites`** — see `FOOTBALL_BETA_PREVIEW_SMOKE_RESULTS.md` |
+| 13 — Production QA and deployment | **Remote preview deployed (private demo only; no prod)** | `1899a1d` | _(preview release record commit)_ | predeploy+deploy preview; `smoke:preview` pass; external QA partial | Apex DNS; youth AuthN/legal; historical migrate `0003`; live engine; incomplete interactive matrix | `docs/FOOTBALL_BETA_ROLLBACK.md`; delete preview Worker | See `FOOTBALL_BETA_PREVIEW_RELEASE_RECORD.md`; production untouched |
 
 ## Checklog (Phase 0)
 
@@ -348,14 +348,44 @@ Public-surface safety, draft-only outreach, operator UI guards, football lead-ma
 - ~~Isolated non-production Postgres + latest migrations through `0017`~~ → **Done**
 - ~~`PREVIEW_DATABASE_ASSERTION=confirmed_non_production`~~ → `.env.preview.local`
 - ~~`PRODUCTION_DATABASE_HOST_FINGERPRINT`~~ → set locally
-- Wrangler secrets on preview Worker: `DATABASE_URL`, `DEMO_ATHLETE_ID`, `RECRUITING_ENGINE_SERVICE_URL`, `RECRUITING_ENGINE_SERVICE_TOKEN` (**not yet uploaded**)
-- Prefer real non-production engine URL/token (local placeholders satisfy presence-only predeploy)
-- Post-deploy `SITE_URL` = preview workers.dev URL (**deferred**)
+- ~~Wrangler secrets on preview Worker~~ → uploaded from `.env.preview.local` after first deploy (overwrote `.dev.vars` production host family)
+- Prefer real non-production engine URL/token (placeholders may still fail live engine QA)
+- ~~Post-deploy `SITE_URL`~~ → set to preview workers.dev URL on preview Worker only
 - Operator should rotate Neon preview role password if create output was logged in a shared terminal
+
+### Remote preview deployment (2026-07-15)
+
+| Field | Value |
+|-------|--------|
+| Code SHA | `1899a1d6bd7984b0bb1a88d8282114543dcd04da` |
+| Preview Worker | `athlete-houze-football-beta-preview` |
+| Preview URL | `https://athlete-houze-football-beta-preview.athlete-houze.workers.dev` |
+| Code version ID | `90a3ccd2-7e33-49a4-9469-1cc53af76449` |
+| `SITE_URL` | Set on preview only |
+| Production Worker | Unchanged (`309aae47-5090-4d7f-8ef0-f4b8a65a700f`) |
+| Production DB / DNS / apex / www | Untouched |
+| Record | `docs/FOOTBALL_BETA_PREVIEW_RELEASE_RECORD.md` |
+| Verdict | **PREVIEW PASSED — PRIVATE DEMO ONLY** |
+
+### Quality gates (remote preview deploy pass)
+
+| Command | Exit | Result | Notes |
+|---------|------|--------|-------|
+| `npm run typecheck` | 0 | Pass | |
+| `npm run lint` | 0 | Pass | 3 pre-existing warnings |
+| `npm test` | 0 | Pass | 806 pass / 1 skip |
+| `npm run test:recruiting-engine` | 0 | Pass | |
+| `npm run build` | 0 | Pass | |
+| `npm run build:sites:preview` | 0 | Pass | |
+| `npm run predeploy:preview` | 0 | Pass | |
+| `npm run deploy:sites:preview` | 0 | Pass | Preview Worker only |
+| `SITE_URL=<preview> npm run smoke:preview` | 0 | Pass | |
+| `SITE_URL=<preview> npm run external:qa:live` | 1 | Expected partial fail | Placeholder email scanner; operator 404s; engine/flake |
+| `SITE_URL=<preview> npm run launch:check` | 1 | Fail nested external QA | Local gates green |
 
 ### Next action
 
-Upload Wrangler preview secrets → `npm run deploy:sites:preview` (explicit later prompt) → set `SITE_URL` → `npm run smoke:preview`. Do **not** run `deploy:sites`.
+Continue private-demo smoke depth (finish football intake → Save Board durability → engine empty/unavailable drills). Do **not** run `deploy:sites` or touch production DNS/DB until AuthN, counsel legal, and historical migration-chain blockers are resolved.
 
 ## Status legend
 
