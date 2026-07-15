@@ -23,8 +23,9 @@
 | Field | Value |
 |-------|--------|
 | Branch | `feat/mvp-static-shell` |
-| Starting SHA | `9ac92136c87792d5d0412a111d9732e9219abe47` |
-| Final deployed code SHA | `9ac92136c87792d5d0412a111d9732e9219abe47` (docs commit after deploy does not change Worker code unless redeployed) |
+| Starting SHA | `4015172d750203da8b54f05d546778da175b422e` |
+| Final deployed code SHA | `929d7da5e2744c1859aa1bc2d62ea3b465e4a818` |
+| Documentation SHA | `e4fb908b1e66de9e1cf26c9f4f9e18b0e428dfb2` |
 | Remote match | Local HEAD = `origin/feat/mvp-static-shell` at deploy time |
 | Working tree at deploy | Clean |
 
@@ -36,9 +37,9 @@
 |-------|--------|
 | Preview Worker | `athlete-houze-football-beta-preview` |
 | Preview URL | `https://athlete-houze-football-beta-preview.athlete-houze.workers.dev` |
-| Code deployment version | `640c9abb-d0c3-4a35-a6a6-c78b38f0d519` |
-| Code deployment time (UTC) | 2026-07-15T15:25:04Z (deploy command finished) |
-| Latest Worker version after secrets | `e050f26a-3646-43f7-98e1-fbf237f17160` (secret-change chain; code SHA unchanged) |
+| Code deployment version | `355e3473-807c-4ce0-9398-c544d24ec3e6` |
+| Code deployment time (UTC) | 2026-07-15 (Clerk foundation redeploy) |
+| Auth smoke (anonymous) | `/api/auth/check` → 401; `/sign-in` → 500 (Clerk origin config pending) |
 | Cloudflare classification | Preview Worker on workers.dev only |
 | Custom domains | **None** |
 | Production routes | **None** on preview |
