@@ -6,6 +6,7 @@ export function buildStaticHealthPayload(): PublicHealthSafe {
   const readiness = getDeploymentReadiness();
   const demoReadonly =
     process.env.APP_ENV === "demo_readonly" ||
+    process.env.APP_ENV === "preview" ||
     process.env.APP_ENV === "preview_readonly" ||
     !readiness.demoMutationsEnabled;
 

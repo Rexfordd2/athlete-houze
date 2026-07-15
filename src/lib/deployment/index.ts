@@ -15,9 +15,17 @@ export {
   isDemoMutationsEnabledForDeployment,
   isDemoResetEnabledForDeployment,
   isOpenAiConfigured,
+  isPreviewLikeAppEnv,
   isSafePublicHealthEnabled,
   resolveAppEnvironment,
 } from "./deployment-env";
+
+export {
+  PREVIEW_WORKER_NAME,
+  PRODUCTION_WORKER_NAME,
+  PREVIEW_WRANGLER_CONFIG,
+  PRODUCTION_WRANGLER_CONFIG,
+} from "./preview-environment";
 
 export {
   assertNoSecretLeak,

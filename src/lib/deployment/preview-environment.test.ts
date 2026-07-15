@@ -1,0 +1,176 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  PREVIEW_APP_ENV,
+  PREVIEW_WORKER_NAME,
+  PREVIEW_WRANGLER_CONFIG,
+  PRODUCTION_WORKER_NAME,
+  PRODUCTION_WRANGLER_CONFIG,
+  configMentionsProductionHost,
+  isClassifiedProductionDatabase,
+  loadWranglerConfig,
+  packageScriptsSelectProductionConfig,
+  packageScriptsSelectPreviewConfig,
+  previewDatabaseAssertionAccepted,
+  summarizeChecks,
+  toolsDirWouldBePackaged,
+  validatePreviewRuntimeEnv,
+  validatePreviewWranglerIsolation,
+} from "./preview-environment";
+
+const root = process.cwd();
+
+describe("football-beta preview environment isolation", () => {
+  it("preview Worker name differs from production", () => {
+    const preview = loadWranglerConfig(path.join(root, PREVIEW_WRANGLER_CONFIG));
+    const production = loadWranglerConfig(
+      path.join(root, PRODUCTION_WRANGLER_CONFIG),
+    );
+    expect(preview.name).toBe(PREVIEW_WORKER_NAME);
+    expect(production.name).toBe(PRODUCTION_WORKER_NAME);
+    expect(preview.name).not.toBe(production.name);
+  });
+
+  it("preview has no custom domains or production routes", () => {
+    const previewPath = path.join(root, PREVIEW_WRANGLER_CONFIG);
+    const source = readFileSync(previewPath, "utf8");
+    const preview = loadWranglerConfig(previewPath);
+    expect(preview.routes ?? []).toEqual([]);
+    expect(configMentionsProductionHost(source)).toBe(false);
+    expect(preview.workers_dev).toBe(true);
+    expect(preview.vars?.APP_ENV).toBe(PREVIEW_APP_ENV);
+  });
+
+  it("production configuration remains unchanged", () => {
+    const production = loadWranglerConfig(
+      path.join(root, PRODUCTION_WRANGLER_CONFIG),
+    );
+    expect(production.name).toBe(PRODUCTION_WORKER_NAME);
+    const patterns = (production.routes ?? []).map((route) =>
+      typeof route === "string" ? route : route.pattern,
+    );
+    expect(patterns).toContain("athletehouze.com");
+    expect(patterns).toContain("www.athletehouze.com");
+  });
+
+  it("preview deploy command selects preview configuration", () => {
+    const pkg = JSON.parse(
+      readFileSync(path.join(root, "package.json"), "utf8"),
+    ) as { scripts?: Record<string, string> };
+    expect(packageScriptsSelectPreviewConfig(pkg)).toBe(true);
+    expect(pkg.scripts?.["deploy:sites:preview"]).toContain(
+      "deploy-sites-preview",
+    );
+    const deployScript = readFileSync(
+      path.join(root, "scripts/deploy-sites-preview.ts"),
+      "utf8",
+    );
+    const buildScript = readFileSync(
+      path.join(root, "scripts/build-sites-preview.ts"),
+      "utf8",
+    );
+    expect(deployScript).toContain("PREVIEW_WRANGLER_CONFIG");
+    expect(deployScript).toContain("opennextjs-cloudflare");
+    expect(deployScript).toContain("deploy");
+    expect(deployScript).toContain('"--config"');
+    expect(buildScript).toContain("PREVIEW_WRANGLER_CONFIG");
+    expect(buildScript).toContain("opennextjs-cloudflare");
+    expect(buildScript).toContain("build");
+    expect(buildScript).toContain('"--config"');
+    expect(PREVIEW_WRANGLER_CONFIG).toBe("wrangler.preview.jsonc");
+  });
+
+  it("production deploy command selects production configuration", () => {
+    const pkg = JSON.parse(
+      readFileSync(path.join(root, "package.json"), "utf8"),
+    ) as { scripts?: Record<string, string> };
+    expect(packageScriptsSelectProductionConfig(pkg)).toBe(true);
+    expect(pkg.scripts?.["deploy:sites"]).toBe(
+      "opennextjs-cloudflare deploy",
+    );
+    expect(pkg.scripts?.["deploy:sites"]).not.toContain(
+      PREVIEW_WRANGLER_CONFIG,
+    );
+  });
+
+  it("tools/ is absent from preview deployment inputs", () => {
+    const result = toolsDirWouldBePackaged(root);
+    expect(result.status).toBe("pass");
+  });
+
+  it("APP_ENV preview is enforced in preview Wrangler vars", () => {
+    const preview = loadWranglerConfig(path.join(root, PREVIEW_WRANGLER_CONFIG));
+    const production = loadWranglerConfig(
+      path.join(root, PRODUCTION_WRANGLER_CONFIG),
+    );
+    const source = readFileSync(
+      path.join(root, PREVIEW_WRANGLER_CONFIG),
+      "utf8",
+    );
+    const checks = validatePreviewWranglerIsolation(preview, production, source);
+    const appEnv = checks.find((c) => c.key === "preview_app_env");
+    expect(appEnv?.status).toBe("pass");
+  });
+
+  it("missing preview database configuration fails closed", () => {
+    const checks = validatePreviewRuntimeEnv({
+      APP_ENV: "preview",
+      PREVIEW_DATABASE_ASSERTION: "confirmed_non_production",
+      RECRUITING_BOARD_SESSION_STORE: "db",
+      DEMO_ATHLETE_ID: "demo",
+      RECRUITING_ENGINE_SERVICE_URL: "https://engine.example.com",
+      RECRUITING_ENGINE_SERVICE_TOKEN: "token",
+    });
+    const db = checks.find((c) => c.key === "database_url_present");
+    expect(db?.status).toBe("fail");
+    expect(summarizeChecks(checks).failed).toBeGreaterThan(0);
+  });
+
+  it("production database classification fails closed", () => {
+    const checks = validatePreviewRuntimeEnv({
+      APP_ENV: "preview",
+      DATABASE_URL: "postgresql://u:p@prod-db.example.com:5432/app",
+      PRODUCTION_DATABASE_HOST_FINGERPRINT: "prod-db.example.com",
+      PREVIEW_DATABASE_ASSERTION: "confirmed_non_production",
+      RECRUITING_BOARD_SESSION_STORE: "db",
+      DEMO_ATHLETE_ID: "demo",
+      RECRUITING_ENGINE_SERVICE_URL: "https://engine.example.com",
+      RECRUITING_ENGINE_SERVICE_TOKEN: "token",
+    });
+    const classified = checks.find((c) => c.key === "database_not_production");
+    expect(classified?.status).toBe("fail");
+    expect(
+      isClassifiedProductionDatabase(
+        "postgresql://u:p@prod-db.example.com:5432/app",
+        "prod-db.example.com",
+      ),
+    ).toBe(true);
+  });
+
+  it("missing PREVIEW_DATABASE_ASSERTION fails closed", () => {
+    expect(previewDatabaseAssertionAccepted(undefined)).toBe(false);
+    expect(previewDatabaseAssertionAccepted("yes")).toBe(false);
+    expect(previewDatabaseAssertionAccepted("confirmed_non_production")).toBe(
+      true,
+    );
+  });
+
+  it("dirty working tree and mismatched remote SHA fail closed via helpers", () => {
+    const gitCleanSource = readFileSync(
+      path.join(root, "src/lib/deployment/preview-environment.ts"),
+      "utf8",
+    );
+    expect(gitCleanSource).toContain("gitWorkingTreeClean");
+    expect(gitCleanSource).toContain("gitHeadMatchesRemoteTip");
+    expect(gitCleanSource).toContain("working tree is dirty");
+    expect(gitCleanSource).toContain("does not match origin/");
+
+    const predeploy = readFileSync(
+      path.join(root, "scripts/predeploy-preview-check.ts"),
+      "utf8",
+    );
+    expect(predeploy).toContain("gitWorkingTreeClean");
+    expect(predeploy).toContain("gitHeadMatchesRemoteTip");
+  });
+});

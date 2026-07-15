@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "athlete-houze-football-beta-preview",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-06-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "vars": {
+    "APP_ENV": "preview",
+    "ENABLE_DEMO_MUTATIONS": "false",
+    "ENABLE_DEMO_RESET": "false",
+    "ENABLE_OPERATOR_UI": "false",
+    "ENABLE_PARSE_EXISTING": "false",
+    "ENABLE_RECRUITING_BOARD_DEV_SEED": "false",
+    "ENABLE_RECRUITING_BOARD_INTERNAL_DIAGNOSTICS": "false",
+    "ENABLE_DEV_HEALTH": "false",
+    "ENABLE_COACH_REVIEW": "false",
+    "RECRUITING_BOARD_SESSION_STORE": "db",
+    "RECRUITING_ENGINE_MODE": "external"
+  },
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  }
+}

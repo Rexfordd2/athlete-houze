@@ -19,6 +19,14 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(__dirname),
   },
+  // Privacy-sensitive local engine workspace must never ship in Worker bundles.
+  // tools/ is machine-local (.git/info/exclude) and must stay out of Cloudflare packages.
+  outputFileTracingExcludes: {
+    "*": [
+      "./tools/**/*",
+      "./tools/football-contact-engine/**/*",
+    ],
+  },
   async redirects() {
     return [
       {

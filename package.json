@@ -30,7 +30,11 @@
     "launch:check": "tsx scripts/final-launch-check.ts",
     "build:sites": "opennextjs-cloudflare build",
     "preview:sites": "opennextjs-cloudflare preview",
-    "deploy:sites": "opennextjs-cloudflare deploy"
+    "deploy:sites": "opennextjs-cloudflare deploy",
+    "build:sites:preview": "tsx scripts/build-sites-preview.ts",
+    "predeploy:preview": "tsx scripts/predeploy-preview-check.ts",
+    "deploy:sites:preview": "tsx scripts/deploy-sites-preview.ts",
+    "smoke:preview": "tsx scripts/smoke-preview.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

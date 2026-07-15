@@ -278,6 +278,58 @@ Public-surface safety, draft-only outreach, operator UI guards, football lead-ma
 | `launch:check` | 3 | Windows | 303s | 1 | Fail — Next `kill EPERM` (not `.data`) |
 | `launch:check` | retry 1–3 | Windows | 260–370s | 0 | Pass |
 
+## Isolated preview environment configuration (2026-07-14)
+
+**Purpose:** Add remote football-beta preview Worker configuration only. **No preview or production deploy.**
+
+| Field | Value |
+|-------|--------|
+| Pattern | **B** — separate `wrangler.preview.jsonc` |
+| Preview Worker | `athlete-houze-football-beta-preview` |
+| Production Worker | `athlete-houze` (`wrangler.jsonc` unchanged) |
+| Candidate SHA (start) | `d82add638254de71dfc9f7bf830932de88171462` |
+| Configuration commit | this commit (`chore: add isolated football beta preview environment`) |
+| Deployment performed | **None** |
+
+### Configuration validation
+
+| Check | Result |
+|-------|--------|
+| Preview Worker ≠ production | Pass |
+| Preview custom domains / production routes | None |
+| `APP_ENV=preview` in preview vars | Pass |
+| `tools/` packaging exclude + scrub | Pass after `build:sites:preview` scrub |
+| Production `wrangler.jsonc` unchanged | Pass |
+| Preview commands select preview config | Pass |
+
+### Quality gates (this pass)
+
+| Command | Exit | Result | Notes |
+|---------|------|--------|-------|
+| `npm run typecheck` | 0 | Pass | |
+| `npm run lint` | 0 | Pass | 3 pre-existing warnings |
+| `npm test` | 0 | Pass | 806 pass / 1 skip |
+| `npm run test:recruiting-engine` | 0 | Pass | 6 pass / 1 skip |
+| `npm run build` | 0 | Pass | |
+| `npm run build:sites` | 0 | Pass | |
+| `npm run build:sites:preview` | 0 | Pass | Retry after Windows `kill EPERM`; scrubbed traced `tools/` |
+| `npm run predeploy:check` | 0 | Pass | |
+| `npm run launch:check` | 0 | Pass | |
+| `npm run predeploy:preview` | 1 | Expected fail | Static isolation pass; blocked on dirty tree (pre-commit) + missing `PREVIEW_DATABASE_ASSERTION` |
+
+### Infrastructure inputs still required (before any preview deploy)
+
+- Isolated non-production Postgres + latest migrations through `0017`
+- `PREVIEW_DATABASE_ASSERTION=confirmed_non_production` after operator host verification
+- Optional `PRODUCTION_DATABASE_HOST_FINGERPRINT`
+- Wrangler secrets on preview Worker: `DATABASE_URL`, `DEMO_ATHLETE_ID`, `RECRUITING_ENGINE_SERVICE_URL`, `RECRUITING_ENGINE_SERVICE_TOKEN`
+- Post-deploy `SITE_URL` = preview workers.dev URL
+- Clean tree + local HEAD == pushed tip at deploy time
+
+### Next action
+
+Prepare isolated preview database + secrets, then `npm run build:sites:preview` → `npm run predeploy:preview` → `npm run deploy:sites:preview` (explicit later prompt). Do **not** run `deploy:sites`.
+
 ## Status legend
 
 - **Not started** — no implementation commit for this phase  

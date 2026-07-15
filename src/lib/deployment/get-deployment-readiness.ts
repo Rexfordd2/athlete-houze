@@ -6,6 +6,7 @@ import {
   isDemoResetEnabledForDeployment,
   isOpenAiConfigured,
   isSafePublicHealthEnabled,
+  isPreviewLikeAppEnv,
   resolveAppEnvironment,
 } from "./deployment-env";
 import { assertNoSecretLeak } from "./redact-runtime-config";
@@ -61,7 +62,7 @@ export function getDeploymentReadiness(): DeploymentReadiness {
   }
 
   if (
-    (appEnv === "preview_readonly" || appEnv === "demo_readonly") &&
+    (isPreviewLikeAppEnv(appEnv) || appEnv === "demo_readonly") &&
     process.env.ENABLE_DEMO_MUTATIONS === "true"
   ) {
     warnings.push("Readonly demo mode should not enable demo mutations");
@@ -93,7 +94,7 @@ export function getDeploymentReadiness(): DeploymentReadiness {
   }
 
   if (
-    (appEnv === "demo_readonly" || appEnv === "preview_readonly") &&
+    (appEnv === "demo_readonly" || isPreviewLikeAppEnv(appEnv)) &&
     !isDemoModePublic()
   ) {
     warnings.push("NEXT_PUBLIC_DEMO_MODE is false in a readonly demo environment");

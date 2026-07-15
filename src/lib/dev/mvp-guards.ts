@@ -95,7 +95,11 @@ export function isProduction(): boolean {
 }
 
 export function isDemoMutationsEnabled(): boolean {
-  if (process.env.APP_ENV === "preview_readonly" || process.env.APP_ENV === "demo_readonly") {
+  if (
+    process.env.APP_ENV === "preview" ||
+    process.env.APP_ENV === "preview_readonly" ||
+    process.env.APP_ENV === "demo_readonly"
+  ) {
     return false;
   }
   if (process.env.APP_ENV === "demo_writable") {
@@ -191,6 +195,7 @@ export function isRecruitingBoardDevSeedEnabled(): boolean {
 
 function isReadonlyDemoAppEnv(): boolean {
   return (
+    process.env.APP_ENV === "preview" ||
     process.env.APP_ENV === "preview_readonly" ||
     process.env.APP_ENV === "demo_readonly"
   );

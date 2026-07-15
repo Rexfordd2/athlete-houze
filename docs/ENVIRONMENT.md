@@ -6,10 +6,13 @@
 |-------|---------|
 | `local` | Local development; mutations allowed by default |
 | `test` | Vitest/CI |
-| `preview_readonly` | Safest preview deploy; mutations disabled |
+| `preview` | Isolated football-beta remote preview Worker (`wrangler.preview.jsonc`); mutations disabled |
+| `preview_readonly` | Safest preview deploy alias; mutations disabled |
 | `demo_readonly` | External founder demo; mutations disabled |
 | `demo_writable` | Controlled writable demo; requires `ENABLE_DEMO_MUTATIONS=true` |
 | `production` | Production app shell; demo mutations off unless explicitly enabled |
+
+Remote preview Worker setup: `docs/FOOTBALL_BETA_PREVIEW_ENVIRONMENT.md`.
 
 If unset, defaults to `local` (non-production) or `production` (production Node env).
 

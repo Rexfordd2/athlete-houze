@@ -26,7 +26,11 @@ import type {
 } from "./types";
 
 export function isCoachReviewEnabled(): boolean {
-  if (process.env.APP_ENV === "preview_readonly" || process.env.APP_ENV === "demo_readonly") {
+  if (
+    process.env.APP_ENV === "preview" ||
+    process.env.APP_ENV === "preview_readonly" ||
+    process.env.APP_ENV === "demo_readonly"
+  ) {
     return false;
   }
   return !isProduction() || process.env.ENABLE_COACH_REVIEW === "true";
