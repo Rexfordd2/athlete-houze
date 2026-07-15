@@ -98,11 +98,12 @@ describe("auth identity helpers", () => {
     }
   });
 
-  it("AppClerkProvider inlines publishable key via direct process.env access", () => {
+  it("AppClerkProvider is a client boundary that inlines publishable key", () => {
     const source = readFileSync(
       path.join(process.cwd(), "src/components/auth/AppClerkProvider.tsx"),
       "utf8",
     );
+    expect(source).toMatch(/^["']use client["']/m);
     expect(source).toContain(
       "process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim()",
     );

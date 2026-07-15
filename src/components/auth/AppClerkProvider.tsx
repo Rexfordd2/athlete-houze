@@ -1,14 +1,19 @@
+"use client";
+
 import { ClerkProvider } from "@clerk/nextjs";
 import type { ReactNode } from "react";
 
 /**
- * Narrow ClerkProvider wrapper. When the publishable key is absent (ordinary
- * production builds without preview env), children render without Clerk so
- * production commands do not require preview keys.
+ * Client ClerkProvider boundary. Required so SignIn/SignUp hooks share React
+ * context under OpenNext Workers (server-only wrappers can fail to propagate
+ * Clerk context to client panels).
+ *
+ * When the publishable key is absent (ordinary production builds without
+ * preview env), children render without Clerk so production commands do not
+ * require preview keys.
  *
  * Access `process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` directly so Next.js
- * can inline the value at build time (OpenNext Workers have no shell env for
- * NEXT_PUBLIC_*). Never reads CLERK_SECRET_KEY.
+ * can inline the value at build time. Never reads CLERK_SECRET_KEY.
  */
 export function AppClerkProvider({ children }: { children: ReactNode }) {
   const publishableKey =
