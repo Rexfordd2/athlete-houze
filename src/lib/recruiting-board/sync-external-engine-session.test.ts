@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdir, rm } from "node:fs/promises";
-import path from "node:path";
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import {
   parsedWeeklyPackageToEngineResult,
 } from "./recruiting-engine-contract";
@@ -16,29 +16,22 @@ import {
   resetRecruitingSessionStoreForTests,
 } from "./get-session-store";
 import {
+  resolveRecruitingBoardSessionDir,
+  withFsLockRetry,
+} from "./session-store-fs-path";
+import {
   __externalEnginePollTestUtils,
   syncExternalEngineSessionIfNeeded,
 } from "./sync-external-engine-session";
 import type { RecruitingBoardSession } from "./types";
 
-const TEST_SESSION_DIR = path.join(
-  process.cwd(),
-  ".data",
-  "recruiting-board-sessions",
-);
-
 async function resetTestSessionDir(): Promise<void> {
-  // Windows can briefly keep directory handles after parallel FS writes (ENOTEMPTY).
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    try {
-      await rm(TEST_SESSION_DIR, { recursive: true, force: true });
-      await mkdir(TEST_SESSION_DIR, { recursive: true });
-      return;
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 40 * (attempt + 1)));
-    }
-  }
-  await mkdir(TEST_SESSION_DIR, { recursive: true });
+  // Only wipe this worker's isolated session dir (never a shared project `.data` path).
+  const testSessionDir = resolveRecruitingBoardSessionDir();
+  await withFsLockRetry(async () => {
+    await rm(testSessionDir, { recursive: true, force: true });
+    await mkdir(testSessionDir, { recursive: true });
+  });
 }
 
 function makeBuildingExternalSession(

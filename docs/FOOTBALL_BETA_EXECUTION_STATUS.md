@@ -235,8 +235,8 @@ Not full **private-beta ready** yet for this conversion layer: fit decisions rem
 | Upstream | `origin/feat/mvp-static-shell` |
 | Push status | Local was ahead of origin by `4cc7365` + finalize; pushed this session (no force) |
 | Stale production | Apex + `workers.dev` still on July-8 Worker: `/football` 404, `/investors` 404, `/dashboard/recruiter-map` 200 obsolete HTML — **not** treated as RC failure |
-| Next required action | **Preview deployment** (after nested Windows FS gate flake is cleared or accepted with retry evidence) |
-| Remaining blockers | Nested `predeploy:check` / `launch:check` intermittently fail Windows `EPERM` rename under `.data/recruiting-board-sessions`; untracked local `tools/football-contact-engine` source/data (not Worker package); prod still stale |
+| Next required action | **Preview deployment** (release gates now stable after FS isolation fix) |
+| Remaining blockers | Untracked local `tools/football-contact-engine` source/data (not Worker package); prod still stale (July-8 Worker); `external:qa` skipped until `SITE_URL` set for deployed preview |
 
 ### Local gate results (this reconciliation)
 
@@ -254,6 +254,29 @@ Not full **private-beta ready** yet for this conversion layer: fit decisions rem
 ### Behavior gates (code + focused tests)
 
 Public-surface safety, draft-only outreach, operator UI guards, football lead-magnet empty state: **Pass** (`public-surface-safety`, `safety-gates`, `mvp-guards`, `football-lead-magnet` — 58/58). Recruiter Map page is redirect-only to Recruiting Board.
+
+## Release gate stability (2026-07-14)
+
+**Purpose:** Diagnose nested `predeploy:check` / `launch:check` flakes. **No preview or production deploy.**
+
+| Field | Value |
+|-------|--------|
+| Classification | **B + C + D** — shared `.data/recruiting-board-sessions` isolation defect; Windows lock/`EPERM` symptom; nested duplicate `typecheck`/`lint`/`test`/`build` in `launch:check` amplifying flakes |
+| Root cause | Parallel Vitest workers + `sync-external` recursive wipe shared project `.data/recruiting-board-sessions`; atomic `rename`/`mkdir` raced (`EPERM`) or mid-test session files vanished (`sourceType` undefined). Not a product/runtime defect. |
+| Correction | Per-worker unique `RECRUITING_BOARD_SESSION_DIR` (Vitest setup); runtime session-dir resolve + bounded EPERM/EBUSY rename/mkdir retry; sync-external wipe only the isolated dir; `launch:check` no longer re-runs typecheck/lint/test/build before `predeploy:check` |
+| Windows result | `predeploy:check` ×3 pass; `launch:check` ×3 consecutive pass after one transient Next.js `kill EPERM` during build finalize |
+| Linux/CI result | No GitHub Actions workflow; available WSL is docker-desktop without Node/`npx` — isolation suite validated on Windows only |
+| Final gate reliability | Release gates stable for preview; rare Windows Next `kill EPERM` during build finalize may still need one retry |
+| Preview deployment allowed | **Yes** (automated gates reliable; deploy still a separate explicit step) |
+
+### Post-fix gate table
+
+| Command | Run | Environment | Duration | Exit | Result |
+|---------|-----|-------------|----------|------|--------|
+| `predeploy:check` | 1–3 | Windows | 163–303s | 0 | Pass |
+| `launch:check` | 1–2 | Windows | 209–278s | 0 | Pass |
+| `launch:check` | 3 | Windows | 303s | 1 | Fail — Next `kill EPERM` (not `.data`) |
+| `launch:check` | retry 1–3 | Windows | 260–370s | 0 | Pass |
 
 ## Status legend
 

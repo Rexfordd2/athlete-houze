@@ -4,6 +4,7 @@ import path from "path";
 export default defineConfig({
   test: {
     environment: "node",
+    setupFiles: ["./src/test/vitest-session-dir-setup.ts"],
     include: [
       "src/**/*.test.ts",
       "services/recruiting-engine/tests/**/*.test.ts",

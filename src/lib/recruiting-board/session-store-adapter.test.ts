@@ -8,10 +8,13 @@ import {
   getRecruitingSessionStore,
   resetRecruitingSessionStoreForTests,
 } from "./get-session-store";
+import { resolveRecruitingBoardSessionDir } from "./session-store-fs-path";
 import { createDefaultWeeklyTracker } from "./weekly-tracker";
 import type { ParsedWeeklyPackage, RecruitingBoardSession, RecruitingTarget } from "./types";
 
-const TEST_SESSION_DIR = path.join(process.cwd(), ".data", "recruiting-board-sessions");
+function testSessionDir(): string {
+  return resolveRecruitingBoardSessionDir();
+}
 
 function makeTarget(overrides: Partial<RecruitingTarget> = {}): RecruitingTarget {
   return {
@@ -62,7 +65,7 @@ describe("json session store adapter", () => {
     vi.stubEnv("RECRUITING_BOARD_SESSION_STORE", "json");
     vi.stubEnv("DATABASE_URL", "");
     resetRecruitingSessionStoreForTests();
-    await mkdir(TEST_SESSION_DIR, { recursive: true });
+    await mkdir(testSessionDir(), { recursive: true });
   });
 
   afterEach(async () => {
@@ -293,9 +296,10 @@ describe("json session store adapter", () => {
       weeklyTracker: createDefaultWeeklyTracker(),
     };
 
-    await mkdir(TEST_SESSION_DIR, { recursive: true });
+    const dir = testSessionDir();
+    await mkdir(dir, { recursive: true });
     await writeFile(
-      path.join(TEST_SESSION_DIR, `${session.id}.json`),
+      path.join(dir, `${session.id}.json`),
       JSON.stringify(session, null, 2),
       "utf8",
     );
@@ -307,6 +311,6 @@ describe("json session store adapter", () => {
     expect(fromAdapter?.position).toBe(fromHelper.position);
     expect(fromAdapter?.boardHref).toBe(fromHelper.boardHref);
 
-    await rm(path.join(TEST_SESSION_DIR, `${session.id}.json`), { force: true });
+    await rm(path.join(dir, `${session.id}.json`), { force: true });
   });
 });

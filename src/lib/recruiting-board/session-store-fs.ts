@@ -1,6 +1,6 @@
 import "server-only";
 
-import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { RecruitingBoardSession } from "./types";
@@ -26,19 +26,31 @@ import {
   engineModeForSourceType,
   withSessionStoreAliases,
 } from "./session-store.types";
+import {
+  resolveRecruitingBoardSessionDir,
+  withFsLockRetry,
+} from "./session-store-fs-path";
 
-const SESSION_DIR = path.join(process.cwd(), ".data", "recruiting-board-sessions");
 const sessionWriteChains = new Map<string, Promise<unknown>>();
 
+function sessionDir(): string {
+  return resolveRecruitingBoardSessionDir();
+}
+
 function sessionPath(sessionId: string): string {
-  return path.join(SESSION_DIR, `${sessionId}.json`);
+  return path.join(sessionDir(), `${sessionId}.json`);
 }
 
 async function writeSessionFile(sessionId: string, session: RecruitingBoardSession): Promise<void> {
   const filePath = sessionPath(sessionId);
   const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
   await writeFile(tempPath, JSON.stringify(session, null, 2), "utf8");
-  await rename(tempPath, filePath);
+  try {
+    await withFsLockRetry(() => rename(tempPath, filePath));
+  } catch (error) {
+    await rm(tempPath, { force: true }).catch(() => undefined);
+    throw error;
+  }
 }
 
 async function withSessionWriteLock<T>(
@@ -55,7 +67,7 @@ async function withSessionWriteLock<T>(
 }
 
 export async function ensureSessionDir(): Promise<void> {
-  await mkdir(SESSION_DIR, { recursive: true });
+  await withFsLockRetry(() => mkdir(sessionDir(), { recursive: true }));
 }
 
 async function loadSessionFs(sessionId: string): Promise<RecruitingBoardSession | null> {
@@ -79,7 +91,7 @@ async function listRecentSessionsFs(
   const limit = Math.max(1, Math.min(options.limit ?? 20, 100));
   try {
     await ensureSessionDir();
-    const files = await readdir(SESSION_DIR);
+    const files = await readdir(sessionDir());
     const sessions: RecruitingBoardSession[] = [];
 
     for (const file of files) {

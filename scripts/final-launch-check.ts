@@ -54,17 +54,16 @@ function main() {
 
   const results: GateResult[] = [];
 
+  // predeploy:check already runs typecheck → lint → isolated test → build.
+  // Do not re-run those gates here; nested duplicates amplify Windows FS flakes
+  // and double wall-clock time without adding coverage.
   const gates: Array<{
     script: string;
     args: string[];
     isolateTests?: boolean;
   }> = [
-    { script: "npm", args: ["run", "typecheck"] },
-    { script: "npm", args: ["run", "lint"] },
-    { script: "npm", args: ["run", "test"], isolateTests: true },
-    { script: "npm", args: ["run", "build"] },
-    { script: "npm", args: ["run", "demo:smoke"] },
     { script: "npm", args: ["run", "predeploy:check"] },
+    { script: "npm", args: ["run", "demo:smoke"] },
   ];
 
   for (const gate of gates) {
