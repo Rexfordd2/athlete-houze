@@ -8,8 +8,9 @@ import dotenv from "dotenv";
 import path from "node:path";
 import { readFileSync } from "node:fs";
 
+// Preview local file must win over .env.local so production DATABASE_URL cannot leak into preview guards.
 dotenv.config({ path: ".env.local" });
-dotenv.config({ path: ".env.preview.local" });
+dotenv.config({ path: ".env.preview.local", override: true });
 
 import {
   PREVIEW_WRANGLER_CONFIG,

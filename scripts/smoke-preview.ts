@@ -8,7 +8,7 @@ import "dotenv/config";
 import dotenv from "dotenv";
 
 dotenv.config({ path: ".env.local" });
-dotenv.config({ path: ".env.preview.local" });
+dotenv.config({ path: ".env.preview.local", override: true });
 
 import { redactStringForLogs } from "@/lib/deployment";
 import {
