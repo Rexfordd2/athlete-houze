@@ -319,16 +319,28 @@ Public-surface safety, draft-only outreach, operator UI guards, football lead-ma
 
 ### Infrastructure inputs still required (before any preview deploy)
 
-- Isolated non-production Postgres + latest migrations through `0017`
-- `PREVIEW_DATABASE_ASSERTION=confirmed_non_production` after operator host verification
-- Optional `PRODUCTION_DATABASE_HOST_FINGERPRINT`
-- Wrangler secrets on preview Worker: `DATABASE_URL`, `DEMO_ATHLETE_ID`, `RECRUITING_ENGINE_SERVICE_URL`, `RECRUITING_ENGINE_SERVICE_TOKEN`
-- Post-deploy `SITE_URL` = preview workers.dev URL
+- ~~Isolated non-production Postgres + latest migrations through `0017`~~ → **Done** — see `docs/FOOTBALL_BETA_PREVIEW_DATABASE.md` (Neon project `broad-smoke-50912630`, journal head `0017`)
+- ~~`PREVIEW_DATABASE_ASSERTION=confirmed_non_production`~~ → configured in gitignored `.env.preview.local`
+- ~~Optional `PRODUCTION_DATABASE_HOST_FINGERPRINT`~~ → set locally (production host family `ep-rough-shadow-adoal8x9`)
+- Wrangler secrets on preview Worker: `DATABASE_URL`, `DEMO_ATHLETE_ID`, `RECRUITING_ENGINE_SERVICE_URL`, `RECRUITING_ENGINE_SERVICE_TOKEN` (not yet uploaded — deploy not performed)
+- Post-deploy `SITE_URL` = preview workers.dev URL (**deferred** until Worker deploy)
 - Clean tree + local HEAD == pushed tip at deploy time
+
+### Preview database readiness (2026-07-15)
+
+| Field | Value |
+|-------|--------|
+| Option | **C** — new isolated Neon project (schema-only branch unsupported on production project) |
+| Preview DB | `athlete_houze_football_beta_preview` / project `broad-smoke-50912630` |
+| Latest migration | `0017_privacy_consent_and_dsar` |
+| Persistence matrix | PASS (session, board, progressive, 8 domains, evidence, barriers, consent, support-team, invite lifecycle, visibility, audit, reconnect, isolation, passport privacy) |
+| Production DB modified | **No** |
+| Production data copied | **No** |
+| Worker deployed | **No** |
 
 ### Next action
 
-Prepare isolated preview database + secrets, then `npm run build:sites:preview` → `npm run predeploy:preview` → `npm run deploy:sites:preview` (explicit later prompt). Do **not** run `deploy:sites`.
+With clean tree + `.env.preview.local` loaded: `npm run build:sites:preview` → `npm run predeploy:preview` → (later explicit prompt) `npm run deploy:sites:preview`. Do **not** run `deploy:sites`. Upload Wrangler preview secrets before/at deploy. Set `SITE_URL` only after workers.dev URL is known.
 
 ## Status legend
 
