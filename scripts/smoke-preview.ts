@@ -4,13 +4,10 @@
  * Requires SITE_URL pointing at the preview Worker (not production apex).
  * Never prints secret values.
  */
-import "dotenv/config";
-import dotenv from "dotenv";
-
-dotenv.config({ path: ".env.local" });
-dotenv.config({ path: ".env.preview.local", override: true });
-
+import { loadPreviewEnv } from "@/lib/deployment/load-preview-env";
 import { redactStringForLogs } from "@/lib/deployment";
+
+loadPreviewEnv({ override: true });
 import {
   PREVIEW_WORKER_NAME,
   PRODUCTION_HOSTS,

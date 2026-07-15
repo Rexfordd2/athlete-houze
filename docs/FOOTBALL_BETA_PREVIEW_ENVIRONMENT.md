@@ -83,7 +83,8 @@ Do **not** set preview `SITE_URL` to `https://athletehouze.com`.
 | Concern | Preview expectation |
 |---------|---------------------|
 | Legal gates | Same code path as production; unset/placeholder `LEGAL_*` keeps private saves blocked; marketing/anonymous football remain available |
-| Authentication | Demo / soft gates only — not a youth AuthN replacement; do not load real minors |
+| Authentication | Clerk AuthN foundation on preview (`@clerk/nextjs`); canary routes only — **not** athlete ownership; demo dashboards unchanged; do not load real minors |
+| Preview env loader | `scripts/run-with-preview-env.ts` loads `.env.preview.local` for preview build/predeploy/deploy/smoke only |
 | Session storage | `RECRUITING_BOARD_SESSION_STORE=db` + preview `DATABASE_URL` (Workers reject json filesystem store) |
 | Engine adapter | `RECRUITING_ENGINE_MODE=external` + preview engine URL/token secrets |
 | Kill switches | Safe beta defaults in `wrangler.preview.jsonc` vars (mutations/operator/parse/dev-seed off) |
@@ -112,8 +113,21 @@ Do **not** set preview `SITE_URL` to `https://athletehouze.com`.
 | `RECRUITING_ENGINE_SERVICE_URL` | Yes |
 | `RECRUITING_ENGINE_SERVICE_TOKEN` | Yes |
 | `LEGAL_*` | Optional for marketing smoke; required for private-save QA |
+| `CLERK_SECRET_KEY` | Yes for Clerk runtime — preview Worker secret only; **not** required at build |
 | `OPERATOR_ACCESS_TOKEN` | Optional; operator UI remains off by default |
 | `RESEND_*` | Optional |
+
+### Clerk public vars (preview build — presence in `.env.preview.local`)
+
+| Name | Required | Notes |
+|------|----------|-------|
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Yes | Preview/development Clerk instance |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | Yes | Typically `/sign-in` |
+| `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | Yes | Typically `/sign-up` |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL` | Yes | Canary: `/dashboard/auth-check` |
+| `NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL` | Yes | Canary: `/dashboard/auth-check` |
+
+Do not use deprecated `NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL` / `AFTER_SIGN_UP_URL`. Verify with `npm run preview:env:verify`.
 
 Set Worker secrets with:
 

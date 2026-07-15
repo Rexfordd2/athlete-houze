@@ -31,12 +31,14 @@
     "build:sites": "opennextjs-cloudflare build",
     "preview:sites": "opennextjs-cloudflare preview",
     "deploy:sites": "opennextjs-cloudflare deploy",
-    "build:sites:preview": "tsx scripts/build-sites-preview.ts",
-    "predeploy:preview": "tsx scripts/predeploy-preview-check.ts",
-    "deploy:sites:preview": "tsx scripts/deploy-sites-preview.ts",
-    "smoke:preview": "tsx scripts/smoke-preview.ts"
+    "build:sites:preview": "tsx scripts/run-with-preview-env.ts -- tsx scripts/build-sites-preview.ts",
+    "predeploy:preview": "tsx scripts/run-with-preview-env.ts -- tsx scripts/predeploy-preview-check.ts",
+    "deploy:sites:preview": "tsx scripts/run-with-preview-env.ts -- tsx scripts/deploy-sites-preview.ts",
+    "smoke:preview": "tsx scripts/run-with-preview-env.ts -- tsx scripts/smoke-preview.ts",
+    "preview:env:verify": "tsx scripts/run-with-preview-env.ts --verify-only"
   },
   "dependencies": {
+    "@clerk/nextjs": "^7.5.18",
     "@hookform/resolvers": "^5.4.0",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.6.1",

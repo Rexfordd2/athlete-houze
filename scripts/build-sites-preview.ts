@@ -5,6 +5,11 @@
  */
 import { spawnSync } from "node:child_process";
 import {
+  loadPreviewEnv,
+  previewClerkPublicEnvReady,
+  validatePreviewClerkPublicEnv,
+} from "@/lib/deployment/load-preview-env";
+import {
   PREVIEW_WRANGLER_CONFIG,
   PREVIEW_WORKERS_DEV_URL_PATTERN,
   findBundledToolsPath,
@@ -12,6 +17,20 @@ import {
 } from "@/lib/deployment/preview-environment";
 
 function main() {
+  // Defense in depth when invoked outside run-with-preview-env.ts
+  loadPreviewEnv({ override: true });
+  if (!previewClerkPublicEnvReady(process.env)) {
+    for (const check of validatePreviewClerkPublicEnv(process.env)) {
+      if (check.status === "fail") {
+        console.error(`✗ ${check.key}: ${check.detail}`);
+      }
+    }
+    console.error(
+      "✗ Preview build refused: required Clerk public variables missing in .env.preview.local",
+    );
+    process.exit(1);
+  }
+
   const env = { ...process.env };
 
   const siteUrl =

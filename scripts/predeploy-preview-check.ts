@@ -3,15 +3,13 @@
  * Football-beta remote preview predeploy guard.
  * Never prints secret values or DATABASE_URL contents.
  */
-import "dotenv/config";
-import dotenv from "dotenv";
 import path from "node:path";
 import { readFileSync } from "node:fs";
-
-// Preview local file must win over .env.local so production DATABASE_URL cannot leak into preview guards.
-dotenv.config({ path: ".env.local" });
-dotenv.config({ path: ".env.preview.local", override: true });
-
+import {
+  clerkSecretKeyNotRequiredForPreviewBuild,
+  loadPreviewEnv,
+  validatePreviewClerkPublicEnv,
+} from "@/lib/deployment/load-preview-env";
 import {
   PREVIEW_WRANGLER_CONFIG,
   PRODUCTION_WRANGLER_CONFIG,
@@ -24,6 +22,10 @@ import {
   validatePreviewWranglerIsolation,
   type PreviewCheckResult,
 } from "@/lib/deployment/preview-environment";
+
+// Preview-only loader (also applied by run-with-preview-env.ts wrapper).
+// Do not load .env.production.local — Next auto-loads that for ordinary builds only.
+loadPreviewEnv({ override: true });
 
 function printCheck(check: PreviewCheckResult) {
   const icon = check.status === "pass" ? "✓" : "✗";
@@ -61,10 +63,15 @@ function main() {
     gitHeadMatchesRemoteTip(repoRoot),
   ];
   const infraChecks = validatePreviewRuntimeEnv(process.env);
+  const clerkChecks: PreviewCheckResult[] = [
+    ...validatePreviewClerkPublicEnv(process.env),
+    clerkSecretKeyNotRequiredForPreviewBuild(),
+  ];
   const checks: PreviewCheckResult[] = [
     ...staticChecks,
     ...releaseChecks,
     ...infraChecks,
+    ...clerkChecks,
   ];
 
   for (const check of checks) {
@@ -80,6 +87,7 @@ function main() {
     const staticFailed = summarizeChecks(staticChecks).failedKeys;
     const releaseFailed = summarizeChecks(releaseChecks).failedKeys;
     const infraFailed = summarizeChecks(infraChecks).failedKeys;
+    const clerkFailed = summarizeChecks(clerkChecks).failedKeys;
 
     console.error("\nPreview predeploy blocked.");
     if (staticFailed.length) {
@@ -95,6 +103,10 @@ function main() {
         "Infrastructure credential / database failures (not config defects):",
       );
       for (const key of infraFailed) console.error(`  - ${key}`);
+    }
+    if (clerkFailed.length) {
+      console.error("Clerk preview public variable failures (presence-only):");
+      for (const key of clerkFailed) console.error(`  - ${key}`);
     }
     process.exit(1);
   }

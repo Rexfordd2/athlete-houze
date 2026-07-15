@@ -2,8 +2,19 @@
 
 **Classification:** Isolated Cloudflare preview only — **not** production.  
 **Created:** 2026-07-15  
-**Updated:** 2026-07-15 (redeploy of tip SHA `9ac9213`)  
+**Updated:** 2026-07-15 (Clerk auth foundation on tip; ownership not deployed)  
 **This document never contains secrets, connection strings, or private athlete information.**
+
+### Clerk authentication foundation (post-`4015172`)
+
+| Field | Value |
+|-------|--------|
+| Package | `@clerk/nextjs@7.5.18` |
+| Env loader | `run-with-preview-env.ts` → `.env.preview.local` |
+| Interception | `src/middleware.ts` Edge (canary routes only; OpenNext Cloudflare) |
+| Ownership | **Not implemented** |
+| Production Worker / DNS / DB | Untouched by this phase |
+| Detail | `docs/AUTH_PROVIDER_SETUP_STATUS.md` |
 
 ---
 

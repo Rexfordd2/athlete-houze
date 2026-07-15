@@ -4,11 +4,14 @@
  * Does not touch production wrangler.jsonc / athlete-houze.
  */
 import { spawnSync } from "node:child_process";
+import { loadPreviewEnv } from "@/lib/deployment/load-preview-env";
 import {
   PREVIEW_WRANGLER_CONFIG,
   findBundledToolsPath,
   scrubToolsFromOpenNextBundle,
 } from "@/lib/deployment/preview-environment";
+
+loadPreviewEnv({ override: true });
 
 function run(command: string, args: string[]) {
   console.log(`\n> ${command} ${args.join(" ")}`);
