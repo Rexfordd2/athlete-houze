@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { SignUp } from "@clerk/nextjs";
+import { SignUpPanel } from "@/components/auth/SignUpPanel";
 
 export const metadata: Metadata = {
   title: "Sign up | Athlete Houze",
   description: "Create an Athlete Houze football beta preview account.",
   robots: { index: false, follow: false },
 };
+
+export const dynamic = "force-dynamic";
 
 export default function SignUpPage() {
   return (
@@ -16,10 +18,7 @@ export default function SignUpPage() {
       <h1 className="mb-6 font-hud text-2xl tracking-wide text-white">
         Sign up
       </h1>
-      <SignUp
-        fallbackRedirectUrl="/dashboard/auth-check"
-        signInUrl="/sign-in"
-      />
+      <SignUpPanel />
     </main>
   );
 }

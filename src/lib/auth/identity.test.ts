@@ -106,6 +106,7 @@ describe("auth identity helpers", () => {
     expect(middleware).toContain("clerkMiddleware");
     expect(middleware).toContain("/dashboard/auth-check");
     expect(middleware).toContain("/api/auth/check");
+    expect(middleware).toContain("route handler");
     expect(middleware).toContain("do not globally protect");
     expect(middleware).toContain("middleware.ts");
     expect(middleware).not.toMatch(/createRouteMatcher\(\s*\[\s*["']\/dashboard\(\.\*\)/);

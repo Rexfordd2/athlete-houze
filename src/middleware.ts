@@ -5,8 +5,8 @@
  * currently supports Edge `middleware.ts` only — not Node `proxy.ts`.
  * Keep this file as `middleware.ts` until OpenNext supports proxy.
  *
- * Temporary auth boundary: only `/dashboard/auth-check` and `/api/auth/check`
- * are protected. Existing athlete dashboards remain on demo/capability identity
+ * Temporary auth boundary: only `/dashboard/auth-check` is middleware-protected.
+ * `/api/auth/check` fails closed in its route handler (401). Existing athlete
  * until authenticated ownership ships — do not globally protect `/dashboard/*`.
  */
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
@@ -16,10 +16,7 @@ import type { NextRequest } from "next/server";
 const APEX_HOST = "athletehouze.com";
 const WWW_HOST = `www.${APEX_HOST}`;
 
-const isAuthCanaryRoute = createRouteMatcher([
-  "/dashboard/auth-check(.*)",
-  "/api/auth/check(.*)",
-]);
+const isAuthCanaryPage = createRouteMatcher(["/dashboard/auth-check(.*)"]);
 
 function wwwApexRedirect(request: NextRequest): NextResponse | null {
   const host = request.headers.get("host")?.split(":")[0]?.toLowerCase();
@@ -38,7 +35,7 @@ const clerkEdgeMiddleware = clerkMiddleware(async (auth, request) => {
   const redirect = wwwApexRedirect(request);
   if (redirect) return redirect;
 
-  if (isAuthCanaryRoute(request)) {
+  if (isAuthCanaryPage(request)) {
     await auth.protect();
   }
 });
