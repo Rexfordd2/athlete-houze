@@ -2,6 +2,7 @@
 
 **Classification:** Isolated Cloudflare preview only — **not** production.  
 **Created:** 2026-07-15  
+**Updated:** 2026-07-15 (redeploy of tip SHA `9ac9213`)  
 **This document never contains secrets, connection strings, or private athlete information.**
 
 ---
@@ -11,8 +12,8 @@
 | Field | Value |
 |-------|--------|
 | Branch | `feat/mvp-static-shell` |
-| Starting SHA | `1899a1d6bd7984b0bb1a88d8282114543dcd04da` |
-| Final deployed code SHA | `1899a1d6bd7984b0bb1a88d8282114543dcd04da` (same tip; secrets-only Worker versions after) |
+| Starting SHA | `9ac92136c87792d5d0412a111d9732e9219abe47` |
+| Final deployed code SHA | `9ac92136c87792d5d0412a111d9732e9219abe47` (docs commit after deploy does not change Worker code unless redeployed) |
 | Remote match | Local HEAD = `origin/feat/mvp-static-shell` at deploy time |
 | Working tree at deploy | Clean |
 
@@ -24,9 +25,9 @@
 |-------|--------|
 | Preview Worker | `athlete-houze-football-beta-preview` |
 | Preview URL | `https://athlete-houze-football-beta-preview.athlete-houze.workers.dev` |
-| Code deployment version | `90a3ccd2-7e33-49a4-9469-1cc53af76449` |
-| Code deployment time (UTC) | 2026-07-15T05:48:43.292Z |
-| Latest Worker version after secrets | `632234ef-5d6f-4885-a644-f5df5b425719` (secret-change chain; code SHA unchanged) |
+| Code deployment version | `640c9abb-d0c3-4a35-a6a6-c78b38f0d519` |
+| Code deployment time (UTC) | 2026-07-15T15:25:04Z (deploy command finished) |
+| Latest Worker version after secrets | `e050f26a-3646-43f7-98e1-fbf237f17160` (secret-change chain; code SHA unchanged) |
 | Cloudflare classification | Preview Worker on workers.dev only |
 | Custom domains | **None** |
 | Production routes | **None** on preview |
@@ -53,7 +54,7 @@ Does not affect production Worker, production database, DNS, apex, or www.
 | Branch | `main` (`br-dry-salad-attu9laa`) |
 | Host family (non-secret) | `ep-spring-base-atxgcqmq` |
 | Schema posture | Journal head `0017_privacy_consent_and_dsar` present via preview-only prepare |
-| Athlete Graph tables | Present (prior persistence matrix PASS) |
+| Athlete Graph tables | Present (persistence matrix PASS before deploy) |
 | Support-team tables | Present |
 | Consent / audit tables | Present |
 | Recruiting-session persistence | Present (`RECRUITING_BOARD_SESSION_STORE=db`) |
@@ -65,14 +66,16 @@ Does not affect production Worker, production database, DNS, apex, or www.
 
 > Preview schema was created using the documented preview-only schema push and seed process because the historical migration chain fails at 0003 on an empty database. This is not approved for production.
 
+No additional schema push was run during this remote deploy (code and preview DB already aligned).
+
 ---
 
 ## Secret / configuration notes
 
-1. First OpenNext deploy logged “Using secrets defined in `.dev.vars`”. Local `.dev.vars` `DATABASE_URL` host family classified as **production Neon** (`ep-rough-shadow-*`).
-2. Preview Worker secrets were immediately overwritten from gitignored `.env.preview.local` only (preview Neon family `ep-spring-base-*`), including `SITE_URL` and legal version keys for private-save QA.
+1. OpenNext deploy logged “Using secrets defined in `.dev.vars`”.
+2. Preview Worker secrets were immediately overwritten from gitignored `.env.preview.local` only (preview Neon family), including `SITE_URL` and legal version keys for private-save QA.
 3. Production Worker secrets were **not** modified.
-4. Public health payload hard-codes `dbReachable: false` in `src/lib/athlete-houze/health.ts` — do not treat that field as live connectivity proof.
+4. Public health payload hard-codes `dbReachable: false` in `src/lib/athlete-houze/health.ts` — do not treat that field as live connectivity proof. Observed `/api/healthz`: `ok:true`, `appMode:preview`, `dbConfigured:true`.
 
 ---
 
@@ -96,14 +99,12 @@ Does not affect production Worker, production database, DNS, apex, or www.
 |-------|--------|--------|
 | `/` | 200 | Pass |
 | `/football` | 200 | Pass |
-| `/investors` | 200 (intermittent 503) | Pass with known Worker flake |
+| `/investors` | 200 | Pass |
 | `/dashboard/recruiter-map` | 307 → `/dashboard/recruiting-board` | Pass |
 | `/dashboard/recruiting-board` | 200 | Pass |
 | `/api/healthz` | 200 `ok:true`, `appMode:preview`, no secrets | Pass |
 | nonexistent route | 404 | Pass |
-| `/dashboard/demo`, `/deployment`, `/pilot-proof`, `/gtm-proof`, `/dev/health` | 404 | Pass for operator denial (`ENABLE_OPERATOR_UI=false`) |
-
-Intermittent Cloudflare `1102` / HTTP 503 observed on some SSR dashboard routes under load; retries returned 200.
+| `/dashboard/demo`, `/dashboard/deployment`, `/pilot-proof`, `/gtm-proof`, `/dev/health` | 404 | Pass for operator denial (`ENABLE_OPERATOR_UI=false`) |
 
 ---
 
@@ -123,13 +124,13 @@ Intermittent Cloudflare `1102` / HTTP 503 observed on some SSR dashboard routes 
 | `/investors` “raw contact / PII” | Non-blocking scanner hit on placeholder `you@firm.com` |
 | Unlabeled demo athlete copy on `/dashboard`, `/dashboard/passport` | Known labeling limitation — not live youth PII |
 | Operator/demo internal routes 404 | Expected for preview kill switches — security Pass |
-| Live recruiting engine fetch fail / drafts-plan 503 | Configuration + intermittent Worker flake / non-prod engine |
+| Live recruiting engine fetch fail | Configuration — non-prod engine unreachable (`Build service is temporarily unavailable`) |
 
 ---
 
 ## Smoke-test matrix (61 steps)
 
-Legend: **PASS** / **FAIL** / **NOT VERIFIED**. Interactive intake beyond mid-form was halted after browser overlay friction + automation approval reject; remaining private flows marked NOT VERIFIED rather than PASS.
+Legend: **PASS** / **FAIL** / **NOT VERIFIED**. Untested interactive private flows remain **NOT VERIFIED** (never converted to PASS).
 
 ### A. Public football experience
 
@@ -138,11 +139,11 @@ Legend: **PASS** / **FAIL** / **NOT VERIFIED**. Interactive intake beyond mid-fo
 | 1 | Homepage 200 | 200 brand landing | PASS | None | Browser + curl |
 | 2 | `/football` 200 | 200 lead magnet | PASS | None | Browser + curl |
 | 3 | Start intake | Step 1 form opened | PASS | None | Browser CTA |
-| 4 | Complete intake | Reached step 4 of 5; not finished | NOT VERIFIED | Minor | Sticky overlay blocked native clicks; CDP advanced to fit step |
-| 5 | Recruiting-stage diagnosis | Not reached | NOT VERIFIED | Major | Depends on completed intake + engine |
-| 6 | ≤3 initial actions | Not reached | NOT VERIFIED | Major | |
-| 7 | Real opportunity or honest empty | Not reached | NOT VERIFIED | Major | |
-| 8 | No fictional fallback school | Public copy states “no fictional schools”; live result not shown | NOT VERIFIED | Major | Disclaimer present on `/football` |
+| 4 | Complete intake | Completed step 5 review | PASS | None | Form through Build board |
+| 5 | Recruiting-stage diagnosis | Not produced — engine unavailable | NOT VERIFIED | Major | Honest failure shown instead |
+| 6 | ≤3 initial actions | Not produced — engine unavailable | NOT VERIFIED | Major | |
+| 7 | Real opportunity or honest empty | Honest engine-unavailable message | PASS | None | “Build service is temporarily unavailable… we never invent schools.” |
+| 8 | No fictional fallback school | No invented schools on failure | PASS | None | Same copy + public disclaimer |
 | 9 | No raw contact lake | Public pages show no mailto/tel/sms | PASS | None | Content probe |
 | 10 | No internal repo path | No filesystem paths on public HTML | PASS | None | Content probe |
 
@@ -157,21 +158,22 @@ Legend: **PASS** / **FAIL** / **NOT VERIFIED**. Interactive intake beyond mid-fo
 | # | Result | Notes |
 |---|--------|-------|
 | 19 | PASS | `/dashboard/recruiting-board` 200 |
-| 20–27 | NOT VERIFIED / partial | Board route shows College Fit / empty / next-action language; full shortlist/compare/plan interaction not completed |
+| 20–27 | NOT VERIFIED / partial | Board/plan/drafts routes 200; “next action” language present; full shortlist/compare interaction not completed without engine package |
 
 ### D. Progressive profile and Journey
 
 | # | Result | Notes |
 |---|--------|-------|
 | 28–30 | NOT VERIFIED | Progressive ask save not completed remotely |
-| 31–32 | PASS | `/dashboard/journey` 200; eight-domain labels present in HTML |
-| 33–35 | NOT VERIFIED | Fake-score absence and privacy filtering need deeper interaction |
+| 31–32 | PASS | `/dashboard/journey` 200; all eight domain labels present |
+| 33 | PASS | Onboarding/empty domain language present — no fake numeric scores observed |
+| 34–35 | NOT VERIFIED | Journey-to-recruiting effect and private-detail filtering need deeper interaction |
 
 ### E. Support team and permissions
 
 | # | Result | Notes |
 |---|--------|-------|
-| 36–40 | NOT VERIFIED | Invitation create/accept/revoke not exercised remotely |
+| 36–40 | NOT VERIFIED | Invitation create/accept/revoke not exercised remotely (DB matrix PASS earlier offline) |
 | 41 | PASS | Operator routes denied (404) without operator authorization |
 | 42 | NOT VERIFIED | Parent outreach impersonation path not exercised |
 
@@ -179,24 +181,27 @@ Legend: **PASS** / **FAIL** / **NOT VERIFIED**. Interactive intake beyond mid-fo
 
 | # | Result | Notes |
 |---|--------|-------|
-| 43–46 | PARTIAL | Drafts route 200; no `mailto:`/`sms:`/`tel:` in sampled HTML; auto/bulk-send not observed |
-| 47–48 | NOT VERIFIED | Passport route intermittent 503; share invalid token → 404 |
+| 43–46 | PARTIAL | `/dashboard/recruiting-board/drafts` 200; no `mailto:`/`sms:`/`tel:` / auto-send copy in sampled HTML |
+| 47–48 | PARTIAL | Invalid share token → 404; full Passport privacy interaction not completed |
 
 ### G. Investor and UX
 
 | # | Result | Notes |
 |---|--------|-------|
-| 49 | PASS | `/investors` 200 (intermittent 503) |
-| 50–51 | PASS / partial | Evidence-controlled page loads; unsupported metrics not audited line-by-line |
-| 52–54 | NOT VERIFIED | Formal 390px overflow / keyboard matrix not completed |
+| 49 | PASS | `/investors` 200 |
+| 50–51 | PASS | Evidence-controlled labels shown (“No invented revenue… Traction metrics remain not yet proven”) |
+| 52–53 | PASS | Narrow viewport (~285–390px): no horizontal `scrollWidth` overflow on `/investors` |
+| 54 | PARTIAL | Keyboard instructions present on investors page; full focus audit not completed |
 | 55–56 | NOT VERIFIED | Sign-out / private-route lockout not completed |
 
 ### H. Failure behavior
 
 | # | Result | Notes |
 |---|--------|-------|
-| 57–59 | NOT VERIFIED | Approved engine-unavailable drill not completed on remote |
-| 60–61 | PARTIAL | Honest empty / no fictional insert language on board routes; zero-safe interactive state not fully driven |
+| 57 | PASS | Engine unavailable exercised via football Build board against unreachable preview engine |
+| 58 | PASS | Intake profile summary remained on screen after failure |
+| 59 | PASS | Retry offered (Build board remains) |
+| 60–61 | PASS / partial | Failure path explicitly refuses invented schools; interactive zero-safe-target with live engine package still blocked by engine config |
 
 ---
 
@@ -204,7 +209,7 @@ Legend: **PASS** / **FAIL** / **NOT VERIFIED**. Interactive intake beyond mid-fo
 
 | Fix | Type | Notes |
 |-----|------|-------|
-| Overwrite preview Worker secrets from `.env.preview.local` | Configuration | Removed production Neon host family introduced via `.dev.vars` on first deploy |
+| Overwrite preview Worker secrets from `.env.preview.local` | Configuration | Prevents `.dev.vars` production Neon host family from remaining after OpenNext deploy |
 | Set preview `SITE_URL` | Configuration | Preview workers.dev URL only |
 
 No application code changes. No production migration changes.
@@ -216,10 +221,10 @@ No application code changes. No production migration changes.
 1. Historical empty-database migration chain fails at `0003` — preview used push+seed+stamp only.
 2. Demo / soft AuthN only — not youth AuthN replacement.
 3. Counsel-approved legal body still pending for production claims.
-4. Live non-production recruiting engine may be placeholder / unreachable (`fetch failed` in live QA).
-5. Intermittent Cloudflare Worker `1102`/503 on heavy SSR routes.
-6. OpenNext + `.dev.vars` can bind wrong DB to a new preview Worker — always overwrite from `.env.preview.local` before smoke.
-7. Full 61-step interactive matrix not completed in this remote pass.
+4. Live non-production recruiting engine unreachable (`fetch failed` / build service unavailable).
+5. OpenNext + `.dev.vars` can bind wrong DB to a new preview Worker — always overwrite from `.env.preview.local` before smoke.
+6. Sticky football CTA overlay still interferes with some native browser clicks (CDP used for mid-intake).
+7. Full Save Board / support-team interactive matrix not completed in this remote pass.
 
 ---
 
@@ -230,6 +235,7 @@ No application code changes. No production migration changes.
 3. Counsel-approved Privacy/Terms content + legal readiness for public private-save claims.
 4. Apex / www DNS cutover and production Worker deploy (explicitly **not** done here).
 5. Production application of `0015`–`0017` via an approved production migration process.
+6. Reachable non-production recruiting engine for live diagnosis smoke.
 
 ---
 

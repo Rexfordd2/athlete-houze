@@ -26,7 +26,7 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 | 10 — Polished athlete and parent experience | **Complete** | `8f3746a` | `b12395b` | typecheck; lint (3 pre-existing warnings); focused experience + nav 18; full suite 716 pass / 4 fail known Windows fs flake; build | Prod `/dashboard` 500 unproven env; Passport still `demo`; Camp/Visit sparse without outcome tags; Phase 9 not started | `git revert b12395b` | Athlete Overview hierarchy on `/dashboard`; Operator tools collapse; Weekly Plan action cards; CRM pipeline display map; `/dashboard/progress`; Draft Center outcome logging; funnel e2e Vitest |
 | 11 — Evidence-controlled investor presentation | **Complete (presentation)** | registry | _(this commit)_ | typecheck; lint; investor-presentation + proof/safety/demo/pitch slices | Apex domain blocked; prod `/dashboard` 500 | Revert presentation commit; keep registry | `/investors` evidence-controlled UI; `/investor-package` → `/investors`; registry-enforced narrative |
 | 12 — Youth privacy + production hardening | **Partial (2026-07-14)** | audit docs | _(trust harden commit)_ | typecheck; lint; privacy + mvp-guards + passport revoke tests; build | Counsel Privacy/Terms body; full AuthN; auto DSAR fulfillment | Revert harden commit; disable OPERATOR_UI / PARSE_EXISTING | Soft gates: ENABLE_OPERATOR_UI, parse-existing block, /privacy+/terms+/privacy/request, consent+DSAR file queue + migration 0017, age self-attest block, share revoke, rate limits, opaque contact paths. Not a legal compliance claim. |
-| 13 — Production QA and deployment | **Remote preview deployed (private demo only; no prod)** | `1899a1d` | _(preview release record commit)_ | predeploy+deploy preview; `smoke:preview` pass; external QA partial | Apex DNS; youth AuthN/legal; historical migrate `0003`; live engine; incomplete interactive matrix | `docs/FOOTBALL_BETA_ROLLBACK.md`; delete preview Worker | See `FOOTBALL_BETA_PREVIEW_RELEASE_RECORD.md`; production untouched |
+| 13 — Production QA and deployment | **Remote preview redeployed (private demo only; no prod)** | `9ac9213` | _(preview release record update)_ | predeploy+deploy preview; `smoke:preview` pass; intake+engine-unavailable drill; external QA partial | Apex DNS; youth AuthN/legal; historical migrate `0003`; live engine; incomplete Save Board matrix | `docs/FOOTBALL_BETA_ROLLBACK.md`; delete preview Worker | See `FOOTBALL_BETA_PREVIEW_RELEASE_RECORD.md`; production untouched |
 
 ## Checklog (Phase 0)
 
@@ -357,17 +357,19 @@ Public-surface safety, draft-only outreach, operator UI guards, football lead-ma
 
 | Field | Value |
 |-------|--------|
-| Code SHA | `1899a1d6bd7984b0bb1a88d8282114543dcd04da` |
+| Prior code SHA | `1899a1d6bd7984b0bb1a88d8282114543dcd04da` |
+| Redeployed code SHA | `9ac92136c87792d5d0412a111d9732e9219abe47` |
 | Preview Worker | `athlete-houze-football-beta-preview` |
 | Preview URL | `https://athlete-houze-football-beta-preview.athlete-houze.workers.dev` |
-| Code version ID | `90a3ccd2-7e33-49a4-9469-1cc53af76449` |
+| Code version ID | `640c9abb-d0c3-4a35-a6a6-c78b38f0d519` |
+| After secrets version | `e050f26a-3646-43f7-98e1-fbf237f17160` |
 | `SITE_URL` | Set on preview only |
 | Production Worker | Unchanged (`309aae47-5090-4d7f-8ef0-f4b8a65a700f`) |
 | Production DB / DNS / apex / www | Untouched |
 | Record | `docs/FOOTBALL_BETA_PREVIEW_RELEASE_RECORD.md` |
 | Verdict | **PREVIEW PASSED — PRIVATE DEMO ONLY** |
 
-### Quality gates (remote preview deploy pass)
+### Quality gates (remote preview redeploy pass)
 
 | Command | Exit | Result | Notes |
 |---------|------|--------|-------|
@@ -380,12 +382,12 @@ Public-surface safety, draft-only outreach, operator UI guards, football lead-ma
 | `npm run predeploy:preview` | 0 | Pass | |
 | `npm run deploy:sites:preview` | 0 | Pass | Preview Worker only |
 | `SITE_URL=<preview> npm run smoke:preview` | 0 | Pass | |
-| `SITE_URL=<preview> npm run external:qa:live` | 1 | Expected partial fail | Placeholder email scanner; operator 404s; engine/flake |
+| `SITE_URL=<preview> npm run external:qa:live` | 1 | Expected partial fail | Placeholder email scanner; operator 404s; engine unreachable |
 | `SITE_URL=<preview> npm run launch:check` | 1 | Fail nested external QA | Local gates green |
 
 ### Next action
 
-Continue private-demo smoke depth (finish football intake → Save Board durability → engine empty/unavailable drills). Do **not** run `deploy:sites` or touch production DNS/DB until AuthN, counsel legal, and historical migration-chain blockers are resolved.
+Continue private-demo smoke depth (Save Board durability → authorized resume → support-team invites). Wire a reachable non-prod recruiting engine for diagnosis smoke. Do **not** run `deploy:sites` or touch production DNS/DB until AuthN, counsel legal, and historical migration-chain blockers are resolved.
 
 ## Status legend
 
