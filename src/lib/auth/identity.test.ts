@@ -98,6 +98,20 @@ describe("auth identity helpers", () => {
     }
   });
 
+  it("AppClerkProvider inlines publishable key via direct process.env access", () => {
+    const source = readFileSync(
+      path.join(process.cwd(), "src/components/auth/AppClerkProvider.tsx"),
+      "utf8",
+    );
+    expect(source).toContain(
+      "process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim()",
+    );
+    expect(source).toContain("publishableKey={publishableKey}");
+    expect(source).toContain("ClerkProvider");
+    // Indirect env parameter access prevents Next.js build-time inlining on Workers.
+    expect(source).not.toContain("isClerkPublishableKeyConfigured");
+  });
+
   it("middleware protects only auth canary routes, not all dashboards", () => {
     const middleware = readFileSync(
       path.join(process.cwd(), "src/middleware.ts"),
