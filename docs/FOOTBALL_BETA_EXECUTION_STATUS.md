@@ -317,15 +317,6 @@ Public-surface safety, draft-only outreach, operator UI guards, football lead-ma
 | `npm run launch:check` | 0 | Pass | |
 | `npm run predeploy:preview` | 1 | Expected fail | Static isolation pass; blocked on dirty tree (pre-commit) + missing `PREVIEW_DATABASE_ASSERTION` |
 
-### Infrastructure inputs still required (before any preview deploy)
-
-- ~~Isolated non-production Postgres + latest migrations through `0017`~~ → **Done** — see `docs/FOOTBALL_BETA_PREVIEW_DATABASE.md` (Neon project `broad-smoke-50912630`, journal head `0017`)
-- ~~`PREVIEW_DATABASE_ASSERTION=confirmed_non_production`~~ → configured in gitignored `.env.preview.local`
-- ~~Optional `PRODUCTION_DATABASE_HOST_FINGERPRINT`~~ → set locally (production host family `ep-rough-shadow-adoal8x9`)
-- Wrangler secrets on preview Worker: `DATABASE_URL`, `DEMO_ATHLETE_ID`, `RECRUITING_ENGINE_SERVICE_URL`, `RECRUITING_ENGINE_SERVICE_TOKEN` (not yet uploaded — deploy not performed)
-- Post-deploy `SITE_URL` = preview workers.dev URL (**deferred** until Worker deploy)
-- Clean tree + local HEAD == pushed tip at deploy time
-
 ### Preview database readiness (2026-07-15)
 
 | Field | Value |
@@ -333,14 +324,38 @@ Public-surface safety, draft-only outreach, operator UI guards, football lead-ma
 | Option | **C** — new isolated Neon project (schema-only branch unsupported on production project) |
 | Preview DB | `athlete_houze_football_beta_preview` / project `broad-smoke-50912630` |
 | Latest migration | `0017_privacy_consent_and_dsar` |
-| Persistence matrix | PASS (session, board, progressive, 8 domains, evidence, barriers, consent, support-team, invite lifecycle, visibility, audit, reconnect, isolation, passport privacy) |
+| Doc | `docs/FOOTBALL_BETA_PREVIEW_DATABASE.md` |
+| Persistence matrix | PASS |
 | Production DB modified | **No** |
 | Production data copied | **No** |
 | Worker deployed | **No** |
+| Commits | `ea99a7e` (prep) · `32a7d38` (preview env override fix) |
+
+### Quality gates (preview DB pass)
+
+| Command | Exit | Result | Notes |
+|---------|------|--------|-------|
+| `npm run typecheck` | 0 | Pass | |
+| `npm run lint` | 0 | Pass | 3 pre-existing warnings |
+| `npm test` | 0 | Pass | 806 pass / 1 skip |
+| `npm run test:recruiting-engine` | 0 | Pass | 6 pass / 1 skip |
+| `npm run build` | 0 | Pass | |
+| `npm run build:sites:preview` | 0 | Pass | scrubbed traced `tools/` |
+| `npm run predeploy:preview` | 0 | Pass | After `.env.preview.local` override=true; `SITE_URL` not required |
+
+### Infrastructure inputs still required (before any preview deploy)
+
+- ~~Isolated non-production Postgres + latest migrations through `0017`~~ → **Done**
+- ~~`PREVIEW_DATABASE_ASSERTION=confirmed_non_production`~~ → `.env.preview.local`
+- ~~`PRODUCTION_DATABASE_HOST_FINGERPRINT`~~ → set locally
+- Wrangler secrets on preview Worker: `DATABASE_URL`, `DEMO_ATHLETE_ID`, `RECRUITING_ENGINE_SERVICE_URL`, `RECRUITING_ENGINE_SERVICE_TOKEN` (**not yet uploaded**)
+- Prefer real non-production engine URL/token (local placeholders satisfy presence-only predeploy)
+- Post-deploy `SITE_URL` = preview workers.dev URL (**deferred**)
+- Operator should rotate Neon preview role password if create output was logged in a shared terminal
 
 ### Next action
 
-With clean tree + `.env.preview.local` loaded: `npm run build:sites:preview` → `npm run predeploy:preview` → (later explicit prompt) `npm run deploy:sites:preview`. Do **not** run `deploy:sites`. Upload Wrangler preview secrets before/at deploy. Set `SITE_URL` only after workers.dev URL is known.
+Upload Wrangler preview secrets → `npm run deploy:sites:preview` (explicit later prompt) → set `SITE_URL` → `npm run smoke:preview`. Do **not** run `deploy:sites`.
 
 ## Status legend
 
