@@ -1,6 +1,6 @@
-import { drizzle as drizzleNeon } from "drizzle-orm/neon-serverless";
+import { neon } from "@neondatabase/serverless";
+import { drizzle as drizzleNeonHttp } from "drizzle-orm/neon-http";
 import { drizzle } from "drizzle-orm/postgres-js";
-import { Pool } from "@neondatabase/serverless";
 import postgres from "postgres";
 import { isCloudflareWorkersRuntime } from "@/lib/recruiting-board/recruiting-engine-mode";
 import * as schema from "./schema";
@@ -11,7 +11,7 @@ let database: DbInstance | null = null;
 
 /**
  * Cloudflare Workers cannot open raw TCP to Neon. Use the Neon serverless
- * WebSocket driver there; keep postgres.js for local Node / Vitest.
+ * HTTP driver there; keep postgres.js for local Node / Vitest.
  * Public typing stays on the postgres-js Drizzle surface used across the app.
  */
 function shouldUseNeonServerless(
@@ -32,10 +32,11 @@ function createDb(): DbInstance {
   }
 
   if (shouldUseNeonServerless()) {
-    const pool = new Pool({ connectionString });
-    // Neon WebSocket Pool is API-compatible for our query/transaction usage;
-    // cast keeps the existing DbClient contract without dual-driver generics.
-    database = drizzleNeon(pool, { schema }) as unknown as DbInstance;
+    // HTTP driver avoids Worker WebSocket Pool hangs on writes while keeping
+    // the same Drizzle schema. Ownership `runInTransaction` already falls back
+    // when interactive transactions are unavailable.
+    const sql = neon(connectionString);
+    database = drizzleNeonHttp(sql, { schema }) as unknown as DbInstance;
     return database;
   }
 
