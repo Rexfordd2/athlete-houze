@@ -67,11 +67,9 @@ function FootballLeadMagnetContent() {
     trackFootballEvent("intake_completed", {
       mode: "building",
     });
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      url.searchParams.set("session", nextSessionId);
-      window.history.replaceState({}, "", url.toString());
-    }
+    // Keep the result transition in client state only. Updating the URL via
+    // history/router here can trigger an App Router RSC remount that fails on
+    // Workers and replaces the page with __next_error__ before Save Board paints.
   }
 
   return (

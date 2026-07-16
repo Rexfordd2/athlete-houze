@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FootballSchoolCard } from "@/components/football/FootballSchoolCard";
 import { FootballSaveBoardPanel } from "@/components/football/FootballSaveBoardPanel";
+import { FootballResultSectionBoundary } from "@/components/football/FootballResultSectionBoundary";
 import { ProgressiveProfilePanel } from "@/components/progressive-profile/ProgressiveProfilePanel";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { GlowButton } from "@/components/ui/GlowButton";
@@ -220,30 +221,52 @@ export function FootballGamePlanResultView({ plan }: FootballGamePlanResultViewP
         <p className="font-hud text-xs uppercase tracking-wider text-gold">
           One optional improvement
         </p>
-        <ProgressiveProfilePanel
-          sessionId={plan.sessionId}
-          boardBuiltAt={plan.status === "completed" ? new Date().toISOString() : null}
-          hasShortlist={plan.targetPreview.length > 0}
-          missingFilmProof={plan.proofGaps.some((g) => /film/i.test(g.label))}
-          proofGapNextAction={plan.proofGaps.length > 0}
-          hideCompletionGroups
-          onModuleOpened={(moduleId) => {
-            trackFootballEvent("progressive_module_opened", {
-              moduleId,
-              readiness: plan.readiness,
-              youthPath: plan.youthPath,
-            });
-          }}
-          onModuleCompleted={(moduleId) => {
-            trackFootballEvent("progressive_module_completed", {
-              moduleId,
-              readiness: plan.readiness,
-            });
-          }}
-        />
+        <FootballResultSectionBoundary
+          fallback={
+            <p className="text-sm text-muted">
+              Optional profile improvements will appear after you save your board.
+            </p>
+          }
+        >
+          <ProgressiveProfilePanel
+            sessionId={plan.sessionId}
+            boardBuiltAt={plan.status === "completed" ? new Date().toISOString() : null}
+            hasShortlist={plan.targetPreview.length > 0}
+            missingFilmProof={plan.proofGaps.some((g) => /film/i.test(g.label))}
+            proofGapNextAction={plan.proofGaps.length > 0}
+            hideCompletionGroups
+            onModuleOpened={(moduleId) => {
+              trackFootballEvent("progressive_module_opened", {
+                moduleId,
+                readiness: plan.readiness,
+                youthPath: plan.youthPath,
+              });
+            }}
+            onModuleCompleted={(moduleId) => {
+              trackFootballEvent("progressive_module_completed", {
+                moduleId,
+                readiness: plan.readiness,
+              });
+            }}
+          />
+        </FootballResultSectionBoundary>
       </section>
 
-      <FootballSaveBoardPanel plan={plan} />
+      <FootballResultSectionBoundary
+        fallback={
+          <GlassPanel className="space-y-2 border border-gold/25 bg-gold/5 p-5">
+            <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
+              Save your board · Private beta
+            </p>
+            <p className="text-sm text-white/90">
+              Save Board is available after sign-in. Your anonymous preview remains on this
+              device — refresh and open your game plan again if this panel failed to load.
+            </p>
+          </GlassPanel>
+        }
+      >
+        <FootballSaveBoardPanel plan={plan} />
+      </FootballResultSectionBoundary>
 
       <p className="text-xs text-muted">
         Momentum, not magic. This plan organizes readiness and next steps — it does not
