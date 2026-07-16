@@ -28,7 +28,7 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 | 12 — Youth privacy + production hardening | **Partial (2026-07-14)** | audit docs | _(trust harden commit)_ | typecheck; lint; privacy + mvp-guards + passport revoke tests; build | Counsel Privacy/Terms body; full AuthN; auto DSAR fulfillment | Revert harden commit; disable OPERATOR_UI / PARSE_EXISTING | Soft gates: ENABLE_OPERATOR_UI, parse-existing block, /privacy+/terms+/privacy/request, consent+DSAR file queue + migration 0017, age self-attest block, share revoke, rate limits, opaque contact paths. Not a legal compliance claim. |
 | 13 — Production QA and deployment | **Remote preview redeployed (private demo only; no prod)** | `9ac9213` | _(preview release record update)_ | predeploy+deploy preview; `smoke:preview` pass; intake+engine-unavailable drill; external QA partial | Apex DNS; youth AuthN/legal; historical migrate `0003`; live engine; incomplete Save Board matrix | `docs/FOOTBALL_BETA_ROLLBACK.md`; delete preview Worker | See `FOOTBALL_BETA_PREVIEW_RELEASE_RECORD.md`; production untouched |
 | AuthN — Clerk foundation (preview) | **Implemented** | `4015172` | `6051b6a`+ | preview:env:verify; focused auth tests | Ownership was next | Revert auth commits | Canary routes; Edge middleware |
-| AuthZ — Athlete ownership (preview) | **Preview game-plan stable; Ready to complete User A ownership** | `ffe9b30` | `33c0256` | typecheck; lint; 884 pass / 1 skip; preview build+deploy; game-plan seq×10 + conc×5; Save Board visible | Complete User A ownership claim smoke; User B; live engine URL; prod migrate `0003`; counsel Privacy/Terms | Revert game-plan CPU commits; delete preview Worker | Clerk skipped on anonymous football surfaces; bounded public projection; zero CPU-limit events in stability window |
+| AuthZ — Athlete ownership (preview) | **Clerk middleware fixed; claim blocked on Neon HTTP transactions** | `ffe9b30` | `69b4fa5` | typecheck; lint; 900 pass / 1 skip; middleware+claim tests; preview deploy `d449b906…` | Neon HTTP transaction fallback for claim; User A retry; User B | Revert `69b4fa5`; delete preview Worker | `/football` runs Clerk without protect; `/api/football` CPU bypass preserved |
 
 ## Checklog (Phase 0)
 
@@ -389,7 +389,7 @@ Public-surface safety, draft-only outreach, operator UI guards, football lead-ma
 
 ### Next action
 
-Preview game-plan CPU path stabilized at `33c0256` (Worker `9519655b`). Save Board visibility confirmed after anonymous intake. Next: complete User A ownership smoke (authenticated Save Board → claim → relationship). Do **not** run `deploy:sites` or touch production DNS/DB until AuthN, counsel legal, and historical migration-chain blockers are resolved.
+Preview Clerk middleware coverage fixed at `69b4fa5` (Worker `d449b906…`). Save Board server actions receive Clerk context; claim still fails on Neon HTTP transactions. Next: sequential claim fallback on Workers, then User A ownership retry. Do **not** run `deploy:sites` or touch production DNS/DB until AuthN claim durability, counsel legal, and historical migration-chain blockers are resolved.
 
 ### Preview ownership migration (`0018`) verification — 2026-07-16
 

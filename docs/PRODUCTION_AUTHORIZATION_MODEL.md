@@ -1,6 +1,6 @@
 # Production Authorization Model
 
-**Status:** Authenticated athlete ownership implemented and deployed on football-beta preview (`b61d9e6`) — resource authorization is centralized server-side. Anonymous claim issuance verified remotely via API; interactive dual-user Clerk smoke remains operator-gated. Not a legal compliance claim.
+**Status:** Authenticated athlete ownership implemented on football-beta preview (`b61d9e6`). Clerk middleware now runs on `/football` without requiring sign-in (`69b4fa5`). Save Board reaches `auth()`; interactive claim on Workers is blocked until Neon HTTP transaction fallback ships. Not a legal compliance claim.
 
 ---
 
@@ -11,7 +11,7 @@
 | Authentication | Clerk session (`auth()` / middleware on private surfaces) | Same provider, production Clerk when counsel + readiness allow |
 | Soft / demo gates | `mvp-guards`, operator token | Retained only for labeled demos / operator UI |
 | Resource authorization | Explicit `athlete_user_relationships` + claim flow | Same model; production migration via approved chain |
-| Public surfaces | Marketing, `/football`, investors, sign-in/up | Remain public; no private athlete data |
+| Public surfaces | Marketing, `/football`, investors, sign-in/up | Remain public; `/football` runs Clerk middleware without `auth.protect()`; game-plan polls stay on CPU bypass |
 
 ---
 
@@ -93,5 +93,5 @@ Private pages and APIs under Recruiting Board, Journey, profile/progress, suppor
 | `dbReachable` on Worker | PASS (Neon HTTP) |
 | Anonymous build → claim token | PASS (engine soft-fail expected with placeholder URL) |
 | Automated ownership/claim/cross-user tests | PASS |
-| Interactive User A / User B Clerk smoke | NOT VERIFIED (operator + Clerk verification boundary) |
+| Interactive User A / User B Clerk smoke | **PARTIAL** — middleware fix verified; User A claim blocked on Neon HTTP transactions |
 | Production Worker / DNS / DB | Untouched |

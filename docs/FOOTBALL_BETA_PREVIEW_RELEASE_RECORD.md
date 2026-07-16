@@ -2,8 +2,25 @@
 
 **Classification:** Isolated Cloudflare preview only — **not** production.  
 **Created:** 2026-07-15  
-**Updated:** 2026-07-16 (preview game-plan CPU stabilization at `33c0256`)  
+**Updated:** 2026-07-16 (Clerk middleware coverage fix at `69b4fa5`)  
 **This document never contains secrets, connection strings, or private athlete information.**
+
+### Clerk public-route middleware fix (`69b4fa5`)
+
+| Field | Value |
+|-------|--------|
+| Starting SHA (this phase) | `2d84ab62bbe27f0425a9b5558b386ba991983b04` |
+| Final deployed application SHA | `69b4fa5af8311478cf081640890feb39f5d7133a` |
+| Preview Worker | `athlete-houze-football-beta-preview` |
+| Preview URL | `https://athlete-houze-football-beta-preview.athlete-houze.workers.dev` |
+| Worker version | `d449b906-5c6f-43e2-a6c6-6dfa5c058829` |
+| Original failure | Save Board server action called `auth()` on `/football` but outer middleware returned `NextResponse.next()` before `clerkMiddleware()` for all football lead-magnet paths |
+| Correction | Route `/football` (page + server actions) through `clerkMiddleware()` without `auth.protect()`; keep `/api/football/*` and public build APIs on CPU bypass |
+| Anonymous intake + game plan | PASS — no CPU-limit error; Save Board panel renders |
+| Authenticated Save Board | **PARTIAL** — no `clerkMiddleware()` error; claim handler reached; fails on Neon HTTP transaction support (`No transactions support in neon-http driver`) |
+| User A ownership completed | **NOT VERIFIED** — claim did not complete |
+| Production Worker / DNS / DB | Untouched |
+| Migration applied | No |
 
 ### Preview game-plan CPU stabilization (`33c0256`)
 
@@ -114,7 +131,7 @@ Does not affect production Worker, production database, DNS, apex, or www.
 
 ## Remaining before private-pilot readiness
 
-- Complete User A ownership smoke on preview Clerk (Save Board → claim → relationship)
+- Complete User A ownership smoke on preview Clerk (Save Board → claim → relationship) — **blocked on Neon HTTP transaction support after middleware fix `69b4fa5`**
 - Interactive User B ownership denial smoke on preview Clerk (operator)
 - Live external recruiting engine URL for preview (placeholder currently soft-fails; claims still issue)
 - Production migration-chain resolution for `0003` (separate phase)
