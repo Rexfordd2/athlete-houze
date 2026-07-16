@@ -202,14 +202,21 @@ describe("public game-plan Worker boundaries", () => {
     expect(source).toContain("dev-demo-guard");
   });
 
-  it("middleware skips Clerk for anonymous football lead-magnet surfaces", () => {
+  it("middleware runs Clerk on /football while CPU-bypassing game-plan polls", () => {
     const source = readFileSync(
       path.join(repoRoot, "src/middleware.ts"),
       "utf8",
     );
-    expect(source).toContain("isPublicFootballLeadMagnet");
-    expect(source).toContain("isAnonymousPublicSurface");
-    expect(source).toMatch(/if \(isAnonymousPublicSurface\(request\)\) \{\s*return NextResponse\.next\(\);/);
+    expect(source).toContain("isPublicFootballPage");
+    expect(source).toContain("isPublicFootballApi");
+    expect(source).toContain("isClerkCpuBypassSurface");
+    expect(source).toMatch(
+      /if \(isPublicFootballPage\(request\)\) \{\s*return;\s*\}/,
+    );
+    expect(source).toMatch(
+      /if \(isClerkCpuBypassSurface\(request\)\) \{\s*return NextResponse\.next\(\);/,
+    );
+    expect(source).not.toContain("isAnonymousPublicSurface");
   });
 
   it("session store entrypoint does not statically import node:fs", () => {

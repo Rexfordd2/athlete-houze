@@ -10,9 +10,10 @@
  * Public marketing, `/football`, investors, sign-in/up, and health stay public.
  * Explicit `/dashboard/demo` remains soft-gated (operator), not Clerk-owned athlete data.
  *
- * CPU note: anonymous lead-magnet surfaces (`/football`, `/api/football/*`,
- * public recruiting build) skip Clerk middleware entirely. Clerk JWT work on
- * every public poll was exhausting Worker CPU and blocking Save Board render.
+ * CPU note: high-frequency anonymous polls (`/api/football/*`, public recruiting
+ * build) skip Clerk middleware entirely. The `/football` page and its server
+ * actions still run through `clerkMiddleware()` so Save Board can call `auth()`
+ * without requiring sign-in for anonymous intake.
  */
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
@@ -49,12 +50,17 @@ const isPublicRecruitingBuild = createRouteMatcher([
   "/api/recruiting-board/parse-existing",
 ]);
 
-/** Anonymous football lead magnet — must stay off Clerk middleware CPU path. */
-const isPublicFootballLeadMagnet = createRouteMatcher([
+/**
+ * Public football page + server actions — Clerk runs; authentication not required
+ * until Save Board.
+ */
+const isPublicFootballPage = createRouteMatcher([
   "/football",
   "/football/(.*)",
-  "/api/football/(.*)",
 ]);
+
+/** High-frequency anonymous game-plan polls — stay off Clerk middleware CPU path. */
+const isPublicFootballApi = createRouteMatcher(["/api/football/(.*)"]);
 
 function wwwApexRedirect(request: NextRequest): NextResponse | null {
   const host = request.headers.get("host")?.split(":")[0]?.toLowerCase();
@@ -69,16 +75,22 @@ function isClerkConfigured(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim());
 }
 
-function isAnonymousPublicSurface(request: NextRequest): boolean {
-  return isPublicRecruitingBuild(request) || isPublicFootballLeadMagnet(request);
+/** Surfaces that bypass Clerk entirely to preserve Worker CPU on anonymous polls. */
+function isClerkCpuBypassSurface(request: NextRequest): boolean {
+  return isPublicRecruitingBuild(request) || isPublicFootballApi(request);
 }
 
 const clerkEdgeMiddleware = clerkMiddleware(async (auth, request) => {
   const redirect = wwwApexRedirect(request);
   if (redirect) return redirect;
 
-  // Defense in depth — matcher + outer wrapper also skip these.
-  if (isAnonymousPublicSurface(request)) {
+  // Public football page: establish Clerk context for server actions; no protect().
+  if (isPublicFootballPage(request)) {
+    return;
+  }
+
+  // Defense in depth — CPU bypass surfaces should not reach here.
+  if (isClerkCpuBypassSurface(request)) {
     return;
   }
 
@@ -95,9 +107,6 @@ function legacyMiddleware(request: NextRequest): NextResponse {
  * When Clerk public config is absent (ordinary production builds without
  * preview env), keep www→apex behavior only. Preview builds load keys via
  * `.env.preview.local`.
- *
- * When Clerk is configured, anonymous lead-magnet routes still bypass Clerk
- * so game-plan polls stay within Worker CPU limits.
  */
 export default function middleware(request: NextRequest, event: NextFetchEvent) {
   const redirect = wwwApexRedirect(request);
@@ -107,7 +116,7 @@ export default function middleware(request: NextRequest, event: NextFetchEvent) 
     return legacyMiddleware(request);
   }
 
-  if (isAnonymousPublicSurface(request)) {
+  if (isClerkCpuBypassSurface(request)) {
     return NextResponse.next();
   }
 
@@ -118,8 +127,7 @@ export const config = {
   matcher: [
     /*
      * Match app routes and APIs, but skip static assets.
-     * `/api/football` and `/football` are still matched so www→apex can run;
-     * the handler above short-circuits before Clerk for those paths.
+     * `/api/football` short-circuits before Clerk for CPU; `/football` runs Clerk.
      */
     "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
     "/(api|trpc)(.*)",
