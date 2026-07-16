@@ -389,7 +389,7 @@ Public-surface safety, draft-only outreach, operator UI guards, football lead-ma
 
 ### Next action
 
-Deploy candidate `97271b8` to the isolated preview Worker. Preview ownership migration `0018` is applied and verified. Continue private-demo smoke depth (Save Board durability → authorized resume → support-team invites). Wire a reachable non-prod recruiting engine for diagnosis smoke. Do **not** run `deploy:sites` or touch production DNS/DB until AuthN, counsel legal, and historical migration-chain blockers are resolved.
+Preview game-plan CPU path stabilized at `33c0256` (Worker `9519655b`). Save Board visibility confirmed after anonymous intake. Next: complete User A ownership smoke (authenticated Save Board → claim → relationship). Do **not** run `deploy:sites` or touch production DNS/DB until AuthN, counsel legal, and historical migration-chain blockers are resolved.
 
 ### Preview ownership migration (`0018`) verification — 2026-07-16
 
