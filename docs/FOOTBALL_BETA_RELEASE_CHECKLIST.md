@@ -34,7 +34,7 @@
 | Working tree clean | **Fail** | Large dirty tree (docs, components, `.qa-*` logs, untracked tools) — do not deploy from dirty tree |
 | Secrets untracked | Pass | `.env.local` gitignored; examples use placeholders |
 | Production migrate applied | **Not done** | Intentional — production journal lag; preview has additive `0018` ownership; pending prod `0015`–`0018` via approved chain |
-| Preview ownership AuthZ | **Deployed; dual-user smoke pending** | SHA `82ea76d`; Worker `da8e628d…`; see `PRODUCTION_AUTHORIZATION_MODEL.md` |
+| Preview ownership AuthZ | **Deployed at `b61d9e6`; dual-user Clerk smoke pending** | Worker `9be801ec…`; claim API PASS; interactive User A/B NOT VERIFIED; see `PRODUCTION_AUTHORIZATION_MODEL.md` |
 
 ---
 

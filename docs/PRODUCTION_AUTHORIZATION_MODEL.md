@@ -1,6 +1,6 @@
 # Production Authorization Model
 
-**Status:** Authenticated athlete ownership implemented on football-beta preview — resource authorization is centralized server-side. Not a legal compliance claim.
+**Status:** Authenticated athlete ownership implemented and deployed on football-beta preview (`b61d9e6`) — resource authorization is centralized server-side. Anonymous claim issuance verified remotely via API; interactive dual-user Clerk smoke remains operator-gated. Not a legal compliance claim.
 
 ---
 
@@ -82,3 +82,16 @@ Private pages and APIs under Recruiting Board, Journey, profile/progress, suppor
 | Historical `0001`–`0017` | Unmodified |
 | Production DB | Untouched |
 | Historical empty-DB `0003` blocker | Remains for production migrate path |
+
+---
+
+## Preview verification note (`b61d9e6`)
+
+| Check | Result |
+|-------|--------|
+| Preview Worker deploy | PASS |
+| `dbReachable` on Worker | PASS (Neon HTTP) |
+| Anonymous build → claim token | PASS (engine soft-fail expected with placeholder URL) |
+| Automated ownership/claim/cross-user tests | PASS |
+| Interactive User A / User B Clerk smoke | NOT VERIFIED (operator + Clerk verification boundary) |
+| Production Worker / DNS / DB | Untouched |
