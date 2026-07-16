@@ -8,6 +8,12 @@ import type { RecruitingJobStatus, RecruitingJobStage } from "@/lib/recruiting-b
 
 export const FOOTBALL_PUBLIC_PREVIEW_LIMIT = 3;
 
+/** Max engine targets scanned for the public game-plan projection (Best 25 cap). */
+export const FOOTBALL_PUBLIC_TARGET_SCAN_LIMIT = 25;
+
+/** Soft upper bound for public game-plan JSON responses (bytes, UTF-8). */
+export const FOOTBALL_PUBLIC_GAME_PLAN_MAX_BYTES = 24_576;
+
 export type FootballContactReadiness =
   | "Ready to Contact"
   | "Contact Carefully"

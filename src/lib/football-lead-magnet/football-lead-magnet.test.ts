@@ -5,6 +5,8 @@ import {
   coerceSafeRecruitingTarget,
   diagnoseRecruitingStage,
   FOOTBALL_PUBLIC_PREVIEW_LIMIT,
+  FOOTBALL_PUBLIC_TARGET_SCAN_LIMIT,
+  FOOTBALL_PUBLIC_GAME_PLAN_MAX_BYTES,
   listFootballAnalyticsEvents,
   clearFootballAnalyticsEvents,
   trackFootballEvent,
@@ -154,6 +156,114 @@ describe("football lead magnet game plan", () => {
     });
     expect(plan.targetPreview).toHaveLength(FOOTBALL_PUBLIC_PREVIEW_LIMIT);
     expect(plan.totalSafeTargetsKnown).toBe(10);
+  });
+
+  it("does not require a full Best 25 to render the initial result", () => {
+    const plan = buildFootballGamePlan({
+      sessionId: "sess-partial",
+      status: "completed",
+      stage: "done",
+      targets: [baseTarget],
+      intake: {
+        currentLevel: "college",
+        gradYear: "2024",
+        urgency: "medium",
+        filmLinkOptional: "https://hudl.com/x",
+      },
+    });
+    expect(plan.mode).toBe("preview");
+    expect(plan.targetPreview).toHaveLength(1);
+    expect(plan.immediateActions).toHaveLength(3);
+    expect(plan.totalSafeTargetsKnown).toBeLessThan(25);
+  });
+
+  it("caps target scanning so oversized boards do not grow initial-route CPU", () => {
+    const huge = Array.from({ length: 400 }, (_, i) => ({
+      ...baseTarget,
+      id: `org-${i}`,
+      organizationId: `org-${i}`,
+      organizationName: `School ${i}`,
+      targetRank: i + 1,
+    }));
+    const t0 = performance.now();
+    const planSmall = buildFootballGamePlan({
+      sessionId: "sess-small-scan",
+      status: "completed",
+      stage: "done",
+      targets: huge.slice(0, 5),
+      intake: { currentLevel: "college", gradYear: "2024", urgency: "low" },
+    });
+    const smallMs = performance.now() - t0;
+
+    const t1 = performance.now();
+    const planHuge = buildFootballGamePlan({
+      sessionId: "sess-huge-scan",
+      status: "completed",
+      stage: "done",
+      targets: huge,
+      intake: { currentLevel: "college", gradYear: "2024", urgency: "low" },
+    });
+    const hugeMs = performance.now() - t1;
+
+    expect(planHuge.targetPreview.length).toBeLessThanOrEqual(
+      FOOTBALL_PUBLIC_PREVIEW_LIMIT,
+    );
+    expect(planHuge.totalSafeTargetsKnown).toBeLessThanOrEqual(
+      FOOTBALL_PUBLIC_TARGET_SCAN_LIMIT,
+    );
+    expect(planSmall.immediateActions).toHaveLength(3);
+    expect(planHuge.immediateActions).toHaveLength(3);
+    // Oversized input must not cause multi-fold CPU growth vs a tiny board.
+    expect(hugeMs).toBeLessThan(Math.max(25, smallMs * 8 + 5));
+  });
+
+  it("keeps the public payload under the documented byte budget", () => {
+    const many = Array.from({ length: 25 }, (_, i) => ({
+      ...baseTarget,
+      id: `org-${i}`,
+      organizationId: `org-${i}`,
+      organizationName: `Public Safe School ${i}`,
+      targetRank: i + 1,
+      whyRecommended: "Matches filters.",
+      fitReason: "region",
+    }));
+    const plan = buildFootballGamePlan({
+      sessionId: "sess-bytes",
+      status: "failed",
+      stage: "queued",
+      targets: many,
+      publicError: "Engine unavailable.",
+      intake: {
+        currentLevel: "high_school",
+        gradYear: "2027",
+        urgency: "medium",
+      },
+    });
+    const bytes = new TextEncoder().encode(JSON.stringify(plan)).length;
+    expect(plan.immediateActions.length).toBeLessThanOrEqual(3);
+    expect(plan.targetPreview).toEqual([]);
+    expect(bytes).toBeLessThanOrEqual(FOOTBALL_PUBLIC_GAME_PLAN_MAX_BYTES);
+  });
+
+  it("preserves intake context and Save Board unlocks after engine failure", () => {
+    const plan = buildFootballGamePlan({
+      sessionId: "sess-degraded",
+      status: "failed",
+      stage: "queued",
+      targets: [],
+      publicError: "Recruiting builds are not configured yet.",
+      intake: {
+        currentLevel: "high_school",
+        gradYear: "2026",
+        urgency: "medium",
+        desiredLevels: ["college_d2"],
+      },
+    });
+    expect(plan.mode).toBe("engine_failed");
+    expect(plan.emptyStateMessage).toMatch(/intake is preserved|try again|save/i);
+    expect(plan.saveUnlocks.length).toBeGreaterThan(0);
+    expect(plan.targetPreview).toEqual([]);
+    expect(JSON.stringify(plan)).not.toMatch(/Fictional|Demo State University|guaranteed scholarship/i);
   });
 
   it("diagnoses urgent build when high urgency and no targets", () => {

@@ -11,7 +11,7 @@ export type {
   FootballResultMode,
   FootballSaveConsentRecord,
 } from "./types";
-export { FOOTBALL_PUBLIC_PREVIEW_LIMIT } from "./types";
+export { FOOTBALL_PUBLIC_PREVIEW_LIMIT, FOOTBALL_PUBLIC_TARGET_SCAN_LIMIT, FOOTBALL_PUBLIC_GAME_PLAN_MAX_BYTES } from "./types";
 export {
   buildFootballGamePlan,
   buildImmediateActions,
@@ -20,6 +20,8 @@ export {
   diagnoseRecruitingStage,
   toPublicSchoolCard,
 } from "./build-game-plan";
+export { resolvePublicGamePlanSession } from "./resolve-public-game-plan-session";
+export type { ResolvePublicGamePlanSessionOptions } from "./resolve-public-game-plan-session";
 export {
   clearFootballAnalyticsEvents,
   FOOTBALL_ANALYTICS_EVENT,

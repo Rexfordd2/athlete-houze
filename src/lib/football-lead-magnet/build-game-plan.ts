@@ -17,7 +17,10 @@ import type {
   FootballRecruitingStageDiagnosis,
   FootballResultMode,
 } from "./types";
-import { FOOTBALL_PUBLIC_PREVIEW_LIMIT } from "./types";
+import {
+  FOOTBALL_PUBLIC_PREVIEW_LIMIT,
+  FOOTBALL_PUBLIC_TARGET_SCAN_LIMIT,
+} from "./types";
 
 const SAVE_UNLOCKS = [
   "Full recruiting board (beyond the limited preview)",
@@ -439,7 +442,12 @@ export function buildFootballGamePlan(
   }
 
   const safeTargets: RecruitingTarget[] = [];
-  for (const raw of input.targets ?? []) {
+  // Bound CPU: public conversion never scans beyond Best 25 / scan limit.
+  const boundedRawTargets = (input.targets ?? []).slice(
+    0,
+    FOOTBALL_PUBLIC_TARGET_SCAN_LIMIT,
+  );
+  for (const raw of boundedRawTargets) {
     if (!raw || typeof raw !== "object") continue;
     const coerced = coerceSafeRecruitingTarget(raw as Record<string, unknown>);
     if (coerced) safeTargets.push(coerced);

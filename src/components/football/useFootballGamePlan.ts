@@ -7,9 +7,35 @@ import {
   writeAnonymousFootballSessionId,
 } from "@/lib/football-lead-magnet/anonymous-store";
 
+async function readGamePlanResponse(
+  res: Response,
+): Promise<FootballGamePlanResult> {
+  const raw = await res.text();
+  let json: (FootballGamePlanResult & { error?: string }) | null = null;
+  try {
+    json = raw ? (JSON.parse(raw) as FootballGamePlanResult & { error?: string }) : null;
+  } catch {
+    throw new Error(
+      res.ok
+        ? "Could not load your game plan."
+        : "Game plan is temporarily unavailable. Your intake is saved — try again in a moment.",
+    );
+  }
+  if (!res.ok) {
+    throw new Error(json?.error ?? "Could not load your game plan.");
+  }
+  if (!json?.sessionId) {
+    throw new Error("Could not load your game plan.");
+  }
+  return json;
+}
+
 /**
  * Polls the public-safe game-plan API. Does not promote the session to
  * Recruiting Board resume storage until the athlete explicitly saves.
+ *
+ * Polling is bounded: only while status is pending/running, every 3s.
+ * No unbounded retry on hard failures.
  */
 export function useFootballGamePlan(sessionId: string | null) {
   const [data, setData] = useState<FootballGamePlanResult | null>(null);
@@ -23,10 +49,7 @@ export function useFootballGamePlan(sessionId: string | null) {
       if (!options?.silent) setLoading(true);
       try {
         const res = await fetch(`/api/football/game-plan/${sessionId}`);
-        const json = (await res.json()) as FootballGamePlanResult & { error?: string };
-        if (!res.ok) {
-          throw new Error(json.error ?? "Could not load your game plan.");
-        }
+        const json = await readGamePlanResponse(res);
         setData(json);
         setLoadedFor(sessionId);
         setError(null);
@@ -50,10 +73,7 @@ export function useFootballGamePlan(sessionId: string | null) {
       setLoading(true);
       try {
         const res = await fetch(`/api/football/game-plan/${sessionId}`);
-        const json = (await res.json()) as FootballGamePlanResult & { error?: string };
-        if (!res.ok) {
-          throw new Error(json.error ?? "Could not load your game plan.");
-        }
+        const json = await readGamePlanResponse(res);
         if (!cancelled) {
           setData(json);
           setLoadedFor(sessionId);

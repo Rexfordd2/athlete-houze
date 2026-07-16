@@ -20,8 +20,6 @@ export {
   resetRecruitingSessionStoreForTests,
 } from "./get-session-store";
 
-export { ensureSessionDir, filesystemRecruitingSessionStore } from "./session-store-fs";
-
 import { getRecruitingSessionStore } from "./get-session-store";
 
 const store = {

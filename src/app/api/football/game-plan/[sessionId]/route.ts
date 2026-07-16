@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { buildFootballGamePlan } from "@/lib/football-lead-magnet/build-game-plan";
-import { isDevDemoRecruitingSession } from "@/lib/recruiting-board/dev-seed-session";
-import { loadSession } from "@/lib/recruiting-board/session-store";
+import { resolvePublicGamePlanSession } from "@/lib/football-lead-magnet/resolve-public-game-plan-session";
+import { isDevDemoRecruitingSession } from "@/lib/recruiting-board/dev-demo-guard";
 import { recruitingBoardStoreErrorResponse } from "@/lib/recruiting-board/session-store-http";
-import { syncExternalEngineSessionIfNeeded } from "@/lib/recruiting-board/sync-external-engine-session";
 import {
   checkRateLimit,
   clientKeyFromRequest,
@@ -17,6 +16,10 @@ interface RouteContext {
  * Public lead-magnet projection of a recruiting board session.
  * Returns a limited, anonymous-safe game plan — never drafts, never contact URLs,
  * never bulk contact lake data, never fictional schools.
+ *
+ * Intentionally lightweight: does not run full Best 25 construction, Journey,
+ * outreach drafts, or local engine filesystem access. External engine sync runs
+ * at most once and only while the session is still building.
  */
 export async function GET(request: Request, context: RouteContext) {
   try {
@@ -45,9 +48,7 @@ export async function GET(request: Request, context: RouteContext) {
       );
     }
 
-    const session =
-      (await syncExternalEngineSessionIfNeeded(sessionId)) ??
-      (await loadSession(sessionId));
+    const session = await resolvePublicGamePlanSession(sessionId);
 
     if (!session) {
       return NextResponse.json({ error: "Session not found." }, { status: 404 });
@@ -76,7 +77,9 @@ export async function GET(request: Request, context: RouteContext) {
       sessionId: session.id,
       status: session.status,
       stage: session.stage,
-      targets: pkg?.best25Targets ?? [],
+      // Public projection only needs a bounded preview — never hydrate/outreach
+      // drafts or additional-75 boards for the initial conversion response.
+      targets: (pkg?.best25Targets ?? []).slice(0, 25),
       verifications: session.verifications,
       missingProof: pkg?.missingProof ?? [],
       pathwaySummary: pkg?.pathwaySummary,

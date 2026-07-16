@@ -21,6 +21,8 @@ import type {
 } from "./types";
 import { DEV_DEMO_ATHLETE_ID_PREFIX } from "./types";
 
+export { isDevDemoRecruitingSession } from "./dev-demo-guard";
+
 export const DEV_DEMO_SESSION_NOTE =
   "DEV DEMO SESSION — placeholder schools and copy only. No real coaches or private contact info.";
 
@@ -350,10 +352,6 @@ export function buildDevSeedWeeklyPackage(
 
   pkg.pathwaySummary = buildPathwaySummary(athleteId, pkg);
   return pkg;
-}
-
-export function isDevDemoRecruitingSession(session: Pick<RecruitingBoardSession, "isDevDemo" | "intake">): boolean {
-  return session.isDevDemo === true || session.intake.athleteId.startsWith(DEV_DEMO_ATHLETE_ID_PREFIX);
 }
 
 export function assertDevSeedPackageSafe(pkg: ParsedWeeklyPackage): void {

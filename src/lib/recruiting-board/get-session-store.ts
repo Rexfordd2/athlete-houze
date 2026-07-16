@@ -1,6 +1,7 @@
 import "server-only";
 
 import { isDbConfigured } from "@/lib/deployment";
+import { isCloudflareWorkersRuntime } from "@/lib/recruiting-board/recruiting-engine-mode";
 import { getDrizzleRecruitingSessionStore } from "./session-store-drizzle";
 import { filesystemRecruitingSessionStore } from "./session-store-fs";
 import {
@@ -37,6 +38,12 @@ export function getRecruitingSessionStore(): RecruitingSessionStore {
   if (backend === "db" && !isDbConfigured()) {
     throw new RecruitingBoardStorageConfigError(
       "Recruiting board db session store requires DATABASE_URL.",
+    );
+  }
+
+  if (backend !== "db" && isCloudflareWorkersRuntime()) {
+    throw new RecruitingBoardStorageConfigError(
+      "Filesystem recruiting session store is not available on Cloudflare Workers.",
     );
   }
 
