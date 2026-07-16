@@ -1,18 +1,46 @@
+import { drizzle as drizzleNeon } from "drizzle-orm/neon-serverless";
 import { drizzle } from "drizzle-orm/postgres-js";
+import { Pool } from "@neondatabase/serverless";
 import postgres from "postgres";
+import { isCloudflareWorkersRuntime } from "@/lib/recruiting-board/recruiting-engine-mode";
 import * as schema from "./schema";
 
-let client: ReturnType<typeof postgres> | null = null;
-let database: ReturnType<typeof drizzle<typeof schema>> | null = null;
+type DbInstance = ReturnType<typeof drizzle<typeof schema>>;
 
-function createDb() {
+let database: DbInstance | null = null;
+
+/**
+ * Cloudflare Workers cannot open raw TCP to Neon. Use the Neon serverless
+ * WebSocket driver there; keep postgres.js for local Node / Vitest.
+ * Public typing stays on the postgres-js Drizzle surface used across the app.
+ */
+function shouldUseNeonServerless(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (env.USE_NEON_SERVERLESS === "true") return true;
+  if (env.USE_NEON_SERVERLESS === "false") return false;
+  if (isCloudflareWorkersRuntime(env)) return true;
+  // OpenNext Cloudflare / workerd expose WebSocketPair; Node does not.
+  return typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair ===
+    "function";
+}
+
+function createDb(): DbInstance {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error("DATABASE_URL is not set");
   }
-  // Fail fast on Workers/preview when Postgres is unreachable instead of
-  // hanging until the runtime cancels the request (~60s).
-  client = postgres(connectionString, {
+
+  if (shouldUseNeonServerless()) {
+    const pool = new Pool({ connectionString });
+    // Neon WebSocket Pool is API-compatible for our query/transaction usage;
+    // cast keeps the existing DbClient contract without dual-driver generics.
+    database = drizzleNeon(pool, { schema }) as unknown as DbInstance;
+    return database;
+  }
+
+  // Fail fast on misconfigured Node preview instead of hanging (~60s).
+  const client = postgres(connectionString, {
     prepare: false,
     connect_timeout: 5,
     idle_timeout: 20,
@@ -62,4 +90,17 @@ export const db = new Proxy({} as ReturnType<typeof createDb>, {
 
 export type DbClient = ReturnType<typeof getDb>;
 
-export type DbExecutor = DbClient | Parameters<Parameters<DbClient["transaction"]>[0]>[0];
+export type DbExecutor =
+  | DbClient
+  | Parameters<Parameters<DbClient["transaction"]>[0]>[0];
+
+/** Test-only: reset singleton between driver-selection cases. */
+export function __resetDbClientForTests(): void {
+  database = null;
+}
+
+export function __shouldUseNeonServerlessForTests(
+  env?: Record<string, string | undefined>,
+): boolean {
+  return shouldUseNeonServerless(env);
+}

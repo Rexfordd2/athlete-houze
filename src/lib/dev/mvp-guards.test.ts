@@ -136,6 +136,35 @@ describe("mvp-guards", () => {
     );
   });
 
+  it("allows recruiting board builds on APP_ENV=preview with external+db config", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("APP_ENV", "preview");
+    vi.stubEnv("ENABLE_DEMO_MUTATIONS", "false");
+    vi.stubEnv("ENABLE_RECRUITING_BOARD_BUILDS", undefined);
+    vi.stubEnv("RECRUITING_BOARD_SESSION_STORE", "db");
+    vi.stubEnv("RECRUITING_ENGINE_MODE", "external");
+    vi.stubEnv("DATABASE_URL", "postgresql://user:pass@localhost/db");
+    vi.stubEnv("RECRUITING_ENGINE_SERVICE_URL", "http://localhost:8787");
+    vi.stubEnv("RECRUITING_ENGINE_SERVICE_TOKEN", "token");
+    expect(isRecruitingBoardBuildsEnabled()).toBe(true);
+    expect(() => assertRecruitingBoardBuildsAllowed()).not.toThrow();
+    expect(isDemoMutationsEnabled()).toBe(false);
+  });
+
+  it("blocks recruiting board builds on APP_ENV=preview_readonly", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("APP_ENV", "preview_readonly");
+    vi.stubEnv("RECRUITING_BOARD_SESSION_STORE", "db");
+    vi.stubEnv("RECRUITING_ENGINE_MODE", "external");
+    vi.stubEnv("DATABASE_URL", "postgresql://user:pass@localhost/db");
+    vi.stubEnv("RECRUITING_ENGINE_SERVICE_URL", "http://localhost:8787");
+    vi.stubEnv("RECRUITING_ENGINE_SERVICE_TOKEN", "token");
+    expect(isRecruitingBoardBuildsEnabled()).toBe(false);
+    expect(() => assertRecruitingBoardBuildsAllowed()).toThrow(
+      RecruitingBoardBuildBlockedError,
+    );
+  });
+
   it("allows athlete board mutations in production without ENABLE_DEMO_MUTATIONS when config is ready", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("ENABLE_DEMO_MUTATIONS", undefined);

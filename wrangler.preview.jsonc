@@ -7,6 +7,7 @@
   "workers_dev": true,
   "vars": {
     "APP_ENV": "preview",
+    "CLOUDFLARE_WORKERS": "1",
     "ENABLE_DEMO_MUTATIONS": "false",
     "ENABLE_DEMO_RESET": "false",
     "ENABLE_OPERATOR_UI": "false",

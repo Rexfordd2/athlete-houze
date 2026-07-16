@@ -193,9 +193,14 @@ export function isRecruitingBoardDevSeedEnabled(): boolean {
   return !isProduction() || process.env.ENABLE_RECRUITING_BOARD_DEV_SEED === "true";
 }
 
+/**
+ * Strict readonly demo aliases — force-disable Recruiting Board builds and
+ * demo mutations. Plain `APP_ENV=preview` is the isolated football-beta Worker
+ * marker and must still allow real external+db board builds (demo mutations stay
+ * off via ENABLE_DEMO_MUTATIONS / other kill switches).
+ */
 function isReadonlyDemoAppEnv(): boolean {
   return (
-    process.env.APP_ENV === "preview" ||
     process.env.APP_ENV === "preview_readonly" ||
     process.env.APP_ENV === "demo_readonly"
   );
@@ -240,6 +245,10 @@ export function isRecruitingBoardProductionBuildConfigReady(
 export function isRecruitingBoardBuildsEnabled(): boolean {
   if (isReadonlyDemoAppEnv()) return false;
   if (process.env.ENABLE_RECRUITING_BOARD_BUILDS === "false") return false;
+  // Isolated preview Worker uses production-like Node + external+db config.
+  if (process.env.APP_ENV === "preview") {
+    return isRecruitingBoardProductionBuildConfigReady();
+  }
   if (!isProduction()) return true;
   return isRecruitingBoardProductionBuildConfigReady();
 }
@@ -263,6 +272,12 @@ export function assertDemoMutationsAllowed(): void {
 export function assertRecruitingBoardBuildsAllowed(): void {
   if (isReadonlyDemoAppEnv() || process.env.ENABLE_RECRUITING_BOARD_BUILDS === "false") {
     throw new RecruitingBoardBuildBlockedError();
+  }
+  if (process.env.APP_ENV === "preview") {
+    if (!isRecruitingBoardProductionBuildConfigReady()) {
+      throw new RecruitingBoardBuildConfigError();
+    }
+    return;
   }
   if (!isProduction()) return;
   if (!isRecruitingBoardProductionBuildConfigReady()) {
