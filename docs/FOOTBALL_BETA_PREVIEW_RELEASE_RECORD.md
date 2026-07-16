@@ -2,8 +2,26 @@
 
 **Classification:** Isolated Cloudflare preview only — **not** production.  
 **Created:** 2026-07-15  
-**Updated:** 2026-07-16 (Clerk middleware coverage fix at `69b4fa5`)  
+**Updated:** 2026-07-16 (Neon HTTP claim fallback + preview deploy at `797b410`)  
 **This document never contains secrets, connection strings, or private athlete information.**
+
+### Neon HTTP claim fallback (`797b410`)
+
+| Field | Value |
+|-------|--------|
+| Starting SHA (this phase) | `69b4fa5af8311478cf081640890feb39f5d7133a` |
+| Final deployed application SHA | `797b410bbf246e358fda65f675b8520a34c79a8d` |
+| Preview Worker | `athlete-houze-football-beta-preview` |
+| Preview URL | `https://athlete-houze-football-beta-preview.athlete-houze.workers.dev` |
+| Worker version | `72d7a178-0fe6-4653-b8f5-cee6f0a4a573` |
+| Original failure | Save Board reached `auth()` after middleware fix but claim failed with `No transactions support in neon-http driver` on Workers |
+| Correction | `dbSupportsTransactions()` skips Drizzle transactions on Neon HTTP; sequential claim uses conditional `markClaimClaimed` replay gate |
+| Clerk middleware on `/football` | PASS — preserved from `69b4fa5` |
+| Anonymous intake + game plan (remote) | PASS — `/football` 200; `/api/healthz` 200; no CPU-limit during intake start |
+| Preview DB claim integration (Workers driver) | PASS — `preview-claim-neon.integration.test.ts` creates user, athlete, `athlete_self`, session link; replay denied |
+| Interactive Clerk User A browser smoke | **PENDING** — requires operator synthetic Clerk User A (sign-in, durability, sign-out) |
+| Production Worker / DNS / DB | Untouched |
+| Migration applied | No |
 
 ### Clerk public-route middleware fix (`69b4fa5`)
 
@@ -131,7 +149,7 @@ Does not affect production Worker, production database, DNS, apex, or www.
 
 ## Remaining before private-pilot readiness
 
-- Complete User A ownership smoke on preview Clerk (Save Board → claim → relationship) — **blocked on Neon HTTP transaction support after middleware fix `69b4fa5`**
+- Complete interactive Clerk User A browser smoke (sign-in, durability, sign-out) — **claim path verified at `797b410`; operator synthetic User A still required for full E2E**
 - Interactive User B ownership denial smoke on preview Clerk (operator)
 - Live external recruiting engine URL for preview (placeholder currently soft-fails; claims still issue)
 - Production migration-chain resolution for `0003` (separate phase)

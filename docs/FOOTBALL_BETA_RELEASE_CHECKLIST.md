@@ -34,7 +34,7 @@
 | Working tree clean | **Fail** | Large dirty tree (docs, components, `.qa-*` logs, untracked tools) — do not deploy from dirty tree |
 | Secrets untracked | Pass | `.env.local` gitignored; examples use placeholders |
 | Production migrate applied | **Not done** | Intentional — production journal lag; preview has additive `0018` ownership; pending prod `0015`–`0018` via approved chain |
-| Preview ownership AuthZ | **Middleware fix `69b4fa5`; claim pending Neon HTTP fallback** | Worker `d449b906…`; Save Board reaches auth; User A ownership NOT VERIFIED |
+| Preview ownership AuthZ | **Claim verified `797b410`; interactive Clerk User A E2E pending** | Worker `72d7a178…`; middleware + Neon sequential claim PASS on preview DB |
 
 ---
 

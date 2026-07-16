@@ -1,6 +1,6 @@
 # Production Authorization Model
 
-**Status:** Authenticated athlete ownership implemented on football-beta preview (`b61d9e6`). Clerk middleware now runs on `/football` without requiring sign-in (`69b4fa5`). Save Board reaches `auth()`; interactive claim on Workers is blocked until Neon HTTP transaction fallback ships. Not a legal compliance claim.
+**Status:** Authenticated athlete ownership implemented on football-beta preview (`b61d9e6`). Clerk middleware runs on `/football` without requiring sign-in (`69b4fa5`). Save Board claim completes on Workers Neon HTTP via sequential fallback (`797b410`). Interactive Clerk User A browser E2E pending operator synthetic account. Not a legal compliance claim.
 
 ---
 
@@ -93,5 +93,5 @@ Private pages and APIs under Recruiting Board, Journey, profile/progress, suppor
 | `dbReachable` on Worker | PASS (Neon HTTP) |
 | Anonymous build → claim token | PASS (engine soft-fail expected with placeholder URL) |
 | Automated ownership/claim/cross-user tests | PASS |
-| Interactive User A / User B Clerk smoke | **PARTIAL** — middleware fix verified; User A claim blocked on Neon HTTP transactions |
+| Interactive User A / User B Clerk smoke | **PARTIAL** — preview DB claim verified at `797b410`; interactive Clerk browser E2E pending operator User A |
 | Production Worker / DNS / DB | Untouched |
