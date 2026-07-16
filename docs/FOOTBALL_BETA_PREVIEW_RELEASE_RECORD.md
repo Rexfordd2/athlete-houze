@@ -2,16 +2,35 @@
 
 **Classification:** Isolated Cloudflare preview only — **not** production.  
 **Created:** 2026-07-15  
-**Updated:** 2026-07-16 (authenticated athlete ownership deployed; dual-user interactive smoke pending)  
+**Updated:** 2026-07-16 (preview ownership migration verified at `97271b8`; Worker redeploy of that SHA pending)  
 **This document never contains secrets, connection strings, or private athlete information.**
+
+### Preview ownership migration verification (`97271b8`)
+
+| Field | Value |
+|-------|--------|
+| Candidate SHA | `97271b8547feb8c5cbdcdb4230e18954fc74e7a0` |
+| Migration | `0018_authenticated_athlete_ownership` |
+| Preview DB project | `broad-smoke-50912630` |
+| Preview DB branch | `main` (`br-dry-salad-attu9laa`) |
+| Database | `athlete_houze_football_beta_preview` |
+| Restore branch | `pre-ownership-migration-97271b8` (`br-aged-butterfly-atus4fea`) |
+| Journal | `0018` present exactly once (hash match); no historical re-run |
+| Apply method | Additive preview SQL (`scripts/preview-db-migrate-0018.ts`); verified this phase without re-executing DDL |
+| Schema / security / preservation | PASS (synthetic adult preview-qa only) |
+| Post-migration gates | Identity + ownership tests PASS; preview DB guard PASS; `npm run predeploy:preview` PASS |
+| Worker deploy this phase | **No** |
+| Production Worker / DNS / DB | Untouched |
+| Historical `0003` empty-DB migrate | Remains production blocker |
+| Next action | Deploy candidate `97271b8` to preview Worker |
 
 ### Authenticated athlete ownership (post-`b858c64`)
 
 | Field | Value |
 |-------|--------|
-| Application SHA | `82ea76d041ccd474344512fd7648b524514ca7f0` |
+| Application SHA (prior ownership deploy) | `82ea76d041ccd474344512fd7648b524514ca7f0` |
 | Migration | `0018_authenticated_athlete_ownership` (preview additive SQL) |
-| Preview Worker version | `da8e628d-de88-4520-b1fa-8a3bfef62b30` |
+| Preview Worker version (prior) | `da8e628d-de88-4520-b1fa-8a3bfef62b30` |
 | Identity | Clerk subject → `users.clerk_subject` |
 | Relationships | `athlete_user_relationships` |
 | Claims | `anonymous_athlete_claims` (hash-only) |
@@ -76,10 +95,11 @@ Does not affect production Worker, production database, DNS, apex, or www.
 | Project | `athlete-houze-football-beta-preview` (`broad-smoke-50912630`) |
 | Database | `athlete_houze_football_beta_preview` |
 | Host family (non-secret) | `ep-spring-base-atxgcqmq` |
-| Schema posture | Journal includes `0018_authenticated_athlete_ownership` |
+| Schema posture | Journal head `0018_authenticated_athlete_ownership` (verified at `97271b8`) |
 | Ownership tables | `athlete_user_relationships`, `anonymous_athlete_claims`, `ownership_audit_events` |
 | `users` columns | `clerk_subject`, `account_status` |
 | Preview apply method | Additive SQL via `scripts/preview-db-migrate-0018.ts` (no wipe) |
+| Restore branch | `pre-ownership-migration-97271b8` (`br-aged-butterfly-atus4fea`) |
 | Production data copied | **No** |
 | Production database touched | **No** |
 
@@ -91,6 +111,7 @@ Does not affect production Worker, production database, DNS, apex, or www.
 
 ## Remaining before private-pilot readiness
 
+- Deploy candidate `97271b8` to the isolated preview Worker (ownership migration already on preview DB)
 - Interactive User A / User B ownership claim smoke on preview Clerk
 - Production migration-chain resolution for `0003` (separate phase)
 - Counsel Privacy/Terms readiness for production private save

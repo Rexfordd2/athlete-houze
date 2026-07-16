@@ -28,7 +28,7 @@ Tracks phase completion against `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md` and `d
 | 12 — Youth privacy + production hardening | **Partial (2026-07-14)** | audit docs | _(trust harden commit)_ | typecheck; lint; privacy + mvp-guards + passport revoke tests; build | Counsel Privacy/Terms body; full AuthN; auto DSAR fulfillment | Revert harden commit; disable OPERATOR_UI / PARSE_EXISTING | Soft gates: ENABLE_OPERATOR_UI, parse-existing block, /privacy+/terms+/privacy/request, consent+DSAR file queue + migration 0017, age self-attest block, share revoke, rate limits, opaque contact paths. Not a legal compliance claim. |
 | 13 — Production QA and deployment | **Remote preview redeployed (private demo only; no prod)** | `9ac9213` | _(preview release record update)_ | predeploy+deploy preview; `smoke:preview` pass; intake+engine-unavailable drill; external QA partial | Apex DNS; youth AuthN/legal; historical migrate `0003`; live engine; incomplete Save Board matrix | `docs/FOOTBALL_BETA_ROLLBACK.md`; delete preview Worker | See `FOOTBALL_BETA_PREVIEW_RELEASE_RECORD.md`; production untouched |
 | AuthN — Clerk foundation (preview) | **Implemented** | `4015172` | `6051b6a`+ | preview:env:verify; focused auth tests | Ownership was next | Revert auth commits | Canary routes; Edge middleware |
-| AuthZ — Athlete ownership (preview) | **Implemented (remote dual-user smoke pending)** | `b858c64` | _(ownership commit)_ | typecheck; lint; ownership 34; identity; full suite; recruiting-engine; build; build:sites:preview | Interactive User A/B Clerk smoke; prod migrate `0003` blocker; production deploy blocked | Revert ownership commit; drop `0018` objects on preview only | Migration `0018`; claim flow; private route/API guards; no DEMO ownership |
+| AuthZ — Athlete ownership (preview) | **Preview DB verified at `97271b8`** | `b858c64` | _(ownership + docs)_ | ownership/identity tests; preview DB schema+security; predeploy:preview | Interactive User A/B Clerk smoke; Worker redeploy of `97271b8`; prod migrate `0003` blocker | Revert ownership commit; drop `0018` objects on preview only; Neon restore branch `pre-ownership-migration-97271b8` | Migration `0018` on preview; claim flow; private route/API guards; no DEMO ownership |
 
 ## Checklog (Phase 0)
 
@@ -325,7 +325,7 @@ Public-surface safety, draft-only outreach, operator UI guards, football lead-ma
 |-------|--------|
 | Option | **C** — new isolated Neon project (schema-only branch unsupported on production project) |
 | Preview DB | `athlete_houze_football_beta_preview` / project `broad-smoke-50912630` |
-| Latest migration | `0017_privacy_consent_and_dsar` |
+| Latest migration | `0018_authenticated_athlete_ownership` (verified `97271b8`) |
 | Doc | `docs/FOOTBALL_BETA_PREVIEW_DATABASE.md` |
 | Persistence matrix | PASS |
 | Production DB modified | **No** |
@@ -389,7 +389,23 @@ Public-surface safety, draft-only outreach, operator UI guards, football lead-ma
 
 ### Next action
 
-Continue private-demo smoke depth (Save Board durability → authorized resume → support-team invites). Wire a reachable non-prod recruiting engine for diagnosis smoke. Do **not** run `deploy:sites` or touch production DNS/DB until AuthN, counsel legal, and historical migration-chain blockers are resolved.
+Deploy candidate `97271b8` to the isolated preview Worker. Preview ownership migration `0018` is applied and verified. Continue private-demo smoke depth (Save Board durability → authorized resume → support-team invites). Wire a reachable non-prod recruiting engine for diagnosis smoke. Do **not** run `deploy:sites` or touch production DNS/DB until AuthN, counsel legal, and historical migration-chain blockers are resolved.
+
+### Preview ownership migration (`0018`) verification — 2026-07-16
+
+| Field | Value |
+|-------|--------|
+| Candidate | `97271b8547feb8c5cbdcdb4230e18954fc74e7a0` |
+| Preview DB | `athlete_houze_football_beta_preview` / `broad-smoke-50912630` / `ep-spring-base-atxgcqmq` |
+| Restore branch | `pre-ownership-migration-97271b8` (`br-aged-butterfly-atus4fea`) |
+| Journal | `0018` exactly once; historical migrations not re-run |
+| Apply method | Additive `preview-db-migrate-0018.ts` (prior); verified this phase without DDL re-exec |
+| Schema / security / preservation | PASS |
+| `npm run predeploy:preview` | PASS |
+| Worker deployed this phase | **No** |
+| Production touched | **No** |
+| Remaining before Worker deploy | Clean tree + docs commit; then preview Worker deploy of `97271b8` |
+| Production blocker unchanged | Empty-DB historical migrate fails at `0003` |
 
 ## Status legend
 

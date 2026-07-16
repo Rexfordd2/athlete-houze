@@ -1,14 +1,28 @@
-# Football Beta — Production Migration Plan (`0015`–`0017`)
+# Football Beta — Production Migration Plan (`0015`–`0018`)
 
 **Status:** Prepared — **not authorized to apply on production until disposable E2E is green and founder/ops sign-off**  
-**Companion:** [`MIGRATIONS_0015_0017_VALIDATION.md`](./MIGRATIONS_0015_0017_VALIDATION.md), [`FOOTBALL_BETA_OPERATIONS_RUNBOOK.md`](./FOOTBALL_BETA_OPERATIONS_RUNBOOK.md), [`FOOTBALL_BETA_ROLLBACK.md`](./FOOTBALL_BETA_ROLLBACK.md), [`ATHLETE_GRAPH_ROLLBACK.md`](./ATHLETE_GRAPH_ROLLBACK.md)  
+**Companion:** [`MIGRATIONS_0015_0017_VALIDATION.md`](./MIGRATIONS_0015_0017_VALIDATION.md), [`FOOTBALL_BETA_OPERATIONS_RUNBOOK.md`](./FOOTBALL_BETA_OPERATIONS_RUNBOOK.md), [`FOOTBALL_BETA_ROLLBACK.md`](./FOOTBALL_BETA_ROLLBACK.md), [`ATHLETE_GRAPH_ROLLBACK.md`](./ATHLETE_GRAPH_ROLLBACK.md), [`FOOTBALL_BETA_PREVIEW_DATABASE.md`](./FOOTBALL_BETA_PREVIEW_DATABASE.md)  
 **Scope:** Additive apply of:
 
 1. `0015_athlete_graph_progressive`
 2. `0016_support_team_collaboration`
 3. `0017_privacy_consent_and_dsar`
+4. `0018_authenticated_athlete_ownership` (Clerk subject mapping, relationships, hashed anonymous claims, ownership audit)
 
 **Out of scope:** Worker deploy, DNS, auth provider install, contact-engine changes, demo seed on production.
+
+---
+
+## Preview rehearsal status (non-production)
+
+| Item | Status |
+|------|--------|
+| Preview DB journal head | `0018_authenticated_athlete_ownership` (verified candidate `97271b8`) |
+| Preview apply path | Base through `0017` via documented preview-only schema prepare; `0018` additive SQL only |
+| Restore branch | `pre-ownership-migration-97271b8` on preview Neon project only |
+| Production database | **Untouched** |
+| Empty-DB full-journal migrate | Still fails at historical `0003` — **production blocker** |
+| Next preview step | Deploy application SHA `97271b8` to preview Worker |
 
 ---
 
@@ -16,15 +30,14 @@
 
 | # | Precondition |
 |---|--------------|
-| 1 | Production-like DB journal confirmed at **`0014_recruiting_board_external_engine` only** (no partial `0015+`) |
+| 1 | Production-like DB journal confirmed at **`0014_recruiting_board_external_engine` only** (no partial `0015+`) before starting the `0015`–`0018` chain |
 | 2 | Backup or Neon branch/snapshot taken **immediately before** migrate |
-| 3 | Disposable E2E recorded: Path A (`push`) **and** Path B (`0014` → `0017` SQL) green — see validation report |
+| 3 | Disposable E2E recorded: Path A (`push`) **and** Path B (`0014` → `0017` SQL) green — see validation report; plus disposable validation of `0018` |
 | 4 | Writers understood: brief lock window acceptable; optional feature freeze |
 | 5 | `drizzle.config.ts` will inject `.env.local` — **never** point accidental migrate at prod while validating; use `drizzle.disposable.config.ts` for local QA only |
 | 6 | No `ALLOW_DEMO_GRAPH_SEED=1` / `npm run db:seed` / recruiting board dev-seed on the production primary |
-| 7 | Legal/AuthN gaps acknowledged: migrate enables **storage**, not end-user AuthN |
-
-If any stop condition fails — **abort** and report.
+| 7 | Legal/AuthN gaps acknowledged: migrate enables **storage**, not end-user legal compliance |
+| 8 | Do **not** use empty-DB full-journal migrate on production (fails at `0003`) |
 
 ---
 
@@ -35,8 +48,9 @@ If any stop condition fails — **abort** and report.
 | `0015` | Durable Athlete Graph tables + attribute catalog + audit |
 | `0016` | Stakeholder invitations, check-ins, `authorized_domains` |
 | `0017` | Durable consent records + DSAR request queue |
+| `0018` | Clerk subject → internal user; athlete relationships; hashed single-use anonymous claims; ownership audit |
 
-Existing recruiting board / passport / autopilot tables are **unchanged**.
+Existing recruiting board / passport / autopilot tables are **unchanged** aside from additive ownership linkage on sessions.
 
 ---
 
@@ -69,10 +83,13 @@ npx drizzle-kit migrate
 # Or apply the three SQL files in order via DBA-controlled psql if drizzle-kit is rejected.
 
 # 4) Verify
-# - journal contains 0015, 0016, 0017
+# - journal contains 0015, 0016, 0017, 0018
 # - select count(*) from athlete_graph_attribute_definitions;  -- expect 16
 # - \d athlete_stakeholder_invitations
 # - \d consent_records
+# - \d athlete_user_relationships
+# - \d anonymous_athlete_claims
+# - users.clerk_subject unique partial index present
 ```
 
 ### 3.3 Post-migrate application smoke (no fictional prod seed)
@@ -136,3 +153,5 @@ Application rollback does **not** require dropping enums if the older build simp
 | Engineering | Smoke healthz + no SSR crash |
 
 Until all boxes are checked: **production migrate remains blocked.**
+
+**Explicit reminder:** Preview success with additive `0018` does **not** authorize production apply. Historical empty-database migrate failure at `0003` remains a production blocker and must be resolved with an approved production-like path (journal at `0014` → pending tags), never by rewriting `0001`–`0017`.
