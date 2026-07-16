@@ -2,8 +2,28 @@
 
 **Classification:** Isolated Cloudflare preview only — **not** production.  
 **Created:** 2026-07-15  
-**Updated:** 2026-07-16 (athlete ownership preview deploy + Worker Neon connectivity fixes at `b61d9e6`)  
+**Updated:** 2026-07-16 (preview game-plan CPU stabilization at `33c0256`)  
 **This document never contains secrets, connection strings, or private athlete information.**
+
+### Preview game-plan CPU stabilization (`33c0256`)
+
+| Field | Value |
+|-------|--------|
+| Starting SHA (this phase) | `ffe9b30194bc4772784a346f437159f42f0a1a38` |
+| Application SHAs | `46a459a` (Worker CPU path) → `33c0256` (client Save Board handoff) |
+| Final deployed application SHA | `33c025664ec22df91c43f61852b349764dd0edb3` |
+| Preview Worker | `athlete-houze-football-beta-preview` |
+| Preview URL | `https://athlete-houze-football-beta-preview.athlete-houze.workers.dev` |
+| Worker version | `9519655b-5117-4abc-b8aa-d7861c329100` |
+| Original failure | `Worker exceeded CPU time limit` on public game-plan requests; Save Board never painted |
+| Root cause | Clerk middleware CPU on every anonymous `/football` + `/api/football/*` poll; public projection not bounded; client URL remount blanked the result |
+| Correction | Skip Clerk for anonymous lead-magnet surfaces; lightweight `resolvePublicGamePlanSession` (engine ≤1 call, building only); bound target scan; keep result client-side after intake |
+| Sequential game-plan ×10 | PASS — 0 CPU-limit events, 0 unexplained 5xx, Save Board state present |
+| Concurrent game-plan ×5 | PASS — 0 CPU-limit events |
+| Engine unavailable | PASS — honest `engine_failed` / Build First; intake preserved; no fictional schools |
+| Save Board visibility (User A stop) | PASS — panel renders; Sign in required; anonymous preview remains; ownership not created |
+| Production Worker / DNS / DB | Untouched |
+| Migration applied | No |
 
 ### Preview athlete ownership verification (`b61d9e6`)
 
@@ -46,7 +66,7 @@
 |-------|--------|
 | Branch | `feat/mvp-static-shell` |
 | Starting SHA (ownership deploy phase) | `28ae1950fe1acc0849156901919bee463f7d8cc9` |
-| Final deployed code SHA | `b61d9e6ee88da990c49ac8cb9d429a3ba2c85eff` |
+| Final deployed code SHA | `33c025664ec22df91c43f61852b349764dd0edb3` |
 | Remote match | Local HEAD = `origin/feat/mvp-static-shell` |
 | Working tree at deploy | Clean |
 
@@ -58,7 +78,7 @@
 |-------|--------|
 | Preview Worker | `athlete-houze-football-beta-preview` |
 | Preview URL | `https://athlete-houze-football-beta-preview.athlete-houze.workers.dev` |
-| Code deployment version | `9be801ec-1428-4bba-9e02-fcbdf8c5a9f4` |
+| Code deployment version | `9519655b-5117-4abc-b8aa-d7861c329100` |
 | Code deployment time (UTC) | 2026-07-16 |
 | Custom domains | **None** |
 | Production routes | **None** on preview |
@@ -94,7 +114,8 @@ Does not affect production Worker, production database, DNS, apex, or www.
 
 ## Remaining before private-pilot readiness
 
-- Interactive User A / User B ownership claim smoke on preview Clerk (operator)
+- Complete User A ownership smoke on preview Clerk (Save Board → claim → relationship)
+- Interactive User B ownership denial smoke on preview Clerk (operator)
 - Live external recruiting engine URL for preview (placeholder currently soft-fails; claims still issue)
 - Production migration-chain resolution for `0003` (separate phase)
 - Counsel Privacy/Terms readiness for production private save
