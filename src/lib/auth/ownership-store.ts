@@ -1,7 +1,12 @@
 import "server-only";
 
 import { and, eq } from "drizzle-orm";
-import { db, type DbClient, type DbExecutor } from "@/db/client";
+import {
+  db,
+  dbSupportsTransactions,
+  type DbClient,
+  type DbExecutor,
+} from "@/db/client";
 import {
   anonymousAthleteClaims,
   athleteUserRelationships,
@@ -278,6 +283,10 @@ export function createDrizzleOwnershipStore(
       } satisfies OwnershipAuditRecord;
     },
     async runInTransaction(fn) {
+      // Neon HTTP (Cloudflare Workers) cannot run Drizzle transactions.
+      if (!dbSupportsTransactions()) {
+        return fn(store);
+      }
       const client = executor as DbClient;
       if (typeof client.transaction !== "function") {
         return fn(store);

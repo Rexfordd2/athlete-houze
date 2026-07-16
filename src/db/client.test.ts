@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  __dbSupportsTransactionsForTests,
   __resetDbClientForTests,
   __shouldUseNeonServerlessForTests,
 } from "./client";
@@ -29,6 +30,16 @@ describe("db client driver selection", () => {
         CLOUDFLARE_WORKERS: "1",
         USE_NEON_SERVERLESS: "false",
       }),
+    ).toBe(false);
+  });
+
+  it("disables Drizzle transactions on Neon serverless (Workers claim fallback)", () => {
+    expect(__dbSupportsTransactionsForTests({})).toBe(true);
+    expect(
+      __dbSupportsTransactionsForTests({ CLOUDFLARE_WORKERS: "1" }),
+    ).toBe(false);
+    expect(
+      __dbSupportsTransactionsForTests({ USE_NEON_SERVERLESS: "true" }),
     ).toBe(false);
   });
 });

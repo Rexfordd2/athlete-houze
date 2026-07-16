@@ -644,4 +644,15 @@ describe("authenticated athlete ownership", () => {
     expect(middleware).toContain("/dashboard/journey");
     expect(middleware).toContain("isPrivateAthleteSurface");
   });
+
+  it("uses sequential claim fallback when Neon HTTP transactions are unavailable", () => {
+    const ownershipStore = readFileSync(
+      path.join(process.cwd(), "src/lib/auth/ownership-store.ts"),
+      "utf8",
+    );
+    expect(ownershipStore).toContain("dbSupportsTransactions");
+    expect(ownershipStore).toMatch(
+      /if \(!dbSupportsTransactions\(\)\) \{\s*return fn\(store\);/,
+    );
+  });
 });

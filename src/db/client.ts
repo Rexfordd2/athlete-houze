@@ -123,6 +123,19 @@ export function __shouldUseNeonServerlessForTests(
   return shouldUseNeonServerless(env);
 }
 
+/** Neon HTTP on Workers has no Drizzle transactions — use sequential claim fallback. */
+export function dbSupportsTransactions(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return !shouldUseNeonServerless(env);
+}
+
+export function __dbSupportsTransactionsForTests(
+  env?: Record<string, string | undefined>,
+): boolean {
+  return dbSupportsTransactions(env);
+}
+
 /** Shared Neon SQL tagged-template client for Workers SELECT workarounds. */
 export function getWorkerNeonSql(): NeonQueryFunction<false, false> {
   return getNeonSql();
