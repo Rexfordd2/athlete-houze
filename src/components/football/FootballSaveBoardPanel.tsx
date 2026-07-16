@@ -27,20 +27,25 @@ import {
 } from "@/lib/privacy/legal-documents";
 import {
   getLegalOnboardingStatusAction,
-  recordPrivateAthleteSaveConsentAction,
 } from "@/app/actions/privacy-actions";
+import { claimAndSaveFootballBoardAction } from "@/app/actions/ownership-actions";
+import {
+  clearClaimTokenForSession,
+  readClaimTokenForSession,
+} from "@/lib/auth/claim-token-client";
+import { useAuth, SignInButton } from "@clerk/nextjs";
 
 interface FootballSaveBoardPanelProps {
   plan: FootballGamePlanResult;
 }
 
 /**
- * Save-board conversion uses the existing recruiting-board session resume key
- * (device-local session id). No new auth stack — we do not invent insecure login.
- * Production private saves fail closed until LEGAL_* document config is present.
+ * Save Board requires Clerk sign-in + single-use claim token.
+ * Anonymous preview remains available without saving.
  */
 export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
   const router = useRouter();
+  const { isSignedIn, isLoaded } = useAuth();
   const [unlockAcknowledged, setUnlockAcknowledged] = useState(false);
   const [guardianAcknowledged, setGuardianAcknowledged] = useState(() => {
     if (!plan.youthPath) return false;
@@ -151,8 +156,24 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
     });
 
     try {
-      const serverResult = await recordPrivateAthleteSaveConsentAction({
+      if (!isSignedIn) {
+        setError("Sign in to save your board to your account.");
+        setSaving(false);
+        return;
+      }
+
+      const claimToken = readClaimTokenForSession(plan.sessionId);
+      if (!claimToken) {
+        setError(
+          "Save link missing. Rebuild your game plan, then save while signed in.",
+        );
+        setSaving(false);
+        return;
+      }
+
+      const serverResult = await claimAndSaveFootballBoardAction({
         sessionId: plan.sessionId,
+        claimToken,
         youthPath: plan.youthPath,
         guardianAcknowledged,
         unlockAcknowledged: true,
@@ -164,11 +185,16 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
       });
 
       if (!serverResult.success) {
-        setError(serverResult.error);
+        if ("requiresAuth" in serverResult && serverResult.requiresAuth) {
+          setError("Sign in to save your board to your account.");
+        } else {
+          setError(serverResult.error);
+        }
         setSaving(false);
         return;
       }
 
+      // Consent is recorded server-side during claim; keep local UX markers.
       recordFootballSaveConsent({
         sessionId: plan.sessionId,
         youthPath: plan.youthPath,
@@ -190,6 +216,7 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
 
       writeStoredRecruitingSessionId(plan.sessionId);
       clearAnonymousFootballSessionId();
+      clearClaimTokenForSession(plan.sessionId);
 
       trackFootballEvent("board_saved", {
         readiness: plan.readiness,
@@ -205,7 +232,7 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
         );
       });
     } catch {
-      setError("Could not save your board on this device. Try again.");
+      setError("Could not save your board. Try again.");
       setSaving(false);
     }
   }
@@ -218,9 +245,8 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
         </p>
         <h3 className="font-display text-xl text-white">Keep this work and unlock the full plan</h3>
         <p className="text-sm text-muted">
-          Saving uses Athlete Houze’s existing recruiting-board session on this device —
-          not a new password system. Your anonymous game-plan preview stays available without
-          saving. See{" "}
+          Saving links this board to your signed-in Athlete Houze account.
+          Your anonymous game-plan preview stays available without saving. See{" "}
           <Link href="/privacy" className="text-electric hover:underline">
             Privacy
           </Link>{" "}
@@ -230,6 +256,17 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
           </Link>{" "}
           ({termsVersion}).
         </p>
+        {isLoaded && !isSignedIn ? (
+          <p className="rounded-sm border border-electric/30 bg-electric/10 p-3 text-sm text-white/90">
+            Sign in is required to save.{" "}
+            <SignInButton mode="modal">
+              <button type="button" className="text-electric underline">
+                Sign in
+              </button>
+            </SignInButton>{" "}
+            first, then complete the checkboxes below.
+          </p>
+        ) : null}
         {pendingLegalReview ? (
           <p className="rounded-sm border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-50">
             Privacy and Terms notices are pending legal review. Private profile saving stays
@@ -355,14 +392,16 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
         onClick={() => {
           void handleSave();
         }}
-        disabled={saving || !statusLoaded || !legalReady}
+        disabled={saving || !statusLoaded || !legalReady || (isLoaded && !isSignedIn)}
         className="min-h-12 w-full px-4 py-3 text-sm sm:w-auto"
       >
         {saving
           ? "Saving…"
           : !statusLoaded
             ? "Checking document status…"
-            : "Save board & continue"}
+            : isLoaded && !isSignedIn
+              ? "Sign in to save"
+              : "Save board & continue"}
       </GlowButton>
     </GlassPanel>
   );

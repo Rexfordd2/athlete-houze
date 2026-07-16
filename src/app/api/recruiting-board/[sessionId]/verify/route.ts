@@ -10,11 +10,18 @@ import {
   assertRecruitingBoardAthleteMutationsAllowed,
   redactErrorForClient,
 } from "@/lib/dev/mvp-guards";
+import {
+  ownershipErrorResponse,
+  requireApiOwnedSession,
+} from "@/lib/auth/api-guards";
 
 const bodySchema = z.object({
   targetId: z.string().min(1),
   sourceUrl: z.string().url(),
   note: z.string().max(200).optional(),
+  // Ignored identity spoof fields
+  userId: z.string().optional(),
+  athleteId: z.string().optional(),
 });
 
 interface RouteContext {
@@ -32,6 +39,12 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   const { sessionId } = await context.params;
+
+  try {
+    await requireApiOwnedSession(sessionId, "write");
+  } catch (error) {
+    return ownershipErrorResponse(error);
+  }
 
   let body: z.infer<typeof bodySchema>;
   try {

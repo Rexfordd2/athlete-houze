@@ -7,6 +7,8 @@ import {
 import { loadJourneyOverview } from "@/lib/athlete-journey";
 import { loadSupportTeamOverview } from "@/lib/support-team";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
+import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -20,12 +22,18 @@ async function safeLoad<T>(fn: () => Promise<T>): Promise<T | null> {
 }
 
 export default async function AthleteProgressPage() {
+  const access = await requirePageAthleteAccess({ resource: "journey" });
+  if (access.athleteId === DEMO_ATHLETE_ID) {
+    redirect("/dashboard/setup");
+  }
+  const athleteId = access.athleteId;
+
   const [journey, support] = await Promise.all([
     safeLoad(() =>
       loadJourneyOverview(
         db,
         {
-          authorizedAthleteId: DEMO_ATHLETE_ID,
+          authorizedAthleteId: athleteId,
           audience: "athlete_self",
           actorLabel: "dashboard:progress",
         },
@@ -34,8 +42,8 @@ export default async function AthleteProgressPage() {
     ),
     safeLoad(() =>
       loadSupportTeamOverview({
-        athleteId: DEMO_ATHLETE_ID,
-        principal: { kind: "athlete", athleteId: DEMO_ATHLETE_ID },
+        athleteId,
+        principal: { kind: "athlete", athleteId },
       }),
     ),
   ]);

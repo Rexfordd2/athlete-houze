@@ -44,10 +44,18 @@ export async function GET(_request: Request, context: RouteContext) {
 
   try {
     const { sessionId } = await context.params;
+    const { requireApiOwnedSession, ownershipErrorResponse } = await import(
+      "@/lib/auth/api-guards"
+    );
+    try {
+      await requireApiOwnedSession(sessionId, "read");
+    } catch (error) {
+      return ownershipErrorResponse(error);
+    }
     const session = await loadSession(sessionId);
 
     if (!session) {
-      return NextResponse.json({ error: "Session not found." }, { status: 404 });
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
     return NextResponse.json(buildCoachReviewPayload(session));
@@ -81,6 +89,19 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const { sessionId } = await context.params;
 
+  try {
+    const { requireApiOwnedSession, ownershipErrorResponse } = await import(
+      "@/lib/auth/api-guards"
+    );
+    try {
+      await requireApiOwnedSession(sessionId, "write");
+    } catch (error) {
+      return ownershipErrorResponse(error);
+    }
+  } catch {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
   let body: z.infer<typeof bodySchema>;
   try {
     body = bodySchema.parse(await request.json());
@@ -91,7 +112,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   try {
     const session = await loadSession(sessionId);
     if (!session) {
-      return NextResponse.json({ error: "Session not found." }, { status: 404 });
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
     if (body.action === "add_note") {

@@ -113,28 +113,25 @@ describe("auth identity helpers", () => {
     expect(source).not.toContain("isClerkPublishableKeyConfigured");
   });
 
-  it("middleware protects only auth canary routes, not all dashboards", () => {
+  it("middleware protects private athlete surfaces including auth canary", () => {
     const middleware = readFileSync(
       path.join(process.cwd(), "src/middleware.ts"),
       "utf8",
     );
     expect(middleware).toContain("clerkMiddleware");
     expect(middleware).toContain("/dashboard/auth-check");
-    expect(middleware).toContain("/api/auth/check");
-    expect(middleware).toContain("route handler");
-    expect(middleware).toContain("do not globally protect");
+    expect(middleware).toContain("/dashboard/recruiting-board");
+    expect(middleware).toContain("isPrivateAthleteSurface");
     expect(middleware).toContain("middleware.ts");
-    expect(middleware).not.toMatch(/createRouteMatcher\(\s*\[\s*["']\/dashboard\(\.\*\)/);
   });
 
-  it("existing athlete dashboard page still uses DEMO_ATHLETE_ID (not Clerk ownership)", () => {
+  it("athlete dashboard uses ownership guards instead of DEMO fallback loaders", () => {
     const dashboard = readFileSync(
       path.join(process.cwd(), "src/app/dashboard/page.tsx"),
       "utf8",
     );
-    expect(dashboard).toContain("DEMO_ATHLETE_ID");
-    expect(dashboard).not.toContain("getOptionalAuthenticatedIdentity");
-    expect(dashboard).not.toContain("requireAuthenticatedIdentity");
+    expect(dashboard).toContain("requirePageAthleteAccess");
+    expect(dashboard).not.toMatch(/getAthleteGraph\(db,\s*DEMO_ATHLETE_ID\)/);
   });
 
   it("operator page gate remains requireOperatorUiPage", () => {
@@ -152,7 +149,7 @@ describe("auth identity helpers", () => {
       "utf8",
     );
     expect(page).toContain(
-      "Authentication is active. Athlete ownership setup is the next step.",
+      "Authentication is active. Athlete ownership is enforced on private",
     );
     expect(page).not.toContain("identity.subject");
     expect(page).not.toContain("user.primaryEmailAddress");

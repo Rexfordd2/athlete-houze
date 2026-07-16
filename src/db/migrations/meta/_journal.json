@@ -127,6 +127,13 @@
       "when": 1784000000017,
       "tag": "0017_privacy_consent_and_dsar",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1784000000018,
+      "tag": "0018_authenticated_athlete_ownership",
+      "breakpoints": true
     }
   ]
 }

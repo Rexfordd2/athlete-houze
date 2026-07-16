@@ -2,6 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
+import {
+  getOwnershipStore,
+  requireCurrentInternalUser,
+  OwnershipAuthorizationError,
+} from "@/lib/auth";
 import { assertDemoMutationAllowed, redactProductionError } from "@/lib/dev/mvp-guards";
 import type { StakeholderRole } from "@/db/schema/athlete-graph";
 import {
@@ -22,13 +27,30 @@ import {
   type TrainerCheckInPayload,
 } from "@/lib/support-team";
 
-const DEMO_DISPLAY = "Jaylen Carter";
+async function resolveOwnedSupportAthlete(): Promise<{
+  athleteId: string;
+  displayName: string;
+}> {
+  const store = getOwnershipStore();
+  const user = await requireCurrentInternalUser(store);
+  const relationships = await store.listActiveRelationshipsForUser(user.id);
+  const self = relationships.find((r) => r.relationshipType === "athlete_self");
+  const athleteId = self?.athleteId ?? relationships[0]?.athleteId;
+  if (!athleteId || athleteId === DEMO_ATHLETE_ID) {
+    throw new OwnershipAuthorizationError();
+  }
+  const athlete = await store.findAthleteById(athleteId);
+  return {
+    athleteId,
+    displayName: athlete?.displayName ?? "Athlete",
+  };
+}
 
-function athletePrincipal() {
+function athletePrincipal(athleteId: string) {
   return {
     kind: "athlete" as const,
-    athleteId: DEMO_ATHLETE_ID,
-    label: "demo:athlete",
+    athleteId,
+    label: "athlete:self",
   };
 }
 
@@ -39,14 +61,15 @@ export async function inviteSupportMemberAction(input: {
 }) {
   try {
     assertDemoMutationAllowed();
+    const owned = await resolveOwnedSupportAthlete();
     const result = await withSupportTeamState(
-      DEMO_ATHLETE_ID,
-      { athleteDisplayName: DEMO_DISPLAY, isYouth: true },
+      owned.athleteId,
+      { athleteDisplayName: owned.displayName, isYouth: true },
       (state) =>
         createInvitation(state, {
           role: input.role,
           displayLabel: input.displayLabel,
-          actor: athletePrincipal(),
+          actor: athletePrincipal(owned.athleteId),
           preferEmail: input.preferEmail,
           // Invitation email path is not a tested product mailer — always fall back.
           emailConfiguredAndTested: false,
@@ -73,13 +96,14 @@ export async function inviteSupportMemberAction(input: {
 export async function revokeSupportMemberAction(input: { linkId: string }) {
   try {
     assertDemoMutationAllowed();
+    const owned = await resolveOwnedSupportAthlete();
     await withSupportTeamState(
-      DEMO_ATHLETE_ID,
-      { athleteDisplayName: DEMO_DISPLAY },
+      owned.athleteId,
+      { athleteDisplayName: owned.displayName },
       (state) =>
         revokeLink(state, {
           linkId: input.linkId,
-          actor: athletePrincipal(),
+          actor: athletePrincipal(owned.athleteId),
           reason: "athlete_revoke",
         }),
     );
@@ -99,14 +123,15 @@ export async function changeSupportMemberRoleAction(input: {
 }) {
   try {
     assertDemoMutationAllowed();
+    const owned = await resolveOwnedSupportAthlete();
     await withSupportTeamState(
-      DEMO_ATHLETE_ID,
-      { athleteDisplayName: DEMO_DISPLAY },
+      owned.athleteId,
+      { athleteDisplayName: owned.displayName },
       (state) =>
         changeLinkRole(state, {
           linkId: input.linkId,
           newRole: input.newRole,
-          actor: athletePrincipal(),
+          actor: athletePrincipal(owned.athleteId),
         }),
     );
     revalidatePath("/dashboard/support-team");
@@ -122,10 +147,11 @@ export async function changeSupportMemberRoleAction(input: {
 export async function acceptSupportInviteAction(input: { token: string }) {
   try {
     assertDemoMutationAllowed();
-    // Resolve athlete by scanning is not scalable; token hash lookup on demo athlete.
+    const owned = await resolveOwnedSupportAthlete();
+    // Resolve athlete by scanning is not scalable; token hash lookup on owned athlete.
     const stateResult = await withSupportTeamState(
-      DEMO_ATHLETE_ID,
-      { athleteDisplayName: DEMO_DISPLAY },
+      owned.athleteId,
+      { athleteDisplayName: owned.displayName },
       (state) => {
         const peek = peekInvitation(state, input.token);
         if (!peek.found) {
@@ -158,13 +184,14 @@ export async function submitAthleteCheckInAction(input: {
 }) {
   try {
     assertDemoMutationAllowed();
+    const owned = await resolveOwnedSupportAthlete();
     const payload = validateAthleteCheckIn(input.payload);
     await withSupportTeamState(
-      DEMO_ATHLETE_ID,
-      { athleteDisplayName: DEMO_DISPLAY },
+      owned.athleteId,
+      { athleteDisplayName: owned.displayName },
       (state) =>
         submitCheckIn(state, {
-          actor: athletePrincipal(),
+          actor: athletePrincipal(owned.athleteId),
           kind: "athlete_checkin",
           payload,
           requestId: input.requestId,
@@ -187,18 +214,19 @@ export async function submitParentPulseAction(input: {
 }) {
   try {
     assertDemoMutationAllowed();
+    const owned = await resolveOwnedSupportAthlete();
     const payload = validateParentPulse(input.payload);
     await withSupportTeamState(
-      DEMO_ATHLETE_ID,
-      { athleteDisplayName: DEMO_DISPLAY },
+      owned.athleteId,
+      { athleteDisplayName: owned.displayName },
       (state) =>
         submitCheckIn(state, {
           actor: {
             kind: "stakeholder",
-            athleteId: DEMO_ATHLETE_ID,
+            athleteId: owned.athleteId,
             linkId: input.linkId,
             role: "guardian",
-            label: "demo:parent",
+            label: "parent",
           },
           kind: "parent_pulse",
           payload,
@@ -222,18 +250,19 @@ export async function submitCoachVerificationAction(input: {
 }) {
   try {
     assertDemoMutationAllowed();
+    const owned = await resolveOwnedSupportAthlete();
     const payload = validateCoachVerification(input.payload);
     await withSupportTeamState(
-      DEMO_ATHLETE_ID,
-      { athleteDisplayName: DEMO_DISPLAY },
+      owned.athleteId,
+      { athleteDisplayName: owned.displayName },
       (state) =>
         submitCheckIn(state, {
           actor: {
             kind: "stakeholder",
-            athleteId: DEMO_ATHLETE_ID,
+            athleteId: owned.athleteId,
             linkId: input.linkId,
             role: "coach",
-            label: "demo:coach",
+            label: "coach",
           },
           kind: "coach_verification",
           payload,
@@ -257,18 +286,19 @@ export async function submitTrainerCheckInAction(input: {
 }) {
   try {
     assertDemoMutationAllowed();
+    const owned = await resolveOwnedSupportAthlete();
     const payload = validateTrainerCheckIn(input.payload);
     await withSupportTeamState(
-      DEMO_ATHLETE_ID,
-      { athleteDisplayName: DEMO_DISPLAY },
+      owned.athleteId,
+      { athleteDisplayName: owned.displayName },
       (state) =>
         submitCheckIn(state, {
           actor: {
             kind: "stakeholder",
-            athleteId: DEMO_ATHLETE_ID,
+            athleteId: owned.athleteId,
             linkId: input.linkId,
             role: "trainer",
-            label: "demo:trainer",
+            label: "trainer",
           },
           kind: "trainer_checkin",
           payload,
@@ -287,9 +317,10 @@ export async function submitTrainerCheckInAction(input: {
 
 export async function peekSupportInviteAction(token: string) {
   try {
+    const owned = await resolveOwnedSupportAthlete();
     const peek = await withSupportTeamState(
-      DEMO_ATHLETE_ID,
-      { athleteDisplayName: DEMO_DISPLAY },
+      owned.athleteId,
+      { athleteDisplayName: owned.displayName },
       (state) => peekInvitation(state, token),
     );
     return { success: true as const, ...peek };

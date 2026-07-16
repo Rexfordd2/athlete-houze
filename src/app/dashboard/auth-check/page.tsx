@@ -14,7 +14,6 @@ export const dynamic = "force-dynamic";
 
 /**
  * Auth canary only. No athlete data, email, provider subject, or tokens.
- * Athlete ownership is intentionally not wired here.
  */
 export default async function AuthCheckPage() {
   const identity = await getOptionalAuthenticatedIdentity();
@@ -28,7 +27,8 @@ export default async function AuthCheckPage() {
         Authentication check
       </h1>
       <p className="mt-4 text-base text-foreground">
-        Authentication is active. Athlete ownership setup is the next step.
+        Authentication is active. Athlete ownership is enforced on private
+        dashboard surfaces.
       </p>
       <p className="mt-2 text-sm text-muted">
         This page confirms a valid session only. It does not load athlete data

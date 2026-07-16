@@ -267,6 +267,19 @@ export function RecruitingIntakeForm({
       if (!json?.sessionId) {
         throw new Error("Could not start build.");
       }
+      const claimToken =
+        json &&
+        typeof json === "object" &&
+        "claimToken" in json &&
+        typeof (json as { claimToken?: unknown }).claimToken === "string"
+          ? (json as { claimToken: string }).claimToken
+          : null;
+      if (claimToken) {
+        const { writeClaimTokenForSession } = await import(
+          "@/lib/auth/claim-token-client"
+        );
+        writeClaimTokenForSession(json.sessionId, claimToken);
+      }
       saveIntakeExtrasForSession(
         json.sessionId,
         toProgressiveExtrasPayload(extras, values, new Date().toISOString()),

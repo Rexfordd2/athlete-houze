@@ -5,9 +5,10 @@
  * currently supports Edge `middleware.ts` only — not Node `proxy.ts`.
  * Keep this file as `middleware.ts` until OpenNext supports proxy.
  *
- * Temporary auth boundary: only `/dashboard/auth-check` is middleware-protected.
- * `/api/auth/check` fails closed in its route handler (401). Existing athlete
- * until authenticated ownership ships — do not globally protect `/dashboard/*`.
+ * Auth boundary: private football-beta athlete surfaces require Clerk session.
+ * Resource ownership is enforced in route handlers / server components.
+ * Public marketing, `/football`, investors, sign-in/up, and health stay public.
+ * Explicit `/dashboard/demo` remains soft-gated (operator), not Clerk-owned athlete data.
  */
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
@@ -16,7 +17,33 @@ import type { NextRequest } from "next/server";
 const APEX_HOST = "athletehouze.com";
 const WWW_HOST = `www.${APEX_HOST}`;
 
-const isAuthCanaryPage = createRouteMatcher(["/dashboard/auth-check(.*)"]);
+const isPrivateAthleteSurface = createRouteMatcher([
+  "/dashboard/auth-check(.*)",
+  "/dashboard",
+  "/dashboard/setup(.*)",
+  "/dashboard/recruiting-board(.*)",
+  "/dashboard/journey(.*)",
+  "/dashboard/profile(.*)",
+  "/dashboard/progress(.*)",
+  "/dashboard/support-team(.*)",
+  "/dashboard/passport(.*)",
+  "/api/recruiting-board/:sessionId(.*)",
+  "/api/recruiting-board/resume(.*)",
+  "/api/passport/generate(.*)",
+  "/api/passport/proof-cards(.*)",
+  "/api/passport/publish(.*)",
+  "/api/passport/share-link(.*)",
+  "/api/orchestration/run(.*)",
+  "/api/agents/(.*)",
+  "/api/autopilot-actions/(.*)",
+]);
+
+/** Public create remains anonymous; claim token issued for later authenticated save. */
+const isPublicRecruitingBuild = createRouteMatcher([
+  "/api/recruiting-board/build",
+  "/api/recruiting-board/dev-seed",
+  "/api/recruiting-board/parse-existing",
+]);
 
 function wwwApexRedirect(request: NextRequest): NextResponse | null {
   const host = request.headers.get("host")?.split(":")[0]?.toLowerCase();
@@ -35,7 +62,11 @@ const clerkEdgeMiddleware = clerkMiddleware(async (auth, request) => {
   const redirect = wwwApexRedirect(request);
   if (redirect) return redirect;
 
-  if (isAuthCanaryPage(request)) {
+  if (isPublicRecruitingBuild(request)) {
+    return;
+  }
+
+  if (isPrivateAthleteSurface(request)) {
     await auth.protect();
   }
 });

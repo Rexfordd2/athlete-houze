@@ -19,3 +19,5 @@ export * from "./demo";
 export * from "./recruiting-board";
 export * from "./athlete-graph";
 export * from "./privacy";
+export * from "./ownership-enums";
+export * from "./ownership";

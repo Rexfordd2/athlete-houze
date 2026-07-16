@@ -9,6 +9,10 @@ import {
   checkRateLimit,
   clientKeyFromRequest,
 } from "@/lib/security/rate-limit";
+import {
+  ownershipErrorResponse,
+  requireApiOwnedSession,
+} from "@/lib/auth/api-guards";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -17,6 +21,9 @@ export async function GET(request: Request) {
   if (!sessionId) {
     return NextResponse.json({ error: "Session id is required." }, { status: 400 });
   }
+
+  // Ignore spoofed query userId — identity comes only from Clerk + ownership.
+  void searchParams.get("userId");
 
   const ip =
     request.headers.get("cf-connecting-ip") ??
@@ -39,9 +46,11 @@ export async function GET(request: Request) {
   }
 
   try {
+    await requireApiOwnedSession(sessionId, "read");
+
     const session = await loadSession(sessionId);
     if (!session) {
-      return NextResponse.json({ error: "Session not found." }, { status: 404 });
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
     if (!isSessionResumable(session)) {
@@ -50,6 +59,14 @@ export async function GET(request: Request) {
 
     return NextResponse.json(buildSessionResumeSummary(session));
   } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.name === "OwnershipAuthorizationError" ||
+        error.name === "AuthenticationRequiredError" ||
+        error.name === "AccountDisabledError")
+    ) {
+      return ownershipErrorResponse(error);
+    }
     return recruitingBoardStoreErrorResponse(error, "Could not load session resume.");
   }
 }

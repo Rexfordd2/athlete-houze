@@ -1,45 +1,84 @@
 # Production Authorization Model
 
-**Status:** Foundation only — Clerk AuthN exists on football-beta preview; resource authorization and athlete ownership are **not** implemented.
+**Status:** Authenticated athlete ownership implemented on football-beta preview — resource authorization is centralized server-side. Not a legal compliance claim.
 
 ---
 
 ## Layers
 
-| Layer | Today | Target |
-|-------|--------|--------|
-| Authentication (who is signed in) | Clerk session on preview (`auth()` / canary routes) | Same provider, production Clerk environment when counsel + readiness allow |
-| Soft / demo gates | `mvp-guards`, operator token, allowlisted athlete IDs | Retained only for non-production demos |
-| Resource authorization | Mostly absent — demo athlete store | Explicit user→athlete ownership + permission filters |
-| Public surfaces | Marketing, `/football` lead magnet, investors | Remain public; no private athlete data |
+| Layer | Today (preview) | Production target |
+|-------|-----------------|-------------------|
+| Authentication | Clerk session (`auth()` / middleware on private surfaces) | Same provider, production Clerk when counsel + readiness allow |
+| Soft / demo gates | `mvp-guards`, operator token | Retained only for labeled demos / operator UI |
+| Resource authorization | Explicit `athlete_user_relationships` + claim flow | Same model; production migration via approved chain |
+| Public surfaces | Marketing, `/football`, investors, sign-in/up | Remain public; no private athlete data |
 
 ---
 
-## Temporary preview boundary
+## Identity mapping
 
-Until ownership ships:
+| Concept | Implementation |
+|---------|----------------|
+| Internal user PK | `users.id` (UUID) |
+| Clerk subject | `users.clerk_subject` (unique, server-only — never returned to clients) |
+| Account status | `users.account_status` (`active` \| `disabled`) |
+| Helper | `getOrCreateAuthenticatedUser()` — idempotent; rejects disabled |
+| Tokens stored | **None** — no Clerk tokens, no passwords |
 
-1. Only `/dashboard/auth-check` and `/api/auth/check` require a Clerk session.
-2. Existing athlete dashboards continue to use `DEMO_ATHLETE_ID` / capability identity.
-3. Signing in must not imply ownership of the demo athlete graph.
-4. Operator UI remains gated by existing soft operator checks (not Clerk roles yet).
+Presence of an internal user does **not** grant athlete access.
+
+---
+
+## Athlete relationship model
+
+Table: `athlete_user_relationships` (migration `0018_authenticated_athlete_ownership`)
+
+| Field | Role |
+|-------|------|
+| `relationship_type` | `athlete_self` \| `guardian` \| `coach` \| `trainer` \| `authorized_operator` |
+| `permission_scope` | JSON read/write allowlists (intersected with role ceilings) |
+| `status` | `pending` \| `active` \| `revoked` — only `active` grants access |
+| Unique | One active row per `(athlete_id, user_id, relationship_type)` |
+
+Guardians cannot author outreach. Coaches/trainers cannot read family/private recovery scopes by default. Operators require Clerk **plus** existing operator soft gate.
+
+Unauthorized responses use existence-hiding **404** (or **401** when unauthenticated on APIs).
+
+---
+
+## Anonymous claim lifecycle
+
+Table: `anonymous_athlete_claims`
+
+1. Public `/football` intake creates a recruiting session (anonymous).
+2. Build issues a single-use claim token (raw token client-only; **hash** stored).
+3. Save Board requires Clerk sign-in + valid claim token + legal/consent gates.
+4. Server creates athlete + `athlete_self` relationship, links session `athlete_id`, invalidates claim.
+5. Replay / second-user / expired / session mismatch / demo-id claims fail closed.
+
+---
+
+## Protected surfaces (preview)
+
+Private pages and APIs under Recruiting Board, Journey, profile/progress, support-team management, passport generate/proof-cards, orchestration/agents require Clerk + ownership. Explicit `/dashboard/demo` and operator soft-gates remain separate. Public: `/`, `/football`, `/investors`, sign-in/up, health, anonymous game-plan GET, anonymous build POST.
 
 ---
 
 ## Non-negotiables
 
 - Never trust identity from request bodies, query parameters, or localStorage.
-- Never expose `CLERK_SECRET_KEY` to clients or commit it.
-- Never present fictional ownership or live production athlete data as authenticated personal data.
+- Never use `DEMO_ATHLETE_ID` as authenticated ownership.
+- Never expose `CLERK_SECRET_KEY`, Clerk subjects, claim tokens, or internal user IDs to public HTML.
 - Youth privacy and legal gates remain mandatory before production private-save expansion.
 
 ---
 
-## Next implementation phase
+## Migration
 
-Authenticated user-to-athlete ownership:
-
-1. Additive ownership tables / bindings (explicit migration approval)
-2. Map Clerk subject → owned athlete record(s)
-3. Protect athlete APIs and dashboards with ownership checks
-4. Keep public football lead magnet anonymous-capable
+| Item | Value |
+|------|--------|
+| Migration | `0018_authenticated_athlete_ownership` |
+| Additive | Yes |
+| Historical `0001`–`0017` | Unmodified |
+| Production DB | Untouched |
+| Historical empty-DB `0003` blocker | Remains for production migrate path |

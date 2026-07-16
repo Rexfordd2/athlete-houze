@@ -416,7 +416,8 @@ describe("passport API routes are thin", () => {
     );
     expect(route).toContain("assertDemoMutationAllowed");
     expect(route).toContain("generateAthletePassport");
-    expect(route.split("\n").length).toBeLessThan(60);
+    expect(route).toContain("requireApiAthleteWrite");
+    expect(route.split("\n").length).toBeLessThan(90);
   });
 });
 

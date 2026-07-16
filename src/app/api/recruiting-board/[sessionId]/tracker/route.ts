@@ -8,11 +8,17 @@ import {
   assertRecruitingBoardAthleteMutationsAllowed,
   redactErrorForClient,
 } from "@/lib/dev/mvp-guards";
+import {
+  ownershipErrorResponse,
+  requireApiOwnedSession,
+} from "@/lib/auth/api-guards";
 
 const bodySchema = z.object({
   dayId: z.string().min(1),
   status: z.enum(["not_started", "in_progress", "done"]).optional(),
   notes: z.string().max(500).optional(),
+  userId: z.string().optional(),
+  athleteId: z.string().optional(),
 });
 
 interface RouteContext {
@@ -30,6 +36,12 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   const { sessionId } = await context.params;
+
+  try {
+    await requireApiOwnedSession(sessionId, "write");
+  } catch (error) {
+    return ownershipErrorResponse(error);
+  }
 
   let body: z.infer<typeof bodySchema>;
   try {

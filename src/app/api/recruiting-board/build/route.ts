@@ -27,6 +27,10 @@ import {
   checkRateLimit,
   clientKeyFromRequest,
 } from "@/lib/security/rate-limit";
+import {
+  createAnonymousAthleteClaim,
+  getOwnershipStore,
+} from "@/lib/auth";
 
 const bodySchema = recruitingIntakeSchema;
 
@@ -111,17 +115,36 @@ export async function POST(request: Request) {
         "load recruiting board session",
       ).catch(() => null)) ?? session;
 
+    let claimToken: string | undefined;
+    try {
+      const claim = await withDbTimeout(
+        createAnonymousAthleteClaim(getOwnershipStore(), {
+          recruitingSessionId: latest.id,
+          anonymousAthleteKey: athleteId,
+        }),
+        6_000,
+        "create anonymous athlete claim",
+      );
+      claimToken = claim.claimToken;
+    } catch {
+      // Claim issuance failure must not invent schools; fail closed on save later.
+      claimToken = undefined;
+    }
+
     return NextResponse.json(
-      gatePackageForClient(
-        latest.id,
-        latest.status,
-        latest.stage,
-        latest.package,
-        latest.verifications,
-        latest.enginePublicError ?? latest.error,
-        latest.weeklyTracker,
-        latest.targetStatuses,
-      ),
+      {
+        ...gatePackageForClient(
+          latest.id,
+          latest.status,
+          latest.stage,
+          latest.package,
+          latest.verifications,
+          latest.enginePublicError ?? latest.error,
+          latest.weeklyTracker,
+          latest.targetStatuses,
+        ),
+        ...(claimToken ? { claimToken } : {}),
+      },
       { status: 202 },
     );
   } catch (error) {

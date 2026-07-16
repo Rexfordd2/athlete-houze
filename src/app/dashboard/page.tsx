@@ -34,6 +34,8 @@ import {
 import { loadJourneyOverview } from "@/lib/athlete-journey";
 import { loadSupportTeamOverview } from "@/lib/support-team/load-overview";
 import { journeyDomainLabel } from "@/lib/athlete-journey/domains";
+import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
+import { getOwnershipStore } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -53,11 +55,20 @@ async function safeLoad<T>(label: string, fn: () => Promise<T>): Promise<{
 }
 
 export default async function DashboardPage() {
+  const access = await requirePageAthleteAccess({ resource: "journey" });
+  const athleteId = access.athleteId;
+  // Explicitly never use shared demo ownership for authenticated dashboards.
+  if (athleteId === DEMO_ATHLETE_ID) {
+    const { redirect } = await import("next/navigation");
+    redirect("/dashboard/setup");
+  }
+
+  const ownedAthleteRecord = await getOwnershipStore().findAthleteById(athleteId);
   const deployment = getDeploymentReadiness();
   const loadErrors: string[] = [];
 
   const graphResult = await safeLoad("Athlete Graph", () =>
-    getAthleteGraph(db, DEMO_ATHLETE_ID),
+    getAthleteGraph(db, athleteId),
   );
   if (graphResult.error) loadErrors.push(graphResult.error);
 
@@ -72,10 +83,10 @@ export default async function DashboardPage() {
     journeyResult,
     supportResult,
   ] = await Promise.all([
-    safeLoad("Autopilot actions", () => getTodaysActionsForAthlete(DEMO_ATHLETE_ID)),
-    safeLoad("Review queue", () => getReviewQueue(db, DEMO_ATHLETE_ID)),
-    safeLoad("Orchestration", () => getLatestOrchestration(db, DEMO_ATHLETE_ID)),
-    safeLoad("Passport", () => getPassportReadinessSummary(db, DEMO_ATHLETE_ID)),
+    safeLoad("Autopilot actions", () => getTodaysActionsForAthlete(athleteId)),
+    safeLoad("Review queue", () => getReviewQueue(db, athleteId)),
+    safeLoad("Orchestration", () => getLatestOrchestration(db, athleteId)),
+    safeLoad("Passport", () => getPassportReadinessSummary(db, athleteId)),
     safeLoad("Pilot proof", () => getPilotProofSummary(db)),
     safeLoad("GTM proof", () => getGtmProofSummary(db)),
     safeLoad("Demo readiness", () => getDemoReadinessSummary(db)),
@@ -83,7 +94,7 @@ export default async function DashboardPage() {
       loadJourneyOverview(
         db,
         {
-          authorizedAthleteId: DEMO_ATHLETE_ID,
+          authorizedAthleteId: athleteId,
           audience: "athlete_self",
           actorLabel: "dashboard:overview",
         },
@@ -92,8 +103,9 @@ export default async function DashboardPage() {
     ),
     safeLoad("Support team", () =>
       loadSupportTeamOverview({
-        athleteId: DEMO_ATHLETE_ID,
-        principal: { kind: "athlete", athleteId: DEMO_ATHLETE_ID },
+        athleteId,
+        athleteDisplayName: ownedAthleteRecord?.displayName ?? "Athlete",
+        principal: { kind: "athlete", athleteId },
       }),
     ),
   ]);
