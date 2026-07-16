@@ -2,9 +2,8 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { desc, eq } from "drizzle-orm";
-import { neon } from "@neondatabase/serverless";
 import type { DbClient } from "@/db/client";
-import { getDb } from "@/db/client";
+import { getDb, getWorkerNeonSql, __shouldUseNeonServerlessForTests } from "@/db/client";
 import {
   recruitingBoardCoachNotes,
   recruitingBoardDrafts,
@@ -99,26 +98,32 @@ function mapSessionRow(
 }
 
 async function fetchSessionBundle(db: DbClient, sessionId: string) {
-  // Drizzle query-builder SELECTs fail on Cloudflare Workers + Neon HTTP with a
-  // bare "Failed query" (inserts still succeed). Use Neon sql tagged templates.
-  const connectionString = process.env.DATABASE_URL?.replace(
-    /([?&])channel_binding=[^&]*&?/i,
-    "$1",
-  ).replace(/[?&]$/, "");
-  if (!connectionString) {
-    throw new Error("DATABASE_URL is not set");
+  // Drizzle query-builder SELECTs fail on Cloudflare Workers + Neon HTTP, and
+  // per-call neon() clients blow the Worker subrequest limit. Reuse one neon
+  // client and skip child Drizzle SELECTs on Workers (session shell is enough
+  // for claim/save; children load on later polls when Hyperdrive lands).
+  const useNeon = __shouldUseNeonServerlessForTests();
+  let session: typeof recruitingBoardSessions.$inferSelect | null = null;
+
+  if (useNeon) {
+    const sql = getWorkerNeonSql();
+    const rows = (await sql`
+      select *
+      from recruiting_board_sessions
+      where id = ${sessionId}
+    `) as Array<Record<string, unknown>>;
+    session = rows[0] ? mapSessionRow(rows[0]) : null;
+  } else {
+    const [row] = await db
+      .select()
+      .from(recruitingBoardSessions)
+      .where(eq(recruitingBoardSessions.id, sessionId))
+      .limit(1);
+    session = row ?? null;
   }
-  const sql = neon(connectionString);
-  const rows = (await sql`
-    select *
-    from recruiting_board_sessions
-    where id = ${sessionId}
-  `) as Array<Record<string, unknown>>;
-  const session = rows[0] ? mapSessionRow(rows[0]) : null;
 
   if (!session) return null;
 
-  // Keep child reads on Drizzle for now; empty boards are fine if these fail closed.
   let targets: Array<typeof recruitingBoardTargets.$inferSelect> = [];
   let drafts: Array<typeof recruitingBoardDrafts.$inferSelect> = [];
   let proofGaps: Array<typeof recruitingBoardProofGaps.$inferSelect> = [];
@@ -127,7 +132,8 @@ async function fetchSessionBundle(db: DbClient, sessionId: string) {
     typeof recruitingBoardVerificationEvents.$inferSelect
   > = [];
   let coachNotes: Array<typeof recruitingBoardCoachNotes.$inferSelect> = [];
-  try {
+
+  if (!useNeon) {
     [targets, drafts, proofGaps, weeklyTasks, verificationEvents, coachNotes] =
       await Promise.all([
         db
@@ -155,8 +161,6 @@ async function fetchSessionBundle(db: DbClient, sessionId: string) {
           .from(recruitingBoardCoachNotes)
           .where(eq(recruitingBoardCoachNotes.sessionId, sessionId)),
       ]);
-  } catch {
-    // Child reads may fail on the same Worker SELECT bug; session shell still loads.
   }
 
   return assembleSessionFromRows({

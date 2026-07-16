@@ -1,5 +1,5 @@
-import { Pool, neonConfig } from "@neondatabase/serverless";
-import { drizzle as drizzleNeon } from "drizzle-orm/neon-serverless";
+import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
+import { drizzle as drizzleNeonHttp } from "drizzle-orm/neon-http";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { isCloudflareWorkersRuntime } from "@/lib/recruiting-board/recruiting-engine-mode";
@@ -8,10 +8,11 @@ import * as schema from "./schema";
 type DbInstance = ReturnType<typeof drizzle<typeof schema>>;
 
 let database: DbInstance | null = null;
+let neonSql: NeonQueryFunction<false, false> | null = null;
 
 /**
  * Cloudflare Workers cannot open raw TCP to Neon. Use the Neon serverless
- * Pool with HTTP query transport there; keep postgres.js for local Node / Vitest.
+ * HTTP driver there; keep postgres.js for local Node / Vitest.
  * Public typing stays on the postgres-js Drizzle surface used across the app.
  */
 function shouldUseNeonServerless(
@@ -20,9 +21,26 @@ function shouldUseNeonServerless(
   if (env.USE_NEON_SERVERLESS === "true") return true;
   if (env.USE_NEON_SERVERLESS === "false") return false;
   if (isCloudflareWorkersRuntime(env)) return true;
-  // OpenNext Cloudflare / workerd expose WebSocketPair; Node does not.
   return typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair ===
     "function";
+}
+
+function workerSafeDatabaseUrl(connectionString: string): string {
+  // channel_binding breaks Neon HTTP from Workers.
+  return connectionString
+    .replace(/([?&])channel_binding=[^&]*&?/i, "$1")
+    .replace(/[?&]$/, "");
+}
+
+function getNeonSql(): NeonQueryFunction<false, false> {
+  if (!neonSql) {
+    const connectionString = process.env.DATABASE_URL;
+    if (!connectionString) {
+      throw new Error("DATABASE_URL is not set");
+    }
+    neonSql = neon(workerSafeDatabaseUrl(connectionString));
+  }
+  return neonSql;
 }
 
 function createDb(): DbInstance {
@@ -32,19 +50,13 @@ function createDb(): DbInstance {
   }
 
   if (shouldUseNeonServerless()) {
-    // Neon HTTP/WebSocket from Workers rejects some libpq options (notably
-    // channel_binding) and then fails parameterized SELECT/INSERT with a bare
-    // "Failed query" error. Strip Worker-incompatible query flags only.
-    const workerUrl = connectionString
-      .replace(/([?&])channel_binding=[^&]*&?/i, "$1")
-      .replace(/[?&]$/, "");
-    neonConfig.poolQueryViaFetch = true;
-    const pool = new Pool({ connectionString: workerUrl });
-    database = drizzleNeon({ client: pool, schema }) as unknown as DbInstance;
+    // Singleton neon HTTP client — avoid Pool/WebSocket and per-call clients
+    // that exhaust Cloudflare Worker subrequest limits.
+    const sql = getNeonSql();
+    database = drizzleNeonHttp(sql, { schema }) as unknown as DbInstance;
     return database;
   }
 
-  // Fail fast on misconfigured Node preview instead of hanging (~60s).
   const client = postgres(connectionString, {
     prepare: false,
     connect_timeout: 5,
@@ -102,10 +114,16 @@ export type DbExecutor =
 /** Test-only: reset singleton between driver-selection cases. */
 export function __resetDbClientForTests(): void {
   database = null;
+  neonSql = null;
 }
 
 export function __shouldUseNeonServerlessForTests(
   env?: Record<string, string | undefined>,
 ): boolean {
   return shouldUseNeonServerless(env);
+}
+
+/** Shared Neon SQL tagged-template client for Workers SELECT workarounds. */
+export function getWorkerNeonSql(): NeonQueryFunction<false, false> {
+  return getNeonSql();
 }
