@@ -1,5 +1,5 @@
-import { neon } from "@neondatabase/serverless";
-import { drizzle as drizzleNeonHttp } from "drizzle-orm/neon-http";
+import { Pool, neonConfig } from "@neondatabase/serverless";
+import { drizzle as drizzleNeon } from "drizzle-orm/neon-serverless";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { isCloudflareWorkersRuntime } from "@/lib/recruiting-board/recruiting-engine-mode";
@@ -11,7 +11,7 @@ let database: DbInstance | null = null;
 
 /**
  * Cloudflare Workers cannot open raw TCP to Neon. Use the Neon serverless
- * HTTP driver there; keep postgres.js for local Node / Vitest.
+ * Pool with HTTP query transport there; keep postgres.js for local Node / Vitest.
  * Public typing stays on the postgres-js Drizzle surface used across the app.
  */
 function shouldUseNeonServerless(
@@ -32,11 +32,15 @@ function createDb(): DbInstance {
   }
 
   if (shouldUseNeonServerless()) {
-    // HTTP driver avoids Worker WebSocket Pool hangs on writes while keeping
-    // the same Drizzle schema. Ownership `runInTransaction` already falls back
-    // when interactive transactions are unavailable.
-    const sql = neon(connectionString);
-    database = drizzleNeonHttp(sql, { schema }) as unknown as DbInstance;
+    // Neon HTTP/WebSocket from Workers rejects some libpq options (notably
+    // channel_binding) and then fails parameterized SELECT/INSERT with a bare
+    // "Failed query" error. Strip Worker-incompatible query flags only.
+    const workerUrl = connectionString
+      .replace(/([?&])channel_binding=[^&]*&?/i, "$1")
+      .replace(/[?&]$/, "");
+    neonConfig.poolQueryViaFetch = true;
+    const pool = new Pool({ connectionString: workerUrl });
+    database = drizzleNeon({ client: pool, schema }) as unknown as DbInstance;
     return database;
   }
 

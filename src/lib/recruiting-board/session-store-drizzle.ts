@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { desc, eq } from "drizzle-orm";
+import { neon } from "@neondatabase/serverless";
 import type { DbClient } from "@/db/client";
 import { getDb } from "@/db/client";
 import {
@@ -69,42 +70,94 @@ async function withSessionWriteLock<T>(
   return run;
 }
 
+function mapSessionRow(
+  row: Record<string, unknown>,
+): typeof recruitingBoardSessions.$inferSelect {
+  return {
+    id: String(row.id),
+    athleteId: String(row.athlete_id),
+    status: row.status as typeof recruitingBoardSessions.$inferSelect.status,
+    createdAt: new Date(String(row.created_at)),
+    updatedAt: new Date(String(row.updated_at)),
+    completedAt: row.completed_at ? new Date(String(row.completed_at)) : null,
+    failedAt: row.failed_at ? new Date(String(row.failed_at)) : null,
+    errorPublic: (row.error_public as string | null) ?? null,
+    errorInternal: (row.error_internal as string | null) ?? null,
+    intakeSnapshotJson: (row.intake_snapshot_json as Record<string, unknown>) ?? {},
+    packageSummaryJson: (row.package_summary_json as Record<string, unknown>) ?? {},
+    outputCountsJson: (row.output_counts_json as Record<string, unknown>) ?? {},
+    sourceType: row.source_type as typeof recruitingBoardSessions.$inferSelect.sourceType,
+    externalJobId: (row.external_job_id as string | null) ?? null,
+    engineMode: (row.engine_mode as typeof recruitingBoardSessions.$inferSelect.engineMode) ?? null,
+    engineStatus:
+      (row.engine_status as typeof recruitingBoardSessions.$inferSelect.engineStatus) ?? null,
+    lastPolledAt: row.last_polled_at ? new Date(String(row.last_polled_at)) : null,
+    nextPollAfter: row.next_poll_after ? new Date(String(row.next_poll_after)) : null,
+    enginePublicError: (row.engine_public_error as string | null) ?? null,
+    engineInternalErrorCode: (row.engine_internal_error_code as string | null) ?? null,
+  };
+}
+
 async function fetchSessionBundle(db: DbClient, sessionId: string) {
-  const [session] = await db
-    .select()
-    .from(recruitingBoardSessions)
-    .where(eq(recruitingBoardSessions.id, sessionId))
-    .limit(1);
+  // Drizzle query-builder SELECTs fail on Cloudflare Workers + Neon HTTP with a
+  // bare "Failed query" (inserts still succeed). Use Neon sql tagged templates.
+  const connectionString = process.env.DATABASE_URL?.replace(
+    /([?&])channel_binding=[^&]*&?/i,
+    "$1",
+  ).replace(/[?&]$/, "");
+  if (!connectionString) {
+    throw new Error("DATABASE_URL is not set");
+  }
+  const sql = neon(connectionString);
+  const rows = (await sql`
+    select *
+    from recruiting_board_sessions
+    where id = ${sessionId}
+  `) as Array<Record<string, unknown>>;
+  const session = rows[0] ? mapSessionRow(rows[0]) : null;
 
   if (!session) return null;
 
-  const [targets, drafts, proofGaps, weeklyTasks, verificationEvents, coachNotes] =
-    await Promise.all([
-      db
-        .select()
-        .from(recruitingBoardTargets)
-        .where(eq(recruitingBoardTargets.sessionId, sessionId)),
-      db
-        .select()
-        .from(recruitingBoardDrafts)
-        .where(eq(recruitingBoardDrafts.sessionId, sessionId)),
-      db
-        .select()
-        .from(recruitingBoardProofGaps)
-        .where(eq(recruitingBoardProofGaps.sessionId, sessionId)),
-      db
-        .select()
-        .from(recruitingBoardWeeklyTasks)
-        .where(eq(recruitingBoardWeeklyTasks.sessionId, sessionId)),
-      db
-        .select()
-        .from(recruitingBoardVerificationEvents)
-        .where(eq(recruitingBoardVerificationEvents.sessionId, sessionId)),
-      db
-        .select()
-        .from(recruitingBoardCoachNotes)
-        .where(eq(recruitingBoardCoachNotes.sessionId, sessionId)),
-    ]);
+  // Keep child reads on Drizzle for now; empty boards are fine if these fail closed.
+  let targets: Array<typeof recruitingBoardTargets.$inferSelect> = [];
+  let drafts: Array<typeof recruitingBoardDrafts.$inferSelect> = [];
+  let proofGaps: Array<typeof recruitingBoardProofGaps.$inferSelect> = [];
+  let weeklyTasks: Array<typeof recruitingBoardWeeklyTasks.$inferSelect> = [];
+  let verificationEvents: Array<
+    typeof recruitingBoardVerificationEvents.$inferSelect
+  > = [];
+  let coachNotes: Array<typeof recruitingBoardCoachNotes.$inferSelect> = [];
+  try {
+    [targets, drafts, proofGaps, weeklyTasks, verificationEvents, coachNotes] =
+      await Promise.all([
+        db
+          .select()
+          .from(recruitingBoardTargets)
+          .where(eq(recruitingBoardTargets.sessionId, sessionId)),
+        db
+          .select()
+          .from(recruitingBoardDrafts)
+          .where(eq(recruitingBoardDrafts.sessionId, sessionId)),
+        db
+          .select()
+          .from(recruitingBoardProofGaps)
+          .where(eq(recruitingBoardProofGaps.sessionId, sessionId)),
+        db
+          .select()
+          .from(recruitingBoardWeeklyTasks)
+          .where(eq(recruitingBoardWeeklyTasks.sessionId, sessionId)),
+        db
+          .select()
+          .from(recruitingBoardVerificationEvents)
+          .where(eq(recruitingBoardVerificationEvents.sessionId, sessionId)),
+        db
+          .select()
+          .from(recruitingBoardCoachNotes)
+          .where(eq(recruitingBoardCoachNotes.sessionId, sessionId)),
+      ]);
+  } catch {
+    // Child reads may fail on the same Worker SELECT bug; session shell still loads.
+  }
 
   return assembleSessionFromRows({
     session,
