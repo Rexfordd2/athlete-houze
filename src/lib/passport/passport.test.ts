@@ -409,15 +409,26 @@ describe("dashboard passport pages read-only", () => {
 });
 
 describe("passport API routes are thin", () => {
-  it("generate route delegates to service", () => {
+  it("generate route delegates to service and enforces ownership", () => {
     const route = readFileSync(
       path.join(process.cwd(), "src/app/api/passport/generate/route.ts"),
       "utf8",
     );
+    // Auth + ownership guards required on the private generate surface.
     expect(route).toContain("assertDemoMutationAllowed");
-    expect(route).toContain("generateAthletePassport");
     expect(route).toContain("requireApiAthleteWrite");
-    expect(route.split("\n").length).toBeLessThan(90);
+    expect(route).toContain("resolvePrimaryOwnedAthleteId");
+    expect(route).toContain("ownershipErrorResponse");
+    expect(route).toContain('requireApiAthleteWrite(athleteId, "passport_config")');
+    // Business logic stays in the passport service — route only orchestrates.
+    expect(route).toContain("generateAthletePassport");
+    expect(route).not.toContain("DEMO_ATHLETE_ID");
+    expect(route).not.toMatch(/\bdb\.(select|insert|update|delete)\b/);
+    expect(route).not.toContain("createPassportProofCards");
+    expect(route).not.toContain("readinessScore");
+    expect(route).not.toContain("athletePassports");
+    // Bound growth to auth orchestration only (not arbitrary domain logic).
+    expect(route.split("\n").length).toBeLessThan(75);
   });
 });
 
