@@ -389,7 +389,34 @@ Public-surface safety, draft-only outreach, operator UI guards, football lead-ma
 
 ### Next action
 
-Owned board hard-refresh stabilized at `852900b` (Worker `9ba29c8e…`). Authenticated remote hard-refresh matrix recorded zero Error 1102. Next: restore Playwright stash `user-a-playwright-harness-before-board-refresh-cpu-fix` and run three complete User A passes, then User B denial testing. Do **not** run `deploy:sites` or touch production DNS/DB until counsel legal and historical migration-chain blockers are resolved.
+Authenticated football legal-status path stabilized at `cba67b6` (Worker `0d8160e5…`, BUILD_ID `y1zSNUj8lv92fg68EHE2B`). Remote sequential/remount/concurrency matrices recorded zero Error 1102. Next: restore Playwright stash `user-a-playwright-harness-before-football-post-cpu-fix` and run three complete User A passes (stop before claiming this phase proved board hard-refresh again), then User B denial testing. Do **not** run `deploy:sites` or touch production DNS/DB until counsel legal and historical migration-chain blockers are resolved.
+
+### Authenticated football legal-status CPU stabilization — 2026-07-17
+
+| Field | Value |
+|-------|--------|
+| Starting SHA | `a461a99c7aefc41f66ff1a2db25f0bb0bed054b1` |
+| Runtime fix SHA | `cba67b60982096c35317eadca93bf2afbb05de33` |
+| Generated application identifier | `y1zSNUj8lv92fg68EHE2B` |
+| Preview Worker version | `0d8160e5-e0da-49c7-a507-4390fc8a011c` |
+| Playwright stash | `user-a-playwright-harness-before-football-post-cpu-fix` (preserved, not restored) |
+| Root cause | Shared football Server Action module graph (~300–400ms CPU) + authenticated private-route prefetch fanout (Passport ~951ms CPU) competing with legal-status |
+| Correction | `/api/football/legal-status` lightweight route; Save Board fetch transport; ProductChrome `prefetch={false}` on `/dashboard` + `/dashboard/passport` |
+| Remote matrix | Sequential ×20 / remount ×10 / concurrency ×5 / football render ×10 — authenticated + anonymous; zero Error 1102; warm status CPU ≈3–10ms |
+| Production | Untouched (`309aae47-5090-4d7f-8ef0-f4b8a65a700f`) |
+| Migration | None |
+
+| Command | Exit | Result | Notes |
+|---------|------|--------|-------|
+| `npm run typecheck` | 0 | Pass | |
+| `npm run lint` | 0 | Pass | 5 pre-existing warnings |
+| focused legal/auth/first-paint vitest | 0 | Pass | 134 |
+| `npm test` | 0 | Pass | 1008 pass / 2 skip |
+| `npm run test:recruiting-engine` | 0 | Pass | 6 pass / 1 skip |
+| `npm run build` | 0 | Pass | includes `/api/football/legal-status` |
+| `npm run build:sites:preview` | 0 | Pass | after clearing Windows EPERM lock |
+| `npm run predeploy:preview` | 0 | Pass | 26/26 |
+| `npm run deploy:sites:preview` | 0 | Pass | Preview only |
 
 ### Owned board hard-refresh stabilization — 2026-07-17
 

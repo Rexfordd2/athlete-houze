@@ -2,10 +2,35 @@
 
 **Classification:** Isolated Cloudflare preview only — **not** production.  
 **Created:** 2026-07-15  
-**Updated:** 2026-07-17 (Owned board hard-refresh stabilization)
+**Updated:** 2026-07-17 (Authenticated football legal-status CPU stabilization)
 **This document never contains secrets, connection strings, or private athlete information.**
 
-### Owned board hard-refresh stabilization (this phase)
+### Authenticated football legal-status CPU stabilization (this phase)
+
+| Field | Value |
+|-------|--------|
+| Branch | `feat/mvp-static-shell` |
+| Starting Git SHA | `a461a99c7aefc41f66ff1a2db25f0bb0bed054b1` |
+| Runtime fix Git SHA | `cba67b60982096c35317eadca93bf2afbb05de33` |
+| Previous deployed source SHA | `852900bf6e0d8e4165621503a3918a99a04e01b9` (runtime; tip `a461a99` was docs-only) |
+| Previous generated application identifier | Next build id from prior OpenNext deploy (not equal to Git SHA) |
+| Previous Worker version | `9ba29c8e-5567-4ef2-9a60-e463632eabb1` |
+| Generated application identifier (this deploy) | `y1zSNUj8lv92fg68EHE2B` (Next/`BUILD_ID`; distinct from Git SHA) |
+| Deployed Worker version | `0d8160e5-e0da-49c7-a507-4390fc8a011c` |
+| Preview Worker | `athlete-houze-football-beta-preview` |
+| Failure | After Clerk return to `/football`, legal-status UI showed “Could not verify document status”; Worker Error 1102 on authenticated `/football` POST and/or concurrent private-route prefetches; claim never submitted |
+| Provenance | Reconciled — `852900b` is the Git commit that produced Worker `9ba29c8e…`; `a461a99` was docs-only verification of that deploy |
+| Root cause | Combination: (1) cold `getLegalOnboardingStatusAction` Server Action shared the football page action entry with ownership/claim + Clerk/DB chunks (~300–400ms CPU); (2) ProductChrome prefetched expensive private routes (`/dashboard/passport` ~951ms CPU) during authenticated `/football` |
+| Correction | Lightweight `GET /api/football/legal-status` (Clerk CPU bypass; env-only LEGAL_* read; zero Neon; small JSON DTO); Save Board uses fetch transport; isolated `legal-status-action.ts` fallback; `prefetch={false}` on ProductChrome `/dashboard` and `/dashboard/passport` |
+| Legal gates | Preserved — READY only when authoritative LEGAL_* ready; unknown fails closed; claim still server-gated; no ownership before ready; no auto-acknowledgements |
+| Request-count / CPU reduction | Status path: cold POST `/football` ~315–411ms CPU → warm GET `/api/football/legal-status` typically 3–10ms CPU (cold concurrent spike ≤174ms observed); private Passport prefetch no longer triggered from football chrome |
+| Local verification | typecheck 0; lint 0 (5 pre-existing warnings); focused privacy/auth/first-paint 134; full suite 1008 pass / 2 skip; recruiting-engine 6 pass / 1 skip; build 0; `build:sites:preview` 0 (after Windows EPERM lock cleanup); `predeploy:preview` 26/26 |
+| Remote legal-status matrix | **PASS** — sequential ×20, remount ×10, concurrency ×5, football render ×10; authenticated Clerk session matrix same; zero Error 1102; zero HTTP 500/503; READY on configured preview; response ≤369 bytes |
+| Playwright harness | Stashed as `user-a-playwright-harness-before-football-post-cpu-fix` — not restored; full User A passes deferred |
+| Production Worker / DNS / DB | Untouched (`athlete-houze` remains `309aae47-5090-4d7f-8ef0-f4b8a65a700f`) |
+| Migration applied | No |
+
+### Owned board hard-refresh stabilization (prior phase)
 
 | Field | Value |
 |-------|--------|
