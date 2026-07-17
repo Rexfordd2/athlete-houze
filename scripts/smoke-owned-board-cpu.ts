@@ -22,13 +22,22 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-async function probe(url: string): Promise<{ status: number; body: string }> {
+async function probe(
+  url: string,
+): Promise<{ status: number; body: string; location: string | null }> {
   const res = await fetch(url, {
     redirect: "manual",
-    headers: { Accept: "text/html,application/json" },
+    headers: {
+      Accept: "application/json,text/html;q=0.9",
+      "User-Agent": "athlete-houze-owned-board-cpu-smoke/1.0",
+    },
   });
   const body = await res.text();
-  return { status: res.status, body };
+  return {
+    status: res.status,
+    body,
+    location: res.headers.get("location"),
+  };
 }
 
 function assertNoWorkerCpuError(body: string, label: string) {
@@ -40,8 +49,10 @@ function assertNoWorkerCpuError(body: string, label: string) {
 }
 
 async function main() {
+  // Prefer the known preview workers.dev host so local SITE_URL apex redirects
+  // do not mask Worker CPU probe results.
   const siteUrl =
-    process.env.SITE_URL?.trim() ||
+    process.env.OWNED_BOARD_SMOKE_URL?.trim() ||
     "https://athlete-houze-football-beta-preview.athlete-houze.workers.dev";
 
   let parsed: URL;
@@ -61,12 +72,27 @@ async function main() {
   console.log(`Owned-board CPU smoke against: ${host}`);
   console.log(`Worker expected: ${PREVIEW_WORKER_NAME}\n`);
 
-  const health = await probe(new URL("/api/healthz", parsed).toString());
-  console.log(`✓ /api/healthz → ${health.status}`);
-  if (health.status !== 200) fail("healthz not 200");
+  const healthUrl = new URL("/api/healthz", parsed).toString();
+  const health = await probe(healthUrl);
+  console.log(
+    `${health.status === 200 ? "✓" : "✗"} /api/healthz → ${health.status}` +
+      (health.location ? ` location=${health.location}` : ""),
+  );
+  if (health.status !== 200) {
+    fail(`healthz not 200 (url=${healthUrl})`);
+  }
   assertNoWorkerCpuError(health.body, "healthz");
 
-  // 10 sequential board-shell probes (redirect/sign-in is OK; CPU error is not)
+  const isAuthShellStatus = (status: number) =>
+    status === 200 ||
+    status === 302 ||
+    status === 307 ||
+    status === 401 ||
+    status === 403 ||
+    // Clerk protect may existence-hide private dashboard shells as 404.
+    status === 404;
+
+  // 10 sequential board-shell probes (auth redirect/404 is OK; CPU error is not)
   let sequentialFailures = 0;
   for (let i = 1; i <= 10; i++) {
     const boardUrl = new URL(
@@ -76,12 +102,7 @@ async function main() {
     try {
       const result = await probe(boardUrl);
       assertNoWorkerCpuError(result.body, `sequential board #${i}`);
-      const ok =
-        result.status === 200 ||
-        result.status === 302 ||
-        result.status === 307 ||
-        result.status === 401 ||
-        result.status === 403;
+      const ok = isAuthShellStatus(result.status);
       console.log(
         `${ok ? "✓" : "✗"} sequential board #${i} → ${result.status}`,
       );
@@ -115,12 +136,7 @@ async function main() {
     }),
   );
   for (const [i, status] of concurrent.entries()) {
-    const ok =
-      status === 200 ||
-      status === 302 ||
-      status === 307 ||
-      status === 401 ||
-      status === 403;
+    const ok = isAuthShellStatus(status);
     console.log(`${ok ? "✓" : "✗"} concurrent board #${i + 1} → ${status}`);
     if (!ok) sequentialFailures += 1;
   }
