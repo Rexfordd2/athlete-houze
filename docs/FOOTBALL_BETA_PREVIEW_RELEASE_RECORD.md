@@ -14,10 +14,13 @@
 | Failure | Cloudflare Error 1102 while rendering owned `/dashboard/recruiting-board/board` after successful Save Board claim |
 | Classification | Worker resource/CPU pressure on owned-board path — not Save Board 503, not legal-status |
 | Dominant cause (code-proven) | Workers `fetchSessionBundle` used session `SELECT *` (incl. fat `package_summary_json`) while skipping child rows (empty Best 25); board API hydrated full package shape; duplicated ownership Neon lookups across page + API |
-| Correction (implemented, pending deploy) | `loadOwnedBoardSummary` slim session + Best 25 `LIMIT 25` + proof + latest verifications + `draftCount`; board GET uses summary + terminal skip engine sync; drafts/plan via `?surface=`; auth relationship/user reuse; mutation responses return summary; targeted verify/status/tracker writes avoid package-child wipe |
+| Correction | `loadOwnedBoardSummary` slim session + Best 25 `LIMIT 25` + proof + latest verifications + `draftCount`; board GET uses summary + terminal skip engine sync; drafts/plan via `?surface=`; auth relationship/user reuse; mutation responses return summary; targeted verify/status/tracker writes avoid package-child wipe |
+| Application SHAs | `d36122a` (board summary path) → smoke harden follow-up on same branch |
+| Preview Worker version | `258ac9f6-eb3d-403a-8c0a-8ee7dce3abc0` |
 | Local verification | typecheck pass; focused vitest (summary + auth dedupe + session-store + ownership) pass |
-| Preview deploy | **Blocked** by predeploy `git_clean` until implementation is committed (Playwright harness intentionally left uncommitted) |
-| Authenticated ×10 / User A Playwright ×3 | **Pending** after preview deploy of this SHA |
+| Preview deploy | **PASS** — `athlete-houze-football-beta-preview` workers.dev |
+| Shell CPU probes | **PASS** — `npm run smoke:owned-board-cpu` ×10 sequential + ×5 concurrent board shells; zero Error 1102 body matches |
+| Authenticated owned-board ×10 / User A Playwright ×3 | **Pending operator** — Playwright harness remains uncommitted; requires Clerk User A credentials |
 | Production Worker / DNS / DB | Untouched |
 | Migration applied | No |
 
