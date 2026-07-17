@@ -389,7 +389,34 @@ Public-surface safety, draft-only outreach, operator UI guards, football lead-ma
 
 ### Next action
 
-Preview claim path verified at `797b410` (Worker `72d7a178…`). Clerk middleware on `/football` preserved; Neon HTTP sequential claim completes on preview DB. Next: interactive Clerk User A browser E2E (operator synthetic account), then User B denial testing. Do **not** run `deploy:sites` or touch production DNS/DB until counsel legal and historical migration-chain blockers are resolved.
+Owned board hard-refresh stabilized at `852900b` (Worker `9ba29c8e…`). Authenticated remote hard-refresh matrix recorded zero Error 1102. Next: restore Playwright stash `user-a-playwright-harness-before-board-refresh-cpu-fix` and run three complete User A passes, then User B denial testing. Do **not** run `deploy:sites` or touch production DNS/DB until counsel legal and historical migration-chain blockers are resolved.
+
+### Owned board hard-refresh stabilization — 2026-07-17
+
+| Field | Value |
+|-------|--------|
+| Starting SHA | `9032593744c1c8d1ecdd479d46a4581f76c3c6c1` |
+| Runtime fix SHA | `852900bf6e0d8e4165621503a3918a99a04e01b9` |
+| Preview Worker version | `9ba29c8e-5567-4ef2-9a60-e463632eabb1` |
+| Playwright stash | `user-a-playwright-harness-before-board-refresh-cpu-fix` (preserved, not restored) |
+| Root cause | Refresh-only cold board API still paid for static external-engine sync module graph + sequential Neon verification/proof work after the earlier summary path removed full package JSON |
+| Correction | `getOwnedRecruitingBoardFirstPaint`; lazy sync import; bounded verification `any(targetIds)`; concurrent Best 25 + proof loads |
+| Remote matrix | Page ×10 / API ×10 / concurrent ×5 / large / zero / cross-user 404 — zero Error 1102, zero unexplained 5xx |
+| Production | Untouched (`309aae47-5090-4d7f-8ef0-f4b8a65a700f`) |
+| Migration | None |
+
+| Command | Exit | Result | Notes |
+|---------|------|--------|-------|
+| `npm run typecheck` | 0 | Pass | |
+| `npm run lint` | 0 | Pass | 5 pre-existing warnings |
+| focused board/auth/session vitest | 0 | Pass | 93 |
+| `npm test` | 0 | Pass | 989 pass / 2 skip |
+| `npm run test:recruiting-engine` | 0 | Pass | 6 pass / 1 skip |
+| `npm run build` | 0 | Pass | |
+| `npm run build:sites:preview` | 0 | Pass | |
+| `npm run predeploy:preview` | 0 | Pass | 26/26 |
+| `npm run deploy:sites:preview` | 0 | Pass | Preview only |
+| `npm run smoke:owned-board-cpu` | 0 | Pass | zero Error 1102 |
 
 ### Preview ownership migration (`0018`) verification — 2026-07-16
 

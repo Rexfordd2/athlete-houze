@@ -2,10 +2,33 @@
 
 **Classification:** Isolated Cloudflare preview only — **not** production.  
 **Created:** 2026-07-15  
-**Updated:** 2026-07-17 (Owned Recruiting Board CPU / Error 1102)
+**Updated:** 2026-07-17 (Owned board hard-refresh stabilization)
 **This document never contains secrets, connection strings, or private athlete information.**
 
-### Owned Recruiting Board CPU / Error 1102 (this phase)
+### Owned board hard-refresh stabilization (this phase)
+
+| Field | Value |
+|-------|--------|
+| Branch | `feat/mvp-static-shell` |
+| Starting SHA | `9032593744c1c8d1ecdd479d46a4581f76c3c6c1` |
+| Runtime fix SHA | `852900bf6e0d8e4165621503a3918a99a04e01b9` |
+| Preview Worker | `athlete-houze-football-beta-preview` |
+| Previous Worker version | `258ac9f6-eb3d-403a-8c0a-8ee7dce3abc0` |
+| Deployed Worker version | `9ba29c8e-5567-4ef2-9a60-e463632eabb1` |
+| Failure | Authenticated hard refresh of `/dashboard/recruiting-board/board` produced Cloudflare Error 1102 after successful Save Board claim; soft navigation after claim painted |
+| Soft vs hard difference | Soft nav reused warm isolate + already-loaded client graph; hard refresh issued a cold protected RSC shell plus a second protected board API request that still statically imported the external-engine sync module graph and ran sequential Neon verification/proof reads |
+| Dominant refresh-only cost | Cold Worker evaluation of the terminal board API import graph (`sync-external-engine-session` → adapter/contract/session-store) plus sequential Neon HTTP parsing of Best 25 / proof / verification rows; full package JSON was already removed by `d36122a` |
+| Correction | `getOwnedRecruitingBoardFirstPaint()` single-pass auth + bounded summary; board GET uses first-paint service; lazy `import()` of external-engine sync only for building sessions; Workers verification query bounded to Best 25 target IDs; independent Best 25 + proof reads via `Promise.allSettled` |
+| First-paint contract | Authorized athlete context + board status + ≤25 Best targets + verification state + draftCount + next-action inputs; no full package JSON, drafts bodies, weekly-plan detail, Journey, Passport, or Additional 75 |
+| Neon budget | ≤7 HTTP calls per cold board API request (3 auth + 4 board projection) |
+| Local verification | typecheck 0; lint 0 (5 pre-existing warnings); focused first-paint/summary/auth/session 93; full suite 989 pass / 2 skip; recruiting-engine 6 pass / 1 skip; build 0; `build:sites:preview` 0; `predeploy:preview` 26/26 |
+| Remote hard-refresh matrix | **PASS** — page ×10 sequential, API ×10 repeated, page ×5 concurrent, large synthetic (25 targets), zero-target, cross-user 404; Worker tail `outcomes_exceeded=0`; measured cold page CPU ≈469ms → warm ≈20–100ms; API CPU ≈17–70ms |
+| Error 1102 | **Zero** in authenticated matrix and shell smoke |
+| Playwright harness | Remains stashed as `user-a-playwright-harness-before-board-refresh-cpu-fix` — not restored in this phase |
+| Production Worker / DNS / DB | Untouched (`athlete-houze` remains `309aae47-5090-4d7f-8ef0-f4b8a65a700f`) |
+| Migration applied | No |
+
+### Owned Recruiting Board CPU / Error 1102 (prior phase)
 
 | Field | Value |
 |-------|--------|
