@@ -14,12 +14,6 @@ import {
   type AgeGateValue,
   type DsarRequestType,
 } from "@/lib/privacy/server";
-import {
-  buildLegalOnboardingStatusResult,
-  normalizeLegalOnboardingStatusResult,
-  retryableLegalStatusError,
-  type LegalOnboardingStatusResult,
-} from "@/lib/privacy/legal-onboarding-status";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { redactProductionError } from "@/lib/dev/mvp-guards";
 
@@ -63,21 +57,6 @@ const privateSaveSchema = z.object({
   privacyVersion: z.string().min(1).max(120),
   termsVersion: z.string().min(1).max(120),
 });
-
-/**
- * Public-safe legal status for Privacy/Terms pages and Save Board.
- * Always returns a serializable discriminated result — never throws to the client.
- * Does not create users, ownership, or consent rows. Does not read client identity.
- */
-export async function getLegalOnboardingStatusAction(): Promise<LegalOnboardingStatusResult> {
-  try {
-    return normalizeLegalOnboardingStatusResult(
-      buildLegalOnboardingStatusResult(process.env),
-    );
-  } catch {
-    return retryableLegalStatusError("legal_status_unavailable");
-  }
-}
 
 export async function submitDataSubjectRequestAction(raw: unknown) {
   try {

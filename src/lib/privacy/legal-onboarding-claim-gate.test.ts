@@ -9,7 +9,7 @@ import {
   deriveSaveBoardLegalUiState,
   type SaveBoardFormLegalInput,
 } from "./legal-onboarding-status";
-import { getLegalOnboardingStatusAction } from "@/app/actions/privacy-actions";
+import { getLegalOnboardingStatusAction } from "@/app/actions/legal-status-action";
 
 const completeForm: SaveBoardFormLegalInput = {
   ageGate: "thirteen_plus",

@@ -31,8 +31,10 @@ import {
   retryableLegalStatusError,
   type LegalOnboardingStatusResult,
 } from "@/lib/privacy/legal-onboarding-status";
-import { getLegalOnboardingStatusAction } from "@/app/actions/privacy-actions";
 import { claimAndSaveFootballBoardAction } from "@/app/actions/ownership-actions";
+
+/** Lightweight status transport — avoids football Server Action module graph. */
+const LEGAL_STATUS_URL = "/api/football/legal-status";
 import {
   clearClaimTokenForSession,
   readClaimTokenForSession,
@@ -76,7 +78,20 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
 
   const loadStatus = useCallback(async (requestId: number) => {
     try {
-      const raw = await getLegalOnboardingStatusAction();
+      const response = await fetch(LEGAL_STATUS_URL, {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      if (inFlightRef.current !== requestId) return;
+      if (!response.ok && response.status !== 429) {
+        setServerStatus(
+          retryableLegalStatusError("legal_status_transport_failed"),
+        );
+        return;
+      }
+      const raw: unknown = await response.json();
       if (inFlightRef.current !== requestId) return;
       setServerStatus(normalizeLegalOnboardingStatusResult(raw));
     } catch {

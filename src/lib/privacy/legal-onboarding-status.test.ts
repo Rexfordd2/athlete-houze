@@ -255,7 +255,11 @@ describe("Save Board panel status loading regression", () => {
     "utf8",
   );
   const actionSource = readFileSync(
-    path.join(process.cwd(), "src/app/actions/privacy-actions.ts"),
+    path.join(process.cwd(), "src/app/actions/legal-status-action.ts"),
+    "utf8",
+  );
+  const routeSource = readFileSync(
+    path.join(process.cwd(), "src/app/api/football/legal-status/route.ts"),
     "utf8",
   );
 
@@ -278,7 +282,13 @@ describe("Save Board panel status loading regression", () => {
     expect(panelSource).toContain("isLoaded, authIdentityKey, statusRequestKey");
   });
 
-  it("server action always returns a normalized serializable result", () => {
+  it("uses the lightweight /api/football/legal-status transport", () => {
+    expect(panelSource).toContain("/api/football/legal-status");
+    expect(panelSource).toContain('method: "GET"');
+    expect(panelSource).not.toContain("getLegalOnboardingStatusAction");
+  });
+
+  it("isolated status action always returns a normalized serializable result", () => {
     expect(actionSource).toContain("buildLegalOnboardingStatusResult");
     expect(actionSource).toContain("normalizeLegalOnboardingStatusResult");
     expect(actionSource).toContain("retryableLegalStatusError");
@@ -287,17 +297,19 @@ describe("Save Board panel status loading regression", () => {
     );
   });
 
-  it("does not create ownership or internal users on status check", () => {
-    expect(actionSource).not.toMatch(
-      /getLegalOnboardingStatusAction[\s\S]{0,400}ensureInternalUser|createOwnedAthlete|claimAnonymousSession/,
-    );
-    const statusFn = actionSource.slice(
-      actionSource.indexOf("getLegalOnboardingStatusAction"),
-      actionSource.indexOf("export async function submitDataSubjectRequestAction"),
-    );
-    expect(statusFn).not.toContain("auth(");
-    expect(statusFn).not.toContain("neon");
-    expect(statusFn).not.toContain("DATABASE");
+  it("status route and action create no ownership or Neon work", () => {
+    for (const source of [actionSource, routeSource]) {
+      const code = source
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/\/\/.*$/gm, "");
+      expect(code).not.toMatch(
+        /ensureInternalUser|createOwnedAthlete|claimAnonymous|getOwnershipStore|requireCurrentInternalUser/,
+      );
+      expect(code).not.toContain("auth(");
+      expect(code).not.toMatch(/\bneon\b|DATABASE|drizzle/i);
+      expect(code).not.toMatch(/package_summary|sync-external/);
+      expect(code).not.toMatch(/from\s+["']@\/lib\/recruiting-board/);
+    }
   });
 
   it("claim path cannot proceed while UI is non-ready", () => {

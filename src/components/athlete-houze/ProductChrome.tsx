@@ -7,11 +7,16 @@ import { AHMonogram } from "@/components/brand/Logo";
 import { cn } from "@/lib/cn";
 import { FOUNDER_TOOLS_LINK } from "./SystemNav";
 
+/**
+ * Public product chrome. Private dashboard destinations set prefetch={false}
+ * so authenticated `/football` Save Board status checks are not starved by
+ * expensive protected RSC prefetches (Command Center / Passport) before claim.
+ */
 const PRODUCT_LINKS = [
-  { href: "/football", label: "Football Plan" },
-  { href: "/#growth-loop", label: "Growth Loop" },
-  { href: "/demo", label: "Experience" },
-  { href: "/dashboard/passport", label: "Passport" },
+  { href: "/football", label: "Football Plan", prefetch: true },
+  { href: "/#growth-loop", label: "Growth Loop", prefetch: true },
+  { href: "/demo", label: "Experience", prefetch: true },
+  { href: "/dashboard/passport", label: "Passport", prefetch: false },
 ] as const;
 
 interface ProductChromeProps {
@@ -56,6 +61,7 @@ export function ProductChrome({ children }: ProductChromeProps) {
               <Link
                 key={link.href}
                 href={link.href}
+                prefetch={link.prefetch}
                 className="hidden font-hud text-xs uppercase tracking-wider text-muted transition hover:text-gold sm:inline"
               >
                 {link.label}
@@ -63,6 +69,7 @@ export function ProductChrome({ children }: ProductChromeProps) {
             ))}
             <Link
               href="/dashboard"
+              prefetch={false}
               className="hidden font-hud text-xs uppercase tracking-wider text-muted transition hover:text-white sm:inline"
             >
               Command Center
