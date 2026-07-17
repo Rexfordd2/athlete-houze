@@ -33,7 +33,9 @@ import { GlassPanel } from "@/components/ui/GlassPanel";
 function PlanContent() {
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session");
-  const { data, loading, error, refresh } = useRecruitingSession(sessionId);
+  const { data, loading, error, refresh } = useRecruitingSession(sessionId, {
+    surface: "plan",
+  });
   const [markingDone, setMarkingDone] = useState(false);
 
   const nextTrackerDay = useMemo(

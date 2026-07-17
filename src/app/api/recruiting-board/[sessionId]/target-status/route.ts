@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { gatePackageForClient } from "@/lib/recruiting-board/safety-gates";
+import {
+  gateBoardSummaryForClient,
+  loadOwnedBoardSummary,
+} from "@/lib/recruiting-board/load-owned-board-summary";
 import { updateTargetWorkflowStatus } from "@/lib/recruiting-board/session-store";
 import { isTargetWorkflowStatus } from "@/lib/recruiting-board/target-status";
 import { tryRecruitingBoardStoreErrorResponse } from "@/lib/recruiting-board/session-store-http";
@@ -59,18 +62,12 @@ export async function PATCH(request: Request, context: RouteContext) {
       return NextResponse.json({ error: "Session or target not found." }, { status: 404 });
     }
 
-    return NextResponse.json(
-      gatePackageForClient(
-        updated.id,
-        updated.status,
-        updated.stage,
-        updated.package,
-        updated.verifications,
-        updated.error,
-        updated.weeklyTracker,
-        updated.targetStatuses,
-      ),
-    );
+    const summary = await loadOwnedBoardSummary(sessionId, { surface: "board" });
+    if (!summary) {
+      return NextResponse.json({ error: "Session or target not found." }, { status: 404 });
+    }
+
+    return NextResponse.json(gateBoardSummaryForClient(summary));
   } catch (error) {
     return (
       tryRecruitingBoardStoreErrorResponse(error) ??

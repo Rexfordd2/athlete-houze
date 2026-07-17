@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { addUrlVerification, loadSession } from "@/lib/recruiting-board/session-store";
+import { addUrlVerification } from "@/lib/recruiting-board/session-store";
 import {
-  assertSafeSourceUrl,
-  gatePackageForClient,
-} from "@/lib/recruiting-board/safety-gates";
+  gateBoardSummaryForClient,
+  loadOwnedBoardSummary,
+} from "@/lib/recruiting-board/load-owned-board-summary";
+import { assertSafeSourceUrl } from "@/lib/recruiting-board/safety-gates";
 import { tryRecruitingBoardStoreErrorResponse } from "@/lib/recruiting-board/session-store-http";
 import {
   assertRecruitingBoardAthleteMutationsAllowed,
@@ -56,12 +57,12 @@ export async function POST(request: Request, context: RouteContext) {
   try {
     assertSafeSourceUrl(body.sourceUrl);
 
-    const session = await loadSession(sessionId);
-    if (!session) {
+    const summary = await loadOwnedBoardSummary(sessionId, { surface: "board" });
+    if (!summary) {
       return NextResponse.json({ error: "Session not found." }, { status: 404 });
     }
 
-    const target = session.package?.best25Targets.find((t) => t.id === body.targetId);
+    const target = summary.best25Targets.find((t) => t.id === body.targetId);
     if (!target) {
       return NextResponse.json({ error: "Target not found." }, { status: 404 });
     }
@@ -84,18 +85,12 @@ export async function POST(request: Request, context: RouteContext) {
       return NextResponse.json({ error: "Could not save verification." }, { status: 500 });
     }
 
-    return NextResponse.json(
-      gatePackageForClient(
-        updated.id,
-        updated.status,
-        updated.stage,
-        updated.package,
-        updated.verifications,
-        updated.error,
-        updated.weeklyTracker,
-        updated.targetStatuses,
-      ),
-    );
+    const refreshed = await loadOwnedBoardSummary(sessionId, { surface: "board" });
+    if (!refreshed) {
+      return NextResponse.json({ error: "Could not save verification." }, { status: 500 });
+    }
+
+    return NextResponse.json(gateBoardSummaryForClient(refreshed));
   } catch (error) {
     return (
       tryRecruitingBoardStoreErrorResponse(error) ??

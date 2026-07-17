@@ -245,6 +245,7 @@ export function gatePackageForClient(
   weeklyTracker?: WeeklyRecruitingTracker | null,
   targetStatuses?: TargetStatusMap | null,
   isDevDemo?: boolean,
+  draftCount?: number,
 ): ClientRecruitingPackage {
   const safePackage = sanitizePackageForClient(pkg);
   const best25 = safePackage?.best25Targets ?? [];
@@ -267,6 +268,10 @@ export function gatePackageForClient(
     weeklyTracker: normalizeWeeklyTracker(weeklyTracker),
     targetStatuses: normalizedStatuses,
     targetStatusProgress: computeTargetStatusProgress(best25, normalizedStatuses),
+    draftCount:
+      typeof draftCount === "number"
+        ? draftCount
+        : (safePackage?.outreachDrafts.length ?? 0),
   };
 
   // Athlete-safe public error only — never attach internal codes, job ids, or stacks.

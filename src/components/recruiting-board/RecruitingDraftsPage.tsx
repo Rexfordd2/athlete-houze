@@ -31,7 +31,9 @@ import {
 function DraftsContent() {
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session");
-  const { data, loading, error } = useRecruitingSession(sessionId);
+  const { data, loading, error } = useRecruitingSession(sessionId, {
+    surface: "drafts",
+  });
 
   const outreachUnlocked = data?.verificationProgress.allVerified ?? false;
 

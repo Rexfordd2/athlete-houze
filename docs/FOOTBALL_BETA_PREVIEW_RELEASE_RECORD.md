@@ -2,8 +2,24 @@
 
 **Classification:** Isolated Cloudflare preview only — **not** production.  
 **Created:** 2026-07-15  
-**Updated:** 2026-07-16 (Save Board legal status loading)
+**Updated:** 2026-07-17 (Owned Recruiting Board CPU / Error 1102)
 **This document never contains secrets, connection strings, or private athlete information.**
+
+### Owned Recruiting Board CPU / Error 1102 (this phase)
+
+| Field | Value |
+|-------|--------|
+| Branch | `feat/mvp-static-shell` |
+| Preview Worker | `athlete-houze-football-beta-preview` |
+| Failure | Cloudflare Error 1102 while rendering owned `/dashboard/recruiting-board/board` after successful Save Board claim |
+| Classification | Worker resource/CPU pressure on owned-board path — not Save Board 503, not legal-status |
+| Dominant cause (code-proven) | Workers `fetchSessionBundle` used session `SELECT *` (incl. fat `package_summary_json`) while skipping child rows (empty Best 25); board API hydrated full package shape; duplicated ownership Neon lookups across page + API |
+| Correction (implemented, pending deploy) | `loadOwnedBoardSummary` slim session + Best 25 `LIMIT 25` + proof + latest verifications + `draftCount`; board GET uses summary + terminal skip engine sync; drafts/plan via `?surface=`; auth relationship/user reuse; mutation responses return summary; targeted verify/status/tracker writes avoid package-child wipe |
+| Local verification | typecheck pass; focused vitest (summary + auth dedupe + session-store + ownership) pass |
+| Preview deploy | **Blocked** by predeploy `git_clean` until implementation is committed (Playwright harness intentionally left uncommitted) |
+| Authenticated ×10 / User A Playwright ×3 | **Pending** after preview deploy of this SHA |
+| Production Worker / DNS / DB | Untouched |
+| Migration applied | No |
 
 ### Save Board legal status loading (this phase)
 

@@ -32,6 +32,7 @@ export {
   requireAuthenticatedOperator,
   requireSupportRole,
   type AthleteAccessContext,
+  type RelationshipAccessReuse,
 } from "./athlete-authorization";
 
 export {
@@ -40,6 +41,7 @@ export {
   claimAnonymousAthleteBoard,
   createAnonymousAthleteClaim,
   requireOwnedSessionAccess,
+  resolveOwnedAthleteAccessForSession,
   resolveOwnedAthleteIdForSession,
 } from "./anonymous-claims";
 

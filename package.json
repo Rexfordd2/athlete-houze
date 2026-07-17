@@ -35,6 +35,7 @@
     "predeploy:preview": "tsx scripts/run-with-preview-env.ts -- tsx scripts/predeploy-preview-check.ts",
     "deploy:sites:preview": "tsx scripts/run-with-preview-env.ts -- tsx scripts/deploy-sites-preview.ts",
     "smoke:preview": "tsx scripts/run-with-preview-env.ts -- tsx scripts/smoke-preview.ts",
+    "smoke:owned-board-cpu": "tsx scripts/run-with-preview-env.ts -- tsx scripts/smoke-owned-board-cpu.ts",
     "preview:env:verify": "tsx scripts/run-with-preview-env.ts --verify-only"
   },
   "dependencies": {

@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { gatePackageForClient } from "@/lib/recruiting-board/safety-gates";
-import { loadSession, updateWeeklyTrackerDay } from "@/lib/recruiting-board/session-store";
+import {
+  gateBoardSummaryForClient,
+  loadOwnedBoardSummary,
+} from "@/lib/recruiting-board/load-owned-board-summary";
+import { updateWeeklyTrackerDay } from "@/lib/recruiting-board/session-store";
 import { isWeeklyTrackerDayId, isWeeklyTrackerStatus } from "@/lib/recruiting-board/weekly-tracker";
 import { tryRecruitingBoardStoreErrorResponse } from "@/lib/recruiting-board/session-store-http";
 import {
@@ -63,11 +66,6 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   try {
-    const session = await loadSession(sessionId);
-    if (!session) {
-      return NextResponse.json({ error: "Session not found." }, { status: 404 });
-    }
-
     const updated = await updateWeeklyTrackerDay(sessionId, body.dayId, {
       status: body.status,
       notes: body.notes,
@@ -77,18 +75,12 @@ export async function PATCH(request: Request, context: RouteContext) {
       return NextResponse.json({ error: "Could not save tracker." }, { status: 500 });
     }
 
-    return NextResponse.json(
-      gatePackageForClient(
-        updated.id,
-        updated.status,
-        updated.stage,
-        updated.package,
-        updated.verifications,
-        updated.error,
-        updated.weeklyTracker,
-        updated.targetStatuses,
-      ),
-    );
+    const summary = await loadOwnedBoardSummary(sessionId, { surface: "plan" });
+    if (!summary) {
+      return NextResponse.json({ error: "Could not save tracker." }, { status: 500 });
+    }
+
+    return NextResponse.json(gateBoardSummaryForClient(summary));
   } catch (error) {
     return (
       tryRecruitingBoardStoreErrorResponse(error) ??

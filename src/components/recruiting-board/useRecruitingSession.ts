@@ -4,18 +4,34 @@ import { useCallback, useEffect, useState } from "react";
 import type { ClientRecruitingPackage, TargetWorkflowStatus } from "@/lib/recruiting-board/types";
 import { writeStoredRecruitingSessionId } from "@/lib/recruiting-board/session-resume-client";
 
-export function useRecruitingSession(sessionId: string | null) {
+export type RecruitingSessionSurface = "board" | "drafts" | "plan";
+
+function boardApiUrl(
+  sessionId: string,
+  surface: RecruitingSessionSurface,
+): string {
+  if (surface === "board") {
+    return `/api/recruiting-board/${sessionId}`;
+  }
+  return `/api/recruiting-board/${sessionId}?surface=${surface}`;
+}
+
+export function useRecruitingSession(
+  sessionId: string | null,
+  options?: { surface?: RecruitingSessionSurface },
+) {
+  const surface: RecruitingSessionSurface = options?.surface ?? "board";
   const [data, setData] = useState<ClientRecruitingPackage | null>(null);
   const [loading, setLoading] = useState(Boolean(sessionId));
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(async (options?: { silent?: boolean }) => {
+  const refresh = useCallback(async (refreshOptions?: { silent?: boolean }) => {
     if (!sessionId) return;
-    if (!options?.silent) {
+    if (!refreshOptions?.silent) {
       setLoading(true);
     }
     try {
-      const res = await fetch(`/api/recruiting-board/${sessionId}`);
+      const res = await fetch(boardApiUrl(sessionId, surface));
       const json = (await res.json()) as ClientRecruitingPackage & { error?: string };
       if (!res.ok) {
         throw new Error(json.error ?? "Could not load session.");
@@ -26,11 +42,11 @@ export function useRecruitingSession(sessionId: string | null) {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load session.");
     } finally {
-      if (!options?.silent) {
+      if (!refreshOptions?.silent) {
         setLoading(false);
       }
     }
-  }, [sessionId]);
+  }, [sessionId, surface]);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -40,7 +56,7 @@ export function useRecruitingSession(sessionId: string | null) {
 
     async function load() {
       try {
-        const res = await fetch(`/api/recruiting-board/${activeSessionId}`);
+        const res = await fetch(boardApiUrl(activeSessionId, surface));
         const json = (await res.json()) as ClientRecruitingPackage & { error?: string };
         if (!res.ok) {
           throw new Error(json.error ?? "Could not load session.");
@@ -66,7 +82,7 @@ export function useRecruitingSession(sessionId: string | null) {
     return () => {
       cancelled = true;
     };
-  }, [sessionId]);
+  }, [sessionId, surface]);
 
   useEffect(() => {
     if (!sessionId || !data) return;

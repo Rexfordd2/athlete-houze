@@ -97,6 +97,13 @@ export function canWriteAthleteResource(
   return scope.write.includes(resource);
 }
 
+export type RelationshipAccessReuse = {
+  /** Already-resolved internal user — skips a second Clerk/DB lookup. */
+  user?: InternalUserRecord;
+  /** Already-loaded active relationship — skips a second relationship SELECT. */
+  relationship?: AthleteUserRelationshipRow;
+};
+
 async function requireRelationshipAccess(
   store: OwnershipStore,
   athleteId: string,
@@ -104,32 +111,50 @@ async function requireRelationshipAccess(
     mode: "read" | "write";
     resource: string;
     allowedTypes?: AthleteRelationshipType[];
+    reuse?: RelationshipAccessReuse;
   },
 ): Promise<AthleteAccessContext> {
   assertNotDemoAthleteOwnership(athleteId);
 
   let user: InternalUserRecord;
-  try {
-    user = await requireCurrentInternalUser(store);
-  } catch (err) {
-    if (err instanceof AuthenticationRequiredError) {
-      await auditUnauthorized(store, {
-        athleteId,
-        category: "unauthenticated",
-      });
-      throw new OwnershipAuthorizationError();
-    }
-    if (err instanceof AccountDisabledError) {
+  if (opts.reuse?.user) {
+    user = opts.reuse.user;
+    if (user.accountStatus === "disabled") {
       await auditUnauthorized(store, {
         athleteId,
         category: "disabled_account",
       });
       throw new OwnershipAuthorizationError();
     }
-    throw err;
+  } else {
+    try {
+      user = await requireCurrentInternalUser(store);
+    } catch (err) {
+      if (err instanceof AuthenticationRequiredError) {
+        await auditUnauthorized(store, {
+          athleteId,
+          category: "unauthenticated",
+        });
+        throw new OwnershipAuthorizationError();
+      }
+      if (err instanceof AccountDisabledError) {
+        await auditUnauthorized(store, {
+          athleteId,
+          category: "disabled_account",
+        });
+        throw new OwnershipAuthorizationError();
+      }
+      throw err;
+    }
   }
 
-  const relationship = await getAthleteRelationship(store, user.id, athleteId);
+  const relationship =
+    opts.reuse?.relationship &&
+    opts.reuse.relationship.userId === user.id &&
+    opts.reuse.relationship.athleteId === athleteId &&
+    opts.reuse.relationship.status === "active"
+      ? opts.reuse.relationship
+      : await getAthleteRelationship(store, user.id, athleteId);
   if (!relationship) {
     await auditUnauthorized(store, {
       actorUserId: user.id,
@@ -176,10 +201,12 @@ export async function requireAthleteReadAccess(
   store: OwnershipStore,
   athleteId: string,
   resource = "recruiting_board",
+  reuse?: RelationshipAccessReuse,
 ): Promise<AthleteAccessContext> {
   return requireRelationshipAccess(store, athleteId, {
     mode: "read",
     resource,
+    reuse,
   });
 }
 
@@ -187,10 +214,12 @@ export async function requireAthleteWriteAccess(
   store: OwnershipStore,
   athleteId: string,
   resource = "recruiting_board",
+  reuse?: RelationshipAccessReuse,
 ): Promise<AthleteAccessContext> {
   return requireRelationshipAccess(store, athleteId, {
     mode: "write",
     resource,
+    reuse,
   });
 }
 

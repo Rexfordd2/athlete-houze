@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { DbClient } from "@/db/client";
 import { getDb, getWorkerNeonSql, __shouldUseNeonServerlessForTests } from "@/db/client";
 import {
@@ -23,6 +23,7 @@ import {
   recruitingTargetToRow,
   sessionToSessionRow,
   trackerToWeeklyTaskRows,
+  weeklyTasksToTracker,
 } from "./session-db-mapper";
 import {
   buildSessionResumeSummary,
@@ -43,6 +44,7 @@ import {
 import {
   autoAdvanceStatusAfterSourceVerification,
   buildInitialTargetStatuses,
+  isTargetWorkflowStatus,
   normalizeTargetStatuses,
   patchTargetStatus,
   validateTargetStatusChange,
@@ -434,28 +436,26 @@ function createDrizzleRecruitingSessionStore(db: DbClient): RecruitingSessionSto
     },
 
     async addUrlVerification(sessionId, verification) {
-      const session = await fetchSessionBundle(db, sessionId);
-      if (!session) return null;
+      // Targeted writes only — never rewrite package children from a partial
+      // Worker session shell (would wipe Additional 75 / drafts).
+      const [target] = await db
+        .select({
+          id: recruitingBoardTargets.id,
+          status: recruitingBoardTargets.status,
+        })
+        .from(recruitingBoardTargets)
+        .where(
+          and(
+            eq(recruitingBoardTargets.sessionId, sessionId),
+            eq(recruitingBoardTargets.id, verification.targetId),
+          ),
+        )
+        .limit(1);
+      if (!target) return null;
 
-      session.verifications = session.verifications.filter(
-        (v) => v.targetId !== verification.targetId,
+      const nextStatus = autoAdvanceStatusAfterSourceVerification(
+        isTargetWorkflowStatus(target.status) ? target.status : "new",
       );
-      session.verifications.push(verification);
-
-      const target = session.package?.best25Targets.find((item) => item.id === verification.targetId);
-      if (target) {
-        const statuses = normalizeTargetStatuses(
-          session.package?.best25Targets ?? [],
-          session.targetStatuses,
-          session.verifications,
-        );
-        const current = statuses[verification.targetId]?.status ?? "new";
-        session.targetStatuses = patchTargetStatus(
-          statuses,
-          verification.targetId,
-          autoAdvanceStatusAfterSourceVerification(current),
-        );
-      }
 
       await db.insert(recruitingBoardVerificationEvents).values({
         sessionId,
@@ -472,37 +472,47 @@ function createDrizzleRecruitingSessionStore(db: DbClient): RecruitingSessionSto
         .update(recruitingBoardTargets)
         .set({
           sourceConfirmedAt: new Date(verification.verifiedAt),
-          status:
-            session.targetStatuses?.[verification.targetId]?.status ??
-            autoAdvanceStatusAfterSourceVerification("new"),
+          status: nextStatus,
         })
         .where(eq(recruitingBoardTargets.id, verification.targetId));
 
-      await saveSessionDb(db, session);
-      return session;
+      await db
+        .update(recruitingBoardSessions)
+        .set({ updatedAt: new Date() })
+        .where(eq(recruitingBoardSessions.id, sessionId));
+
+      return fetchSessionBundle(db, sessionId);
     },
 
     async updateTargetWorkflowStatus(sessionId, targetId, status) {
-      const session = await fetchSessionBundle(db, sessionId);
-      if (!session) return null;
-
-      const target = session.package?.best25Targets.find((item) => item.id === targetId);
+      const [target] = await db
+        .select({ id: recruitingBoardTargets.id })
+        .from(recruitingBoardTargets)
+        .where(
+          and(
+            eq(recruitingBoardTargets.sessionId, sessionId),
+            eq(recruitingBoardTargets.id, targetId),
+          ),
+        )
+        .limit(1);
       if (!target) return null;
 
-      const sourceVerified = session.verifications.some(
-        (verification) => verification.targetId === targetId,
-      );
-      const validation = validateTargetStatusChange(status, sourceVerified);
+      const [verified] = await db
+        .select({ id: recruitingBoardVerificationEvents.id })
+        .from(recruitingBoardVerificationEvents)
+        .where(
+          and(
+            eq(recruitingBoardVerificationEvents.sessionId, sessionId),
+            eq(recruitingBoardVerificationEvents.targetId, targetId),
+            eq(recruitingBoardVerificationEvents.eventType, "source_confirmed"),
+          ),
+        )
+        .limit(1);
+
+      const validation = validateTargetStatusChange(status, Boolean(verified));
       if (!validation.ok) {
         throw new Error(validation.reason ?? "Invalid target status.");
       }
-
-      const statuses = normalizeTargetStatuses(
-        session.package?.best25Targets ?? [],
-        session.targetStatuses,
-        session.verifications,
-      );
-      session.targetStatuses = patchTargetStatus(statuses, targetId, status);
 
       await db
         .update(recruitingBoardTargets)
@@ -512,19 +522,46 @@ function createDrizzleRecruitingSessionStore(db: DbClient): RecruitingSessionSto
         })
         .where(eq(recruitingBoardTargets.id, targetId));
 
-      await saveSessionDb(db, session);
-      return session;
+      await db
+        .update(recruitingBoardSessions)
+        .set({ updatedAt: new Date() })
+        .where(eq(recruitingBoardSessions.id, sessionId));
+
+      return fetchSessionBundle(db, sessionId);
     },
 
     async updateWeeklyTrackerDay(sessionId, dayId, patch) {
-      const session = await fetchSessionBundle(db, sessionId);
-      if (!session) return null;
+      const [sessionRow] = await db
+        .select({ id: recruitingBoardSessions.id })
+        .from(recruitingBoardSessions)
+        .where(eq(recruitingBoardSessions.id, sessionId))
+        .limit(1);
+      if (!sessionRow) return null;
 
-      session.weeklyTracker = patchWeeklyTracker(session.weeklyTracker, dayId, patch);
-      await persistWeeklyTasks(db, sessionId, session);
-      session.updatedAt = new Date().toISOString();
-      await upsertSessionRow(db, session, resolveSourceType(session));
-      return session;
+      const existingTasks = await db
+        .select()
+        .from(recruitingBoardWeeklyTasks)
+        .where(eq(recruitingBoardWeeklyTasks.sessionId, sessionId));
+      const tracker = patchWeeklyTracker(
+        weeklyTasksToTracker(existingTasks),
+        dayId,
+        patch,
+      );
+
+      await db
+        .delete(recruitingBoardWeeklyTasks)
+        .where(eq(recruitingBoardWeeklyTasks.sessionId, sessionId));
+      const rows = trackerToWeeklyTaskRows(sessionId, tracker);
+      if (rows.length > 0) {
+        await db.insert(recruitingBoardWeeklyTasks).values(rows);
+      }
+
+      await db
+        .update(recruitingBoardSessions)
+        .set({ updatedAt: new Date() })
+        .where(eq(recruitingBoardSessions.id, sessionId));
+
+      return fetchSessionBundle(db, sessionId);
     },
 
     async addCoachSessionNote(sessionId, note: CoachSessionNote) {

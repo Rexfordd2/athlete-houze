@@ -84,6 +84,11 @@ export interface DecideRecruitingNextActionInput {
   personalizationComplete?: boolean | null;
   /** Optional signal that a parent/coach review note exists. */
   parentOrCoachReviewed?: boolean | null;
+  /**
+   * Persisted draft count when outreach draft bodies are deferred from the
+   * board first-paint package.
+   */
+  draftCount?: number | null;
 }
 
 function sessionQuery(sessionId: string): string {
@@ -363,9 +368,10 @@ export function decideRecruitingNextAction(
 
   // 11. Draft requires personalization
   const drafts = Array.isArray(pkg.outreachDrafts) ? pkg.outreachDrafts : [];
+  const hasDrafts = drafts.length > 0 || (input.draftCount ?? 0) > 0;
   if (
     verificationProgress.allVerified &&
-    drafts.length > 0 &&
+    hasDrafts &&
     targetStatusProgress.draftReady === 0 &&
     input.personalizationComplete !== true
   ) {
@@ -524,6 +530,7 @@ export function decideRecruitingNextActionFromClientPackage(
     verificationProgress: data?.verificationProgress ?? null,
     targetStatuses: data?.targetStatuses ?? null,
     targetStatusProgress: data?.targetStatusProgress ?? null,
+    draftCount: data?.draftCount,
     intake: options?.intake,
     personalizationComplete: options?.personalizationComplete,
     parentOrCoachReviewed: options?.parentOrCoachReviewed,

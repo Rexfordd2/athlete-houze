@@ -5,7 +5,7 @@ import {
   getOwnershipStore,
   getOrCreateAuthenticatedUser,
   OwnershipAuthorizationError,
-  resolveOwnedAthleteIdForSession,
+  resolveOwnedAthleteAccessForSession,
   requireAthleteReadAccess,
   type AthleteAccessContext,
 } from "@/lib/auth";
@@ -95,16 +95,19 @@ export async function requirePageSessionAccess(sessionId: string): Promise<{
   const store = getOwnershipStore();
   try {
     const user = await getOrCreateAuthenticatedUser(store);
-    const athleteId = await resolveOwnedAthleteIdForSession(
+    const resolved = await resolveOwnedAthleteAccessForSession(
       store,
       sessionId,
       user.id,
     );
-    if (!athleteId) {
+    if (!resolved) {
       redirect("/dashboard/setup");
     }
-    await requireAthleteReadAccess(store, athleteId, "recruiting_board");
-    return { athleteId, userId: user.id };
+    await requireAthleteReadAccess(store, resolved.athleteId, "recruiting_board", {
+      user,
+      relationship: resolved.relationship,
+    });
+    return { athleteId: resolved.athleteId, userId: user.id };
   } catch (err) {
     if (
       err instanceof AuthenticationRequiredError ||

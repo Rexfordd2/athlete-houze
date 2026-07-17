@@ -359,6 +359,28 @@ export async function resolveOwnedAthleteIdForSession(
   sessionId: string,
   userId: string,
 ): Promise<string | null> {
+  const resolved = await resolveOwnedAthleteAccessForSession(
+    store,
+    sessionId,
+    userId,
+  );
+  return resolved?.athleteId ?? null;
+}
+
+/**
+ * Same as resolveOwnedAthleteIdForSession but returns the relationship so
+ * callers can reuse it for permission checks without a second Neon roundtrip.
+ */
+export async function resolveOwnedAthleteAccessForSession(
+  store: OwnershipStore,
+  sessionId: string,
+  userId: string,
+): Promise<{
+  athleteId: string;
+  relationship: NonNullable<
+    Awaited<ReturnType<OwnershipStore["findActiveRelationship"]>>
+  >;
+} | null> {
   const linked = await store.findRecruitingSessionAthleteId(sessionId);
   if (!linked) return null;
 
@@ -377,7 +399,7 @@ export async function resolveOwnedAthleteIdForSession(
 
   const rel = await store.findActiveRelationship(userId, linked);
   if (!rel) return null;
-  return linked;
+  return { athleteId: linked, relationship: rel };
 }
 
 export async function requireOwnedSessionAccess(
@@ -386,12 +408,12 @@ export async function requireOwnedSessionAccess(
   mode: "read" | "write" = "read",
 ): Promise<{ userId: string; athleteId: string }> {
   const user = await requireCurrentInternalUser(store);
-  const athleteId = await resolveOwnedAthleteIdForSession(
+  const resolved = await resolveOwnedAthleteAccessForSession(
     store,
     sessionId,
     user.id,
   );
-  if (!athleteId) {
+  if (!resolved) {
     await store.insertAudit({
       action: "unauthorized_access_attempt",
       actorUserId: user.id,
@@ -403,9 +425,7 @@ export async function requireOwnedSessionAccess(
     throw new OwnershipAuthorizationError();
   }
 
-  const rel = await store.findActiveRelationship(user.id, athleteId);
-  if (!rel) throw new OwnershipAuthorizationError();
-
+  const { athleteId, relationship: rel } = resolved;
   const resource = "recruiting_board";
   const ok =
     mode === "read"

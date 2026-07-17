@@ -288,6 +288,13 @@ export interface ClientRecruitingPackage {
     needsReview: number;
   };
   /**
+   * Persisted outreach draft count from output_counts_json.
+   * Board first-paint may omit draft bodies while still exposing this count.
+   */
+  draftCount?: number;
+  /** True when an optional board section failed to load and was degraded. */
+  optionalDegraded?: boolean;
+  /**
    * Operator-only engine docs. Present only when
    * ENABLE_RECRUITING_BOARD_INTERNAL_DIAGNOSTICS=true.
    */
