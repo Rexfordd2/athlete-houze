@@ -4,12 +4,9 @@ import {
   loadOwnedBoardSummary,
   type OwnedBoardSurface,
 } from "@/lib/recruiting-board/load-owned-board-summary";
+import { getOwnedRecruitingBoardFirstPaint } from "@/lib/recruiting-board/owned-board-first-paint";
 import { recruitingBoardStoreErrorResponse } from "@/lib/recruiting-board/session-store-http";
-import { syncExternalEngineSessionIfNeeded } from "@/lib/recruiting-board/sync-external-engine-session";
-import {
-  ownershipErrorResponse,
-  requireApiOwnedSession,
-} from "@/lib/auth/api-guards";
+import { ownershipErrorResponse } from "@/lib/auth/api-guards";
 
 interface RouteContext {
   params: Promise<{ sessionId: string }>;
@@ -27,24 +24,34 @@ function isBuildingStatus(status: string | undefined): boolean {
 export async function GET(request: Request, context: RouteContext) {
   try {
     const { sessionId } = await context.params;
-    await requireApiOwnedSession(sessionId, "read");
 
     const url = new URL(request.url);
     const surface = parseSurface(url.searchParams.get("surface"));
 
-    // Terminal sessions never contact the external engine on board paint.
-    // Building sessions may sync once before the lightweight summary read.
-    let summary = await loadOwnedBoardSummary(sessionId, { surface });
-    if (summary && isBuildingStatus(summary.status)) {
-      await syncExternalEngineSessionIfNeeded(sessionId);
-      summary = await loadOwnedBoardSummary(sessionId, { surface });
-    }
-
-    if (!summary) {
+    // Single-pass authorization + bounded board projection for cold renders.
+    const firstPaint = await getOwnedRecruitingBoardFirstPaint(sessionId, {
+      surface,
+    });
+    if (!firstPaint) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    return NextResponse.json(gateBoardSummaryForClient(summary));
+    // Terminal sessions never contact the external engine on board paint.
+    // Building sessions may sync once before a second lightweight summary
+    // read; the sync module graph loads lazily so terminal cold paints never
+    // evaluate the external-engine/contract dependencies.
+    if (isBuildingStatus(firstPaint.summary.status)) {
+      const { syncExternalEngineSessionIfNeeded } = await import(
+        "@/lib/recruiting-board/sync-external-engine-session"
+      );
+      await syncExternalEngineSessionIfNeeded(sessionId);
+      const refreshed = await loadOwnedBoardSummary(sessionId, { surface });
+      if (refreshed) {
+        return NextResponse.json(gateBoardSummaryForClient(refreshed));
+      }
+    }
+
+    return NextResponse.json(firstPaint.client);
   } catch (error) {
     if (
       error instanceof Error &&

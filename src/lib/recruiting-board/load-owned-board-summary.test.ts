@@ -96,7 +96,7 @@ describe("loadOwnedBoardSummary source contract", () => {
     expect(OWNED_BOARD_BEST25_LIMIT).toBe(25);
   });
 
-  it("board GET route uses summary loader and skips engine sync for terminal sessions", () => {
+  it("board GET route uses first-paint service and skips engine sync for terminal sessions", () => {
     const route = readFileSync(
       path.join(
         process.cwd(),
@@ -104,6 +104,7 @@ describe("loadOwnedBoardSummary source contract", () => {
       ),
       "utf8",
     );
+    expect(route).toContain("getOwnedRecruitingBoardFirstPaint");
     expect(route).toContain("loadOwnedBoardSummary");
     expect(route).toContain("gateBoardSummaryForClient");
     expect(route).toContain("isBuildingStatus");

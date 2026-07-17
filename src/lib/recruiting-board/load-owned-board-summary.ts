@@ -291,13 +291,11 @@ async function loadLatestVerifications(
         e.created_at,
         e.metadata_json
       from recruiting_board_verification_events e
-      inner join recruiting_board_targets t
-        on t.id = e.target_id
-        and t.session_id = e.session_id
       where e.session_id = ${sessionId}
         and e.event_type = 'source_confirmed'
-        and t.board_type = 'best_25'
+        and e.target_id = any(${targetIds})
       order by e.target_id, e.created_at desc
+      limit ${targetIds.length}
     `) as Array<Record<string, unknown>>;
     return rows.map((row) =>
       mapVerification({
@@ -433,19 +431,24 @@ export async function loadOwnedBoardSummary(
   let outreachDrafts: OutreachDraft[] = [];
   let weeklyTracker = createDefaultWeeklyTracker();
 
-  try {
-    const targetRows = await loadBest25TargetRows(id);
-    best25Targets = targetRows.map(targetRowToRecruitingTarget);
-    targetStatuses = targetRowsToStatusMap(targetRows);
-  } catch {
+  // Bounded independent reads run concurrently to cut cold wall duration.
+  const [targetsOutcome, proofOutcome] = await Promise.allSettled([
+    loadBest25TargetRows(id),
+    loadProofGaps(id),
+  ]);
+
+  if (targetsOutcome.status === "fulfilled") {
+    best25Targets = targetsOutcome.value.map(targetRowToRecruitingTarget);
+    targetStatuses = targetRowsToStatusMap(targetsOutcome.value);
+  } else {
     optionalDegraded = true;
     best25Targets = [];
     targetStatuses = {};
   }
 
-  try {
-    missingProof = await loadProofGaps(id);
-  } catch {
+  if (proofOutcome.status === "fulfilled") {
+    missingProof = proofOutcome.value;
+  } else {
     optionalDegraded = true;
     missingProof = [];
   }
