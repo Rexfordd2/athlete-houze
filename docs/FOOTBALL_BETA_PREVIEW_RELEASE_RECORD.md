@@ -2,10 +2,23 @@
 
 **Classification:** Isolated Cloudflare preview only — **not** production.  
 **Created:** 2026-07-15  
-**Updated:** 2026-07-16 (Save Board 503 stabilization)
+**Updated:** 2026-07-16 (Save Board legal status loading)
 **This document never contains secrets, connection strings, or private athlete information.**
 
-### Save Board 503 stabilization (this phase)
+### Save Board legal status loading (this phase)
+
+| Field | Value |
+|-------|--------|
+| Starting SHA | `1a81c17a81cf76e6f5217f0fe5f7226650d6db21` |
+| Preview Worker | `athlete-houze-football-beta-preview` |
+| Failure | After Clerk return to `/football`, Save Board stayed on “Checking document status…”; claim never submitted |
+| Classification | Client `statusLoaded` never terminated — `getLegalOnboardingStatusAction` promise had no rejection/`finally` path; remount/cancel after auth left loading indefinite |
+| Correction | Explicit serializable `LegalOnboardingStatusResult` (`ready` \| `action_required` \| `retryable_error`); action always returns; Save Board derives CTA from contract with Retry + auth-transition refresh |
+| Legal rules | Preserved — unknown/invalid payloads fail closed; claim still server-gated; no ownership before ready |
+| Production Worker / DNS / DB | Untouched |
+| Migration applied | No |
+
+### Save Board 503 stabilization
 
 | Field | Value |
 |-------|--------|

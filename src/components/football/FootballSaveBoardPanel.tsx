@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { GlowButton } from "@/components/ui/GlowButton";
@@ -26,8 +26,12 @@ import {
   type LegalDocumentsStatus,
 } from "@/lib/privacy/legal-documents";
 import {
-  getLegalOnboardingStatusAction,
-} from "@/app/actions/privacy-actions";
+  deriveSaveBoardLegalUiState,
+  normalizeLegalOnboardingStatusResult,
+  retryableLegalStatusError,
+  type LegalOnboardingStatusResult,
+} from "@/lib/privacy/legal-onboarding-status";
+import { getLegalOnboardingStatusAction } from "@/app/actions/privacy-actions";
 import { claimAndSaveFootballBoardAction } from "@/app/actions/ownership-actions";
 import {
   clearClaimTokenForSession,
@@ -42,6 +46,7 @@ interface FootballSaveBoardPanelProps {
 /**
  * Save Board requires Clerk sign-in + single-use claim token.
  * Anonymous preview remains available without saving.
+ * Legal status loading always terminates (ready | action_required | retryable_error).
  */
 export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
   const router = useRouter();
@@ -62,55 +67,118 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [, startTransition] = useTransition();
-  const [legalStatus, setLegalStatus] = useState<LegalDocumentsStatus | null>(
-    null,
-  );
-  const [legalReady, setLegalReady] = useState(false);
-  const [statusLoaded, setStatusLoaded] = useState(false);
-  const [privacyVersion, setPrivacyVersion] = useState<string>(
-    PLACEHOLDER_PRIVACY_VERSION,
-  );
-  const [termsVersion, setTermsVersion] = useState<string>(
-    PLACEHOLDER_TERMS_VERSION,
-  );
-  const [pendingLegalReview, setPendingLegalReview] = useState(true);
+  const [serverStatus, setServerStatus] =
+    useState<LegalOnboardingStatusResult | null>(null);
+  const [awaitingStatus, setAwaitingStatus] = useState(true);
+  const [statusRequestKey, setStatusRequestKey] = useState(0);
+  const inFlightRef = useRef(0);
+  const authIdentityKey = `${isLoaded ? "loaded" : "loading"}:${isSignedIn ? "in" : "out"}`;
+
+  const loadStatus = useCallback(async (requestId: number) => {
+    try {
+      const raw = await getLegalOnboardingStatusAction();
+      if (inFlightRef.current !== requestId) return;
+      setServerStatus(normalizeLegalOnboardingStatusResult(raw));
+    } catch {
+      if (inFlightRef.current !== requestId) return;
+      setServerStatus(retryableLegalStatusError("legal_status_transport_failed"));
+    } finally {
+      if (inFlightRef.current === requestId) {
+        setAwaitingStatus(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    void getLegalOnboardingStatusAction().then((status) => {
-      if (cancelled) return;
-      setPrivacyVersion(status.privacyVersion);
-      setTermsVersion(status.termsVersion);
-      setPendingLegalReview(status.pendingLegalReview);
-      setLegalReady(status.privateOnboardingAllowed);
-      setStatusLoaded(true);
-      if (status.mode === "configured") {
-        setLegalStatus({
+    // Wait for Clerk client to settle after redirect so the first status check
+    // is not abandoned by an immediate remount, and auth transitions refresh once.
+    if (!isLoaded) return;
+
+    const requestId = inFlightRef.current + 1;
+    inFlightRef.current = requestId;
+
+    // Defer state updates out of the synchronous effect body (React compiler lint).
+    void Promise.resolve().then(() => {
+      if (inFlightRef.current !== requestId) return;
+      setAwaitingStatus(true);
+      setError(null);
+      void loadStatus(requestId);
+    });
+  }, [isLoaded, authIdentityKey, statusRequestKey, loadStatus]);
+
+  const ui = deriveSaveBoardLegalUiState(
+    !isLoaded || awaitingStatus ? null : serverStatus,
+    {
+      ageGate,
+      termsAcknowledged,
+      privacyNoticeAcknowledged,
+      youthPath: plan.youthPath,
+      guardianAcknowledged,
+      unlockAcknowledged,
+      noMassOutreachAcknowledged,
+      isSignedIn: Boolean(isSignedIn),
+      isAuthLoaded: Boolean(isLoaded),
+    },
+  );
+
+  const privacyVersion =
+    ui.phase === "loading" || ui.phase === "retryable_error"
+      ? PLACEHOLDER_PRIVACY_VERSION
+      : ui.privacyVersion;
+  const termsVersion =
+    ui.phase === "loading" || ui.phase === "retryable_error"
+      ? PLACEHOLDER_TERMS_VERSION
+      : ui.termsVersion;
+  const pendingLegalReview =
+    ui.phase === "loading" || ui.phase === "retryable_error"
+      ? false
+      : ui.pendingLegalReview;
+  const legalReady = serverStatus?.state === "ready";
+  const statusLoaded = ui.statusLoaded;
+
+  const legalStatus: LegalDocumentsStatus | null =
+    serverStatus?.state === "ready" && serverStatus.mode === "configured"
+      ? {
           ready: true,
           mode: "configured",
-          privacyVersion: status.privacyVersion,
-          termsVersion: status.termsVersion,
+          privacyVersion: serverStatus.privacyVersion,
+          termsVersion: serverStatus.termsVersion,
           approvedAt: "configured",
           approvedBy: "configured",
-        });
-      } else {
-        setLegalStatus({
-          ready: false,
-          mode: "pending_legal_review",
-          privacyVersion: PLACEHOLDER_PRIVACY_VERSION,
-          termsVersion: PLACEHOLDER_TERMS_VERSION,
-          missing: [],
-          reason: status.message,
-        });
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+        }
+      : serverStatus
+        ? {
+            ready: false,
+            mode: "pending_legal_review",
+            privacyVersion: PLACEHOLDER_PRIVACY_VERSION,
+            termsVersion: PLACEHOLDER_TERMS_VERSION,
+            missing: [],
+            reason:
+              serverStatus.state === "retryable_error"
+                ? serverStatus.message
+                : serverStatus.message,
+          }
+        : null;
+
+  function retryStatus() {
+    setStatusRequestKey((value) => value + 1);
+  }
 
   async function handleSave() {
     setError(null);
+    if (!ui.canSubmitClaim || ui.phase !== "ready") {
+      if (ui.phase === "retryable_error") {
+        setError(ui.message);
+      } else if (ui.phase === "action_required") {
+        setError(ui.message);
+      } else if (!statusLoaded) {
+        setError("Document status is still loading. Wait or retry.");
+      } else {
+        setError(PRIVATE_ONBOARDING_LEGAL_BLOCKED_MESSAGE);
+      }
+      return;
+    }
+
     if (!noMassOutreachAcknowledged) {
       setError("Confirm you understand we never auto-send outreach.");
       return;
@@ -237,6 +305,20 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
     }
   }
 
+  const ctaLabel =
+    saving
+      ? "Saving…"
+      : ui.phase === "loading"
+        ? "Checking document status…"
+        : ui.phase === "retryable_error"
+          ? "Retry document status"
+          : ui.ctaLabel;
+
+  const ctaDisabled =
+    saving ||
+    ui.phase === "loading" ||
+    (ui.phase !== "retryable_error" && !ui.canSubmitClaim);
+
   return (
     <GlassPanel className="space-y-4 border border-gold/25 bg-gold/5 p-5">
       <div className="space-y-2">
@@ -274,9 +356,21 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
             not a compliance claim.
           </p>
         ) : null}
-        {!legalReady ? (
+        {serverStatus?.state === "action_required" &&
+        serverStatus.requiredStep === "other_supported_requirement" ? (
           <p className="rounded-sm border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-100">
             {PRIVATE_ONBOARDING_LEGAL_BLOCKED_MESSAGE}
+          </p>
+        ) : null}
+        {ui.phase === "retryable_error" ? (
+          <p className="rounded-sm border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-100">
+            {ui.message}
+          </p>
+        ) : null}
+        {ui.phase === "action_required" &&
+        ui.requiredStep !== "other_supported_requirement" ? (
+          <p className="rounded-sm border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-50">
+            {ui.message}
           </p>
         ) : null}
       </div>
@@ -390,18 +484,16 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
       <GlowButton
         type="button"
         onClick={() => {
+          if (ui.phase === "retryable_error") {
+            retryStatus();
+            return;
+          }
           void handleSave();
         }}
-        disabled={saving || !statusLoaded || !legalReady || (isLoaded && !isSignedIn)}
+        disabled={ctaDisabled}
         className="min-h-12 w-full px-4 py-3 text-sm sm:w-auto"
       >
-        {saving
-          ? "Saving…"
-          : !statusLoaded
-            ? "Checking document status…"
-            : isLoaded && !isSignedIn
-              ? "Sign in to save"
-              : "Save board & continue"}
+        {ctaLabel}
       </GlowButton>
     </GlassPanel>
   );
