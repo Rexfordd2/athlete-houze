@@ -2,6 +2,7 @@ import "server-only";
 
 import { currentUser } from "@clerk/nextjs/server";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
+import { isCloudflareWorkersRuntime } from "@/lib/recruiting-board/recruiting-engine-mode";
 import {
   AuthenticationRequiredError,
   requireAuthenticatedIdentity,
@@ -67,15 +68,19 @@ export async function getOrCreateAuthenticatedUser(
 
   let clerkEmail: string | null = null;
   let clerkName: string | null = null;
-  try {
-    const clerk = await currentUser();
-    clerkEmail =
-      clerk?.primaryEmailAddress?.emailAddress ??
-      clerk?.emailAddresses?.[0]?.emailAddress ??
-      null;
-    clerkName = clerk?.fullName ?? clerk?.firstName ?? null;
-  } catch {
-    // Profile fields are optional; identity comes only from auth().
+  // Workers Save Board path: skip Clerk Backend profile fetch to cut a
+  // subrequest + JSON parse. Identity remains auth()-only; intake supplies name.
+  if (!isCloudflareWorkersRuntime()) {
+    try {
+      const clerk = await currentUser();
+      clerkEmail =
+        clerk?.primaryEmailAddress?.emailAddress ??
+        clerk?.emailAddresses?.[0]?.emailAddress ??
+        null;
+      clerkName = clerk?.fullName ?? clerk?.firstName ?? null;
+    } catch {
+      // Profile fields are optional; identity comes only from auth().
+    }
   }
 
   const email = safeEmail(clerkEmail, subject);
@@ -88,14 +93,18 @@ export async function getOrCreateAuthenticatedUser(
       clerkSubject: subject,
       role: "athlete",
     });
-    await store.insertAudit({
-      action: "internal_user_created",
-      actorUserId: created.id,
-      entityType: "user",
-      entityId: created.id,
-      summary: "Internal user created from Clerk subject",
-      metadata: redactOwnershipAuditMetadata({ source: "clerk" }),
-    });
+    try {
+      await store.insertAudit({
+        action: "internal_user_created",
+        actorUserId: created.id,
+        entityType: "user",
+        entityId: created.id,
+        summary: "Internal user created from Clerk subject",
+        metadata: redactOwnershipAuditMetadata({ source: "clerk" }),
+      });
+    } catch {
+      // Audit must not roll user creation into a false race failure.
+    }
     return created;
   } catch {
     const raced = await store.findUserByClerkSubject(subject);

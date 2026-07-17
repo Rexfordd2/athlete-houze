@@ -379,7 +379,7 @@ describe("authenticated athlete ownership", () => {
     expect(result.athleteId).not.toBe(DEMO_ATHLETE_ID);
   });
 
-  it("claim replay denied", async () => {
+  it("same-user claim replay returns already-owned result", async () => {
     authMock.mockResolvedValue({ userId: "claimer_2" });
     const s = store();
     await getOrCreateAuthenticatedUser(s);
@@ -388,18 +388,23 @@ describe("authenticated athlete ownership", () => {
       recruitingSessionId: sessionId,
       anonymousAthleteKey: "web-athlete-test-2",
     });
-    await claimAnonymousAthleteBoard(s, {
+    const first = await claimAnonymousAthleteBoard(s, {
       claimToken,
       recruitingSessionId: sessionId,
       gradYear: 2027,
     });
-    await expect(
-      claimAnonymousAthleteBoard(s, {
-        claimToken,
-        recruitingSessionId: sessionId,
-        gradYear: 2027,
-      }),
-    ).rejects.toMatchObject({ code: "replay" });
+    const second = await claimAnonymousAthleteBoard(s, {
+      claimToken,
+      recruitingSessionId: sessionId,
+      gradYear: 2027,
+    });
+    expect(second.alreadyOwned).toBe(true);
+    expect(second.athleteId).toBe(first.athleteId);
+    expect(second.relationshipId).toBe(first.relationshipId);
+    const rels = await s.listActiveRelationshipsForUser(first.userId);
+    expect(rels.filter((r) => r.relationshipType === "athlete_self")).toHaveLength(
+      1,
+    );
   });
 
   it("claim by second user denied", async () => {
@@ -645,14 +650,14 @@ describe("authenticated athlete ownership", () => {
     expect(middleware).toContain("isPrivateAthleteSurface");
   });
 
-  it("uses sequential claim fallback when Neon HTTP transactions are unavailable", () => {
+  it("uses one atomic ownership statement when Neon HTTP transactions are unavailable", () => {
     const ownershipStore = readFileSync(
       path.join(process.cwd(), "src/lib/auth/ownership-store.ts"),
       "utf8",
     );
     expect(ownershipStore).toContain("dbSupportsTransactions");
-    expect(ownershipStore).toMatch(
-      /if \(!dbSupportsTransactions\(\)\) \{\s*return fn\(store\);/,
-    );
+    expect(ownershipStore).toContain("consumeOpenClaimWithOwnershipOnNeon");
+    expect(ownershipStore).toContain("for update of claim");
+    expect(ownershipStore).toContain("inserted_audits");
   });
 });

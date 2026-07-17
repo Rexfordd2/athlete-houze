@@ -6,12 +6,14 @@ import {
   claimAnonymousAthleteBoard,
   getOwnershipStore,
   OwnershipAuthorizationError,
+  requireCurrentInternalUser,
 } from "@/lib/auth";
 import { AuthenticationRequiredError } from "@/lib/auth/identity";
 import { AccountDisabledError } from "@/lib/auth/internal-user";
-import { loadSession } from "@/lib/recruiting-board/session-store";
+import { loadSessionIntakeForClaim } from "@/lib/recruiting-board/load-session-intake-for-claim";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { redactProductionError } from "@/lib/dev/mvp-guards";
+import { logClaimDiagnostic } from "@/lib/auth/claim-diagnostics";
 import {
   assertPrivateOnboardingLegalReady,
   evaluateAgeGate,
@@ -43,12 +45,23 @@ const claimAndSaveSchema = z.object({
  * Request body userId/athleteId are ignored.
  */
 export async function claimAndSaveFootballBoardAction(raw: unknown) {
+  const startedAtMs = Date.now();
+  logClaimDiagnostic({
+    stage: "action_start",
+    classification: "retryable",
+    startedAtMs,
+  });
   try {
     const limited = checkRateLimit("ownership:claim-save", {
       limit: 15,
       windowMs: 60_000,
     });
     if (!limited.ok) {
+      logClaimDiagnostic({
+        stage: "action_failure",
+        classification: "retryable",
+        startedAtMs,
+      });
       return { success: false as const, error: "Too many requests." };
     }
 
@@ -111,22 +124,23 @@ export async function claimAndSaveFootballBoardAction(raw: unknown) {
       };
     }
 
-    const session = await loadSession(data.sessionId);
-    if (!session) {
+    // Clerk identity and internal account state are verified before any claim
+    // lookup or session-specific database read.
+    const store = getOwnershipStore();
+    const verifiedUser = await requireCurrentInternalUser(store);
+
+    // Avoid full session/package load — package JSON parse burns Worker CPU.
+    const intake = await loadSessionIntakeForClaim(data.sessionId);
+    if (!intake) {
       return { success: false as const, error: "Board session not found." };
     }
 
-    const intake = session.intake as {
-      athleteNameOptional?: string;
-      gradYear?: string | number;
-    };
-
-    const store = getOwnershipStore();
     const claimed = await claimAnonymousAthleteBoard(store, {
       claimToken: data.claimToken,
       recruitingSessionId: data.sessionId,
       displayName: intake.athleteNameOptional,
       gradYear: intake.gradYear,
+      verifiedUser,
     });
 
     recordConsentEvent({
@@ -161,6 +175,13 @@ export async function claimAndSaveFootballBoardAction(raw: unknown) {
       });
     }
 
+    logClaimDiagnostic({
+      stage: "action_success",
+      classification: claimed.alreadyOwned ? "duplicate_owned" : "success",
+      startedAtMs,
+      duplicate: claimed.alreadyOwned === true,
+    });
+
     return {
       success: true as const,
       sessionId: claimed.sessionId,
@@ -171,6 +192,11 @@ export async function claimAndSaveFootballBoardAction(raw: unknown) {
     };
   } catch (err) {
     if (err instanceof AuthenticationRequiredError) {
+      logClaimDiagnostic({
+        stage: "action_failure",
+        classification: "requires_auth",
+        startedAtMs,
+      });
       return {
         success: false as const,
         error: "Sign in to save your board.",
@@ -190,14 +216,31 @@ export async function claimAndSaveFootballBoardAction(raw: unknown) {
         not_found: "Save link is invalid. Rebuild your game plan and try again.",
         demo_blocked: "Demo boards cannot be saved as private ownership.",
       };
+      logClaimDiagnostic({
+        stage: "action_failure",
+        classification: "claim_rejected",
+        startedAtMs,
+      });
       return { success: false as const, error: messages[err.code] };
     }
     if (err instanceof OwnershipAuthorizationError) {
       return { success: false as const, error: "Could not save board." };
     }
+    const message = err instanceof Error ? err.message : "";
+    const unavailable =
+      /timed out|timeout|ECONNRESET|fetch failed|network|503|unavailable/i.test(
+        message,
+      );
+    logClaimDiagnostic({
+      stage: "action_failure",
+      classification: unavailable ? "unavailable" : "error",
+      startedAtMs,
+    });
     return {
       success: false as const,
-      error: redactProductionError(err, "Could not save board"),
+      error: unavailable
+        ? "Save is temporarily unavailable. Try again in a moment."
+        : redactProductionError(err, "Could not save board"),
     };
   }
 }

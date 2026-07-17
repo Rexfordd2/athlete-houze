@@ -7,7 +7,7 @@ import {
   hashClaimToken,
   redactOwnershipAuditMetadata,
 } from "./ownership-memory-store";
-import type { OwnershipStore } from "./ownership-types";
+import type { InternalUserRecord, OwnershipStore } from "./ownership-types";
 import {
   OwnershipAuthorizationError,
   assertNotDemoAthleteOwnership,
@@ -78,9 +78,51 @@ function parseGradYear(raw: unknown): number {
   return new Date().getFullYear() + 1;
 }
 
+async function bestEffortAudit(
+  store: OwnershipStore,
+  input: Parameters<OwnershipStore["insertAudit"]>[0],
+): Promise<void> {
+  try {
+    await store.insertAudit(input);
+  } catch {
+    // Audits must not fail ownership after claim mutation or on soft paths.
+  }
+}
+
+async function resolveAlreadyOwnedClaim(
+  store: OwnershipStore,
+  userId: string,
+  sessionId: string,
+  claim: {
+    userId: string | null;
+    athleteId: string | null;
+    status: string;
+  },
+): Promise<{
+  athleteId: string;
+  userId: string;
+  sessionId: string;
+  relationshipId: string;
+} | null> {
+  if (claim.status !== "claimed") return null;
+  if (!claim.userId || claim.userId !== userId || !claim.athleteId) return null;
+  const rel = await store.findActiveRelationship(userId, claim.athleteId);
+  if (!rel || rel.relationshipType !== "athlete_self") return null;
+  const linked = await store.findRecruitingSessionAthleteId(sessionId);
+  if (linked && linked !== claim.athleteId) return null;
+  return {
+    athleteId: claim.athleteId,
+    userId,
+    sessionId,
+    relationshipId: rel.id,
+  };
+}
+
 /**
  * Authenticated single-use claim of an anonymous recruiting session.
- * Atomic when the store provides transactions.
+ * Atomic when the store provides transactions. On Neon HTTP (Workers), the
+ * store locks and consumes the open claim with all required ownership writes
+ * in one SQL statement. Same-user completion is idempotent for safe retries.
  */
 export async function claimAnonymousAthleteBoard(
   store: OwnershipStore,
@@ -89,12 +131,15 @@ export async function claimAnonymousAthleteBoard(
     recruitingSessionId: string;
     displayName?: string | null;
     gradYear?: number | string | null;
+    /** Server-resolved Clerk identity; never accepted from an action payload. */
+    verifiedUser?: InternalUserRecord;
   },
 ): Promise<{
   athleteId: string;
   userId: string;
   sessionId: string;
   relationshipId: string;
+  alreadyOwned?: boolean;
 }> {
   const rawToken = input.claimToken?.trim();
   const sessionId = input.recruitingSessionId?.trim();
@@ -102,7 +147,7 @@ export async function claimAnonymousAthleteBoard(
     throw new ClaimValidationError("malformed");
   }
 
-  const user = await requireCurrentInternalUser(store);
+  const user = input.verifiedUser ?? (await requireCurrentInternalUser(store));
   const tokenHash = hashClaimToken(rawToken);
 
   const run = store.runInTransaction
@@ -112,7 +157,7 @@ export async function claimAnonymousAthleteBoard(
   return run(async (tx) => {
     const claim = await tx.findClaimByTokenHash(tokenHash);
     if (!claim) {
-      await tx.insertAudit({
+      await bestEffortAudit(tx, {
         action: "claim_replay_rejected",
         actorUserId: user.id,
         entityType: "anonymous_claim",
@@ -124,7 +169,7 @@ export async function claimAnonymousAthleteBoard(
     }
 
     if (claim.recruitingSessionId !== sessionId) {
-      await tx.insertAudit({
+      await bestEffortAudit(tx, {
         action: "claim_replay_rejected",
         actorUserId: user.id,
         entityType: "anonymous_claim",
@@ -136,8 +181,12 @@ export async function claimAnonymousAthleteBoard(
     }
 
     if (claim.status === "claimed") {
+      const owned = await resolveAlreadyOwnedClaim(tx, user.id, sessionId, claim);
+      if (owned) {
+        return { ...owned, alreadyOwned: true };
+      }
       const secondUser = Boolean(claim.userId && claim.userId !== user.id);
-      await tx.insertAudit({
+      await bestEffortAudit(tx, {
         action: "claim_replay_rejected",
         actorUserId: user.id,
         athleteId: claim.athleteId,
@@ -157,7 +206,7 @@ export async function claimAnonymousAthleteBoard(
 
     if (claim.expiresAt.getTime() <= Date.now()) {
       await tx.markClaimInvalidated(claim.id);
-      await tx.insertAudit({
+      await bestEffortAudit(tx, {
         action: "claim_replay_rejected",
         actorUserId: user.id,
         entityType: "anonymous_claim",
@@ -178,6 +227,42 @@ export async function claimAnonymousAthleteBoard(
       user.fullName?.trim() ||
       "Athlete";
     const gradYear = parseGradYear(input.gradYear);
+    const permissionScope = defaultScopeForRelationship("athlete_self");
+
+    if (tx.consumeOpenClaimWithOwnership) {
+      const consumed = await tx.consumeOpenClaimWithOwnership({
+        claimId: claim.id,
+        userId: user.id,
+        recruitingSessionId: sessionId,
+        displayName: displayName.slice(0, 120),
+        gradYear,
+        permissionScope,
+        claimedAt: new Date(),
+      });
+      if (consumed) {
+        return {
+          athleteId: consumed.athlete.id,
+          userId: user.id,
+          sessionId,
+          relationshipId: consumed.relationship.id,
+        };
+      }
+
+      // Another request may have won while this request waited on the row lock.
+      const again = await tx.findClaimByTokenHash(tokenHash);
+      if (again) {
+        const owned = await resolveAlreadyOwnedClaim(
+          tx,
+          user.id,
+          sessionId,
+          again,
+        );
+        if (owned) {
+          return { ...owned, alreadyOwned: true };
+        }
+      }
+      throw new ClaimValidationError("replay");
+    }
 
     const athlete = await tx.insertAthlete({
       userId: user.id,
@@ -189,7 +274,7 @@ export async function claimAnonymousAthleteBoard(
       athleteId: athlete.id,
       userId: user.id,
       relationshipType: "athlete_self",
-      permissionScope: defaultScopeForRelationship("athlete_self"),
+      permissionScope,
       status: "active",
       createdByUserId: user.id,
       acceptedAt: new Date(),
@@ -204,9 +289,24 @@ export async function claimAnonymousAthleteBoard(
       claimedAt: new Date(),
     });
     if (!claimed) {
+      // Concurrent winner may have finished; return owned result for same user.
+      const again = await tx.findClaimByTokenHash(tokenHash);
+      if (again) {
+        const owned = await resolveAlreadyOwnedClaim(
+          tx,
+          user.id,
+          sessionId,
+          again,
+        );
+        if (owned) {
+          return { ...owned, alreadyOwned: true };
+        }
+      }
       throw new ClaimValidationError("replay");
     }
 
+    // Transactional stores keep audits in the ownership transaction. The Neon
+    // HTTP fast path above writes these audits in its single atomic statement.
     await tx.insertAudit({
       action: "athlete_ownership_created",
       actorUserId: user.id,

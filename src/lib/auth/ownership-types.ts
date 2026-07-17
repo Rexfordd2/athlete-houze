@@ -76,6 +76,21 @@ export type ClaimConsumeResult = {
   relationship: AthleteUserRelationshipRow;
 };
 
+export type AtomicClaimOwnershipInput = {
+  claimId: string;
+  userId: string;
+  recruitingSessionId: string;
+  displayName: string;
+  gradYear: number;
+  permissionScope: PermissionScopeBundle;
+  claimedAt: Date;
+};
+
+export type AtomicClaimOwnershipResult = {
+  athlete: AthleteRecord;
+  relationship: AthleteUserRelationshipRow;
+};
+
 /**
  * Repository boundary so authorization logic is testable without Postgres
  * while production uses the Drizzle-backed store.
@@ -138,6 +153,14 @@ export interface OwnershipStore {
     claimId: string,
     invalidatedAt?: Date,
   ): Promise<AnonymousAthleteClaimRow | null>;
+
+  /**
+   * Workers/Neon HTTP fast path: lock the open claim and persist all required
+   * ownership rows in one atomic SQL statement.
+   */
+  consumeOpenClaimWithOwnership?(
+    input: AtomicClaimOwnershipInput,
+  ): Promise<AtomicClaimOwnershipResult | null>;
 
   insertAudit(input: {
     action: OwnershipAuditAction;

@@ -2,8 +2,23 @@
 
 **Classification:** Isolated Cloudflare preview only — **not** production.  
 **Created:** 2026-07-15  
-**Updated:** 2026-07-16 (Neon HTTP claim fallback + preview deploy at `797b410`)  
+**Updated:** 2026-07-16 (Save Board 503 stabilization)
 **This document never contains secrets, connection strings, or private athlete information.**
+
+### Save Board 503 stabilization (this phase)
+
+| Field | Value |
+|-------|--------|
+| Starting SHA | `716ce3fb59710d87892d0060d3f0e745a9dbcc7d` |
+| Preview Worker | `athlete-houze-football-beta-preview` |
+| Previous Worker version | `72d7a178-0fe6-4653-b8f5-cee6f0a4a573` |
+| Previous application SHA | `797b410bbf246e358fda65f675b8520a34c79a8d` |
+| Failure | Authenticated Save Board Next.js server actions intermittently returned HTTP 503 on preview |
+| Classification | Cloudflare Worker `exceededResources` termination → platform 503. During the failed User A window, analytics recorded 47 resource-exceeded invocations with 10,000µs median CPU time. The server action has no application 503 branch. |
+| Dominant cause | Worker CPU pressure from full session/package JSON parsing plus repeated sequential Neon response parsing and optional Clerk `currentUser()` work |
+| Correction | Lightweight intake-only read; skip optional Clerk profile fetch on Workers; atomically lock claim + create athlete + create `athlete_self` + link session + complete claim + write audits in one Neon HTTP statement; same-user completion is idempotent |
+| Production Worker / DNS / DB | Untouched |
+| Migration applied | No |
 
 ### Neon HTTP claim fallback (`797b410`)
 

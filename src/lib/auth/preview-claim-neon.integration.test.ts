@@ -3,10 +3,11 @@
  * Skips unless PREVIEW_DATABASE_ASSERTION=confirmed_non_production.
  */
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadPreviewEnv } from "@/lib/deployment/load-preview-env";
 import { __resetDbClientForTests, dbSupportsTransactions, getDb } from "@/db/client";
-import { recruitingBoardSessions } from "@/db/schema";
+import { athletes, recruitingBoardSessions } from "@/db/schema";
 import { createDrizzleOwnershipStore } from "./ownership-store";
 import {
   claimAnonymousAthleteBoard,
@@ -37,7 +38,7 @@ describe.skipIf(!previewReady)("preview Neon HTTP claim integration", () => {
     __resetDbClientForTests();
   });
 
-  it("completes sequential claim without Drizzle transactions", async () => {
+  it("atomically consumes a concurrent claim without Drizzle transactions", async () => {
     expect(dbSupportsTransactions()).toBe(false);
 
     const marker = `preview-qa-claim-${randomUUID().slice(0, 8)}`;
@@ -68,25 +69,46 @@ describe.skipIf(!previewReady)("preview Neon HTTP claim integration", () => {
     authMock.mockResolvedValue({ userId: clerkSubject });
     const user = await getOrCreateAuthenticatedUser(store);
 
-    const claimed = await claimAnonymousAthleteBoard(store, {
-      claimToken,
-      recruitingSessionId: sessionId,
-      displayName: "Preview QA Athlete",
-      gradYear: 2027,
-    });
-
-    const rel = await store.findActiveRelationship(user.id, claimed.athleteId);
-    const linked = await store.findRecruitingSessionAthleteId(sessionId);
-
-    expect(rel?.relationshipType).toBe("athlete_self");
-    expect(linked).toBe(claimed.athleteId);
-
-    await expect(
+    const [first, second] = await Promise.all([
       claimAnonymousAthleteBoard(store, {
         claimToken,
         recruitingSessionId: sessionId,
+        displayName: "Preview QA Athlete",
         gradYear: 2027,
       }),
-    ).rejects.toMatchObject({ code: "replay" });
+      claimAnonymousAthleteBoard(store, {
+        claimToken,
+        recruitingSessionId: sessionId,
+        displayName: "Preview QA Athlete",
+        gradYear: 2027,
+      }),
+    ]);
+    const claimed = first.alreadyOwned ? second : first;
+
+    const rel = await store.findActiveRelationship(user.id, claimed.athleteId);
+    const linked = await store.findRecruitingSessionAthleteId(sessionId);
+    const createdAthletes = await db
+      .select({ id: athletes.id })
+      .from(athletes)
+      .where(eq(athletes.userId, user.id));
+
+    expect(rel?.relationshipType).toBe("athlete_self");
+    expect(linked).toBe(claimed.athleteId);
+    expect(first.athleteId).toBe(second.athleteId);
+    expect([first.alreadyOwned, second.alreadyOwned]).toContain(true);
+    expect(createdAthletes).toHaveLength(1);
+
+    const replay = await claimAnonymousAthleteBoard(store, {
+      claimToken,
+      recruitingSessionId: sessionId,
+      gradYear: 2027,
+    });
+    expect(replay.alreadyOwned).toBe(true);
+    expect(replay.athleteId).toBe(claimed.athleteId);
+
+    const rels = await store.listActiveRelationshipsForUser(user.id);
+    expect(
+      rels.filter((r) => r.relationshipType === "athlete_self" && r.athleteId === claimed.athleteId),
+    ).toHaveLength(1);
   });
 });
