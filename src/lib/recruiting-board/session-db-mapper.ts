@@ -352,7 +352,8 @@ export function assembleSessionFromRows(input: {
           targetExpansionReportMd: summary.targetExpansionReportMd ?? "",
           readmeWeeklyUseMd: summary.readmeWeeklyUseMd ?? "",
         }
-      : input.session.status === "completed"
+      : input.session.status === "completed" ||
+          input.session.status === "completed_empty"
         ? {
             parsedAt: summary.parsedAt ?? input.session.updatedAt.toISOString(),
             best25Targets,
@@ -433,7 +434,10 @@ export function sessionToSessionRow(
     id: session.id,
     athleteId: session.intake.athleteId,
     status: session.status,
-    completedAt: session.status === "completed" ? new Date(session.updatedAt) : null,
+    completedAt:
+      session.status === "completed" || session.status === "completed_empty"
+        ? new Date(session.updatedAt)
+        : null,
     failedAt: session.status === "failed" ? new Date(session.updatedAt) : null,
     errorPublic: publicError,
     errorInternal: session.engineInternalErrorCode ?? null,

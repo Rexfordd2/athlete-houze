@@ -20,6 +20,7 @@ export const recruitingBoardSessionStatuses = [
   "pending",
   "running",
   "completed",
+  "completed_empty",
   "failed",
 ] as const;
 

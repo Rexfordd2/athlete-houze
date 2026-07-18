@@ -421,7 +421,8 @@ function createDrizzleRecruitingSessionStore(db: DbClient): RecruitingSessionSto
       return withSessionWriteLock(sessionId, async () => {
         const session = await fetchSessionBundle(db, sessionId);
         if (!session) return null;
-        session.status = "completed";
+        const hasTargets = pkg.best25Targets.length > 0;
+        session.status = hasTargets ? "completed" : "completed_empty";
         session.stage = "done";
         session.package = pkg;
         session.error = undefined;

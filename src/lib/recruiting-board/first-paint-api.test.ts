@@ -186,7 +186,7 @@ describe("GET /api/recruiting-board/[sessionId] result contract", () => {
       status: string;
       package: { best25Targets: unknown[] } | null;
     };
-    expect(body.status).toBe("completed");
+    expect(body.status).toBe("completed_empty");
     expect(body.package?.best25Targets ?? []).toEqual([]);
   });
 

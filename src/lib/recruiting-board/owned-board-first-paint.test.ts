@@ -285,7 +285,7 @@ describe("getOwnedRecruitingBoardFirstPaint (cold render behavior)", () => {
     );
 
     const result = await getOwnedRecruitingBoardFirstPaint(SESSION_ID);
-    expect(result!.client.status).toBe("completed");
+    expect(result!.client.status).toBe("completed_empty");
     expect(result!.client.package?.best25Targets).toEqual([]);
     expect(result!.client.verificationProgress.total).toBe(0);
   });

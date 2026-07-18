@@ -315,7 +315,8 @@ function BoardContent() {
     (data?.state === "ready" ||
       data?.state === "empty" ||
       data?.state === "degraded" ||
-      data?.status === "completed");
+      data?.status === "completed" ||
+      data?.status === "completed_empty");
 
   if (!data || !durableBoardSurface) {
     const failedWithoutBoard = data?.status === "failed";

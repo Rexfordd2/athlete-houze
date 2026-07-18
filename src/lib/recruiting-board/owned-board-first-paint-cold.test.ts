@@ -384,7 +384,7 @@ describe("owned board readiness durability", () => {
       state?: string;
       package: { best25Targets: unknown[] } | null;
     };
-    expect(body.status).toBe("completed");
+    expect(body.status).toBe("completed_empty");
     expect(body.state).toBe("empty");
     expect(body.package?.best25Targets).toEqual([]);
   });

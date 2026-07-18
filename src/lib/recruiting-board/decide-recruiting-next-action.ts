@@ -24,6 +24,7 @@ export type RecruitingPrimaryActionKey =
   | "invalid_session"
   | "incomplete_profile"
   | "board_not_built"
+  | "board_empty"
   | "build_running"
   | "build_failed"
   | "no_safe_targets"
@@ -255,6 +256,20 @@ export function decideRecruitingNextAction(
       destinationRoute: routeFor("start", sessionId),
       ctaLabel: "Retry build",
       blocking: true,
+    });
+  }
+
+  // 3b. Honest empty board — engine finished with zero valid matches
+  if (status === "completed_empty") {
+    return action({
+      actionKey: "board_empty",
+      title: "No matching schools yet",
+      whyItMatters:
+        "Your board build finished, but no safe matches were found for this profile. Broaden states or levels and rebuild when ready.",
+      estimatedEffort: "5 minutes",
+      destinationRoute: routeFor("start", sessionId),
+      ctaLabel: "Review profile",
+      blocking: false,
     });
   }
 

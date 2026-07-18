@@ -1,4 +1,5 @@
 import type { ClientRecruitingPackage, RecruitingJobStage } from "./types";
+import { isRecruitingBuildSuccessStatus } from "./types";
 import { RECRUITING_GUIDANCE } from "./recruiting-guidance";
 
 export const ATHLETE_BUILD_STEPS = [
@@ -49,7 +50,7 @@ export function resolveActiveAthleteStep(
   stage: RecruitingJobStage,
   status: ClientRecruitingPackage["status"],
 ): number {
-  if (status === "completed") {
+  if (isRecruitingBuildSuccessStatus(status)) {
     return ATHLETE_BUILD_STEPS.length;
   }
   if (status === "failed") {
@@ -62,14 +63,13 @@ export function buildAthleteProgressSteps(
   activeStep: number,
   status: ClientRecruitingPackage["status"],
 ): AthleteBuildStepView[] {
-  const cappedActive =
-    status === "completed"
-      ? ATHLETE_BUILD_STEPS.length + 1
-      : Math.min(Math.max(activeStep, 1), ATHLETE_BUILD_STEPS.length);
+  const cappedActive = isRecruitingBuildSuccessStatus(status)
+    ? ATHLETE_BUILD_STEPS.length + 1
+    : Math.min(Math.max(activeStep, 1), ATHLETE_BUILD_STEPS.length);
 
   return ATHLETE_BUILD_STEPS.map((label, index) => {
     const stepNumber = index + 1;
-    if (status === "completed" || stepNumber < cappedActive) {
+    if (isRecruitingBuildSuccessStatus(status) || stepNumber < cappedActive) {
       return { label, status: "complete" as const };
     }
     if (stepNumber === cappedActive && status !== "failed") {
@@ -91,11 +91,14 @@ export function getAthleteBuildProgressView(
 
   const isRunning = data.status === "pending" || data.status === "running";
   const isFailed = data.status === "failed";
-  const isDone = data.status === "completed";
+  const isDone = isRecruitingBuildSuccessStatus(data.status);
 
   let statusText: string = activeStep?.label ?? ATHLETE_BUILD_STEPS[0];
   if (isDone) {
-    statusText = "Your board is ready!";
+    statusText =
+      data.status === "completed_empty"
+        ? "No matching schools yet"
+        : "Your board is ready!";
   }
   if (isFailed) {
     statusText = "We could not finish your board";

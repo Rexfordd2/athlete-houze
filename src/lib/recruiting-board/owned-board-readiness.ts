@@ -1,11 +1,12 @@
 import type { RecruitingJobStatus } from "./types";
+import { isRecruitingBuildSuccessStatus } from "./types";
 
 /**
  * Server-authoritative owned-board readiness for cold first-paint.
  *
  * Priority:
  * 1. Persisted Best 25 rows → ready (outranks stale pending/running/failed)
- * 2. Status completed with zero targets → empty
+ * 2. Status completed / completed_empty with zero targets → empty
  * 3. Optional metadata degraded on an otherwise durable board → degraded
  * 4. Pending/running with no durable board → building
  * 5. Failed with no durable board → no ready/building/empty state
@@ -21,9 +22,9 @@ export type OwnedBoardReadiness = {
   /** Present for ready / empty / building / degraded. Omitted for failed-without-board. */
   state?: OwnedBoardReadinessState;
   /**
-   * Status projected for client consumers that still key off `completed`.
-   * Durable boards (targets present, or completed empty) project as completed
-   * even when the lifecycle column is stale.
+   * Status projected for client consumers.
+   * Durable boards (targets present, or completed empty) project a success
+   * status even when the lifecycle column is stale.
    */
   clientStatus: RecruitingJobStatus;
   building: boolean;
@@ -37,14 +38,14 @@ export function resolveOwnedBoardReadiness(input: {
 }): OwnedBoardReadiness {
   const best25Count = Math.max(0, input.best25Count);
   const hasTargets = best25Count > 0;
-  const lifecycleCompleted = input.status === "completed";
+  const lifecycleCompleted = isRecruitingBuildSuccessStatus(input.status);
   const hasDurableBoard = hasTargets || lifecycleCompleted;
 
   if (hasDurableBoard) {
     if (input.optionalDegraded) {
       return {
         state: "degraded",
-        clientStatus: "completed",
+        clientStatus: hasTargets ? "completed" : "completed_empty",
         building: false,
         hasDurableBoard: true,
       };
@@ -59,7 +60,7 @@ export function resolveOwnedBoardReadiness(input: {
     }
     return {
       state: "empty",
-      clientStatus: "completed",
+      clientStatus: "completed_empty",
       building: false,
       hasDurableBoard: true,
     };

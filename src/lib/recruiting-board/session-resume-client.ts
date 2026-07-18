@@ -48,7 +48,7 @@ export function clearStoredRecruitingSessionId(): void {
 }
 
 export function getContinueBoardHref(summary: SessionResumeSummary): string {
-  if (summary.status === "completed") {
+  if (summary.status === "completed" || summary.status === "completed_empty") {
     return summary.boardHref;
   }
   return summary.buildHref;

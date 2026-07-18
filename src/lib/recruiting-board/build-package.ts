@@ -71,7 +71,14 @@ async function startExternalRecruitingBoardBuild(
 
   await updateSessionStage(sessionId, "queued", "running");
 
-  const request = intakeToEngineBuildRequest(session.intake);
+  // Re-load under active build: a concurrent retry may have already created a job.
+  const beforeCreate = await loadSession(sessionId);
+  if (!beforeCreate) return;
+  if (beforeCreate.externalJobId?.trim()) {
+    return;
+  }
+
+  const request = intakeToEngineBuildRequest(beforeCreate.intake);
   const client = createExternalRecruitingEngineClient();
   const created = await client.createJob(request, {
     onLog: async (line) => {
@@ -91,6 +98,11 @@ async function startExternalRecruitingBoardBuild(
   const now = new Date();
   const latest = await loadSession(sessionId);
   if (!latest) return;
+
+  // Prefer the first durable job id if two creates raced.
+  if (latest.externalJobId?.trim()) {
+    return;
+  }
 
   latest.externalJobId = created.externalJobId;
   latest.engineMode = "external";
@@ -163,18 +175,12 @@ async function runLocalOrDevSeedBuild(sessionId: string): Promise<void> {
 
   await updateSessionStage(sessionId, "parsing_outputs", "running");
 
-  if (outcome.package.best25Targets.length === 0) {
-    await failBuild(
-      sessionId,
-      "No targets were found. Try broader states or levels, then build again.",
-      "RECRUITING_ENGINE_EMPTY_PACKAGE",
-    );
-    return;
-  }
-
+  // Zero valid targets is a successful empty board — not a failure.
   await markSessionCompleted(sessionId, outcome.package);
   await log(
-    `Done. ${outcome.package.best25Targets.length} top targets ready for review.`,
+    outcome.package.best25Targets.length === 0
+      ? "Done. No matching targets for this profile yet."
+      : `Done. ${outcome.package.best25Targets.length} top targets ready for review.`,
   );
 }
 

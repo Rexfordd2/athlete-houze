@@ -2,7 +2,22 @@ export type RecruitingJobStatus =
   | "pending"
   | "running"
   | "completed"
+  | "completed_empty"
   | "failed";
+
+/** Successful terminal build statuses (targets present or honest empty). */
+export function isRecruitingBuildSuccessStatus(
+  status: RecruitingJobStatus | string | null | undefined,
+): boolean {
+  return status === "completed" || status === "completed_empty";
+}
+
+/** Active build statuses (one attempt may be in flight). */
+export function isRecruitingBuildActiveStatus(
+  status: RecruitingJobStatus | string | null | undefined,
+): boolean {
+  return status === "pending" || status === "running";
+}
 
 export type RecruitingJobStage =
   | "queued"

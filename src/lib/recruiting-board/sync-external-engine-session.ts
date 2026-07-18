@@ -26,8 +26,6 @@ import type {
 
 const SAFE_MISSING_JOB_ERROR =
   "Your recruiting board build could not continue. Please try again.";
-const SAFE_EMPTY_PACKAGE_ERROR =
-  "No targets were found. Try broader states or levels, then build again.";
 const SAFE_UNEXPECTED_ERROR =
   "We could not finish checking your recruiting board. Please try again.";
 
@@ -196,11 +194,11 @@ export async function syncExternalEngineSessionIfNeeded(
     }
 
     const clientSafe = sanitizePackageForClient(resultOutcome.package);
-    if (!clientSafe || clientSafe.best25Targets.length === 0) {
+    if (!clientSafe) {
       return failExternalSession(
         sessionId,
-        SAFE_EMPTY_PACKAGE_ERROR,
-        "RECRUITING_ENGINE_EXTERNAL_EMPTY_PACKAGE",
+        SAFE_UNEXPECTED_ERROR,
+        "RECRUITING_ENGINE_EXTERNAL_RESULT_UNEXPECTED",
       );
     }
     const safePackage = toStoredWeeklyPackage(clientSafe);
@@ -219,7 +217,9 @@ export async function syncExternalEngineSessionIfNeeded(
     await appendJobLog(
       sessionId,
       sanitizeRecruitingJobLogLine(
-        `Done. ${safePackage.best25Targets.length} top targets ready for review.`,
+        safePackage.best25Targets.length === 0
+          ? "Done. No matching targets for this profile yet."
+          : `Done. ${safePackage.best25Targets.length} top targets ready for review.`,
       ),
     );
     return loadSession(sessionId);

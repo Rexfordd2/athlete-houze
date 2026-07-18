@@ -54,7 +54,8 @@ export function buildSessionResumeSummary(
   );
 
   const sessionQuery = `session=${encodeURIComponent(session.id)}`;
-  const isCompleted = session.status === "completed";
+  const isCompleted =
+    session.status === "completed" || session.status === "completed_empty";
   const desiredLevelLabels = labelsForValues(
     DESIRED_LEVEL_OPTIONS,
     session.intake.desiredLevels,

@@ -10,7 +10,10 @@ import { RecruitingIntakeForm } from "@/components/recruiting-board/RecruitingIn
 import { RecruitingBoardNav } from "@/components/recruiting-board/RecruitingBoardNav";
 import { SafetyBanner } from "@/components/recruiting-board/SafetyBanner";
 import { WhatYouShouldDoNext } from "@/components/recruiting-board/WhatYouShouldDoNext";
-import { useRecruitingSession } from "@/components/recruiting-board/useRecruitingSession";
+import {
+  retryRecruitingBoardBuild,
+  useRecruitingSession,
+} from "@/components/recruiting-board/useRecruitingSession";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import {
   buildReadyToActChecklist,
@@ -25,6 +28,7 @@ import {
   writeStoredRecruitingSessionId,
 } from "@/lib/recruiting-board/session-resume-client";
 import type { SessionResumeSummary } from "@/lib/recruiting-board/session-resume-client";
+import { isRecruitingBuildSuccessStatus } from "@/lib/recruiting-board/types";
 import { createDefaultWeeklyTracker } from "@/lib/recruiting-board/weekly-tracker";
 
 function ResumeCheckingSkeleton() {
@@ -55,7 +59,9 @@ function RecruitingBoardStartContent() {
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session");
   const forceNew = searchParams.get("new") === "1";
-  const { data, loading } = useRecruitingSession(sessionId);
+  const { data, loading, refresh, error: sessionError } = useRecruitingSession(sessionId);
+  const [retryBusy, setRetryBusy] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
   const storedSessionId = useSyncExternalStore(
     subscribeToStoredRecruitingSession,
     readStoredRecruitingSessionId,
@@ -80,7 +86,7 @@ function RecruitingBoardStartContent() {
     Boolean(sessionId) &&
     (!data || data.status === "pending" || data.status === "running");
   const isFailed = data?.status === "failed";
-  const isCompleted = data?.status === "completed";
+  const isCompleted = isRecruitingBuildSuccessStatus(data?.status);
 
   const primaryAction = useMemo(
     () =>
@@ -159,8 +165,20 @@ function RecruitingBoardStartContent() {
     router.replace(`/dashboard/recruiting-board?session=${encodeURIComponent(id)}`);
   }
 
-  function handleRetry() {
-    router.replace("/dashboard/recruiting-board");
+  async function handleRetry() {
+    if (!sessionId || retryBusy) return;
+    setRetryBusy(true);
+    setRetryError(null);
+    try {
+      await retryRecruitingBoardBuild(sessionId);
+      await refresh({ syncBuild: true });
+    } catch (err) {
+      setRetryError(
+        err instanceof Error ? err.message : "Could not retry your board build.",
+      );
+    } finally {
+      setRetryBusy(false);
+    }
   }
 
   function handleStartNewBoard() {
@@ -208,6 +226,12 @@ function RecruitingBoardStartContent() {
         />
       ) : null}
 
+      {(retryError || sessionError) && sessionId ? (
+        <GlassPanel>
+          <p className="text-sm text-amber-200">{retryError ?? sessionError}</p>
+        </GlassPanel>
+      ) : null}
+
       {sessionId && (loading || isBuilding || isFailed || isCompleted) && (
         <BuildProgressPanel
           data={
@@ -230,7 +254,7 @@ function RecruitingBoardStartContent() {
               },
             }
           }
-          onRetry={isFailed ? handleRetry : undefined}
+          onRetry={isFailed && !retryBusy ? handleRetry : undefined}
         />
       )}
 

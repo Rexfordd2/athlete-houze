@@ -136,7 +136,7 @@ describe("gateBoardSummaryForClient", () => {
     const gated = gateBoardSummaryForClient(
       makeSummary({ best25Targets: [], missingProof: [], outreachDrafts: [] }),
     );
-    expect(gated.status).toBe("completed");
+    expect(gated.status).toBe("completed_empty");
     expect(gated.package?.best25Targets ?? []).toEqual([]);
     expect(gated.verificationProgress.total).toBe(0);
   });

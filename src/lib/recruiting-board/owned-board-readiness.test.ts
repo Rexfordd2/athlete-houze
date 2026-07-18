@@ -22,7 +22,17 @@ describe("resolveOwnedBoardReadiness", () => {
     });
     expect(r.state).toBe("empty");
     expect(r.building).toBe(false);
-    expect(r.clientStatus).toBe("completed");
+    expect(r.clientStatus).toBe("completed_empty");
+  });
+
+  it("2b. completed_empty lifecycle → empty", () => {
+    const r = resolveOwnedBoardReadiness({
+      status: "completed_empty",
+      best25Count: 0,
+    });
+    expect(r.state).toBe("empty");
+    expect(r.clientStatus).toBe("completed_empty");
+    expect(r.hasDurableBoard).toBe(true);
   });
 
   it("3. stale building lifecycle with persisted targets → ready", () => {
