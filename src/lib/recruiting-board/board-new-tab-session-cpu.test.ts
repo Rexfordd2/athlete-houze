@@ -22,11 +22,11 @@ import {
   getOwnedRecruitingBoardFirstPaint,
   OWNED_BOARD_FIRST_PAINT_MAX_NEON_CALLS,
 } from "@/lib/recruiting-board/owned-board-first-paint";
+import { gateOwnedBoardColdClient } from "@/lib/recruiting-board/gate-owned-board-cold-client";
 import {
-  gateBoardSummaryForClient,
-  OWNED_BOARD_BEST25_LIMIT,
-  type OwnedBoardSummary,
-} from "@/lib/recruiting-board/load-owned-board-summary";
+  OWNED_BOARD_COLD_BEST25_LIMIT,
+  type OwnedBoardColdSummary,
+} from "@/lib/recruiting-board/load-owned-board-cold-summary";
 import type { RecruitingTarget } from "@/lib/recruiting-board/types";
 
 const authMock = vi.fn();
@@ -36,17 +36,17 @@ vi.mock("@clerk/nextjs/server", () => ({
   currentUser: () => Promise.resolve(null),
 }));
 
-const loadOwnedBoardSummaryMock = vi.fn();
+const loadOwnedBoardColdSummaryMock = vi.fn();
 
-vi.mock("@/lib/recruiting-board/load-owned-board-summary", async () => {
+vi.mock("@/lib/recruiting-board/load-owned-board-cold-summary", async () => {
   const actual = await vi.importActual<
-    typeof import("@/lib/recruiting-board/load-owned-board-summary")
-  >("@/lib/recruiting-board/load-owned-board-summary");
+    typeof import("@/lib/recruiting-board/load-owned-board-cold-summary")
+  >("@/lib/recruiting-board/load-owned-board-cold-summary");
   return {
     ...actual,
-    loadOwnedBoardSummary: (
-      ...args: Parameters<typeof actual.loadOwnedBoardSummary>
-    ) => loadOwnedBoardSummaryMock(...args),
+    loadOwnedBoardColdSummary: (
+      ...args: Parameters<typeof actual.loadOwnedBoardColdSummary>
+    ) => loadOwnedBoardColdSummaryMock(...args),
   };
 });
 
@@ -93,8 +93,8 @@ function makeTarget(rank: number, pad = 0): RecruitingTarget {
 }
 
 function makeSummary(
-  overrides: Partial<OwnedBoardSummary> = {},
-): OwnedBoardSummary {
+  overrides: Partial<OwnedBoardColdSummary> = {},
+): OwnedBoardColdSummary {
   return {
     sessionId: SESSION_ID,
     status: "completed",
@@ -103,21 +103,7 @@ function makeSummary(
     publicError: null,
     draftCount: 0,
     best25Targets: [makeTarget(1), makeTarget(2), makeTarget(3)],
-    missingProof: [],
-    verifications: [],
     targetStatuses: {},
-    outreachDrafts: [],
-    weeklyTracker: {
-      days: {
-        day1: { status: "not_started", notes: "" },
-        day2: { status: "not_started", notes: "" },
-        day3: { status: "not_started", notes: "" },
-        day5: { status: "not_started", notes: "" },
-        day7: { status: "not_started", notes: "" },
-      },
-      updatedAt: new Date().toISOString(),
-    },
-    optionalDegraded: false,
     ...overrides,
   };
 }
@@ -177,7 +163,7 @@ describe("board document new-tab session-query CPU contract", () => {
     expect(page).toContain('redirect("/dashboard/setup")');
     // Document GET must not pay Neon ownership — API enforces once.
     expect(page).not.toMatch(/getOwnershipStore|getOrCreateAuthenticatedUser|requirePageSessionAccess/);
-    expect(route).toContain("getOwnedRecruitingBoardFirstPaint");
+    expect(route).toContain("getOwnedBoardFirstPaintColdSafe");
     expect(route).toContain("normalizeRecruitingSessionId");
     expect(route).toContain("invalid_session");
   });
@@ -194,7 +180,7 @@ describe("board document new-tab session-query CPU contract", () => {
         /loadSession|parsePackageSummaryJson|intake_snapshot_json/,
       );
       expect(source).not.toMatch(
-        /loadOwnedBoardSummary|getOwnedRecruitingBoardFirstPaint/,
+        /loadOwnedBoardColdSummary|getOwnedRecruitingBoardFirstPaint/,
       );
       expect(source).not.toMatch(/journey|passport|comparison/i);
       expect(source).not.toMatch(/outreachDrafts|weeklyTracker|weekly-plan/);
@@ -221,21 +207,21 @@ describe("board document new-tab session-query CPU contract", () => {
       "src/app/api/recruiting-board/[sessionId]/route.ts",
     );
     const loader = read(
-      "src/lib/recruiting-board/load-owned-board-summary.ts",
+      "src/lib/recruiting-board/load-owned-board-cold-summary.ts",
     );
-    expect(route).toContain("getOwnedRecruitingBoardFirstPaint");
-    expect(loader).toContain("OWNED_BOARD_BEST25_LIMIT");
-    expect(loader).toContain("limit ${OWNED_BOARD_BEST25_LIMIT}");
-    expect(OWNED_BOARD_BEST25_LIMIT).toBe(25);
-    expect(OWNED_BOARD_FIRST_PAINT_MAX_NEON_CALLS).toBe(7);
+    expect(route).toContain("getOwnedBoardFirstPaintColdSafe");
+    expect(loader).toContain("OWNED_BOARD_COLD_BEST25_LIMIT");
+    expect(loader).toContain("limit ${OWNED_BOARD_COLD_BEST25_LIMIT}");
+    expect(OWNED_BOARD_COLD_BEST25_LIMIT).toBe(25);
+    expect(OWNED_BOARD_FIRST_PAINT_MAX_NEON_CALLS).toBe(3);
   });
 });
 
 describe("cold new-tab first-paint with owned session parameter", () => {
   beforeEach(() => {
     authMock.mockReset();
-    loadOwnedBoardSummaryMock.mockReset();
-    loadOwnedBoardSummaryMock.mockResolvedValue(makeSummary());
+    loadOwnedBoardColdSummaryMock.mockReset();
+    loadOwnedBoardColdSummaryMock.mockResolvedValue(makeSummary());
     useOwnershipStoreForTests(createMemoryOwnershipStore());
   });
 
@@ -257,8 +243,14 @@ describe("cold new-tab first-paint with owned session parameter", () => {
       best25Targets: [makeTarget(2), makeTarget(1), makeTarget(3)],
     });
     // Soft-nav / no-query board API and cold ?session= both gate the same summary.
-    const withSession = gateBoardSummaryForClient(summary);
-    const withoutSession = gateBoardSummaryForClient(summary);
+    const withSession = gateOwnedBoardColdClient({
+      ...summary,
+      building: false,
+    });
+    const withoutSession = gateOwnedBoardColdClient({
+      ...summary,
+      building: false,
+    });
     expect(
       withSession.package?.best25Targets.map((t) => t.organizationName),
     ).toEqual(
@@ -278,7 +270,7 @@ describe("cold new-tab first-paint with owned session parameter", () => {
     await expect(
       getOwnedRecruitingBoardFirstPaint(SESSION_ID),
     ).rejects.toBeInstanceOf(OwnershipAuthorizationError);
-    expect(loadOwnedBoardSummaryMock).not.toHaveBeenCalled();
+    expect(loadOwnedBoardColdSummaryMock).not.toHaveBeenCalled();
   });
 
   it("4. invalid session parameters fail closed", async () => {
@@ -287,15 +279,15 @@ describe("cold new-tab first-paint with owned session parameter", () => {
     await expect(
       getOwnedRecruitingBoardFirstPaint(OTHER_SESSION),
     ).rejects.toBeInstanceOf(OwnershipAuthorizationError);
-    expect(loadOwnedBoardSummaryMock).not.toHaveBeenCalled();
+    expect(loadOwnedBoardColdSummaryMock).not.toHaveBeenCalled();
   });
 
   it("5–8. session validation uses bounded projection; no drafts/plan/package parse", async () => {
     await seedOwner("user_owner");
     authMock.mockResolvedValue({ userId: "user_owner" });
     const result = await getOwnedRecruitingBoardFirstPaint(SESSION_ID);
-    expect(loadOwnedBoardSummaryMock).toHaveBeenCalledWith(SESSION_ID, {});
-    expect(loadOwnedBoardSummaryMock).toHaveBeenCalledTimes(1);
+    expect(loadOwnedBoardColdSummaryMock).toHaveBeenCalledWith(SESSION_ID);
+    expect(loadOwnedBoardColdSummaryMock).toHaveBeenCalledTimes(1);
     expect(result!.client.package?.outreachDrafts).toEqual([]);
     expect(
       Object.values(result!.client.weeklyTracker.days).every(
@@ -303,7 +295,7 @@ describe("cold new-tab first-paint with owned session parameter", () => {
       ),
     ).toBe(true);
     expect(result!.client.package?.best25Targets.length).toBeLessThanOrEqual(
-      OWNED_BOARD_BEST25_LIMIT,
+      OWNED_BOARD_COLD_BEST25_LIMIT,
     );
   });
 
@@ -339,7 +331,7 @@ describe("cold new-tab first-paint with owned session parameter", () => {
   it("11. large synthetic package size does not increase first-paint work", async () => {
     await seedOwner("user_owner");
     authMock.mockResolvedValue({ userId: "user_owner" });
-    loadOwnedBoardSummaryMock.mockResolvedValue(
+    loadOwnedBoardColdSummaryMock.mockResolvedValue(
       makeSummary({
         best25Targets: Array.from({ length: 25 }, (_, i) =>
           makeTarget(i + 1, 50),
@@ -352,7 +344,7 @@ describe("cold new-tab first-paint with owned session parameter", () => {
     expect(result!.client.package?.best25Targets).toHaveLength(25);
     expect(elapsed).toBeLessThan(250);
     // Still a single bounded summary call — fat rows do not add queries.
-    expect(loadOwnedBoardSummaryMock).toHaveBeenCalledTimes(1);
+    expect(loadOwnedBoardColdSummaryMock).toHaveBeenCalledTimes(1);
   });
 
   it("12. no private identifiers are serialized unnecessarily", async () => {
@@ -374,8 +366,8 @@ describe("cold new-tab first-paint with owned session parameter", () => {
 describe("new-tab local stability matrix", () => {
   beforeEach(() => {
     authMock.mockReset();
-    loadOwnedBoardSummaryMock.mockReset();
-    loadOwnedBoardSummaryMock.mockResolvedValue(
+    loadOwnedBoardColdSummaryMock.mockReset();
+    loadOwnedBoardColdSummaryMock.mockResolvedValue(
       makeSummary({
         best25Targets: [makeTarget(3), makeTarget(1), makeTarget(2)],
       }),
@@ -458,7 +450,7 @@ describe("new-tab local stability matrix", () => {
   it("large synthetic package stays within first-paint work budget", async () => {
     await seedOwner("user_owner");
     authMock.mockResolvedValue({ userId: "user_owner" });
-    loadOwnedBoardSummaryMock.mockResolvedValue(
+    loadOwnedBoardColdSummaryMock.mockResolvedValue(
       makeSummary({
         best25Targets: Array.from({ length: 25 }, (_, i) =>
           makeTarget(i + 1, 40),

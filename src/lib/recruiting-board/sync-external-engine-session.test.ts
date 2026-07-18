@@ -463,6 +463,8 @@ describe("external poll import boundaries", () => {
     );
     expect(source).not.toMatch(/engine-runner|athlete-csv|parse-weekly-package/);
     expect(source).not.toMatch(/recruiting-engine-local-adapter/);
-    expect(source).toContain("syncExternalEngineSessionIfNeeded");
+    expect(source).not.toContain("syncExternalEngineSessionIfNeeded");
+    expect(source).not.toMatch(/sync-external-engine-session/);
+    expect(source).toContain("getOwnedBoardFirstPaintColdSafe");
   });
 });

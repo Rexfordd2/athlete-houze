@@ -295,6 +295,11 @@ export interface ClientRecruitingPackage {
   /** True when an optional board section failed to load and was degraded. */
   optionalDegraded?: boolean;
   /**
+   * Cold first-paint readiness. `building` means the owned session exists but
+   * Best 25 rows are not ready — no engine sync is attempted on GET.
+   */
+  state?: "ready" | "building";
+  /**
    * Operator-only engine docs. Present only when
    * ENABLE_RECRUITING_BOARD_INTERNAL_DIAGNOSTICS=true.
    */

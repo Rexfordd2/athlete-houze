@@ -12,18 +12,14 @@ import {
   createMemoryOwnershipStore,
   defaultScopeForRelationship,
   getOwnershipStore,
-  OwnershipAuthorizationError,
   useOwnershipStoreForTests,
 } from "@/lib/auth";
 import { GET as boardGet } from "@/app/api/recruiting-board/[sessionId]/route";
+import { getOwnedBoardFirstPaintColdSafe } from "@/lib/recruiting-board/owned-board-first-paint-cold";
 import {
-  getOwnedRecruitingBoardFirstPaint,
-} from "@/lib/recruiting-board/owned-board-first-paint";
-import {
-  gateBoardSummaryForClient,
-  OWNED_BOARD_BEST25_LIMIT,
-  type OwnedBoardSummary,
-} from "@/lib/recruiting-board/load-owned-board-summary";
+  OWNED_BOARD_COLD_BEST25_LIMIT,
+  type OwnedBoardColdSummary,
+} from "@/lib/recruiting-board/load-owned-board-cold-summary";
 import {
   InvalidRecruitingSessionIdError,
   isInvalidUuidDatabaseError,
@@ -31,6 +27,7 @@ import {
   normalizeRecruitingSessionId,
 } from "@/lib/recruiting-board/session-id";
 import { recruitingBoardStoreErrorResponse } from "@/lib/recruiting-board/session-store-http";
+import { gateOwnedBoardColdClient } from "@/lib/recruiting-board/gate-owned-board-cold-client";
 import type { RecruitingTarget } from "@/lib/recruiting-board/types";
 
 const authMock = vi.fn();
@@ -40,17 +37,17 @@ vi.mock("@clerk/nextjs/server", () => ({
   currentUser: () => Promise.resolve(null),
 }));
 
-const loadOwnedBoardSummaryMock = vi.fn();
+const loadOwnedBoardColdSummaryMock = vi.fn();
 
-vi.mock("@/lib/recruiting-board/load-owned-board-summary", async () => {
+vi.mock("@/lib/recruiting-board/load-owned-board-cold-summary", async () => {
   const actual = await vi.importActual<
-    typeof import("@/lib/recruiting-board/load-owned-board-summary")
-  >("@/lib/recruiting-board/load-owned-board-summary");
+    typeof import("@/lib/recruiting-board/load-owned-board-cold-summary")
+  >("@/lib/recruiting-board/load-owned-board-cold-summary");
   return {
     ...actual,
-    loadOwnedBoardSummary: (
-      ...args: Parameters<typeof actual.loadOwnedBoardSummary>
-    ) => loadOwnedBoardSummaryMock(...args),
+    loadOwnedBoardColdSummary: (
+      ...args: Parameters<typeof actual.loadOwnedBoardColdSummary>
+    ) => loadOwnedBoardColdSummaryMock(...args),
   };
 });
 
@@ -89,8 +86,8 @@ function makeTarget(rank: number): RecruitingTarget {
 }
 
 function makeSummary(
-  overrides: Partial<OwnedBoardSummary> = {},
-): OwnedBoardSummary {
+  overrides: Partial<OwnedBoardColdSummary> = {},
+): OwnedBoardColdSummary {
   return {
     sessionId: SESSION_ID,
     status: "completed",
@@ -99,21 +96,7 @@ function makeSummary(
     publicError: null,
     draftCount: 0,
     best25Targets: [makeTarget(1), makeTarget(2)],
-    missingProof: [],
-    verifications: [],
     targetStatuses: {},
-    outreachDrafts: [],
-    weeklyTracker: {
-      days: {
-        day1: { status: "not_started", notes: "" },
-        day2: { status: "not_started", notes: "" },
-        day3: { status: "not_started", notes: "" },
-        day5: { status: "not_started", notes: "" },
-        day7: { status: "not_started", notes: "" },
-      },
-      updatedAt: new Date().toISOString(),
-    },
-    optionalDegraded: false,
     ...overrides,
   };
 }
@@ -165,8 +148,8 @@ describe("session-id format contract", () => {
 describe("GET /api/recruiting-board/[sessionId] result contract", () => {
   beforeEach(() => {
     authMock.mockReset();
-    loadOwnedBoardSummaryMock.mockReset();
-    loadOwnedBoardSummaryMock.mockResolvedValue(makeSummary());
+    loadOwnedBoardColdSummaryMock.mockReset();
+    loadOwnedBoardColdSummaryMock.mockResolvedValue(makeSummary());
     useOwnershipStoreForTests(createMemoryOwnershipStore());
   });
 
@@ -191,10 +174,9 @@ describe("GET /api/recruiting-board/[sessionId] result contract", () => {
   it("2–3. empty owned session returns honest empty package", async () => {
     await seedOwner("user_owner");
     authMock.mockResolvedValue({ userId: "user_owner" });
-    loadOwnedBoardSummaryMock.mockResolvedValue(
+    loadOwnedBoardColdSummaryMock.mockResolvedValue(
       makeSummary({
         best25Targets: [],
-        missingProof: [],
         status: "completed",
       }),
     );
@@ -214,7 +196,7 @@ describe("GET /api/recruiting-board/[sessionId] result contract", () => {
     expect(res.status).toBe(400);
     const body = (await res.json()) as { error: string; code: string };
     expect(body.code).toBe("invalid_session");
-    expect(loadOwnedBoardSummaryMock).not.toHaveBeenCalled();
+    expect(loadOwnedBoardColdSummaryMock).not.toHaveBeenCalled();
   });
 
   it("5. unauthenticated request returns 401", async () => {
@@ -245,16 +227,21 @@ describe("GET /api/recruiting-board/[sessionId] result contract", () => {
     expect(missing.status).toBe(404);
   });
 
-  it("8. optional-data degraded summary still returns 200", async () => {
+  it("8. building owned session returns honest building state", async () => {
     await seedOwner("user_owner");
     authMock.mockResolvedValue({ userId: "user_owner" });
-    loadOwnedBoardSummaryMock.mockResolvedValue(
-      makeSummary({ optionalDegraded: true, best25Targets: [makeTarget(1)] }),
+    loadOwnedBoardColdSummaryMock.mockResolvedValue(
+      makeSummary({
+        best25Targets: [],
+        status: "running",
+        draftCount: 0,
+      }),
     );
     const res = await callGet(SESSION_ID);
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { optionalDegraded?: boolean };
-    expect(body.optionalDegraded).toBe(true);
+    const body = (await res.json()) as { state?: string; status: string };
+    expect(body.state).toBe("building");
+    expect(body.status).toBe("running");
   });
 
   it("9. core Neon timeout maps to redacted 503", () => {
@@ -281,7 +268,7 @@ describe("GET /api/recruiting-board/[sessionId] result contract", () => {
   it("12–14. ordering preserved and target limit bounded", async () => {
     await seedOwner("user_owner");
     authMock.mockResolvedValue({ userId: "user_owner" });
-    loadOwnedBoardSummaryMock.mockResolvedValue(
+    loadOwnedBoardColdSummaryMock.mockResolvedValue(
       makeSummary({
         best25Targets: [makeTarget(3), makeTarget(1), makeTarget(2)],
       }),
@@ -294,13 +281,13 @@ describe("GET /api/recruiting-board/[sessionId] result contract", () => {
       3, 1, 2,
     ]);
     expect(body.package.best25Targets.length).toBeLessThanOrEqual(
-      OWNED_BOARD_BEST25_LIMIT,
+      OWNED_BOARD_COLD_BEST25_LIMIT,
     );
   });
 
   it("15–16. route source never loads full package/drafts/plan/Journey/Passport", () => {
     const route = read("src/app/api/recruiting-board/[sessionId]/route.ts");
-    expect(route).toContain("getOwnedRecruitingBoardFirstPaint");
+    expect(route).toContain("getOwnedBoardFirstPaintColdSafe");
     expect(route).not.toMatch(/parsePackageSummaryJson|intake_snapshot_json/);
     expect(route).not.toMatch(/from\s+["']@\/lib\/(athlete-journey|passport)/);
   });
@@ -332,7 +319,7 @@ describe("GET /api/recruiting-board/[sessionId] result contract", () => {
     await seedOwner("user_owner");
     authMock.mockResolvedValue({ userId: "user_owner" });
     await expect(
-      getOwnedRecruitingBoardFirstPaint("not-a-uuid"),
+      getOwnedBoardFirstPaintColdSafe("not-a-uuid"),
     ).rejects.toBeInstanceOf(InvalidRecruitingSessionIdError);
   });
 });
@@ -340,8 +327,8 @@ describe("GET /api/recruiting-board/[sessionId] result contract", () => {
 describe("first-paint API local stability matrix", () => {
   beforeEach(() => {
     authMock.mockReset();
-    loadOwnedBoardSummaryMock.mockReset();
-    loadOwnedBoardSummaryMock.mockResolvedValue(
+    loadOwnedBoardColdSummaryMock.mockReset();
+    loadOwnedBoardColdSummaryMock.mockResolvedValue(
       makeSummary({
         best25Targets: [makeTarget(2), makeTarget(1)],
       }),
@@ -401,7 +388,7 @@ describe("first-paint API local stability matrix", () => {
   it("legacy failed session with publicError still returns 200", async () => {
     await seedOwner("user_owner");
     authMock.mockResolvedValue({ userId: "user_owner" });
-    loadOwnedBoardSummaryMock.mockResolvedValue(
+    loadOwnedBoardColdSummaryMock.mockResolvedValue(
       makeSummary({
         status: "failed",
         publicError: "The recruiting engine is temporarily unavailable.",
@@ -415,22 +402,13 @@ describe("first-paint API local stability matrix", () => {
     expect(body.error).toContain("temporarily unavailable");
   });
 
-  it("gated summary with Date-like values remains JSON-safe", () => {
-    const gated = gateBoardSummaryForClient(
-      makeSummary({
-        verifications: [
-          {
-            targetId: `${SESSION_ID}:org-1`,
-            sourceUrl: "https://example.edu",
-            verifiedAt: new Date().toISOString(),
-          },
-        ],
-      }),
-    );
+  it("gated cold summary remains JSON-safe", () => {
+    const gated = gateOwnedBoardColdClient({
+      ...makeSummary(),
+      building: false,
+    });
     expect(() => JSON.stringify(gated)).not.toThrow();
-    expect(JSON.parse(JSON.stringify(gated)).verifications[0].verifiedAt).toEqual(
-      expect.any(String),
-    );
+    expect(JSON.parse(JSON.stringify(gated)).sessionId).toBe(SESSION_ID);
   });
 });
 
@@ -439,7 +417,7 @@ describe("ownership helper rejects malformed ids without Neon", () => {
     useOwnershipStoreForTests(createMemoryOwnershipStore());
     authMock.mockResolvedValue({ userId: "user_owner" });
     await expect(
-      getOwnedRecruitingBoardFirstPaint("not-a-uuid"),
+      getOwnedBoardFirstPaintColdSafe("not-a-uuid"),
     ).rejects.toBeInstanceOf(InvalidRecruitingSessionIdError);
     useOwnershipStoreForTests(null);
   });
