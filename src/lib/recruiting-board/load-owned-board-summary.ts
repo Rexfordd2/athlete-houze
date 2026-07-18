@@ -15,6 +15,7 @@ import {
   recruitingBoardWeeklyTasks,
 } from "@/db/schema/recruiting-board";
 import { gatePackageForClient } from "./safety-gates";
+import { resolveOwnedBoardReadiness } from "./owned-board-readiness";
 import {
   draftRowToOutreachDraft,
   parseOutputCountsJson,
@@ -519,11 +520,17 @@ export function gateBoardSummaryForClient(
   summary: OwnedBoardSummary,
 ): ClientRecruitingPackage {
   const best25 = summary.best25Targets;
+  const readiness = resolveOwnedBoardReadiness({
+    status: summary.status,
+    best25Count: best25.length,
+    optionalDegraded: summary.optionalDegraded,
+  });
   const pkg: AthleteFacingWeeklyPackage | null =
-    summary.status === "completed" ||
+    readiness.hasDurableBoard ||
     best25.length > 0 ||
     summary.outreachDrafts.length > 0 ||
-    summary.missingProof.length > 0
+    summary.missingProof.length > 0 ||
+    summary.status === "failed"
       ? {
           parsedAt: new Date().toISOString(),
           best25Targets: best25,
@@ -536,8 +543,8 @@ export function gateBoardSummaryForClient(
 
   const gated = gatePackageForClient(
     summary.sessionId,
-    summary.status,
-    summary.stage,
+    readiness.clientStatus,
+    readiness.hasDurableBoard ? "done" : summary.stage,
     pkg
       ? {
           ...pkg,
@@ -552,6 +559,10 @@ export function gateBoardSummaryForClient(
     summary.isDevDemo,
     summary.draftCount,
   );
+
+  if (readiness.state) {
+    gated.state = readiness.state;
+  }
 
   if (summary.optionalDegraded) {
     gated.optionalDegraded = true;

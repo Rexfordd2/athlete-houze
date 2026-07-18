@@ -8,6 +8,7 @@ import type {
   RecruitingTarget,
   TargetStatusMap,
 } from "./types";
+import { resolveOwnedBoardReadiness } from "./owned-board-readiness";
 import { createDefaultWeeklyTracker } from "./weekly-tracker";
 
 const PRIVATE_FIELD_KEYS = new Set([
@@ -57,8 +58,7 @@ export type OwnedBoardColdGateInput = {
   draftCount: number;
   best25Targets: RecruitingTarget[];
   targetStatuses: TargetStatusMap;
-  /** Owned session exists but Best 25 is not ready yet. */
-  building: boolean;
+  optionalDegraded?: boolean;
 };
 
 /**
@@ -69,14 +69,19 @@ export function gateOwnedBoardColdClient(
   input: OwnedBoardColdGateInput,
 ): ClientRecruitingPackage {
   const best25 = input.best25Targets.map(stripPrivateFields);
+  const readiness = resolveOwnedBoardReadiness({
+    status: input.status,
+    best25Count: best25.length,
+    optionalDegraded: input.optionalDegraded,
+  });
   const targetStatuses =
     Object.keys(input.targetStatuses).length > 0
       ? input.targetStatuses
       : statusesFromTargets(best25);
 
   const pkg: AthleteFacingWeeklyPackage | null =
+    readiness.hasDurableBoard ||
     best25.length > 0 ||
-    input.status === "completed" ||
     input.status === "failed"
       ? {
           parsedAt: new Date(0).toISOString(),
@@ -90,8 +95,8 @@ export function gateOwnedBoardColdClient(
 
   const response: ClientRecruitingPackage = {
     sessionId: input.sessionId,
-    status: input.status,
-    stage: input.stage,
+    status: readiness.clientStatus,
+    stage: readiness.hasDurableBoard ? "done" : input.stage,
     isDevDemo: input.isDevDemo ? true : undefined,
     package: pkg,
     verifications: [],
@@ -111,8 +116,15 @@ export function gateOwnedBoardColdClient(
       needsReview: 0,
     },
     draftCount: input.draftCount,
-    state: input.building ? "building" : "ready",
   };
+
+  if (readiness.state) {
+    response.state = readiness.state;
+  }
+
+  if (input.optionalDegraded) {
+    response.optionalDegraded = true;
+  }
 
   if (input.status === "failed" && input.publicError?.trim()) {
     response.error = input.publicError.trim().slice(0, 240);

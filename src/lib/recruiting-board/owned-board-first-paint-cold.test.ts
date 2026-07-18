@@ -345,3 +345,138 @@ describe("local cold-start stability matrix", () => {
     }
   });
 });
+
+describe("owned board readiness durability", () => {
+  beforeEach(() => {
+    authMock.mockReset();
+    loadOwnedBoardColdSummaryMock.mockReset();
+    loadOwnedBoardColdSummaryMock.mockResolvedValue(makeSummary());
+    useOwnershipStoreForTests(createMemoryOwnershipStore());
+  });
+
+  afterEach(() => {
+    useOwnershipStoreForTests(null);
+    vi.clearAllMocks();
+  });
+
+  it("completed saved board reopens as ready", async () => {
+    await seedOwner("user_owner");
+    authMock.mockResolvedValue({ userId: "user_owner" });
+    const res = await callGet(SESSION_ID);
+    const body = (await res.json()) as {
+      status: string;
+      state?: string;
+      package: { best25Targets: unknown[] };
+    };
+    expect(body.status).toBe("completed");
+    expect(body.state).toBe("ready");
+    expect(body.package.best25Targets.length).toBeGreaterThan(0);
+  });
+
+  it("completed zero-target board reopens as empty", async () => {
+    await seedOwner("user_owner");
+    authMock.mockResolvedValue({ userId: "user_owner" });
+    loadOwnedBoardColdSummaryMock.mockResolvedValue(
+      makeSummary({ status: "completed", best25Targets: [] }),
+    );
+    const body = (await (await callGet(SESSION_ID)).json()) as {
+      status: string;
+      state?: string;
+      package: { best25Targets: unknown[] } | null;
+    };
+    expect(body.status).toBe("completed");
+    expect(body.state).toBe("empty");
+    expect(body.package?.best25Targets).toEqual([]);
+  });
+
+  it("saved board readiness outranks stale building lifecycle", async () => {
+    await seedOwner("user_owner");
+    authMock.mockResolvedValue({ userId: "user_owner" });
+    loadOwnedBoardColdSummaryMock.mockResolvedValue(
+      makeSummary({
+        status: "pending",
+        stage: "queued",
+        best25Targets: [makeTarget(1), makeTarget(2)],
+      }),
+    );
+    const body = (await (await callGet(SESSION_ID)).json()) as {
+      status: string;
+      state?: string;
+      package: { best25Targets: unknown[] };
+    };
+    expect(body.state).toBe("ready");
+    expect(body.status).toBe("completed");
+    expect(body.package.best25Targets).toHaveLength(2);
+  });
+
+  it("failed without durable board is not ready and not building", async () => {
+    await seedOwner("user_owner");
+    authMock.mockResolvedValue({ userId: "user_owner" });
+    loadOwnedBoardColdSummaryMock.mockResolvedValue(
+      makeSummary({
+        status: "failed",
+        best25Targets: [],
+        publicError: "temporarily unavailable",
+      }),
+    );
+    const body = (await (await callGet(SESSION_ID)).json()) as {
+      status: string;
+      state?: string;
+      error?: string;
+    };
+    expect(body.status).toBe("failed");
+    expect(body.state).toBeUndefined();
+    expect(body.error).toContain("temporarily unavailable");
+  });
+
+  it("hard refresh and new-tab requests return the same readiness state", async () => {
+    await seedOwner("user_owner");
+    authMock.mockResolvedValue({ userId: "user_owner" });
+    loadOwnedBoardColdSummaryMock.mockResolvedValue(
+      makeSummary({
+        status: "running",
+        best25Targets: [makeTarget(3), makeTarget(1)],
+      }),
+    );
+    const a = (await (await callGet(SESSION_ID)).json()) as {
+      status: string;
+      state?: string;
+      package: { best25Targets: Array<{ targetRank: number }> };
+    };
+    const b = (await (await callGet(SESSION_ID)).json()) as {
+      status: string;
+      state?: string;
+      package: { best25Targets: Array<{ targetRank: number }> };
+    };
+    expect(a.status).toBe(b.status);
+    expect(a.state).toBe(b.state);
+    expect(a.state).toBe("ready");
+    expect(a.package.best25Targets.map((t) => t.targetRank)).toEqual(
+      b.package.best25Targets.map((t) => t.targetRank),
+    );
+    expect(a.package.best25Targets.map((t) => t.targetRank)).toEqual([3, 1]);
+  });
+
+  it("board page no longer labels failed builds as still building", () => {
+    const page = read("src/components/recruiting-board/RecruitingBoardPage.tsx");
+    expect(page).toContain("Your board build did not finish");
+    expect(page).toContain("durableBoardSurface");
+    expect(page).toContain('data?.state === "ready"');
+    expect(page).not.toMatch(
+      /if \(!data \|\| data\.status !== "completed" \|\| !data\.package\)/,
+    );
+  });
+
+  it("cold GET never writes and never imports the engine", async () => {
+    const { store } = await seedOwner("user_owner");
+    authMock.mockResolvedValue({ userId: "user_owner" });
+    const insertAudit = vi.spyOn(store, "insertAudit");
+    for (let i = 0; i < 3; i++) {
+      expect((await callGet(SESSION_ID)).status).toBe(200);
+    }
+    expect(insertAudit).not.toHaveBeenCalled();
+    const route = read("src/app/api/recruiting-board/[sessionId]/route.ts");
+    expect(route).toContain("getOwnedBoardFirstPaintColdSafe");
+    expect(route).not.toMatch(/sync-external-engine-session|recruiting-engine/);
+  });
+});

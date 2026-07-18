@@ -26,6 +26,7 @@ import {
   type OwnedBoardColdSummary,
 } from "./load-owned-board-cold-summary";
 import { gateOwnedBoardColdClient } from "./gate-owned-board-cold-client";
+import { resolveOwnedBoardReadiness } from "./owned-board-readiness";
 import type { ClientRecruitingPackage } from "./types";
 
 /**
@@ -41,10 +42,6 @@ export type OwnedBoardFirstPaintColdSafe = {
   client: ClientRecruitingPackage;
   building: boolean;
 };
-
-function isBuildingStatus(status: string): boolean {
-  return status === "pending" || status === "running";
-}
 
 function asScope(value: unknown): PermissionScopeBundle {
   if (value && typeof value === "object" && !Array.isArray(value)) {
@@ -303,17 +300,16 @@ export async function getOwnedBoardFirstPaintColdSafe(
     }
 
     const summary = summaryFromCombined(combined, normalized);
-    const building =
-      isBuildingStatus(summary.status) && summary.best25Targets.length === 0;
-    const client = gateOwnedBoardColdClient({
-      ...summary,
-      building,
+    const readiness = resolveOwnedBoardReadiness({
+      status: summary.status,
+      best25Count: summary.best25Targets.length,
     });
+    const client = gateOwnedBoardColdClient(summary);
     return {
       access: { userId: combined.userId, athleteId: combined.athleteId },
       summary,
       client,
-      building,
+      building: readiness.building,
     };
   }
 
@@ -322,12 +318,11 @@ export async function getOwnedBoardFirstPaintColdSafe(
   const summary = await loadOwnedBoardColdSummary(normalized);
   if (!summary) return null;
 
-  const building =
-    isBuildingStatus(summary.status) && summary.best25Targets.length === 0;
-  const client = gateOwnedBoardColdClient({
-    ...summary,
-    building,
+  const readiness = resolveOwnedBoardReadiness({
+    status: summary.status,
+    best25Count: summary.best25Targets.length,
   });
+  const client = gateOwnedBoardColdClient(summary);
 
-  return { access, summary, client, building };
+  return { access, summary, client, building: readiness.building };
 }

@@ -310,7 +310,15 @@ function BoardContent() {
     );
   }
 
-  if (!data || data.status !== "completed" || !data.package) {
+  const durableBoardSurface =
+    Boolean(data?.package) &&
+    (data?.state === "ready" ||
+      data?.state === "empty" ||
+      data?.state === "degraded" ||
+      data?.status === "completed");
+
+  if (!data || !durableBoardSurface) {
+    const failedWithoutBoard = data?.status === "failed";
     return (
       <div className="space-y-6">
         {showPrimaryAction && (
@@ -325,18 +333,39 @@ function BoardContent() {
         ) : null}
         <GlassPanel>
           <p className="text-sm text-muted">
-            Your board is still building.{" "}
-            <Link
-              href={`/dashboard/recruiting-board?session=${encodeURIComponent(sessionId)}`}
-              className="text-gold underline"
-            >
-              Check progress
-            </Link>
-            .
+            {failedWithoutBoard ? (
+              <>
+                Your board build did not finish.{" "}
+                <Link
+                  href={`/dashboard/recruiting-board?session=${encodeURIComponent(sessionId)}`}
+                  className="text-gold underline"
+                >
+                  Retry from setup
+                </Link>
+                .
+              </>
+            ) : (
+              <>
+                Your board is still building.{" "}
+                <Link
+                  href={`/dashboard/recruiting-board?session=${encodeURIComponent(sessionId)}`}
+                  className="text-gold underline"
+                >
+                  Check progress
+                </Link>
+                .
+              </>
+            )}
           </p>
         </GlassPanel>
       </div>
     );
+  }
+
+  // durableBoardSurface already required a package; narrow for TypeScript.
+  const boardPackage = data.package;
+  if (!boardPackage) {
+    return null;
   }
 
   const { verificationProgress } = data;
@@ -368,8 +397,8 @@ function BoardContent() {
 
       <ProgressiveProfilePanel
         sessionId={sessionId}
-        hasShortlist={(data.package.best25Targets?.length ?? 0) > 0}
-        missingFilmProof={data.package.missingProof.some((item) =>
+        hasShortlist={(boardPackage.best25Targets?.length ?? 0) > 0}
+        missingFilmProof={boardPackage.missingProof.some((item) =>
           /film/i.test(item.proofItem),
         )}
         proofGapNextAction={primaryAction.actionKey === "proof_gap"}
@@ -403,16 +432,16 @@ function BoardContent() {
 
       <CompareTopSchools
         sessionId={sessionId}
-        targets={data.package.best25Targets}
+        targets={boardPackage.best25Targets}
         verifications={data.verifications}
         targetStatuses={data.targetStatuses}
-        missingProof={data.package.missingProof}
+        missingProof={boardPackage.missingProof}
       />
 
       <SupportTeamReview
         sessionId={sessionId}
         status={data.status}
-        pkg={data.package}
+        pkg={boardPackage}
         verifications={data.verifications}
         verificationProgress={data.verificationProgress}
         targetStatuses={data.targetStatuses}
@@ -440,9 +469,9 @@ function BoardContent() {
         )}
       </GlassPanel>
 
-      {data.package.missingProof.length > 0 && (
+      {boardPackage.missingProof.length > 0 && (
         <ProofChecklistCompact
-          items={data.package.missingProof}
+          items={boardPackage.missingProof}
           planHref={`/dashboard/recruiting-board/plan?session=${encodeURIComponent(sessionId)}`}
         />
       )}

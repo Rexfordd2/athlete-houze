@@ -243,14 +243,8 @@ describe("cold new-tab first-paint with owned session parameter", () => {
       best25Targets: [makeTarget(2), makeTarget(1), makeTarget(3)],
     });
     // Soft-nav / no-query board API and cold ?session= both gate the same summary.
-    const withSession = gateOwnedBoardColdClient({
-      ...summary,
-      building: false,
-    });
-    const withoutSession = gateOwnedBoardColdClient({
-      ...summary,
-      building: false,
-    });
+    const withSession = gateOwnedBoardColdClient(summary);
+    const withoutSession = gateOwnedBoardColdClient(summary);
     expect(
       withSession.package?.best25Targets.map((t) => t.organizationName),
     ).toEqual(

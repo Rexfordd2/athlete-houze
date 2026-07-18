@@ -423,12 +423,9 @@ describe("hard-refresh source contract", () => {
 
 describe("soft navigation and hard refresh parity", () => {
   it("gated projection is identical for the same summary regardless of entry path", () => {
-    const summary: OwnedBoardColdGateInput = {
-      ...makeSummary({
-        best25Targets: [makeTarget(2), makeTarget(1)],
-      }),
-      building: false,
-    };
+    const summary: OwnedBoardColdGateInput = makeSummary({
+      best25Targets: [makeTarget(2), makeTarget(1)],
+    });
     const softNav = gateOwnedBoardColdClient(summary);
     const hardRefresh = gateOwnedBoardColdClient(summary);
     expect(hardRefresh.package?.best25Targets.map((t) => t.id)).toEqual(

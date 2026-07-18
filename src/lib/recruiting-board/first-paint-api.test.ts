@@ -403,10 +403,7 @@ describe("first-paint API local stability matrix", () => {
   });
 
   it("gated cold summary remains JSON-safe", () => {
-    const gated = gateOwnedBoardColdClient({
-      ...makeSummary(),
-      building: false,
-    });
+    const gated = gateOwnedBoardColdClient(makeSummary());
     expect(() => JSON.stringify(gated)).not.toThrow();
     expect(JSON.parse(JSON.stringify(gated)).sessionId).toBe(SESSION_ID);
   });
