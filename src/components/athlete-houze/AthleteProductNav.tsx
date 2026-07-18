@@ -35,6 +35,7 @@ function AthleteProductNavLinks() {
           <Link
             key={item.id}
             href={href}
+            prefetch={false}
             className={cn(
               "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-sm px-3 py-2 text-xs font-hud uppercase tracking-wider transition",
               "focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
@@ -64,6 +65,7 @@ export function AthleteProductNav() {
               <Link
                 key={item.id}
                 href={item.href}
+                prefetch={false}
                 className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-sm bg-white/5 px-3 py-2 text-xs font-hud uppercase tracking-wider text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
               >
                 {item.label}

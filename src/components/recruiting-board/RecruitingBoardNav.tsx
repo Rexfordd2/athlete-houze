@@ -40,7 +40,12 @@ export function RecruitingBoardNav() {
           : link.href;
         const active = pathname === link.href;
         return (
-          <Link key={link.href} href={href} className={linkClassName(active)}>
+          <Link
+            key={link.href}
+            href={href}
+            prefetch={false}
+            className={linkClassName(active)}
+          >
             {link.label}
           </Link>
         );
@@ -48,6 +53,7 @@ export function RecruitingBoardNav() {
       {coachReviewEnabled && sessionId && (
         <Link
           href={`/dashboard/recruiting-board/review/${encodeURIComponent(sessionId)}`}
+          prefetch={false}
           className={linkClassName(pathname.startsWith("/dashboard/recruiting-board/review"), true)}
         >
           Coach review
