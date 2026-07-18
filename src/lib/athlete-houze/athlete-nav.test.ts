@@ -97,12 +97,20 @@ describe("athlete recruiting navigation", () => {
 
   it("dashboard layout hides operator/founder tools from athlete chrome", () => {
     const layoutPath = path.join(rootDir, "src/app/dashboard/layout.tsx");
-    const source = readFileSync(layoutPath, "utf8");
-    expect(source).not.toContain("FOUNDER_TOOLS_LINK");
-    expect(source).not.toContain("pilot-proof");
-    expect(source).not.toContain("gtm-proof");
-    expect(source).not.toContain("deployment");
-    expect(source).not.toContain("/dashboard/profile");
+    const chromePath = path.join(
+      rootDir,
+      "src/components/athlete-houze/DashboardChrome.tsx",
+    );
+    const layout = readFileSync(layoutPath, "utf8");
+    const chrome = readFileSync(chromePath, "utf8");
+    expect(layout).toContain("DashboardChrome");
+    for (const source of [layout, chrome]) {
+      expect(source).not.toContain("FOUNDER_TOOLS_LINK");
+      expect(source).not.toContain("pilot-proof");
+      expect(source).not.toContain("gtm-proof");
+      expect(source).not.toContain("deployment");
+      expect(source).not.toContain("/dashboard/profile");
+    }
   });
 
   it("demo contact-tools page is labeled Demo and is internal", () => {

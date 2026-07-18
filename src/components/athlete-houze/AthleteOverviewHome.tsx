@@ -62,12 +62,14 @@ export function AthleteOverviewHome({ model }: AthleteOverviewHomeProps) {
           <div className="mt-3 flex flex-wrap gap-2">
             <Link
               href="/dashboard/recruiting-board"
+              prefetch={false}
               className="inline-flex min-h-11 items-center rounded-sm border border-gold/40 bg-gold/10 px-4 py-2 font-hud text-xs uppercase tracking-wider text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
             >
               Open Recruiting Board
             </Link>
             <Link
               href="/dashboard/passport"
+              prefetch={false}
               className="inline-flex min-h-11 items-center rounded-sm border border-white/20 px-4 py-2 font-hud text-xs uppercase tracking-wider text-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
             >
               Open Passport
@@ -105,6 +107,7 @@ export function AthleteOverviewHome({ model }: AthleteOverviewHomeProps) {
                   {action.href ? (
                     <Link
                       href={action.href}
+                      prefetch={false}
                       className="mt-2 inline-flex min-h-11 items-center font-hud text-xs uppercase tracking-wider text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
                     >
                       Open →
@@ -117,7 +120,11 @@ export function AthleteOverviewHome({ model }: AthleteOverviewHomeProps) {
           {model.primaryActions.length === 0 ? (
             <p className="text-sm text-muted">
               No primary actions yet.{" "}
-              <Link href="/dashboard/recruiting-board" className="text-gold underline">
+              <Link
+                href="/dashboard/recruiting-board"
+                prefetch={false}
+                className="text-gold underline"
+              >
                 Build a Recruiting Board
               </Link>{" "}
               to get started.
@@ -228,7 +235,11 @@ export function AthleteOverviewHome({ model }: AthleteOverviewHomeProps) {
           ) : (
             <p className="text-sm text-muted" data-empty-state="journey">
               No Journey decisions yet.{" "}
-              <Link href="/dashboard/journey" className="text-gold underline">
+              <Link
+                href="/dashboard/journey"
+                prefetch={false}
+                className="text-gold underline"
+              >
                 Open Athlete Journey
               </Link>
             </p>
@@ -251,7 +262,11 @@ export function AthleteOverviewHome({ model }: AthleteOverviewHomeProps) {
           ) : (
             <p className="text-sm text-muted" data-empty-state="support">
               No open support requests.{" "}
-              <Link href="/dashboard/support-team" className="text-gold underline">
+              <Link
+                href="/dashboard/support-team"
+                prefetch={false}
+                className="text-gold underline"
+              >
                 Invite a parent or coach
               </Link>
             </p>
@@ -303,18 +318,21 @@ export function AthleteOverviewHome({ model }: AthleteOverviewHomeProps) {
       <div className="flex flex-wrap gap-2">
         <Link
           href="/dashboard/recruiting-board/plan"
+          prefetch={false}
           className="inline-flex min-h-11 items-center rounded-sm border border-gold/40 bg-gold/10 px-4 py-2 font-hud text-xs uppercase tracking-wider text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
         >
           Weekly Plan
         </Link>
         <Link
           href="/dashboard/progress"
+          prefetch={false}
           className="inline-flex min-h-11 items-center rounded-sm border border-white/20 px-4 py-2 font-hud text-xs uppercase tracking-wider text-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
         >
           Progress
         </Link>
         <Link
           href="/dashboard/passport"
+          prefetch={false}
           className="inline-flex min-h-11 items-center rounded-sm border border-white/20 px-4 py-2 font-hud text-xs uppercase tracking-wider text-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
         >
           Passport
