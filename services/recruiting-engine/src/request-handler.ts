@@ -142,7 +142,17 @@ export function createRequestHandler(options: {
           return;
         }
 
-        const created = options.jobQueue.createJob(parsed.data);
+        const rawIdempotency = request.headers["idempotency-key"];
+        const idempotencyKey =
+          typeof rawIdempotency === "string"
+            ? rawIdempotency.trim()
+            : Array.isArray(rawIdempotency)
+              ? rawIdempotency[0]?.trim()
+              : undefined;
+
+        const created = options.jobQueue.createJob(parsed.data, {
+          idempotencyKey: idempotencyKey || undefined,
+        });
 
         sendJson(response, 202, {
           external_job_id: created.jobId,

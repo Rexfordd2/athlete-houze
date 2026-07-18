@@ -61,7 +61,9 @@ export type ExternalJobResultOutcome =
 export interface ExternalRecruitingEngineClient {
   createJob(
     request: RecruitingEngineBuildRequest,
-    context?: Pick<RecruitingEngineBuildContext, "onLog">,
+    context?: Pick<RecruitingEngineBuildContext, "onLog"> & {
+      idempotencyKey?: string;
+    },
   ): Promise<ExternalJobCreateOutcome>;
   getJobStatus(externalJobId: string): Promise<ExternalJobStatusOutcome>;
   getJobResult(externalJobId: string): Promise<ExternalJobResultOutcome>;
@@ -75,12 +77,19 @@ function resolveResultUrl(serviceUrl: string, jobId: string): string {
   return `${serviceUrl}/recruiting-engine/jobs/${encodeURIComponent(jobId)}/result`;
 }
 
-function authHeaders(serviceToken: string): HeadersInit {
-  return {
+function authHeaders(
+  serviceToken: string,
+  idempotencyKey?: string,
+): HeadersInit {
+  const headers: Record<string, string> = {
     Authorization: `Bearer ${serviceToken}`,
     "Content-Type": "application/json",
     Accept: "application/json",
   };
+  if (idempotencyKey?.trim()) {
+    headers["Idempotency-Key"] = idempotencyKey.trim();
+  }
+  return headers;
 }
 
 async function readJsonResponse<T>(response: Response): Promise<T | null> {
@@ -186,7 +195,10 @@ export function createExternalRecruitingEngineClient(
           `${credentials.serviceUrl}/recruiting-engine/jobs`,
           {
             method: "POST",
-            headers: authHeaders(credentials.serviceToken),
+            headers: authHeaders(
+              credentials.serviceToken,
+              context?.idempotencyKey,
+            ),
             body: JSON.stringify(request),
           },
         );

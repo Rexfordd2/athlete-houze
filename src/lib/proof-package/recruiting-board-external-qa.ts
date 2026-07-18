@@ -517,7 +517,7 @@ export function runRecruitingEngineModeSafetyQa(): ExternalRouteCheckResult[] {
 
   const missingToken = validateRecruitingEngineModeForRuntime("external", {
     RECRUITING_ENGINE_MODE: "external",
-    RECRUITING_ENGINE_SERVICE_URL: "https://engine.example.com",
+    RECRUITING_ENGINE_SERVICE_URL: "https://engine.example-preview.workers.dev",
   });
   const missingTokenBlockers: string[] = [];
   if (
@@ -537,6 +537,28 @@ export function runRecruitingEngineModeSafetyQa(): ExternalRouteCheckResult[] {
     status: null,
     passed: missingTokenBlockers.length === 0,
     blockers: missingTokenBlockers,
+    warnings: [],
+  });
+
+  const placeholderUrl = validateRecruitingEngineModeForRuntime("external", {
+    RECRUITING_ENGINE_MODE: "external",
+    RECRUITING_ENGINE_SERVICE_URL: "https://engine-preview.invalid",
+    RECRUITING_ENGINE_SERVICE_TOKEN: "token",
+  });
+  const placeholderBlockers: string[] = [];
+  if (
+    !placeholderUrl ||
+    placeholderUrl.internal_error_code !== "RECRUITING_ENGINE_EXTERNAL_URL_MISSING"
+  ) {
+    placeholderBlockers.push(
+      "engine-mode: placeholder .invalid URL did not return RECRUITING_ENGINE_EXTERNAL_URL_MISSING",
+    );
+  }
+  results.push({
+    path: "engine-mode:external-placeholder-url",
+    status: null,
+    passed: placeholderBlockers.length === 0,
+    blockers: placeholderBlockers,
     warnings: [],
   });
 

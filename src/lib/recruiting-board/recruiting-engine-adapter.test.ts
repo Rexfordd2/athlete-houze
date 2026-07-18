@@ -217,7 +217,8 @@ describe("recruiting engine env and adapters", () => {
     );
     expect(missingUrl?.public_error).not.toMatch(/token|stack/i);
 
-    process.env.RECRUITING_ENGINE_SERVICE_URL = "https://engine.example.com";
+    process.env.RECRUITING_ENGINE_SERVICE_URL =
+      "https://engine.example-preview.workers.dev";
     const missingToken = validateRecruitingEngineModeForRuntime("external");
     expect(missingToken?.internal_error_code).toBe(
       "RECRUITING_ENGINE_EXTERNAL_TOKEN_MISSING",

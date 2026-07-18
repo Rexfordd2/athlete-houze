@@ -108,6 +108,33 @@ describe("recruiting engine service", () => {
     expect(JSON.stringify(body)).not.toMatch(/stack|ENOENT|football-contact-engine/i);
   });
 
+  it("reuses the same job for duplicate Idempotency-Key submissions", async () => {
+    const jobQueue = new InMemoryJobQueue(buildTestConfig(), async () => SAFE_PACKAGE_RESULT);
+    const port = await startTestServer(jobQueue);
+    const headers = {
+      Authorization: "Bearer test-token",
+      "Content-Type": "application/json",
+      "Idempotency-Key": "recruiting-board-build:sess-dup",
+    };
+
+    const first = await fetch(`http://127.0.0.1:${port}/recruiting-engine/jobs`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(SAMPLE_BUILD_REQUEST),
+    });
+    const second = await fetch(`http://127.0.0.1:${port}/recruiting-engine/jobs`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(SAMPLE_BUILD_REQUEST),
+    });
+    expect(first.status).toBe(202);
+    expect(second.status).toBe(202);
+    const a = (await first.json()) as { external_job_id?: string };
+    const b = (await second.json()) as { external_job_id?: string };
+    expect(a.external_job_id).toBeTruthy();
+    expect(b.external_job_id).toBe(a.external_job_id);
+  });
+
   it("rejects invalid and private payloads", async () => {
     const port = await startTestServer(new InMemoryJobQueue(buildTestConfig()));
     const headers = {

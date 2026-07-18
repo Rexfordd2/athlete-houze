@@ -46,6 +46,7 @@ export type JobRunner = (
 // docs/RECRUITING_ENGINE_DURABLE_QUEUE_PLAN.md
 export class InMemoryJobQueue {
   private readonly jobs = new Map<string, RecruitingEngineJobRecord>();
+  private readonly idempotencyKeys = new Map<string, string>();
   private activeJobId: string | null = null;
   private readonly queue: string[] = [];
 
@@ -54,7 +55,25 @@ export class InMemoryJobQueue {
     private readonly jobRunner?: JobRunner,
   ) {}
 
-  createJob(request: RecruitingEngineBuildRequest): CreateJobResult {
+  createJob(
+    request: RecruitingEngineBuildRequest,
+    options?: { idempotencyKey?: string },
+  ): CreateJobResult {
+    const idempotencyKey = options?.idempotencyKey?.trim();
+    if (idempotencyKey) {
+      const existingId = this.idempotencyKeys.get(idempotencyKey);
+      if (existingId) {
+        const existing = this.jobs.get(existingId);
+        if (existing) {
+          return {
+            jobId: existing.jobId,
+            status: existing.status,
+            createdAt: existing.createdAt,
+          };
+        }
+      }
+    }
+
     const jobId = randomUUID();
     const createdAt = new Date().toISOString();
     const record: RecruitingEngineJobRecord = {
@@ -66,6 +85,9 @@ export class InMemoryJobQueue {
       request,
     };
     this.jobs.set(jobId, record);
+    if (idempotencyKey) {
+      this.idempotencyKeys.set(idempotencyKey, jobId);
+    }
     this.queue.push(jobId);
     void this.pumpQueue();
     return { jobId, status: "queued", createdAt };

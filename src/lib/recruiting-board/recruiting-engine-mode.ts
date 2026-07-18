@@ -40,7 +40,34 @@ export function getRecruitingEngineServiceUrl(
   env: Record<string, string | undefined> = process.env,
 ): string | null {
   const raw = env.RECRUITING_ENGINE_SERVICE_URL?.trim();
-  return raw ? raw.replace(/\/+$/, "") : null;
+  if (!raw) return null;
+  const normalized = raw.replace(/\/+$/, "");
+  try {
+    const parsed = new URL(normalized);
+    if (isUnusableRecruitingEngineHostname(parsed.hostname)) {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+  return normalized;
+}
+
+/**
+ * Placeholder / non-routable hosts must not be treated as a configured engine.
+ * `.invalid` is reserved (RFC 2606) and never resolves.
+ */
+export function isUnusableRecruitingEngineHostname(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase();
+  if (!host) return true;
+  if (host === "localhost" || host === "127.0.0.1" || host === "::1") {
+    // Loopback is usable for local Node engines; Workers cannot reach it.
+    return false;
+  }
+  if (host.endsWith(".invalid")) return true;
+  if (host === "example.com" || host.endsWith(".example.com")) return true;
+  if (host === "example.org" || host.endsWith(".example.org")) return true;
+  return false;
 }
 
 export function getRecruitingEngineServiceToken(
@@ -135,6 +162,30 @@ export function validateRecruitingEngineModeForRuntime(
         internal_error_code: "RECRUITING_ENGINE_EXTERNAL_TOKEN_MISSING",
         retryable: false,
       };
+    }
+    // Workers cannot reach loopback engines — treat as unconfigured.
+    if (isCloudflareWorkersRuntime(env)) {
+      try {
+        const url = getRecruitingEngineServiceUrl(env);
+        if (url) {
+          const host = new URL(url).hostname.toLowerCase();
+          if (host === "localhost" || host === "127.0.0.1" || host === "::1") {
+            return {
+              public_error:
+                "Recruiting builds are not configured yet. Please try again later.",
+              internal_error_code: "RECRUITING_ENGINE_EXTERNAL_URL_MISSING",
+              retryable: false,
+            };
+          }
+        }
+      } catch {
+        return {
+          public_error:
+            "Recruiting builds are not configured yet. Please try again later.",
+          internal_error_code: "RECRUITING_ENGINE_EXTERNAL_URL_MISSING",
+          retryable: false,
+        };
+      }
     }
   }
 

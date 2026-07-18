@@ -81,6 +81,7 @@ async function startExternalRecruitingBoardBuild(
   const request = intakeToEngineBuildRequest(beforeCreate.intake);
   const client = createExternalRecruitingEngineClient();
   const created = await client.createJob(request, {
+    idempotencyKey: `recruiting-board-build:${sessionId}`,
     onLog: async (line) => {
       await appendJobLog(sessionId, sanitizeRecruitingJobLogLine(line));
     },
