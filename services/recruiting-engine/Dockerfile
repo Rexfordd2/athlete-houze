@@ -5,7 +5,9 @@
 #
 # Run:
 #   docker run --rm -p 8787:8787 \
-#     -e RECRUITING_ENGINE_SERVICE_TOKEN=dev-local-token \
+#     -e RECRUITING_ENGINE_SERVICE_TOKEN=<token> \
+#     -e RECRUITING_ENGINE_DATA_DIR=/var/data/recruiting-engine \
+#     -v recruiting-engine-data:/var/data \
 #     athlete-houze-recruiting-engine
 
 FROM node:20-bookworm-slim
@@ -39,7 +41,8 @@ ENV NODE_ENV=production \
     RECRUITING_ENGINE_HOST=0.0.0.0 \
     RECRUITING_ENGINE_PORT=8787 \
     RECRUITING_ENGINE_PYTHON=/opt/engine-venv/bin/python \
-    RECRUITING_ENGINE_WORK_ROOT=/app/services/recruiting-engine/.work \
+    RECRUITING_ENGINE_DATA_DIR=/var/data/recruiting-engine \
+    RECRUITING_ENGINE_WORK_ROOT=/var/data/recruiting-engine/work \
     FOOTBALL_CONTACT_ENGINE_ROOT=/app/tools/football-contact-engine \
     RECRUITING_ENGINE_VERSION=${RECRUITING_ENGINE_VERSION} \
     RECRUITING_ENGINE_BUILD_SHA=${RECRUITING_ENGINE_BUILD_SHA} \
@@ -61,9 +64,9 @@ RUN python3 -m venv /opt/engine-venv \
   && /opt/engine-venv/bin/pip install --no-cache-dir --upgrade pip \
   && /opt/engine-venv/bin/pip install --no-cache-dir \
        -r /app/tools/football-contact-engine/requirements.txt \
-  && mkdir -p /app/services/recruiting-engine/.work \
+  && mkdir -p /var/data/recruiting-engine \
   && chown -R node:node \
-       /app/services/recruiting-engine/.work \
+       /var/data \
        /app/tools/football-contact-engine/outputs \
        /app/tools/football-contact-engine/data
 
@@ -72,6 +75,6 @@ USER node
 EXPOSE 8787
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.RECRUITING_ENGINE_PORT||8787)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||process.env.RECRUITING_ENGINE_PORT||8787)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 CMD ["node", "--require", "./services/recruiting-engine/src/preload.cjs", "--import", "tsx", "services/recruiting-engine/src/index.ts"]

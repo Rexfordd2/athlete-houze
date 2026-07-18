@@ -128,12 +128,13 @@ Used by `services/recruiting-engine` (Node + Python Docker/host process):
 |----------|----------|---------|
 | `RECRUITING_ENGINE_SERVICE_TOKEN` | Yes | Auth for `/recruiting-engine/*` job endpoints |
 | `NODE_ENV` | Recommended | Set `production` on the engine host |
-| `RECRUITING_ENGINE_PORT` | No | Listen port (default `8787`) |
+| `RECRUITING_ENGINE_PORT` / `PORT` | No | Listen port (`PORT` preferred on PaaS; default `8787`) |
 | `RECRUITING_ENGINE_HOST` | No | Bind host (default `0.0.0.0`) |
+| `RECRUITING_ENGINE_DATA_DIR` | No | Durable job/idempotency/results directory (local default `services/recruiting-engine/.local-data`; Render preview `/var/data/recruiting-engine`) |
 | `RECRUITING_ENGINE_PYTHON` | No | Python binary used to run `tools/football-contact-engine` |
-| `RECRUITING_ENGINE_WORK_ROOT` | No | Scratch/work directory for per-job athlete CSVs |
+| `RECRUITING_ENGINE_WORK_ROOT` | No | Scratch/work directory for per-job athlete CSVs (defaults under data dir) |
 | `FOOTBALL_CONTACT_ENGINE_ROOT` | No | Path to `tools/football-contact-engine` (do not delete contact lake) |
-| `RECRUITING_ENGINE_VERSION` / `_BUILD_SHA` / `_BUILD_TIME` | No | Returned by public `GET /health` only |
+| `RECRUITING_ENGINE_VERSION` / `_BUILD_SHA` / `_BUILD_TIME` | No | Returned by public `GET /health` and `GET /healthz` only |
 | `RECRUITING_ENGINE_ALLOWED_ORIGIN` | No | Reserved for browser CORS; **not required** — the main app calls the engine server-to-server |
 
 

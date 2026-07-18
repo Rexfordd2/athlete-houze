@@ -30,6 +30,7 @@
 # recruiting engine service local job workspaces
 services/recruiting-engine/.work/
 services/recruiting-engine/.work-test/
+services/recruiting-engine/.local-data/
 tools/football-contact-engine/data/athletes/job_*.csv
 
 # football-contact-engine local generated artifacts (reproducible via engine runs)

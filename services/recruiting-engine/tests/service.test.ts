@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import type { RecruitingEngineBuildRequest } from "@/lib/recruiting-board/recruiting-engine-contract";
 import { parsedWeeklyPackageToEngineResult } from "@/lib/recruiting-board/recruiting-engine-contract";
@@ -42,23 +44,31 @@ describe("recruiting engine service", () => {
     }
   });
 
-  function buildTestConfig() {
+  async function buildTestConfig() {
     process.env.RECRUITING_ENGINE_SERVICE_TOKEN =
       process.env.RECRUITING_ENGINE_SERVICE_TOKEN ?? "test-token";
+    const dataDir = await mkdtemp(path.join(tmpdir(), "re-svc-"));
+    process.env.RECRUITING_ENGINE_DATA_DIR = dataDir;
     return {
       ...loadServiceConfig(),
+      dataDir,
       engineRoot: path.join(process.cwd(), "tools", "football-contact-engine"),
-      workRoot: path.join(process.cwd(), "services", "recruiting-engine", ".work-test"),
+      workRoot: path.join(dataDir, "work"),
     };
   }
 
-  function startTestServer(jobQueue: InMemoryJobQueue, serviceToken = "test-token") {
+  async function startTestServer(
+    jobQueue: InMemoryJobQueue,
+    serviceToken = "test-token",
+  ) {
+    await jobQueue.init();
     const handler = createRequestHandler({
       serviceToken,
       jobQueue,
       version: "0.1.0-test",
       buildSha: "test-sha",
       buildTime: "2026-07-10T00:00:00.000Z",
+      isReady: () => jobQueue.isAcceptingJobs(),
     });
     server = createServer((request, response) => {
       void handler(request, response);
@@ -72,8 +82,30 @@ describe("recruiting engine service", () => {
     });
   }
 
-  it("exposes a public health endpoint without secrets", async () => {
-    const port = await startTestServer(new InMemoryJobQueue(buildTestConfig()));
+  it("exposes public /health and /healthz without secrets", async () => {
+    const port = await startTestServer(new InMemoryJobQueue(await buildTestConfig()));
+
+    for (const pathName of ["/health", "/healthz"] as const) {
+      const response = await fetch(`http://127.0.0.1:${port}${pathName}`);
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as {
+        status?: string;
+        service?: string;
+        version?: string;
+        build?: { sha?: string | null; time?: string | null };
+      };
+      expect(body.status).toBe("ok");
+      expect(body.service).toBe("recruiting-engine");
+      expect(body.version).toBe("0.1.0-test");
+      expect(body.build?.sha).toBe("test-sha");
+      expect(JSON.stringify(body)).not.toMatch(
+        /token|SECRET|workRoot|engineRoot|football-contact-engine|stack|traceback/i,
+      );
+    }
+  });
+
+  it("exposes a public health endpoint without secrets (legacy /health)", async () => {
+    const port = await startTestServer(new InMemoryJobQueue(await buildTestConfig()));
 
     const response = await fetch(`http://127.0.0.1:${port}/health`);
     expect(response.status).toBe(200);
@@ -94,7 +126,7 @@ describe("recruiting engine service", () => {
   });
 
   it("rejects unauthenticated requests", async () => {
-    const port = await startTestServer(new InMemoryJobQueue(buildTestConfig()));
+    const port = await startTestServer(new InMemoryJobQueue(await buildTestConfig()));
 
     const response = await fetch(`http://127.0.0.1:${port}/recruiting-engine/jobs`, {
       method: "POST",
@@ -109,7 +141,7 @@ describe("recruiting engine service", () => {
   });
 
   it("reuses the same job for duplicate Idempotency-Key submissions", async () => {
-    const jobQueue = new InMemoryJobQueue(buildTestConfig(), async () => SAFE_PACKAGE_RESULT);
+    const jobQueue = new InMemoryJobQueue(await buildTestConfig(), async () => SAFE_PACKAGE_RESULT);
     const port = await startTestServer(jobQueue);
     const headers = {
       Authorization: "Bearer test-token",
@@ -136,7 +168,7 @@ describe("recruiting engine service", () => {
   });
 
   it("rejects invalid and private payloads", async () => {
-    const port = await startTestServer(new InMemoryJobQueue(buildTestConfig()));
+    const port = await startTestServer(new InMemoryJobQueue(await buildTestConfig()));
     const headers = {
       Authorization: "Bearer test-token",
       "Content-Type": "application/json",
@@ -174,7 +206,7 @@ describe("recruiting engine service", () => {
   });
 
   it("creates jobs and returns safe status responses", async () => {
-    const jobQueue = new InMemoryJobQueue(buildTestConfig(), async () => SAFE_PACKAGE_RESULT);
+    const jobQueue = new InMemoryJobQueue(await buildTestConfig(), async () => SAFE_PACKAGE_RESULT);
 
     const port = await startTestServer(jobQueue);
     const headers = {
@@ -244,7 +276,7 @@ describe("recruiting engine service", () => {
       target_expansion_report: string;
     };
 
-    const jobQueue = new InMemoryJobQueue(buildTestConfig(), async () => polluted);
+    const jobQueue = new InMemoryJobQueue(await buildTestConfig(), async () => polluted);
 
     const port = await startTestServer(jobQueue);
     const headers = {
@@ -280,7 +312,7 @@ describe("recruiting engine service", () => {
   });
 
   it("returns a safe public error when a job fails", async () => {
-    const jobQueue = new InMemoryJobQueue(buildTestConfig(), async () => {
+    const jobQueue = new InMemoryJobQueue(await buildTestConfig(), async () => {
       throw new Error("C:\\secret\\path\\run.py Traceback: boom");
     });
 
@@ -334,7 +366,7 @@ describe("recruiting engine service", () => {
     async () => {
       process.env.RECRUITING_ENGINE_SERVICE_TOKEN = "integration-token";
       const port = await startTestServer(
-        new InMemoryJobQueue(buildTestConfig()),
+        new InMemoryJobQueue(await buildTestConfig()),
         "integration-token",
       );
       const headers = {

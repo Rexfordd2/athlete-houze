@@ -15,6 +15,10 @@ import {
   runWeeklyPackageWorkflow,
 } from "./engine-runner.js";
 import { sanitizePackageResultForApi } from "./result-sanitizer.js";
+import {
+  DurableJobStore,
+  type DurableJobRecord,
+} from "./durable-store.js";
 
 export interface RecruitingEngineJobRecord {
   jobId: string;
@@ -41,33 +45,145 @@ export type JobRunner = (
   request: RecruitingEngineBuildRequest,
 ) => Promise<RecruitingEnginePackageResult>;
 
-// PRIVATE PILOT ONLY: in-memory queue. Jobs are lost on restart; not safe for
-// multiple replicas. Durable upgrade plan (not implemented):
-// docs/RECRUITING_ENGINE_DURABLE_QUEUE_PLAN.md
+function toApiStatus(
+  status: DurableJobRecord["status"],
+): RecruitingEngineJobStatusCode {
+  if (status === "completed_empty") return "completed";
+  return status;
+}
+
+function toPublicRecord(
+  job: DurableJobRecord,
+  result?: RecruitingEnginePackageResult | null,
+): RecruitingEngineJobRecord {
+  return {
+    jobId: job.jobId,
+    status: toApiStatus(job.status),
+    createdAt: job.createdAt,
+    updatedAt: job.updatedAt,
+    startedAt: job.startedAt,
+    completedAt: job.completedAt,
+    failedAt: job.failedAt,
+    progressLabel: job.progressLabel,
+    request: job.request,
+    result: result ?? undefined,
+    error: job.error,
+  };
+}
+
+/**
+ * Single-replica durable job queue.
+ * Persists job metadata + idempotency under RECRUITING_ENGINE_DATA_DIR.
+ */
 export class InMemoryJobQueue {
-  private readonly jobs = new Map<string, RecruitingEngineJobRecord>();
-  private readonly idempotencyKeys = new Map<string, string>();
+  private readonly store: DurableJobStore;
   private activeJobId: string | null = null;
   private readonly queue: string[] = [];
+  private acceptingJobs = true;
+  private initialized = false;
 
   constructor(
     private readonly config: ServiceConfig,
     private readonly jobRunner?: JobRunner,
-  ) {}
+    store?: DurableJobStore,
+  ) {
+    this.store =
+      store ??
+      new DurableJobStore(
+        config.dataDir ??
+          `${config.repoRoot}/services/recruiting-engine/.local-data`,
+      );
+  }
 
-  createJob(
+  async init(): Promise<{ recoveredInterrupted: number }> {
+    const recovery = await this.store.init();
+    for (const jobId of this.store.listQueuedJobIds()) {
+      if (!this.queue.includes(jobId)) {
+        this.queue.push(jobId);
+      }
+    }
+    this.initialized = true;
+    void this.pumpQueue();
+    return recovery;
+  }
+
+  stopAcceptingJobs(): void {
+    this.acceptingJobs = false;
+  }
+
+  isAcceptingJobs(): boolean {
+    return this.acceptingJobs;
+  }
+
+  getActiveJobId(): string | null {
+    return this.activeJobId;
+  }
+
+  getDataDir(): string {
+    return this.store.paths.dataDir;
+  }
+
+  async createJob(
     request: RecruitingEngineBuildRequest,
     options?: { idempotencyKey?: string },
-  ): CreateJobResult {
+  ): Promise<CreateJobResult> {
+    if (!this.initialized) {
+      await this.init();
+    }
+    if (!this.acceptingJobs) {
+      throw Object.assign(new Error("Service is shutting down"), {
+        code: "RECRUITING_ENGINE_SHUTTING_DOWN",
+      });
+    }
+
     const idempotencyKey = options?.idempotencyKey?.trim();
     if (idempotencyKey) {
-      const existingId = this.idempotencyKeys.get(idempotencyKey);
+      const existingId = this.store.lookupIdempotency(idempotencyKey);
       if (existingId) {
-        const existing = this.jobs.get(existingId);
+        const existing = this.store.getJob(existingId);
         if (existing) {
+          // Same key + terminal success → return existing (no duplicate results).
+          if (
+            existing.status === "completed" ||
+            existing.status === "completed_empty" ||
+            existing.status === "queued" ||
+            existing.status === "running"
+          ) {
+            return {
+              jobId: existing.jobId,
+              status: toApiStatus(existing.status),
+              createdAt: existing.createdAt,
+            };
+          }
+
+          // Retryable failure (including process-interrupted): re-queue same job id.
+          if (
+            existing.status === "failed" &&
+            existing.error?.retryable !== false
+          ) {
+            await this.store.updateJob(existing.jobId, {
+              status: "queued",
+              progressLabel: "Queued",
+              error: undefined,
+              interrupted: false,
+              failedAt: undefined,
+              completedAt: undefined,
+              startedAt: undefined,
+            });
+            if (!this.queue.includes(existing.jobId)) {
+              this.queue.push(existing.jobId);
+            }
+            void this.pumpQueue();
+            return {
+              jobId: existing.jobId,
+              status: "queued",
+              createdAt: existing.createdAt,
+            };
+          }
+
           return {
             jobId: existing.jobId,
-            status: existing.status,
+            status: toApiStatus(existing.status),
             createdAt: existing.createdAt,
           };
         }
@@ -75,45 +191,26 @@ export class InMemoryJobQueue {
     }
 
     const jobId = randomUUID();
-    const createdAt = new Date().toISOString();
-    const record: RecruitingEngineJobRecord = {
-      jobId,
-      status: "queued",
-      createdAt,
-      updatedAt: createdAt,
-      progressLabel: "Queued",
-      request,
-    };
-    this.jobs.set(jobId, record);
-    if (idempotencyKey) {
-      this.idempotencyKeys.set(idempotencyKey, jobId);
-    }
+    const record = await this.store.createJob(request, jobId, {
+      idempotencyKey: idempotencyKey || undefined,
+    });
     this.queue.push(jobId);
     void this.pumpQueue();
-    return { jobId, status: "queued", createdAt };
+    return {
+      jobId: record.jobId,
+      status: "queued",
+      createdAt: record.createdAt,
+    };
   }
 
   getJob(jobId: string): RecruitingEngineJobRecord | null {
-    return this.jobs.get(jobId) ?? null;
-  }
-
-  private touch(
-    job: RecruitingEngineJobRecord,
-    patch: Partial<
-      Pick<
-        RecruitingEngineJobRecord,
-        | "status"
-        | "progressLabel"
-        | "startedAt"
-        | "completedAt"
-        | "failedAt"
-        | "result"
-        | "error"
-      >
-    >,
-  ): void {
-    Object.assign(job, patch);
-    job.updatedAt = new Date().toISOString();
+    const job = this.store.getJob(jobId);
+    if (!job) return null;
+    const result =
+      job.status === "completed" || job.status === "completed_empty"
+        ? this.store.getResult(jobId)
+        : null;
+    return toPublicRecord(job, result);
   }
 
   private async pumpQueue(): Promise<void> {
@@ -121,28 +218,34 @@ export class InMemoryJobQueue {
     const nextJobId = this.queue.shift();
     if (!nextJobId) return;
 
-    const job = this.jobs.get(nextJobId);
-    if (!job) {
+    const job = this.store.getJob(nextJobId);
+    if (!job || job.status !== "queued") {
       void this.pumpQueue();
       return;
     }
 
     this.activeJobId = nextJobId;
-    this.touch(job, {
+    await this.store.updateJob(nextJobId, {
       status: "running",
       startedAt: new Date().toISOString(),
       progressLabel: "Starting build",
+      attemptCount: job.attemptCount + 1,
+      interrupted: false,
+      error: undefined,
     });
 
     try {
       const result = await this.runEngineJob(nextJobId, job.request, (label) => {
-        this.touch(job, { progressLabel: label });
+        void this.store.updateJob(nextJobId, { progressLabel: label });
       });
-      this.touch(job, {
-        status: "completed",
+      const empty =
+        !result.best_25_targets || result.best_25_targets.length === 0;
+      await this.store.saveResult(nextJobId, result);
+      await this.store.updateJob(nextJobId, {
+        status: empty ? "completed_empty" : "completed",
         completedAt: new Date().toISOString(),
         progressLabel: "Complete",
-        result,
+        error: undefined,
       });
     } catch (error) {
       const message =
@@ -150,10 +253,11 @@ export class InMemoryJobQueue {
       console.error(
         `[recruiting-engine] job ${nextJobId} failed: ${sanitizeInternalLogMessage(message)}`,
       );
-      this.touch(job, {
+      const now = new Date().toISOString();
+      await this.store.updateJob(nextJobId, {
         status: "failed",
-        failedAt: new Date().toISOString(),
-        completedAt: new Date().toISOString(),
+        failedAt: now,
+        completedAt: now,
         progressLabel: "Failed",
         error: buildPublicError(
           "Your recruiting board build could not be completed. Please try again.",

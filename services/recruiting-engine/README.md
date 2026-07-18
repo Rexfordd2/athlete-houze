@@ -14,13 +14,15 @@ Deployable Node.js HTTP service that wraps `tools/football-contact-engine` for e
 
 ## What this service does **not** do yet
 
-- Horizontal scaling — jobs are stored in an **in-memory queue (private-pilot only)**
-- Durable retries across process restarts
+- Horizontal scaling — durable filesystem store is **single-replica only**
 - Multi-tenant isolation beyond bearer token auth
 
-**Private pilot only:** The in-memory queue is acceptable for local/dev and a **single** external engine replica. It is **not** acceptable for public production (jobs are lost on restart; replicas do not share state).
+**Private pilot:** Job metadata, idempotency, and completed results persist under
+`RECRUITING_ENGINE_DATA_DIR` (local default `services/recruiting-engine/.local-data`;
+Render preview `/var/data/recruiting-engine`). Run **one** replica only.
 
-**Upgrade plan (docs only — not implemented):** `docs/RECRUITING_ENGINE_DURABLE_QUEUE_PLAN.md`
+Interrupted `running` jobs become retryable `failed` on startup
+(`RECRUITING_ENGINE_JOB_INTERRUPTED`). The same Idempotency-Key re-queues that job id.
 
 ## Requirements
 
@@ -36,15 +38,16 @@ Template: `.env.example` in this folder (placeholders only). Production checklis
 |----------|----------|---------|
 | `RECRUITING_ENGINE_SERVICE_TOKEN` | Yes | Bearer token for job endpoints (`/recruiting-engine/*`) |
 | `NODE_ENV` | Recommended | Set `production` on the host process |
-| `RECRUITING_ENGINE_PORT` | No | Listen port (default `8787`) |
+| `PORT` / `RECRUITING_ENGINE_PORT` | No | Listen port (`PORT` preferred on PaaS; default `8787`) |
 | `RECRUITING_ENGINE_HOST` | No | Bind host (default `0.0.0.0`) |
+| `RECRUITING_ENGINE_DATA_DIR` | No | Durable job/idempotency/results dir (default `.local-data`) |
 | `RECRUITING_ENGINE_PYTHON` | No | Python executable (default `python`; Docker image uses `/opt/engine-venv/bin/python`) |
-| `RECRUITING_ENGINE_WORK_ROOT` | No | Service-local job work directory (athlete CSVs / scratch). Default: `services/recruiting-engine/.work` |
+| `RECRUITING_ENGINE_WORK_ROOT` | No | Scratch/work directory for per-job athlete CSVs (default under data dir) |
 | `FOOTBALL_CONTACT_ENGINE_ROOT` | No | Override path to `tools/football-contact-engine` (contact lake lives under this tree — do not delete) |
-| `RECRUITING_ENGINE_VERSION` | No | Version string returned by `GET /health` |
+| `RECRUITING_ENGINE_VERSION` | No | Version string returned by `GET /health` and `GET /healthz` |
 | `RECRUITING_ENGINE_BUILD_SHA` | No | Optional build/commit id for health |
 | `RECRUITING_ENGINE_BUILD_TIME` | No | Optional build timestamp for health |
-| `RECRUITING_ENGINE_ALLOWED_ORIGIN` | No | Reserved for browser CORS if ever needed. **Not required today** — the main app calls this service server-to-server via `RECRUITING_ENGINE_SERVICE_URL`. |
+| `RECRUITING_ENGINE_ALLOWED_ORIGIN` | No | Reserved for browser CORS; **not required** — the main app calls the engine server-to-server |
 
 
 ### Main app URL wiring
@@ -82,22 +85,15 @@ Run:
 ```bash
 docker run --rm -p 8787:8787 \
   -e RECRUITING_ENGINE_SERVICE_TOKEN=dev-local-token \
-  athlete-houze-recruiting-engine
-```
-
-Optional volume for durable work files:
-
-```bash
-docker run --rm -p 8787:8787 \
-  -e RECRUITING_ENGINE_SERVICE_TOKEN=dev-local-token \
-  -v recruiting-engine-work:/app/services/recruiting-engine/.work \
+  -e RECRUITING_ENGINE_DATA_DIR=/var/data/recruiting-engine \
+  -v recruiting-engine-data:/var/data \
   athlete-houze-recruiting-engine
 ```
 
 Health check (public — no token):
 
 ```bash
-curl -s http://127.0.0.1:8787/health
+curl -s http://127.0.0.1:8787/healthz
 ```
 
 Expected shape:

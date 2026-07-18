@@ -85,12 +85,35 @@ function mapJobStatus(job: RecruitingEngineJobRecord): RecruitingEngineJobStatus
   };
 }
 
+function sendHealth(
+  response: ServerResponse,
+  options: {
+    version?: string;
+    buildSha?: string | null;
+    buildTime?: string | null;
+    isReady?: () => boolean;
+  },
+): void {
+  const ready = options.isReady ? options.isReady() : true;
+  sendJson(
+    response,
+    ready ? 200 : 503,
+    buildHealthResponse({
+      version: options.version,
+      buildSha: options.buildSha,
+      buildTime: options.buildTime,
+      ready,
+    }),
+  );
+}
+
 export function createRequestHandler(options: {
   serviceToken: string;
   jobQueue: InMemoryJobQueue;
   version?: string;
   buildSha?: string | null;
   buildTime?: string | null;
+  isReady?: () => boolean;
 }): (request: IncomingMessage, response: ServerResponse) => Promise<void> {
   const routes: RouteMatch[] = [
     {
@@ -98,21 +121,34 @@ export function createRequestHandler(options: {
       pattern: /^\/health\/?$/,
       public: true,
       handler: async (_request, response) => {
-        sendJson(
-          response,
-          200,
-          buildHealthResponse({
-            version: options.version,
-            buildSha: options.buildSha,
-            buildTime: options.buildTime,
-          }),
-        );
+        sendHealth(response, options);
+      },
+    },
+    {
+      method: "GET",
+      pattern: /^\/healthz\/?$/,
+      public: true,
+      handler: async (_request, response) => {
+        sendHealth(response, options);
       },
     },
     {
       method: "POST",
       pattern: /^\/recruiting-engine\/jobs\/?$/,
       handler: async (request, response) => {
+        if (!options.jobQueue.isAcceptingJobs()) {
+          sendError(
+            response,
+            503,
+            buildPublicError(
+              "The recruiting engine is shutting down. Please try again shortly.",
+              "RECRUITING_ENGINE_SHUTTING_DOWN",
+              true,
+            ),
+          );
+          return;
+        }
+
         const body = await readJsonBody<unknown>(request);
 
         if (containsForbiddenRequestKeys(body)) {
@@ -150,7 +186,7 @@ export function createRequestHandler(options: {
               ? rawIdempotency[0]?.trim()
               : undefined;
 
-        const created = options.jobQueue.createJob(parsed.data, {
+        const created = await options.jobQueue.createJob(parsed.data, {
           idempotencyKey: idempotencyKey || undefined,
         });
 
