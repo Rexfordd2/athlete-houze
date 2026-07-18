@@ -156,7 +156,7 @@ describe("board document new-tab session-query CPU contract", () => {
       "src/components/recruiting-board/BoardPageClient.tsx",
     );
     expect(page).toContain("BoardPageClient");
-    expect(page).toContain("requirePageSessionAccess");
+    expect(page).not.toContain("requirePageSessionAccess");
     expect(page).not.toMatch(
       /import\s*\{[^}]*RecruitingBoardPage[^}]*\}\s*from/,
     );
@@ -165,13 +165,19 @@ describe("board document new-tab session-query CPU contract", () => {
     expect(client).toContain("next/dynamic");
   });
 
-  it("2. session query is validated; missing session redirects to setup", () => {
+  it("2. session query is format-validated; ownership stays on first-paint API", () => {
     const page = stripComments(
       read("src/app/dashboard/recruiting-board/board/page.tsx"),
     );
+    const route = stripComments(
+      read("src/app/api/recruiting-board/[sessionId]/route.ts"),
+    );
     expect(page).toContain("params.session");
+    expect(page).toContain("SESSION_ID_RE");
     expect(page).toContain('redirect("/dashboard/setup")');
-    expect(page).toContain("requirePageSessionAccess(sessionId)");
+    // Document GET must not pay Neon ownership — API enforces once.
+    expect(page).not.toMatch(/getOwnershipStore|getOrCreateAuthenticatedUser|requirePageSessionAccess/);
+    expect(route).toContain("getOwnedRecruitingBoardFirstPaint");
   });
 
   it("3. document route does not hydrate drafts/plan/Journey/Passport/package JSON", () => {
