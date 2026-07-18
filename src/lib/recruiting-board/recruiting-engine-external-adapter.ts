@@ -83,6 +83,7 @@ function resolveResultUrl(serviceUrl: string, jobId: string): string {
 function authHeaders(
   serviceToken: string,
   idempotencyKey?: string,
+  serviceUrl?: string,
 ): HeadersInit {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${serviceToken}`,
@@ -92,7 +93,32 @@ function authHeaders(
   if (idempotencyKey?.trim()) {
     headers["Idempotency-Key"] = idempotencyKey.trim();
   }
+  // localtunnel interstitial bypass for preview ingress hosts.
+  try {
+    if (serviceUrl) {
+      const host = new URL(serviceUrl).hostname.toLowerCase();
+      if (host.endsWith(".loca.lt")) {
+        headers["Bypass-Tunnel-Reminder"] = "true";
+      }
+    }
+  } catch {
+    /* ignore */
+  }
   return headers;
+}
+
+function createTimeoutSignal(ms: number): AbortSignal {
+  if (typeof AbortSignal !== "undefined" && "timeout" in AbortSignal) {
+    const timeoutFn = (
+      AbortSignal as unknown as { timeout?: (delay: number) => AbortSignal }
+    ).timeout;
+    if (typeof timeoutFn === "function") {
+      return timeoutFn(ms);
+    }
+  }
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
 }
 
 async function readJsonResponse<T>(response: Response): Promise<T | null> {
@@ -130,6 +156,24 @@ function mapHttpFailure(
         "Recruiting builds are not configured yet. Please try again later.",
       internal_error_code: "RECRUITING_ENGINE_EXTERNAL_UNAUTHORIZED",
       retryable: false,
+    };
+  }
+
+  if (status === 404) {
+    return {
+      public_error:
+        "The recruiting engine endpoint was not found. Please try again later.",
+      internal_error_code: "RECRUITING_ENGINE_EXTERNAL_NOT_FOUND",
+      retryable: false,
+    };
+  }
+
+  if (status === 530 || status === 1033) {
+    return {
+      public_error:
+        "The recruiting engine is temporarily unavailable. Please try again shortly.",
+      internal_error_code: "RECRUITING_ENGINE_EXTERNAL_TUNNEL_UNAVAILABLE",
+      retryable: true,
     };
   }
 
@@ -201,9 +245,10 @@ export function createExternalRecruitingEngineClient(
             headers: authHeaders(
               credentials.serviceToken,
               context?.idempotencyKey,
+              credentials.serviceUrl,
             ),
             body: JSON.stringify(request),
-            signal: AbortSignal.timeout(EXTERNAL_ENGINE_CREATE_JOB_TIMEOUT_MS),
+            signal: createTimeoutSignal(EXTERNAL_ENGINE_CREATE_JOB_TIMEOUT_MS),
           },
         );
       } catch {
@@ -277,7 +322,11 @@ export function createExternalRecruitingEngineClient(
           resolveStatusUrl(credentials.serviceUrl, externalJobId),
           {
             method: "GET",
-            headers: authHeaders(credentials.serviceToken),
+            headers: authHeaders(
+              credentials.serviceToken,
+              undefined,
+              credentials.serviceUrl,
+            ),
           },
         );
       } catch {
@@ -346,7 +395,11 @@ export function createExternalRecruitingEngineClient(
           resolveResultUrl(credentials.serviceUrl, externalJobId),
           {
             method: "GET",
-            headers: authHeaders(credentials.serviceToken),
+            headers: authHeaders(
+              credentials.serviceToken,
+              undefined,
+              credentials.serviceUrl,
+            ),
           },
         );
       } catch {
