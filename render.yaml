@@ -14,12 +14,12 @@ services:
     plan: starter
     region: oregon
     branch: feat/mvp-static-shell
+    repo: https://github.com/Rexfordd2/athlete-houze
     numInstances: 1
     dockerfilePath: ./services/recruiting-engine/Dockerfile
     dockerContext: .
     healthCheckPath: /healthz
     autoDeployTrigger: commit
-    maxShutdownDelaySeconds: 60
     buildFilter:
       paths:
         - services/recruiting-engine/**
