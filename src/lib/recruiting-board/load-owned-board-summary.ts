@@ -438,8 +438,20 @@ export async function loadOwnedBoardSummary(
   ]);
 
   if (targetsOutcome.status === "fulfilled") {
-    best25Targets = targetsOutcome.value.map(targetRowToRecruitingTarget);
-    targetStatuses = targetRowsToStatusMap(targetsOutcome.value);
+    best25Targets = [];
+    for (const row of targetsOutcome.value) {
+      try {
+        best25Targets.push(targetRowToRecruitingTarget(row));
+      } catch {
+        optionalDegraded = true;
+      }
+    }
+    try {
+      targetStatuses = targetRowsToStatusMap(targetsOutcome.value);
+    } catch {
+      optionalDegraded = true;
+      targetStatuses = {};
+    }
   } else {
     optionalDegraded = true;
     best25Targets = [];

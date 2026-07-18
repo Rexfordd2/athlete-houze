@@ -17,12 +17,18 @@ export function notFoundJsonResponse(): NextResponse {
 }
 
 export function ownershipErrorResponse(err: unknown): NextResponse {
-  if (err instanceof AuthenticationRequiredError) {
+  if (
+    err instanceof AuthenticationRequiredError ||
+    (err instanceof Error && err.name === "AuthenticationRequiredError")
+  ) {
     return unauthorizedJsonResponse();
   }
   if (
     err instanceof AccountDisabledError ||
-    err instanceof OwnershipAuthorizationError
+    err instanceof OwnershipAuthorizationError ||
+    (err instanceof Error &&
+      (err.name === "AccountDisabledError" ||
+        err.name === "OwnershipAuthorizationError"))
   ) {
     return notFoundJsonResponse();
   }

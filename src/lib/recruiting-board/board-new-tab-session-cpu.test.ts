@@ -173,11 +173,13 @@ describe("board document new-tab session-query CPU contract", () => {
       read("src/app/api/recruiting-board/[sessionId]/route.ts"),
     );
     expect(page).toContain("params.session");
-    expect(page).toContain("SESSION_ID_RE");
+    expect(page).toContain("isRecruitingSessionIdFormat");
     expect(page).toContain('redirect("/dashboard/setup")');
     // Document GET must not pay Neon ownership — API enforces once.
     expect(page).not.toMatch(/getOwnershipStore|getOrCreateAuthenticatedUser|requirePageSessionAccess/);
     expect(route).toContain("getOwnedRecruitingBoardFirstPaint");
+    expect(route).toContain("normalizeRecruitingSessionId");
+    expect(route).toContain("invalid_session");
   });
 
   it("3. document route does not hydrate drafts/plan/Journey/Passport/package JSON", () => {

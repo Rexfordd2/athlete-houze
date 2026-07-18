@@ -1,11 +1,8 @@
 import { BoardPageClient } from "@/components/recruiting-board/BoardPageClient";
+import { isRecruitingSessionIdFormat } from "@/lib/recruiting-board/session-id";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
-
-/** Recruiting session ids are UUIDs; reject malformed selectors without Neon. */
-const SESSION_ID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /**
  * Owned Best 25 Board document route.
@@ -25,7 +22,7 @@ export default async function RecruitingBoardTargetsPage({
 }) {
   const params = await searchParams;
   const sessionId = params.session?.trim();
-  if (!sessionId || !SESSION_ID_RE.test(sessionId)) {
+  if (!isRecruitingSessionIdFormat(sessionId)) {
     redirect("/dashboard/setup");
   }
   return <BoardPageClient />;

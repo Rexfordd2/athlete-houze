@@ -2,10 +2,24 @@
 
 **Classification:** Isolated Cloudflare preview only — **not** production.  
 **Created:** 2026-07-15  
-**Updated:** 2026-07-17 (Authenticated football legal-status CPU stabilization)
+**Updated:** 2026-07-18 (Owned board first-paint API stabilization)
 **This document never contains secrets, connection strings, or private athlete information.**
 
-### Authenticated football legal-status CPU stabilization (this phase)
+### Owned board first-paint API stabilization (this phase)
+
+| Field | Value |
+|-------|--------|
+| Branch | `feat/mvp-static-shell` |
+| Starting Git SHA | `431595884d9a9eebd82c068a538489641dbe10f3` |
+| Failure | Owned-board cold new-tab document returned 200 / zero Error 1102, but first-paint API intermittently returned HTTP 5xx; malformed session selectors always returned 500 (`Could not load your board.`) via Postgres uuid cast |
+| Exact API | `GET /api/recruiting-board/[sessionId]` (board surface; no query required) |
+| Root cause | Malformed session path segments reached Neon `uuid` queries and mapped through `recruitingBoardStoreErrorResponse` as HTTP 500; building-session engine sync throws could also escalate an otherwise-authorized paint to 5xx |
+| Correction | Format-validate session selectors before Neon (`invalid_session` → 400); map invalid-uuid DB errors to 400; best-effort wrap external sync so paint returns the already-loaded summary; per-target mapping degrade; JSON-safe client response; auth error name fallback for 401 |
+| Local verification | typecheck 0; lint 0; focused first-paint/board CPU/ownership suites pass; full suite 1049 pass / 2 skip; recruiting-engine 6 pass / 1 skip; build 0; `build:sites:preview` 0 |
+| Production Worker / DNS / DB | Untouched |
+| Migration applied | No |
+
+### Authenticated football legal-status CPU stabilization (prior phase)
 
 | Field | Value |
 |-------|--------|

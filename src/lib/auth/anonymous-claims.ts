@@ -17,6 +17,10 @@ import {
   canReadAthleteResource,
   canWriteAthleteResource,
 } from "./athlete-authorization";
+import {
+  InvalidRecruitingSessionIdError,
+  isRecruitingSessionIdFormat,
+} from "@/lib/recruiting-board/session-id";
 
 export const CLAIM_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -407,10 +411,14 @@ export async function requireOwnedSessionAccess(
   sessionId: string,
   mode: "read" | "write" = "read",
 ): Promise<{ userId: string; athleteId: string }> {
+  if (!isRecruitingSessionIdFormat(sessionId)) {
+    throw new InvalidRecruitingSessionIdError();
+  }
+
   const user = await requireCurrentInternalUser(store);
   const resolved = await resolveOwnedAthleteAccessForSession(
     store,
-    sessionId,
+    sessionId.trim(),
     user.id,
   );
   if (!resolved) {
