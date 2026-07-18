@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { withDbTimeout } from "@/db/client";
 import {
   ownershipErrorResponse,
   requireApiOwnedSession,
@@ -79,11 +78,10 @@ export async function POST(request: Request, context: RouteContext) {
 
     await requireApiOwnedSession(sessionId, "write");
 
-    const result = await withDbTimeout(
-      retryOwnedRecruitingBoardBuild(sessionId),
-      14_000,
-      "retry recruiting board build",
-    );
+    // Do not wrap external createJob in the short DB timeout — that can leave a
+    // session "running" with no externalJobId when the race loses. Ownership and
+    // session I/O still use bounded helpers inside the retry path / store.
+    const result = await retryOwnedRecruitingBoardBuild(sessionId);
 
     const latest = result.session;
     return NextResponse.json(

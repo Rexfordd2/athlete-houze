@@ -28,6 +28,9 @@ import {
 } from "./recruiting-engine-adapter.types";
 import type { ParsedWeeklyPackage } from "./types";
 
+/** Bound for upstream createJob so Workers cannot hang indefinitely. */
+export const EXTERNAL_ENGINE_CREATE_JOB_TIMEOUT_MS = 25_000;
+
 /** Minimum gap between upstream status polls for a session. */
 export const EXTERNAL_ENGINE_POLL_INTERVAL_MS = 3_000;
 
@@ -200,6 +203,7 @@ export function createExternalRecruitingEngineClient(
               context?.idempotencyKey,
             ),
             body: JSON.stringify(request),
+            signal: AbortSignal.timeout(EXTERNAL_ENGINE_CREATE_JOB_TIMEOUT_MS),
           },
         );
       } catch {

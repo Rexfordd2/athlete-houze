@@ -78,6 +78,16 @@ async function startExternalRecruitingBoardBuild(
     return;
   }
 
+  // Mark external mode before createJob so a timed-out/interrupted request can
+  // be recovered by build-status (missing job id → honest failed + retry).
+  beforeCreate.engineMode = "external";
+  beforeCreate.engineStatus = "queued";
+  beforeCreate.nextPollAfter = scheduleNextPoll(
+    new Date(),
+    EXTERNAL_ENGINE_POLL_INTERVAL_MS,
+  );
+  await saveSession(beforeCreate);
+
   const request = intakeToEngineBuildRequest(beforeCreate.intake);
   const client = createExternalRecruitingEngineClient();
   const created = await client.createJob(request, {

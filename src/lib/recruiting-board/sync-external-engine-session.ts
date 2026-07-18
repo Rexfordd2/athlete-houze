@@ -5,6 +5,7 @@ import {
   EXTERNAL_ENGINE_POLL_INTERVAL_MS,
   type ExternalRecruitingEngineClient,
 } from "./recruiting-engine-external-adapter";
+import { resolveRecruitingEngineMode } from "./recruiting-engine-mode";
 import {
   sanitizePackageForClient,
   sanitizeRecruitingJobLogLine,
@@ -33,12 +34,19 @@ function isBuildingStatus(status: RecruitingBoardSession["status"]): boolean {
   return status === "pending" || status === "running";
 }
 
+function isExternalEngineSession(session: RecruitingBoardSession): boolean {
+  if (session.engineMode === "external") return true;
+  if (session.sourceType === "external_engine") return true;
+  // Interrupted createJob may leave engineMode unset while runtime is external.
+  return resolveRecruitingEngineMode() === "external";
+}
+
 function shouldPollExternalSession(
   session: RecruitingBoardSession,
   nowMs: number,
 ): boolean {
   if (!isBuildingStatus(session.status)) return false;
-  if (session.engineMode !== "external") return false;
+  if (!isExternalEngineSession(session)) return false;
   if (!session.nextPollAfter) return true;
   return Date.parse(session.nextPollAfter) <= nowMs;
 }
@@ -101,7 +109,7 @@ export async function syncExternalEngineSessionIfNeeded(
   const session = await loadSession(sessionId);
   if (!session) return null;
 
-  if (!isBuildingStatus(session.status) || session.engineMode !== "external") {
+  if (!isBuildingStatus(session.status) || !isExternalEngineSession(session)) {
     return session;
   }
 
