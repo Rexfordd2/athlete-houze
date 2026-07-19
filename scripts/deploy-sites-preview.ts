@@ -51,6 +51,17 @@ function main() {
     PREVIEW_WRANGLER_CONFIG,
   ]);
 
+  // OpenNext's deploy helper can exit successfully without uploading a new
+  // Worker version on Windows. Always publish the built `.open-next/worker.js`
+  // through wrangler so preview routes match the local build.
+  run("npx", [
+    "wrangler",
+    "deploy",
+    "--config",
+    PREVIEW_WRANGLER_CONFIG,
+    "--keep-vars",
+  ]);
+
   console.log("\nPreview deploy command finished.");
   console.log(
     "Set SITE_URL to the preview workers.dev URL, then run: npm run smoke:preview",
