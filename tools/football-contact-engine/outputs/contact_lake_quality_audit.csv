@@ -1,0 +1,744 @@
+﻿contact_id,organization_id,organization_name,verification_status,contact_path_type,quality_issues,is_duplicate,athlete_ready
+ct-ua-staff,org-ua,University of Alabama,fallback_only,staff_directory,fallback_label_check,false,true
+ct-osu-staff,org-osu,Ohio State University,fallback_only,staff_directory,fallback_label_check,false,true
+ct-uga-staff,org-uga,University of Georgia,fallback_only,staff_directory,fallback_label_check,false,true
+ct-um-staff,org-um,University of Michigan,fallback_only,staff_directory,fallback_label_check,false,true
+ct-ut-staff,org-ut,University of Texas,fallback_only,staff_directory,fallback_label_check,false,true
+ct-psu-staff,org-psu,Penn State University,fallback_only,staff_directory,fallback_label_check,false,true
+ct-nd-staff,org-nd,University of Notre Dame,fallback_only,staff_directory,fallback_label_check,false,true
+ct-jmu-staff,org-jmu,James Madison University,fallback_only,staff_directory,fallback_label_check,false,true
+ct-nds-staff,org-nds,North Dakota State University,fallback_only,staff_directory,fallback_label_check,false,true
+ct-cif-contact,org-cif,California Interscholastic Federation,fallback_only,team_contact_form,fallback_label_check,false,true
+ct-uiltx-contact,org-uiltx,University Interscholastic League (Texas),fallback_only,team_contact_form,fallback_label_check,false,true
+ct-fhsaa-contact,org-fhsaa,Florida High School Athletic Association,fallback_only,team_contact_form,fallback_label_check,false,true
+ct-nflflag-reg,org-nflflag,NFL FLAG,verified_current,team_contact_form,,false,true
+ct-popwarner,org-popwarner,Pop Warner,verified_current,team_contact_form,,false,true
+ct-sea-parks,org-sea-parks,Seattle Parks and Recreation,verified_current,team_contact_form,,false,true
+ct-sf-storm,org-sf-storm,Sioux Falls Storm,fallback_only,team_contact_form,fallback_label_check,false,true
+ct-az-rattlers,org-az-rattlers,Arizona Rattlers,fallback_only,team_contact_form,fallback_label_check,false,true
+ct-ifaf,org-ifaf,International Federation of American Football,verified_current,team_contact_form,,false,true
+ct-elf,org-elf,European League of Football,verified_current,team_contact_form,,false,true
+ct-bafa,org-bafa,British American Football Association,verified_current,team_contact_form,,false,true
+ct-jafa,org-jafa,Japan American Football Association,verified_current,league_operator,,false,true
+ct-bills-ops,org-buffalo-bills,Buffalo Bills,verified_current,player_personnel,,false,true
+ct-ufl-stallions,org-birmingham-stallions,Birmingham Stallions,fallback_only,staff_directory,fallback_label_check,false,true
+ct-cfl-lions,org-bc-lions,BC Lions,fallback_only,team_contact_form,fallback_label_check,false,true
+ct-spring,org-spring,The Spring League,verified_current,team_contact_form,,false,true
+ct-usaflag,org-usaflag,USA Flag Football,verified_current,team_contact_form,,false,true
+ct-affl,org-affl,American Flag Football League,verified_current,league_operator,,false,true
+ct-ferris,org-ferris,Ferris State University,fallback_only,staff_directory,fallback_label_check,false,true
+ct-mountunion,org-mountunion,University of Mount Union,fallback_only,staff_directory,fallback_label_check,false,true
+ct-lw,org-lw,Lindsey Wilson College,fallback_only,general_athletics,fallback_label_check,false,true
+ct-iw,org-iw,Iowa Western Community College,fallback_only,general_athletics,fallback_label_check,false,true
+ct-frankfurt,org-frankfurt-galaxy,Frankfurt Galaxy,fallback_only,staff_directory,fallback_label_check,false,true
+ct-ghsa,org-ghsa,Georgia High School Association,fallback_only,staff_directory,fallback_label_check,false,true
+ct-ohsaa,org-ohsaa,Ohio High School Athletic Association,fallback_only,staff_directory,fallback_label_check,false,true
+ct-piaa,org-piaa,Pennsylvania Interscholastic Athletic Association,fallback_only,staff_directory,fallback_label_check,false,true
+ct-mhsaa,org-mhsaa,Michigan High School Athletic Association,fallback_only,staff_directory,fallback_label_check,false,true
+ct-chi-parks,org-chi-parks,Chicago Park District,verified_current,league_registration,,false,true
+ct-ayf,org-ayf,American Youth Football,verified_current,league_registration,,false,true
+ct-afvd,org-afvd,American Football Verband Germany,verified_current,league_operator,,false,true
+ct-gridiron-au,org-gridiron-au,Gridiron Australia,verified_current,league_operator,,false,true
+ct-cbfa,org-cbfa,Confederacao Brasileira de Futebol Americano,verified_current,league_operator,,false,true
+ct-fmfam,org-fmfam,Federacion Mexicana de Futbol Americano,verified_current,league_operator,,false,true
+ct-lfa-mx,org-lfa-mx,Liga de Futbol Americano Profesional,verified_current,league_operator,,false,true
+ct-afa,org-afa,American Football Association,verified_current,league_operator,,false,true
+ct-afi,org-afi,American Football International,fallback_only,staff_directory,fallback_label_check,false,true
+ct-ifl-league,org-ifl,Indoor Football League,verified_current,league_operator,,false,true
+ct-nfl-teams,org-nfl,National Football League,verified_current,league_operator,,false,true
+ct-ufl-league,org-ufl,United Football League,verified_current,league_operator,,false,true
+ct-cfl-league,org-cfl,Canadian Football League,verified_current,league_operator,,false,true
+ct-fffa,org-fffa,Federation Francaise de Football Americain,verified_current,league_operator,,false,true
+ct-nirsa,org-nirsa,NIRSA,verified_current,league_registration,,false,true
+ct-canyons,org-canyons,College of the Canyons,fallback_only,general_athletics,fallback_label_check,false,true
+ct-morningside,org-morningside,Morningside University,fallback_only,general_athletics,fallback_label_check,false,true
+ct-blinn,org-blinn,Blinn College,fallback_only,general_athletics,fallback_label_check,false,true
+ct-sample-demo,org-sample-demo,Sample Demo Football Club,do_not_use,staff_directory,fictional_or_sample_row; excluded_from_athlete_ready,false,false
+role-1,org-b,Org B,fallback_only,football_staff,missing_contact_priority; fallback_label_check,false,false
+role-2,org-b,Org B,fallback_only,recruiting_questionnaire,missing_contact_priority; fallback_label_check,false,false
+ct-ua-staff,org-ua,University of Alabama,fallback_only,staff_directory,fallback_label_check,true,true
+ct-osu-staff,org-osu,Ohio State University,fallback_only,staff_directory,fallback_label_check,true,true
+ct-uga-staff,org-uga,University of Georgia,fallback_only,staff_directory,fallback_label_check,true,true
+ct-um-staff,org-um,University of Michigan,fallback_only,staff_directory,fallback_label_check,true,true
+ct-ut-staff,org-ut,University of Texas,fallback_only,staff_directory,fallback_label_check,true,true
+ct-psu-staff,org-psu,Penn State University,fallback_only,staff_directory,fallback_label_check,true,true
+ct-nd-staff,org-nd,University of Notre Dame,fallback_only,staff_directory,fallback_label_check,true,true
+ct-jmu-staff,org-jmu,James Madison University,fallback_only,staff_directory,fallback_label_check,true,true
+ct-nds-staff,org-nds,North Dakota State University,fallback_only,staff_directory,fallback_label_check,true,true
+ct-cif-contact,org-cif,California Interscholastic Federation,fallback_only,team_contact_form,fallback_label_check,true,true
+ct-uiltx-contact,org-uiltx,University Interscholastic League (Texas),fallback_only,team_contact_form,fallback_label_check,true,true
+ct-fhsaa-contact,org-fhsaa,Florida High School Athletic Association,fallback_only,team_contact_form,fallback_label_check,true,true
+ct-nflflag-reg,org-nflflag,NFL FLAG,verified_current,team_contact_form,,true,true
+ct-popwarner,org-popwarner,Pop Warner,verified_current,team_contact_form,,true,true
+ct-sea-parks,org-sea-parks,Seattle Parks and Recreation,verified_current,team_contact_form,,true,true
+ct-sf-storm,org-sf-storm,Sioux Falls Storm,fallback_only,team_contact_form,fallback_label_check,true,true
+ct-az-rattlers,org-az-rattlers,Arizona Rattlers,fallback_only,team_contact_form,fallback_label_check,true,true
+ct-ifaf,org-ifaf,International Federation of American Football,verified_current,team_contact_form,,true,true
+ct-elf,org-elf,European League of Football,verified_current,team_contact_form,,true,true
+ct-bafa,org-bafa,British American Football Association,verified_current,team_contact_form,,true,true
+ct-jafa,org-jafa,Japan American Football Association,verified_current,league_operator,,true,true
+ct-bills-ops,org-buffalo-bills,Buffalo Bills,verified_current,player_personnel,,true,true
+ct-ufl-stallions,org-birmingham-stallions,Birmingham Stallions,fallback_only,staff_directory,fallback_label_check,true,true
+ct-cfl-lions,org-bc-lions,BC Lions,fallback_only,team_contact_form,fallback_label_check,true,true
+ct-spring,org-spring,The Spring League,verified_current,team_contact_form,,true,true
+ct-usaflag,org-usaflag,USA Flag Football,verified_current,team_contact_form,,true,true
+ct-affl,org-affl,American Flag Football League,verified_current,league_operator,,true,true
+ct-ferris,org-ferris,Ferris State University,fallback_only,staff_directory,fallback_label_check,true,true
+ct-mountunion,org-mountunion,University of Mount Union,fallback_only,staff_directory,fallback_label_check,true,true
+ct-lw,org-lw,Lindsey Wilson College,fallback_only,general_athletics,fallback_label_check,true,true
+ct-iw,org-iw,Iowa Western Community College,fallback_only,general_athletics,fallback_label_check,true,true
+ct-frankfurt,org-frankfurt-galaxy,Frankfurt Galaxy,fallback_only,staff_directory,fallback_label_check,true,true
+ct-ghsa,org-ghsa,Georgia High School Association,fallback_only,staff_directory,fallback_label_check,true,true
+ct-ohsaa,org-ohsaa,Ohio High School Athletic Association,fallback_only,staff_directory,fallback_label_check,true,true
+ct-piaa,org-piaa,Pennsylvania Interscholastic Athletic Association,fallback_only,staff_directory,fallback_label_check,true,true
+ct-mhsaa,org-mhsaa,Michigan High School Athletic Association,fallback_only,staff_directory,fallback_label_check,true,true
+ct-chi-parks,org-chi-parks,Chicago Park District,verified_current,league_registration,,true,true
+ct-ayf,org-ayf,American Youth Football,verified_current,league_registration,,true,true
+ct-afvd,org-afvd,American Football Verband Germany,verified_current,league_operator,,true,true
+ct-gridiron-au,org-gridiron-au,Gridiron Australia,verified_current,league_operator,,true,true
+ct-cbfa,org-cbfa,Confederacao Brasileira de Futebol Americano,verified_current,league_operator,,true,true
+ct-fmfam,org-fmfam,Federacion Mexicana de Futbol Americano,verified_current,league_operator,,true,true
+ct-lfa-mx,org-lfa-mx,Liga de Futbol Americano Profesional,verified_current,league_operator,,true,true
+ct-afa,org-afa,American Football Association,verified_current,league_operator,,true,true
+ct-afi,org-afi,American Football International,fallback_only,staff_directory,fallback_label_check,true,true
+ct-ifl-league,org-ifl,Indoor Football League,verified_current,league_operator,,true,true
+ct-nfl-teams,org-nfl,National Football League,verified_current,league_operator,,true,true
+ct-ufl-league,org-ufl,United Football League,verified_current,league_operator,,true,true
+ct-cfl-league,org-cfl,Canadian Football League,verified_current,league_operator,,true,true
+ct-fffa,org-fffa,Federation Francaise de Football Americain,verified_current,league_operator,,true,true
+ct-nirsa,org-nirsa,NIRSA,verified_current,league_registration,,true,true
+ct-canyons,org-canyons,College of the Canyons,fallback_only,general_athletics,fallback_label_check,true,true
+ct-morningside,org-morningside,Morningside University,fallback_only,general_athletics,fallback_label_check,true,true
+ct-blinn,org-blinn,Blinn College,fallback_only,general_athletics,fallback_label_check,true,true
+ct-sample-demo,org-sample-demo,Sample Demo Football Club,do_not_use,staff_directory,fictional_or_sample_row; excluded_from_athlete_ready,true,false
+nfl-arizona-cardinals-form-1,nfl-arizona-cardinals,Coaches,fallback_only,team_contact_form,fallback_label_check,false,true
+nfl-arizona-cardinals-staff-2,nfl-arizona-cardinals,Coaches,verified_current,unknown,,false,true
+nfl-atlanta-falcons-staff-1,nfl-atlanta-falcons,Coaches,verified_current,unknown,,false,true
+nfl-baltimore-ravens-form-1,nfl-baltimore-ravens,Coaches,fallback_only,team_contact_form,fallback_label_check,false,true
+nfl-baltimore-ravens-staff-3,nfl-baltimore-ravens,Coaches,verified_current,unknown,,false,true
+nfl-buffalo-bills-staff-1,nfl-buffalo-bills,Coaches,verified_current,unknown,,false,true
+nfl-chicago-bears-form-1,nfl-chicago-bears,Coaches,fallback_only,team_contact_form,fallback_label_check,false,true
+nfl-chicago-bears-staff-2,nfl-chicago-bears,Coaches,verified_current,unknown,,false,true
+nfl-cleveland-browns-form-1,nfl-cleveland-browns,Coaches,fallback_only,team_contact_form,fallback_label_check,false,true
+nfl-cleveland-browns-staff-2,nfl-cleveland-browns,Coaches,verified_current,unknown,,false,true
+org-jmu-mail-1,org-jmu,James Madison University,verified_current,unknown,,false,true
+org-jmu-mail-2,org-jmu,James Madison University,verified_current,unknown,,false,true
+org-jmu-contactus-3,org-jmu,James Madison University,fallback_only,staff_directory,fallback_label_check,false,true
+rebuild-org-nds-81a056c4c1,org-nds,North Dakota State University,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-org-nd-5acdfe4a9b,org-nd,University of Notre Dame,fallback_only,football_staff_directory,missing_contact_priority,false,true
+org-ut-contactus-1,org-ut,University of Texas,fallback_only,staff_directory,fallback_label_check,false,true
+org-ut-contactus-2,org-ut,University of Texas,fallback_only,staff_directory,fallback_label_check,false,true
+org-ut-contactus-3,org-ut,University of Texas,fallback_only,staff_directory,fallback_label_check,false,true
+rebuild-ayf-here-63603b7817,ayf-here,here.,fallback_only,football_staff_directory,missing_contact_priority,false,true
+nfl-cleveland-browns-mail-1,nfl-cleveland-browns,ABOUT,verified_current,unknown,,false,true
+nfl-cleveland-browns-mail-2,nfl-cleveland-browns,ABOUT,verified_current,unknown,,false,true
+nfl-cleveland-browns-mail-3,nfl-cleveland-browns,ABOUT,verified_current,unknown,,false,true
+nfl-cleveland-browns-mail-4,nfl-cleveland-browns,ABOUT,verified_current,unknown,,false,true
+cccaa-bakersfield-college-form-1,cccaa-bakersfield-college,Bakersfield College,fallback_only,team_contact_form,fallback_label_check,false,true
+cccaa-bakersfield-college-form-3,cccaa-bakersfield-college,Bakersfield College,fallback_only,team_contact_form,fallback_label_check,false,true
+nfl-arizona-cardinals-mail-1,nfl-arizona-cardinals,Contact Us,verified_current,unknown,,false,true
+nfl-arizona-cardinals-mail-2,nfl-arizona-cardinals,Contact Us,verified_current,unknown,,false,true
+nfl-arizona-cardinals-mail-3,nfl-arizona-cardinals,Contact Us,verified_current,unknown,,false,true
+nfl-baltimore-ravens-mail-1,nfl-baltimore-ravens,Contact Us,verified_current,unknown,,false,true
+nfl-baltimore-ravens-form-2,nfl-baltimore-ravens,Contact Us,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-grand-view-university-form-1,naia-grand-view-university,Grand View University,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-grand-view-university-mail-6,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-grand-view-university-mail-7,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-grand-view-university-mail-8,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-grand-view-university-mail-9,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-grand-view-university-mail-10,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-grand-view-university-mail-11,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-grand-view-university-mail-12,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-grand-view-university-mail-13,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-grand-view-university-mail-14,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-grand-view-university-mail-15,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-grand-view-university-mail-16,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-grand-view-university-mail-17,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-grand-view-university-mail-18,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-grand-view-university-mail-19,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-grand-view-university-mail-20,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-grand-view-university-mail-21,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+njcaa-snow-college-form-1,njcaa-snow-college,Snow College,fallback_only,team_contact_form,fallback_label_check,false,true
+njcaa-snow-college-mail-2,njcaa-snow-college,Snow College,verified_current,unknown,,false,true
+njcaa-snow-college-email-3,njcaa-snow-college,Snow College,fallback_only,staff_directory,fallback_label_check,false,true
+njcaa-snow-college-form-1,njcaa-snow-college,Snow College,fallback_only,team_contact_form,fallback_label_check,false,true
+njcaa-snow-college-mail-2,njcaa-snow-college,Snow College,verified_current,unknown,,false,true
+afa-bafa-hall-of-fame-form-1,afa-bafa-hall-of-fame,BAFA Hall of Fame,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-bafa-hall-of-fame-form-2,afa-bafa-hall-of-fame,BAFA Hall of Fame,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-bafa-hall-of-fame-form-3,afa-bafa-hall-of-fame,BAFA Hall of Fame,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-bafa-hall-of-fame-contactus-4,afa-bafa-hall-of-fame,BAFA Hall of Fame,fallback_only,staff_directory,fallback_label_check,false,true
+afa-bafa-hall-of-fame-form-9,afa-bafa-hall-of-fame,BAFA Hall of Fame,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-bafa-hall-of-fame-contactus-4,afa-bafa-hall-of-fame,BAFA Hall of Fame,fallback_only,staff_directory,fallback_label_check,false,true
+afa-bafa-hall-of-fame-contactus-4,afa-bafa-hall-of-fame,BAFA Hall of Fame,fallback_only,staff_directory,fallback_label_check,false,true
+ifaf-british-american-football-association-form-1,ifaf-british-american-football-association,British American Football Association,fallback_only,team_contact_form,fallback_label_check,false,true
+ifaf-british-american-football-association-form-2,ifaf-british-american-football-association,British American Football Association,fallback_only,team_contact_form,fallback_label_check,false,true
+ifaf-british-american-football-association-form-3,ifaf-british-american-football-association,British American Football Association,fallback_only,team_contact_form,fallback_label_check,false,true
+ifaf-british-american-football-association-contactus-4,ifaf-british-american-football-association,British American Football Association,fallback_only,staff_directory,fallback_label_check,false,true
+ifaf-british-american-football-association-form-9,ifaf-british-american-football-association,British American Football Association,fallback_only,team_contact_form,fallback_label_check,false,true
+ifaf-british-american-football-association-contactus-4,ifaf-british-american-football-association,British American Football Association,fallback_only,staff_directory,fallback_label_check,false,true
+ifaf-british-american-football-association-contactus-4,ifaf-british-american-football-association,British American Football Association,fallback_only,staff_directory,fallback_label_check,false,true
+njcaa-hutchinson-community-college-email-1,njcaa-hutchinson-community-college,Hutchinson Community College,fallback_only,staff_directory,fallback_label_check,false,true
+afa-resources-form-1,afa-resources,Resources,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-resources-form-2,afa-resources,Resources,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-resources-form-3,afa-resources,Resources,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-resources-contactus-4,afa-resources,Resources,fallback_only,staff_directory,fallback_label_check,false,true
+afa-resources-form-9,afa-resources,Resources,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-resources-contactus-4,afa-resources,Resources,fallback_only,staff_directory,fallback_label_check,false,true
+afa-resources-contactus-4,afa-resources,Resources,fallback_only,staff_directory,fallback_label_check,false,true
+afa-strategy-form-1,afa-strategy,Strategy,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-strategy-form-2,afa-strategy,Strategy,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-strategy-form-3,afa-strategy,Strategy,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-strategy-contactus-4,afa-strategy,Strategy,fallback_only,staff_directory,fallback_label_check,false,true
+afa-strategy-form-9,afa-strategy,Strategy,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-strategy-contactus-4,afa-strategy,Strategy,fallback_only,staff_directory,fallback_label_check,false,true
+afa-strategy-contactus-4,afa-strategy,Strategy,fallback_only,staff_directory,fallback_label_check,false,true
+afa-what-is-bafa-form-1,afa-what-is-bafa,What is BAFA?,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-what-is-bafa-form-2,afa-what-is-bafa,What is BAFA?,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-what-is-bafa-form-3,afa-what-is-bafa,What is BAFA?,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-what-is-bafa-contactus-4,afa-what-is-bafa,What is BAFA?,fallback_only,staff_directory,fallback_label_check,false,true
+afa-what-is-bafa-form-9,afa-what-is-bafa,What is BAFA?,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-what-is-bafa-contactus-4,afa-what-is-bafa,What is BAFA?,fallback_only,staff_directory,fallback_label_check,false,true
+afa-what-is-bafa-contactus-4,afa-what-is-bafa,What is BAFA?,fallback_only,staff_directory,fallback_label_check,false,true
+rebuild-ayf-here-c3172045d6,ayf-here,here.,fallback_only,recruiting_questionnaire,missing_contact_priority,false,true
+rebuild-ayf-here-d78bf15f8f,ayf-here,here.,fallback_only,recruiting_questionnaire,missing_contact_priority,false,true
+naia-about-form-1,naia-about,ABOUT,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-about-email-3,naia-about,ABOUT,fallback_only,staff_directory,fallback_label_check,false,true
+naia-about-staff-4,naia-about,ABOUT,verified_current,head_coach,,false,true
+naia-about-email-3,naia-about,ABOUT,fallback_only,staff_directory,fallback_label_check,false,true
+naia-blog-form-1,naia-blog,BLOG,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-blog-email-3,naia-blog,BLOG,fallback_only,staff_directory,fallback_label_check,false,true
+naia-blog-staff-4,naia-blog,BLOG,verified_current,head_coach,,false,true
+naia-blog-email-3,naia-blog,BLOG,fallback_only,staff_directory,fallback_label_check,false,true
+rebuild-cccaa-bakersfield-college-bf3f5d7029,cccaa-bakersfield-college,Bakersfield College,fallback_only,camps_tryout_form,missing_contact_priority,false,true
+naia-become-a-member-form-1,naia-become-a-member,Become a Member,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-become-a-member-email-3,naia-become-a-member,Become a Member,fallback_only,staff_directory,fallback_label_check,false,true
+naia-become-a-member-staff-4,naia-become-a-member,Become a Member,verified_current,head_coach,,false,true
+naia-become-a-member-email-3,naia-become-a-member,Become a Member,fallback_only,staff_directory,fallback_label_check,false,true
+naia-coed-form-1,naia-coed,COED,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-coed-email-3,naia-coed,COED,fallback_only,staff_directory,fallback_label_check,false,true
+naia-coed-staff-4,naia-coed,COED,verified_current,head_coach,,false,true
+naia-coed-email-3,naia-coed,COED,fallback_only,staff_directory,fallback_label_check,false,true
+ifaf-confederacao-brasileira-de-futebol-ameri-mail-1,ifaf-confederacao-brasileira-de-futebol-ameri,Confederacao Brasileira de Futebol Americano,verified_current,unknown,,false,true
+naia-current-students-form-1,naia-current-students,Current Students,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-current-students-email-3,naia-current-students,Current Students,fallback_only,staff_directory,fallback_label_check,false,true
+naia-current-students-staff-4,naia-current-students,Current Students,verified_current,head_coach,,false,true
+naia-current-students-email-3,naia-current-students,Current Students,fallback_only,staff_directory,fallback_label_check,false,true
+naia-explore-naia-form-1,naia-explore-naia,EXPLORE  NAIA,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-explore-naia-email-3,naia-explore-naia,EXPLORE  NAIA,fallback_only,staff_directory,fallback_label_check,false,true
+naia-explore-naia-staff-4,naia-explore-naia,EXPLORE  NAIA,verified_current,head_coach,,false,true
+naia-explore-naia-email-3,naia-explore-naia,EXPLORE  NAIA,fallback_only,staff_directory,fallback_label_check,false,true
+naia-financial-aid-form-1,naia-financial-aid,Financial Aid,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-financial-aid-email-3,naia-financial-aid,Financial Aid,fallback_only,staff_directory,fallback_label_check,false,true
+naia-financial-aid-staff-4,naia-financial-aid,Financial Aid,verified_current,head_coach,,false,true
+naia-financial-aid-email-3,naia-financial-aid,Financial Aid,fallback_only,staff_directory,fallback_label_check,false,true
+njcaa-garden-city-community-college-contactus-1,njcaa-garden-city-community-college,Garden City Community College,fallback_only,staff_directory,fallback_label_check,false,true
+njcaa-garden-city-community-college-contactus-1,njcaa-garden-city-community-college,Garden City Community College,fallback_only,staff_directory,fallback_label_check,false,true
+njcaa-garden-city-community-college-contactus-1,njcaa-garden-city-community-college,Garden City Community College,fallback_only,staff_directory,fallback_label_check,false,true
+rebuild-njcaa-garden-city-community-college-efa7dbca53,njcaa-garden-city-community-college,Garden City Community College,fallback_only,camps_tryout_form,missing_contact_priority,false,true
+rebuild-njcaa-garden-city-community-college-ced01d97d5,njcaa-garden-city-community-college,Garden City Community College,fallback_only,camps_tryout_form,missing_contact_priority,false,true
+rebuild-njcaa-garden-city-community-college-aa9536d619,njcaa-garden-city-community-college,Garden City Community College,fallback_only,camps_tryout_form,missing_contact_priority,false,true
+naia-get-in-the-game-form-1,naia-get-in-the-game,Get in the Game,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-get-in-the-game-email-3,naia-get-in-the-game,Get in the Game,fallback_only,staff_directory,fallback_label_check,false,true
+naia-get-in-the-game-staff-4,naia-get-in-the-game,Get in the Game,verified_current,head_coach,,false,true
+naia-get-in-the-game-email-3,naia-get-in-the-game,Get in the Game,fallback_only,staff_directory,fallback_label_check,false,true
+naia-grand-view-university-mail-5,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-grand-view-university-mail-5,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-grand-view-university-mail-5,naia-grand-view-university,Grand View University,verified_current,unknown,,false,true
+naia-high-school-students-form-1,naia-high-school-students,High School Students,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-high-school-students-email-3,naia-high-school-students,High School Students,fallback_only,staff_directory,fallback_label_check,false,true
+naia-high-school-students-staff-4,naia-high-school-students,High School Students,verified_current,head_coach,,false,true
+naia-high-school-students-email-3,naia-high-school-students,High School Students,fallback_only,staff_directory,fallback_label_check,false,true
+njcaa-hutchinson-community-college-form-1,njcaa-hutchinson-community-college,Hutchinson Community College,fallback_only,team_contact_form,fallback_label_check,false,true
+njcaa-hutchinson-community-college-mail-2,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-3,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-4,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-form-1,njcaa-hutchinson-community-college,Hutchinson Community College,fallback_only,team_contact_form,fallback_label_check,false,true
+njcaa-hutchinson-community-college-mail-2,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-3,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-4,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+naia-international-students-form-1,naia-international-students,International Students,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-international-students-email-3,naia-international-students,International Students,fallback_only,staff_directory,fallback_label_check,false,true
+naia-international-students-staff-4,naia-international-students,International Students,verified_current,head_coach,,false,true
+naia-international-students-email-3,naia-international-students,International Students,fallback_only,staff_directory,fallback_label_check,false,true
+naia-join-naia-form-1,naia-join-naia,Join NAIA,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-join-naia-email-3,naia-join-naia,Join NAIA,fallback_only,staff_directory,fallback_label_check,false,true
+naia-join-naia-staff-4,naia-join-naia,Join NAIA,verified_current,head_coach,,false,true
+naia-join-naia-email-3,naia-join-naia,Join NAIA,fallback_only,staff_directory,fallback_label_check,false,true
+naia-media-center-form-1,naia-media-center,MEDIA CENTER,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-media-center-email-3,naia-media-center,MEDIA CENTER,fallback_only,staff_directory,fallback_label_check,false,true
+naia-media-center-staff-4,naia-media-center,MEDIA CENTER,verified_current,head_coach,,false,true
+naia-media-center-email-3,naia-media-center,MEDIA CENTER,fallback_only,staff_directory,fallback_label_check,false,true
+naia-nil-form-1,naia-nil,NIL,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-nil-email-3,naia-nil,NIL,fallback_only,staff_directory,fallback_label_check,false,true
+naia-nil-staff-4,naia-nil,NIL,verified_current,head_coach,,false,true
+naia-nil-email-3,naia-nil,NIL,fallback_only,staff_directory,fallback_label_check,false,true
+naia-new-developing-athletics-programs-form-1,naia-new-developing-athletics-programs,New & Developing Athletics Programs,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-new-developing-athletics-programs-email-3,naia-new-developing-athletics-programs,New & Developing Athletics Programs,fallback_only,staff_directory,fallback_label_check,false,true
+naia-new-developing-athletics-programs-staff-4,naia-new-developing-athletics-programs,New & Developing Athletics Programs,verified_current,head_coach,,false,true
+naia-new-developing-athletics-programs-email-3,naia-new-developing-athletics-programs,New & Developing Athletics Programs,fallback_only,staff_directory,fallback_label_check,false,true
+naia-partners-form-1,naia-partners,PARTNERS,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-partners-email-3,naia-partners,PARTNERS,fallback_only,staff_directory,fallback_label_check,false,true
+naia-partners-staff-4,naia-partners,PARTNERS,verified_current,head_coach,,false,true
+naia-partners-email-3,naia-partners,PARTNERS,fallback_only,staff_directory,fallback_label_check,false,true
+nfl-carolina-panthers-form-1,nfl-carolina-panthers,PHOTOS: Bryce Young hosts youth football campPanthers teammates and coaches joined QB Bryce Young for a free football ca,fallback_only,team_contact_form,fallback_label_check,false,true
+nfl-carolina-panthers-staff-3,nfl-carolina-panthers,PHOTOS: Bryce Young hosts youth football campPanthers teammates and coaches joined QB Bryce Young for a free football ca,verified_current,unknown,,false,true
+naia-parents-form-1,naia-parents,Parents,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-parents-email-3,naia-parents,Parents,fallback_only,staff_directory,fallback_label_check,false,true
+naia-parents-staff-4,naia-parents,Parents,verified_current,head_coach,,false,true
+naia-parents-email-3,naia-parents,Parents,fallback_only,staff_directory,fallback_label_check,false,true
+naia-prospective-students-form-1,naia-prospective-students,Prospective Students,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-prospective-students-email-3,naia-prospective-students,Prospective Students,fallback_only,staff_directory,fallback_label_check,false,true
+naia-prospective-students-staff-4,naia-prospective-students,Prospective Students,verified_current,head_coach,,false,true
+naia-prospective-students-email-3,naia-prospective-students,Prospective Students,fallback_only,staff_directory,fallback_label_check,false,true
+aaf-pr-sentiert-von-wordpress-mail-1,aaf-pr-sentiert-von-wordpress,Präsentiert von WordPress,verified_current,unknown,,false,true
+rebuild-aaf-pr-sentiert-von-wordpress-3d21b9a19a,aaf-pr-sentiert-von-wordpress,Präsentiert von WordPress,fallback_only,camps_tryout_form,missing_contact_priority,false,true
+naia-return-on-athletics-form-1,naia-return-on-athletics,Return on Athletics®,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-return-on-athletics-email-3,naia-return-on-athletics,Return on Athletics®,fallback_only,staff_directory,fallback_label_check,false,true
+naia-return-on-athletics-staff-4,naia-return-on-athletics,Return on Athletics®,verified_current,head_coach,,false,true
+naia-return-on-athletics-email-3,naia-return-on-athletics,Return on Athletics®,fallback_only,staff_directory,fallback_label_check,false,true
+naia-sports-form-1,naia-sports,SPORTS,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-sports-email-3,naia-sports,SPORTS,fallback_only,staff_directory,fallback_label_check,false,true
+naia-sports-staff-4,naia-sports,SPORTS,verified_current,head_coach,,false,true
+naia-sports-email-3,naia-sports,SPORTS,fallback_only,staff_directory,fallback_label_check,false,true
+njcaa-snow-college-email-1,njcaa-snow-college,Snow College,fallback_only,staff_directory,fallback_label_check,false,true
+nfl-cincinnati-bengals-form-1,nfl-cincinnati-bengals,TRAINING CAMP,fallback_only,team_contact_form,fallback_label_check,false,true
+nfl-cincinnati-bengals-staff-3,nfl-cincinnati-bengals,TRAINING CAMP,verified_current,unknown,,false,true
+naia-the-right-way-to-play-form-1,naia-the-right-way-to-play,The Right Way to Play®,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-the-right-way-to-play-email-3,naia-the-right-way-to-play,The Right Way to Play®,fallback_only,staff_directory,fallback_label_check,false,true
+naia-the-right-way-to-play-staff-4,naia-the-right-way-to-play,The Right Way to Play®,verified_current,head_coach,,false,true
+naia-the-right-way-to-play-email-3,naia-the-right-way-to-play,The Right Way to Play®,fallback_only,staff_directory,fallback_label_check,false,true
+naia-transfer-students-form-1,naia-transfer-students,Transfer Students,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-transfer-students-email-3,naia-transfer-students,Transfer Students,fallback_only,staff_directory,fallback_label_check,false,true
+naia-transfer-students-staff-4,naia-transfer-students,Transfer Students,verified_current,head_coach,,false,true
+naia-transfer-students-email-3,naia-transfer-students,Transfer Students,fallback_only,staff_directory,fallback_label_check,false,true
+naia-view-all-conferences-form-1,naia-view-all-conferences,View All Conferences,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-view-all-conferences-email-3,naia-view-all-conferences,View All Conferences,fallback_only,staff_directory,fallback_label_check,false,true
+naia-view-all-conferences-staff-4,naia-view-all-conferences,View All Conferences,verified_current,head_coach,,false,true
+naia-view-all-conferences-email-3,naia-view-all-conferences,View All Conferences,fallback_only,staff_directory,fallback_label_check,false,true
+naia-view-all-schools-form-1,naia-view-all-schools,View All Schools,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-view-all-schools-email-3,naia-view-all-schools,View All Schools,fallback_only,staff_directory,fallback_label_check,false,true
+naia-view-all-schools-staff-4,naia-view-all-schools,View All Schools,verified_current,head_coach,,false,true
+naia-view-all-schools-email-3,naia-view-all-schools,View All Schools,fallback_only,staff_directory,fallback_label_check,false,true
+naia-watch-live-form-1,naia-watch-live,WATCH LIVE,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-watch-live-email-3,naia-watch-live,WATCH LIVE,fallback_only,staff_directory,fallback_label_check,false,true
+naia-watch-live-staff-4,naia-watch-live,WATCH LIVE,verified_current,head_coach,,false,true
+naia-watch-live-email-3,naia-watch-live,WATCH LIVE,fallback_only,staff_directory,fallback_label_check,false,true
+naia-what-is-the-naia-form-1,naia-what-is-the-naia,What is the NAIA?,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-what-is-the-naia-email-3,naia-what-is-the-naia,What is the NAIA?,fallback_only,staff_directory,fallback_label_check,false,true
+naia-what-is-the-naia-staff-4,naia-what-is-the-naia,What is the NAIA?,verified_current,head_coach,,false,true
+naia-what-is-the-naia-email-3,naia-what-is-the-naia,What is the NAIA?,fallback_only,staff_directory,fallback_label_check,false,true
+rebuild-cccaa-bakersfield-college-41da871097,cccaa-bakersfield-college,Bakersfield College,fallback_only,unknown,missing_contact_priority,false,true
+rebuild-cccaa-bakersfield-college-949806ac36,cccaa-bakersfield-college,Bakersfield College,fallback_only,unknown,missing_contact_priority,false,true
+cccaa-bakersfield-college-mail-1,cccaa-bakersfield-college,Bakersfield College,verified_current,unknown,,false,true
+cccaa-bakersfield-college-mail-2,cccaa-bakersfield-college,Bakersfield College,verified_current,unknown,,false,true
+cccaa-bakersfield-college-mail-3,cccaa-bakersfield-college,Bakersfield College,verified_current,unknown,,false,true
+cccaa-bakersfield-college-mail-4,cccaa-bakersfield-college,Bakersfield College,verified_current,unknown,,false,true
+cccaa-bakersfield-college-mail-5,cccaa-bakersfield-college,Bakersfield College,verified_current,unknown,,false,true
+cccaa-bakersfield-college-mail-6,cccaa-bakersfield-college,Bakersfield College,verified_current,unknown,,false,true
+rebuild-njcaa-garden-city-community-college-626d9818a0,njcaa-garden-city-community-college,Garden City Community College,fallback_only,league_registration,missing_contact_priority,false,true
+rebuild-njcaa-garden-city-community-college-2b424d418a,njcaa-garden-city-community-college,Garden City Community College,fallback_only,league_registration,missing_contact_priority,false,true
+nfl-baltimore-ravens-staff-3,nfl-baltimore-ravens,Front Office,verified_current,unknown,,false,false
+nfl-baltimore-ravens-staff-4,nfl-baltimore-ravens,Front Office,verified_current,unknown,,false,false
+nfl-buffalo-bills-staff-1,nfl-buffalo-bills,Front Office,verified_current,unknown,,false,true
+nfl-cleveland-browns-staff-2,nfl-cleveland-browns,Front Office,verified_current,unknown,,false,false
+nfl-cleveland-browns-staff-3,nfl-cleveland-browns,Front Office,verified_current,unknown,,false,false
+nfl-arizona-cardinals-staff-2,nfl-arizona-cardinals,Staff,verified_current,unknown,,false,true
+nfl-arizona-cardinals-staff-3,nfl-arizona-cardinals,Staff,verified_current,unknown,,false,true
+nfl-arizona-cardinals-staff-4,nfl-arizona-cardinals,Staff,verified_current,unknown,,false,true
+nfl-arizona-cardinals-staff-5,nfl-arizona-cardinals,Staff,verified_current,unknown,,false,true
+nfl-arizona-cardinals-staff-6,nfl-arizona-cardinals,Staff,verified_current,unknown,,false,true
+nfl-arizona-cardinals-staff-7,nfl-arizona-cardinals,Staff,verified_current,unknown,,false,true
+nfl-arizona-cardinals-staff-8,nfl-arizona-cardinals,Staff,verified_current,unknown,,false,true
+nfl-arizona-cardinals-staff-9,nfl-arizona-cardinals,Staff,verified_current,unknown,,false,true
+nfl-arizona-cardinals-staff-10,nfl-arizona-cardinals,Staff,verified_current,unknown,,false,true
+aaf_indoor-form-1,aaf_indoor,American Arena League,fallback_only,team_contact_form,fallback_label_check,false,true
+aaf_indoor-mail-2,aaf_indoor,American Arena League,verified_current,unknown,,false,true
+rebuild-nfl-view-profile-f5cdb391f4,nfl-view-profile,Info,fallback_only,football_staff_directory,missing_contact_priority,false,true
+nafl-form-1,nafl,National Arena League,fallback_only,team_contact_form,fallback_label_check,false,true
+rebuild-nfl-0ee1183338,nfl,National Football League,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-org-nfl-0ee1183338,org-nfl,National Football League,fallback_only,football_staff_directory,missing_contact_priority,false,true
+nfl-chicago-bears-staff-2,nfl-chicago-bears,Pablo Morales/Chicago BearsBears host UK girls flag football league finals in LoughboroughThe top eight teams from the B,verified_current,league_operator,,false,true
+rebuild-nfl-view-profile-4406870950,nfl-view-profile,Roster,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-nfl-view-profile-d604ceee3b,nfl-view-profile,Stats,fallback_only,football_staff_directory,missing_contact_priority,false,true
+ifaf-federation-francaise-de-football-america-form-1,ifaf-federation-francaise-de-football-america,Federation Francaise de Football Americain,fallback_only,team_contact_form,fallback_label_check,false,true
+rebuild-ifaf-ade3b0327a,ifaf,IFAF Member Federations,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-org-ifaf-ade3b0327a,org-ifaf,International Federation of American Football,fallback_only,football_staff_directory,missing_contact_priority,false,true
+afa-bafa-hall-of-fame-contactus-4,afa-bafa-hall-of-fame,BAFA Hall of Fame,fallback_only,staff_directory,fallback_label_check,false,true
+afa-bafa-hall-of-fame-contactus-4,afa-bafa-hall-of-fame,BAFA Hall of Fame,fallback_only,staff_directory,fallback_label_check,false,true
+afa-bafa-hall-of-fame-mail-9,afa-bafa-hall-of-fame,BAFA Hall of Fame,verified_current,unknown,,false,true
+afa-bafa-hall-of-fame-contactus-4,afa-bafa-hall-of-fame,BAFA Hall of Fame,fallback_only,staff_directory,fallback_label_check,false,true
+afa-bafa-hall-of-fame-contactus-4,afa-bafa-hall-of-fame,BAFA Hall of Fame,fallback_only,staff_directory,fallback_label_check,false,true
+afa-bafa-hall-of-fame-contactus-4,afa-bafa-hall-of-fame,BAFA Hall of Fame,fallback_only,staff_directory,fallback_label_check,false,true
+afa-bafa-hall-of-fame-contactus-4,afa-bafa-hall-of-fame,BAFA Hall of Fame,fallback_only,staff_directory,fallback_label_check,false,true
+afa-bafa-hall-of-fame-contactus-4,afa-bafa-hall-of-fame,BAFA Hall of Fame,fallback_only,staff_directory,fallback_label_check,false,true
+afa-bafa-hall-of-fame-email-10,afa-bafa-hall-of-fame,BAFA Hall of Fame,fallback_only,staff_directory,fallback_label_check,false,true
+cccaa-bakersfield-college-mail-1,cccaa-bakersfield-college,Bakersfield College,verified_current,unknown,,false,true
+rebuild-cccaa-bakersfield-college-54b3b44044,cccaa-bakersfield-college,Bakersfield College,fallback_only,football_staff_directory,missing_contact_priority,false,true
+ifaf-british-american-football-association-contactus-4,ifaf-british-american-football-association,British American Football Association,fallback_only,staff_directory,fallback_label_check,false,true
+ifaf-british-american-football-association-contactus-4,ifaf-british-american-football-association,British American Football Association,fallback_only,staff_directory,fallback_label_check,false,true
+ifaf-british-american-football-association-mail-9,ifaf-british-american-football-association,British American Football Association,verified_current,unknown,,false,true
+ifaf-british-american-football-association-contactus-4,ifaf-british-american-football-association,British American Football Association,fallback_only,staff_directory,fallback_label_check,false,true
+ifaf-british-american-football-association-contactus-4,ifaf-british-american-football-association,British American Football Association,fallback_only,staff_directory,fallback_label_check,false,true
+ifaf-british-american-football-association-contactus-4,ifaf-british-american-football-association,British American Football Association,fallback_only,staff_directory,fallback_label_check,false,true
+ifaf-british-american-football-association-contactus-4,ifaf-british-american-football-association,British American Football Association,fallback_only,staff_directory,fallback_label_check,false,true
+ifaf-british-american-football-association-contactus-4,ifaf-british-american-football-association,British American Football Association,fallback_only,staff_directory,fallback_label_check,false,true
+ifaf-british-american-football-association-email-10,ifaf-british-american-football-association,British American Football Association,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-coach-advanced-flag-course-form-1,usafootball-coach-advanced-flag-course,Coach Advanced Flag Course,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-coach-advanced-flag-course-mail-3,usafootball-coach-advanced-flag-course,Coach Advanced Flag Course,verified_current,unknown,,false,true
+usafootball-coach-advanced-flag-course-mail-3,usafootball-coach-advanced-flag-course,Coach Advanced Flag Course,verified_current,unknown,,false,true
+usafootball-coach-advanced-flag-course-contactus-3,usafootball-coach-advanced-flag-course,Coach Advanced Flag Course,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-coach-advanced-flag-course-email-8,usafootball-coach-advanced-flag-course,Coach Advanced Flag Course,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-coach-advanced-flag-course-email-8,usafootball-coach-advanced-flag-course,Coach Advanced Flag Course,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-coach-id-form-1,usafootball-coach-id,Coach ID,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-coach-id-mail-3,usafootball-coach-id,Coach ID,verified_current,unknown,,false,true
+usafootball-coach-id-mail-3,usafootball-coach-id,Coach ID,verified_current,unknown,,false,true
+usafootball-coach-id-contactus-3,usafootball-coach-id,Coach ID,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-coach-id-email-8,usafootball-coach-id,Coach ID,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-coach-id-email-8,usafootball-coach-id,Coach ID,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-coach-tackle-flag-course-form-1,usafootball-coach-tackle-flag-course,Coach Tackle & Flag Course,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-coach-tackle-flag-course-mail-3,usafootball-coach-tackle-flag-course,Coach Tackle & Flag Course,verified_current,unknown,,false,true
+usafootball-coach-tackle-flag-course-mail-3,usafootball-coach-tackle-flag-course,Coach Tackle & Flag Course,verified_current,unknown,,false,true
+usafootball-coach-tackle-flag-course-contactus-3,usafootball-coach-tackle-flag-course,Coach Tackle & Flag Course,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-coach-tackle-flag-course-email-8,usafootball-coach-tackle-flag-course,Coach Tackle & Flag Course,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-coach-tackle-flag-course-email-8,usafootball-coach-tackle-flag-course,Coach Tackle & Flag Course,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-coach-tools-form-1,usafootball-coach-tools,Coach Tools,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-coach-tools-mail-3,usafootball-coach-tools,Coach Tools,verified_current,unknown,,false,true
+usafootball-coach-tools-mail-3,usafootball-coach-tools,Coach Tools,verified_current,unknown,,false,true
+usafootball-coach-tools-contactus-3,usafootball-coach-tools,Coach Tools,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-coach-tools-email-8,usafootball-coach-tools,Coach Tools,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-coach-tools-email-8,usafootball-coach-tools,Coach Tools,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-coach-training-program-form-1,usafootball-coach-training-program,Coach Training Program,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-coach-training-program-mail-3,usafootball-coach-training-program,Coach Training Program,verified_current,unknown,,false,true
+usafootball-coach-training-program-mail-3,usafootball-coach-training-program,Coach Training Program,verified_current,unknown,,false,true
+usafootball-coach-training-program-contactus-3,usafootball-coach-training-program,Coach Training Program,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-coach-training-program-email-8,usafootball-coach-training-program,Coach Training Program,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-coach-training-program-email-8,usafootball-coach-training-program,Coach Training Program,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-director-of-player-safety-initiative-form-1,usafootball-director-of-player-safety-initiative,Director of Player Safety Initiative,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-director-of-player-safety-initiative-mail-3,usafootball-director-of-player-safety-initiative,Director of Player Safety Initiative,verified_current,unknown,,false,true
+usafootball-director-of-player-safety-initiative-mail-3,usafootball-director-of-player-safety-initiative,Director of Player Safety Initiative,verified_current,unknown,,false,true
+usafootball-director-of-player-safety-initiative-contactus-3,usafootball-director-of-player-safety-initiative,Director of Player Safety Initiative,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-director-of-player-safety-initiative-email-8,usafootball-director-of-player-safety-initiative,Director of Player Safety Initiative,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-director-of-player-safety-initiative-email-8,usafootball-director-of-player-safety-initiative,Director of Player Safety Initiative,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-donate-form-1,usafootball-donate,Donate,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-donate-mail-3,usafootball-donate,Donate,verified_current,unknown,,false,true
+usafootball-donate-mail-3,usafootball-donate,Donate,verified_current,unknown,,false,true
+usafootball-donate-contactus-3,usafootball-donate,Donate,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-donate-email-8,usafootball-donate,Donate,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-donate-email-8,usafootball-donate,Donate,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-education-training-form-1,usafootball-education-training,Education & Training,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-education-training-mail-3,usafootball-education-training,Education & Training,verified_current,unknown,,false,true
+usafootball-education-training-mail-3,usafootball-education-training,Education & Training,verified_current,unknown,,false,true
+usafootball-education-training-contactus-3,usafootball-education-training,Education & Training,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-education-training-email-8,usafootball-education-training,Education & Training,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-education-training-email-8,usafootball-education-training,Education & Training,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-enroll-your-program-form-1,usafootball-enroll-your-program,Enroll Your Program,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-enroll-your-program-mail-3,usafootball-enroll-your-program,Enroll Your Program,verified_current,unknown,,false,true
+usafootball-enroll-your-program-mail-3,usafootball-enroll-your-program,Enroll Your Program,verified_current,unknown,,false,true
+usafootball-enroll-your-program-contactus-3,usafootball-enroll-your-program,Enroll Your Program,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-enroll-your-program-email-8,usafootball-enroll-your-program,Enroll Your Program,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-enroll-your-program-email-8,usafootball-enroll-your-program,Enroll Your Program,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-enrollment-plus-form-1,usafootball-enrollment-plus,Enrollment Plus+,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-enrollment-plus-mail-3,usafootball-enrollment-plus,Enrollment Plus+,verified_current,unknown,,false,true
+usafootball-enrollment-plus-mail-3,usafootball-enrollment-plus,Enrollment Plus+,verified_current,unknown,,false,true
+usafootball-enrollment-plus-contactus-3,usafootball-enrollment-plus,Enrollment Plus+,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-enrollment-plus-email-8,usafootball-enrollment-plus,Enrollment Plus+,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-enrollment-plus-email-8,usafootball-enrollment-plus,Enrollment Plus+,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-file-a-report-form-1,usafootball-file-a-report,File a Report,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-file-a-report-mail-3,usafootball-file-a-report,File a Report,verified_current,unknown,,false,true
+usafootball-file-a-report-mail-3,usafootball-file-a-report,File a Report,verified_current,unknown,,false,true
+usafootball-file-a-report-contactus-3,usafootball-file-a-report,File a Report,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-file-a-report-email-8,usafootball-file-a-report,File a Report,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-file-a-report-email-8,usafootball-file-a-report,File a Report,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-flag-officials-course-form-1,usafootball-flag-officials-course,Flag Officials Course,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-flag-officials-course-mail-3,usafootball-flag-officials-course,Flag Officials Course,verified_current,unknown,,false,true
+usafootball-flag-officials-course-mail-3,usafootball-flag-officials-course,Flag Officials Course,verified_current,unknown,,false,true
+usafootball-flag-officials-course-contactus-3,usafootball-flag-officials-course,Flag Officials Course,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-flag-officials-course-email-8,usafootball-flag-officials-course,Flag Officials Course,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-flag-officials-course-email-8,usafootball-flag-officials-course,Flag Officials Course,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-football-background-checks-form-1,usafootball-football-background-checks,Football Background Checks,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-football-background-checks-mail-3,usafootball-football-background-checks,Football Background Checks,verified_current,unknown,,false,true
+usafootball-football-background-checks-mail-3,usafootball-football-background-checks,Football Background Checks,verified_current,unknown,,false,true
+usafootball-football-background-checks-contactus-3,usafootball-football-background-checks,Football Background Checks,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-football-background-checks-email-8,usafootball-football-background-checks,Football Background Checks,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-football-background-checks-email-8,usafootball-football-background-checks,Football Background Checks,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-football-grants-form-1,usafootball-football-grants,Football Grants,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-football-grants-mail-3,usafootball-football-grants,Football Grants,verified_current,unknown,,false,true
+usafootball-football-grants-mail-3,usafootball-football-grants,Football Grants,verified_current,unknown,,false,true
+usafootball-football-grants-contactus-3,usafootball-football-grants,Football Grants,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-football-grants-email-8,usafootball-football-grants,Football Grants,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-football-grants-email-8,usafootball-football-grants,Football Grants,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-football-insurance-form-1,usafootball-football-insurance,Football Insurance,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-football-insurance-mail-3,usafootball-football-insurance,Football Insurance,verified_current,unknown,,false,true
+usafootball-football-insurance-mail-3,usafootball-football-insurance,Football Insurance,verified_current,unknown,,false,true
+usafootball-football-insurance-contactus-3,usafootball-football-insurance,Football Insurance,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-football-insurance-email-8,usafootball-football-insurance,Football Insurance,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-football-insurance-email-8,usafootball-football-insurance,Football Insurance,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-for-athletes-parents-form-1,usafootball-for-athletes-parents,For Athletes & Parents,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-for-athletes-parents-mail-3,usafootball-for-athletes-parents,For Athletes & Parents,verified_current,unknown,,false,true
+usafootball-for-athletes-parents-mail-3,usafootball-for-athletes-parents,For Athletes & Parents,verified_current,unknown,,false,true
+usafootball-for-athletes-parents-contactus-3,usafootball-for-athletes-parents,For Athletes & Parents,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-for-athletes-parents-email-8,usafootball-for-athletes-parents,For Athletes & Parents,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-for-athletes-parents-email-8,usafootball-for-athletes-parents,For Athletes & Parents,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-for-coaches-organizations-form-1,usafootball-for-coaches-organizations,For Coaches & Organizations,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-for-coaches-organizations-mail-3,usafootball-for-coaches-organizations,For Coaches & Organizations,verified_current,unknown,,false,true
+usafootball-for-coaches-organizations-mail-3,usafootball-for-coaches-organizations,For Coaches & Organizations,verified_current,unknown,,false,true
+usafootball-for-coaches-organizations-contactus-3,usafootball-for-coaches-organizations,For Coaches & Organizations,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-for-coaches-organizations-email-8,usafootball-for-coaches-organizations,For Coaches & Organizations,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-for-coaches-organizations-email-8,usafootball-for-coaches-organizations,For Coaches & Organizations,fallback_only,staff_directory,fallback_label_check,false,true
+rebuild-njcaa-garden-city-community-college-22f2ed81e8,njcaa-garden-city-community-college,Garden City Community College,fallback_only,staff_directory,missing_contact_priority,false,true
+njcaa-garden-city-community-college-contactus-1,njcaa-garden-city-community-college,Garden City Community College,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-get-started-form-1,usafootball-get-started,Get Started,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-get-started-mail-3,usafootball-get-started,Get Started,verified_current,unknown,,false,true
+usafootball-get-started-mail-3,usafootball-get-started,Get Started,verified_current,unknown,,false,true
+usafootball-get-started-contactus-3,usafootball-get-started,Get Started,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-get-started-email-8,usafootball-get-started,Get Started,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-get-started-email-8,usafootball-get-started,Get Started,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-health-safety-form-1,usafootball-health-safety,Health & Safety,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-health-safety-mail-3,usafootball-health-safety,Health & Safety,verified_current,unknown,,false,true
+usafootball-health-safety-mail-3,usafootball-health-safety,Health & Safety,verified_current,unknown,,false,true
+usafootball-health-safety-contactus-3,usafootball-health-safety,Health & Safety,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-health-safety-email-8,usafootball-health-safety,Health & Safety,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-health-safety-email-8,usafootball-health-safety,Health & Safety,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-home-form-1,usafootball-home,Home,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-home-mail-3,usafootball-home,Home,verified_current,unknown,,false,true
+usafootball-home-mail-3,usafootball-home,Home,verified_current,unknown,,false,true
+usafootball-home-contactus-3,usafootball-home,Home,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-home-email-8,usafootball-home,Home,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-home-email-8,usafootball-home,Home,fallback_only,staff_directory,fallback_label_check,false,true
+njcaa-hutchinson-community-college-mail-1,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-2,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-3,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-4,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-5,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-6,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-7,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-8,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-9,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-10,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-11,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-12,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-13,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-14,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-15,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-16,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-17,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-18,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-19,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-20,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-21,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-22,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-23,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-24,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-25,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-26,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-27,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-28,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-29,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-30,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-31,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-32,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-33,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-34,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-35,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-36,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-37,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-38,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-39,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-40,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-41,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-42,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-43,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-44,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-45,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-46,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-47,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-48,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-49,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+njcaa-hutchinson-community-college-mail-50,njcaa-hutchinson-community-college,Hutchinson Community College,verified_current,unknown,,false,true
+rebuild-ifaf-ifaf-36849ec53d,ifaf-ifaf,IFAF,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-ifaf-ifaf-38907fd071,ifaf-ifaf,IFAF,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-ifaf-ifaf-2e0a8b2ccc,ifaf-ifaf,IFAF,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-ifaf-ifaf-7d9bb46166,ifaf-ifaf,IFAF,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-ifaf-ifaf-0e04ae56e8,ifaf-ifaf,IFAF,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-ifaf-ifaf-b2fefb7f87,ifaf-ifaf,IFAF,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-ifaf-ifaf-825531809a,ifaf-ifaf,IFAF,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-ifaf-ifaf-b84ca55262,ifaf-ifaf,IFAF,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-ifaf-ifaf-681658a0cc,ifaf-ifaf,IFAF,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-ifaf-ifaf-51e4154276,ifaf-ifaf,IFAF,fallback_only,football_staff_directory,missing_contact_priority,false,true
+ifaf-japan-american-football-association-email-1,ifaf-japan-american-football-association,Japan American Football Association,fallback_only,staff_directory,fallback_label_check,false,true
+rebuild-ifaf-japan-american-football-association-3e7d1af7fe,ifaf-japan-american-football-association,Japan American Football Association,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-ifaf-japan-american-football-association-91c188bf80,ifaf-japan-american-football-association,Japan American Football Association,fallback_only,football_staff_directory,missing_contact_priority,false,true
+usafootball-league-finder-placement-form-1,usafootball-league-finder-placement,League Finder Placement,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-league-finder-placement-mail-3,usafootball-league-finder-placement,League Finder Placement,verified_current,unknown,,false,true
+usafootball-league-finder-placement-mail-3,usafootball-league-finder-placement,League Finder Placement,verified_current,unknown,,false,true
+usafootball-league-finder-placement-contactus-3,usafootball-league-finder-placement,League Finder Placement,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-league-finder-placement-email-8,usafootball-league-finder-placement,League Finder Placement,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-league-finder-placement-email-8,usafootball-league-finder-placement,League Finder Placement,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-league-resources-form-1,usafootball-league-resources,League Resources,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-league-resources-mail-3,usafootball-league-resources,League Resources,verified_current,unknown,,false,true
+usafootball-league-resources-mail-3,usafootball-league-resources,League Resources,verified_current,unknown,,false,true
+usafootball-league-resources-contactus-3,usafootball-league-resources,League Resources,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-league-resources-email-8,usafootball-league-resources,League Resources,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-league-resources-email-8,usafootball-league-resources,League Resources,fallback_only,staff_directory,fallback_label_check,false,true
+aaf-pr-sentiert-von-wordpress-mail-1,aaf-pr-sentiert-von-wordpress,Präsentiert von WordPress,verified_current,unknown,,false,true
+afa-resources-contactus-4,afa-resources,Resources,fallback_only,staff_directory,fallback_label_check,false,true
+afa-resources-contactus-4,afa-resources,Resources,fallback_only,staff_directory,fallback_label_check,false,true
+afa-resources-mail-9,afa-resources,Resources,verified_current,unknown,,false,true
+afa-resources-contactus-4,afa-resources,Resources,fallback_only,staff_directory,fallback_label_check,false,true
+afa-resources-contactus-4,afa-resources,Resources,fallback_only,staff_directory,fallback_label_check,false,true
+afa-resources-contactus-4,afa-resources,Resources,fallback_only,staff_directory,fallback_label_check,false,true
+afa-resources-contactus-4,afa-resources,Resources,fallback_only,staff_directory,fallback_label_check,false,true
+afa-resources-contactus-4,afa-resources,Resources,fallback_only,staff_directory,fallback_label_check,false,true
+afa-resources-email-10,afa-resources,Resources,fallback_only,staff_directory,fallback_label_check,false,true
+njcaa-snow-college-email-3,njcaa-snow-college,Snow College,fallback_only,staff_directory,fallback_label_check,false,true
+njcaa-snow-college-email-4,njcaa-snow-college,Snow College,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-starting-a-flag-football-program-form-1,usafootball-starting-a-flag-football-program,Starting a Flag Football Program,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-starting-a-flag-football-program-mail-3,usafootball-starting-a-flag-football-program,Starting a Flag Football Program,verified_current,unknown,,false,true
+usafootball-starting-a-flag-football-program-mail-3,usafootball-starting-a-flag-football-program,Starting a Flag Football Program,verified_current,unknown,,false,true
+usafootball-starting-a-flag-football-program-contactus-3,usafootball-starting-a-flag-football-program,Starting a Flag Football Program,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-starting-a-flag-football-program-email-8,usafootball-starting-a-flag-football-program,Starting a Flag Football Program,fallback_only,staff_directory,fallback_label_check,false,true
+usafootball-starting-a-flag-football-program-email-8,usafootball-starting-a-flag-football-program,Starting a Flag Football Program,fallback_only,staff_directory,fallback_label_check,false,true
+afa-strategy-contactus-4,afa-strategy,Strategy,fallback_only,staff_directory,fallback_label_check,false,true
+afa-strategy-contactus-4,afa-strategy,Strategy,fallback_only,staff_directory,fallback_label_check,false,true
+afa-strategy-mail-9,afa-strategy,Strategy,verified_current,unknown,,false,true
+afa-strategy-contactus-4,afa-strategy,Strategy,fallback_only,staff_directory,fallback_label_check,false,true
+afa-strategy-contactus-4,afa-strategy,Strategy,fallback_only,staff_directory,fallback_label_check,false,true
+afa-strategy-contactus-4,afa-strategy,Strategy,fallback_only,staff_directory,fallback_label_check,false,true
+afa-strategy-contactus-4,afa-strategy,Strategy,fallback_only,staff_directory,fallback_label_check,false,true
+afa-strategy-contactus-4,afa-strategy,Strategy,fallback_only,staff_directory,fallback_label_check,false,true
+afa-strategy-email-10,afa-strategy,Strategy,fallback_only,staff_directory,fallback_label_check,false,true
+ifaf-usa-football-form-1,ifaf-usa-football,USA Football,fallback_only,team_contact_form,fallback_label_check,false,true
+ifaf-usa-football-mail-3,ifaf-usa-football,USA Football,verified_current,unknown,,false,true
+ifaf-usa-football-mail-3,ifaf-usa-football,USA Football,verified_current,unknown,,false,true
+ifaf-usa-football-contactus-3,ifaf-usa-football,USA Football,fallback_only,staff_directory,fallback_label_check,false,true
+ifaf-usa-football-email-8,ifaf-usa-football,USA Football,fallback_only,staff_directory,fallback_label_check,false,true
+ifaf-usa-football-email-8,ifaf-usa-football,USA Football,fallback_only,staff_directory,fallback_label_check,false,true
+afa-what-is-bafa-contactus-4,afa-what-is-bafa,What is BAFA?,fallback_only,staff_directory,fallback_label_check,false,true
+afa-what-is-bafa-contactus-4,afa-what-is-bafa,What is BAFA?,fallback_only,staff_directory,fallback_label_check,false,true
+afa-what-is-bafa-mail-9,afa-what-is-bafa,What is BAFA?,verified_current,unknown,,false,true
+afa-what-is-bafa-contactus-4,afa-what-is-bafa,What is BAFA?,fallback_only,staff_directory,fallback_label_check,false,true
+afa-what-is-bafa-contactus-4,afa-what-is-bafa,What is BAFA?,fallback_only,staff_directory,fallback_label_check,false,true
+afa-what-is-bafa-contactus-4,afa-what-is-bafa,What is BAFA?,fallback_only,staff_directory,fallback_label_check,false,true
+afa-what-is-bafa-contactus-4,afa-what-is-bafa,What is BAFA?,fallback_only,staff_directory,fallback_label_check,false,true
+afa-what-is-bafa-contactus-4,afa-what-is-bafa,What is BAFA?,fallback_only,staff_directory,fallback_label_check,false,true
+afa-what-is-bafa-email-10,afa-what-is-bafa,What is BAFA?,fallback_only,staff_directory,fallback_label_check,false,true
+ayf-when-atheletes-learn-you-win-mail-1,ayf-when-atheletes-learn-you-win,"When Atheletes Learn, You Win",verified_current,unknown,,false,true
+ayf-when-atheletes-learn-you-win-mail-2,ayf-when-atheletes-learn-you-win,"When Atheletes Learn, You Win",verified_current,unknown,,false,true
+ayf-when-atheletes-learn-you-win-form-3,ayf-when-atheletes-learn-you-win,"When Atheletes Learn, You Win",fallback_only,team_contact_form,fallback_label_check,false,true
+ayf-when-atheletes-learn-you-win-mail-1,ayf-when-atheletes-learn-you-win,"When Atheletes Learn, You Win",verified_current,unknown,,false,true
+ayf-when-atheletes-learn-you-win-mail-1,ayf-when-atheletes-learn-you-win,"When Atheletes Learn, You Win",verified_current,unknown,,false,true
+ayf-when-atheletes-learn-you-win-mail-1,ayf-when-atheletes-learn-you-win,"When Atheletes Learn, You Win",verified_current,unknown,,false,true
+ayf-when-atheletes-learn-you-win-mail-1,ayf-when-atheletes-learn-you-win,"When Atheletes Learn, You Win",verified_current,unknown,,false,true
+ayf-when-atheletes-learn-you-win-mail-1,ayf-when-atheletes-learn-you-win,"When Atheletes Learn, You Win",verified_current,unknown,,false,true
+ayf-when-atheletes-learn-you-win-mail-1,ayf-when-atheletes-learn-you-win,"When Atheletes Learn, You Win",verified_current,unknown,,false,true
+ayf-when-atheletes-learn-you-win-mail-1,ayf-when-atheletes-learn-you-win,"When Atheletes Learn, You Win",verified_current,unknown,,false,true
+ayf-when-atheletes-learn-you-win-mail-1,ayf-when-atheletes-learn-you-win,"When Atheletes Learn, You Win",verified_current,unknown,,false,true
+ayf-when-atheletes-learn-you-win-mail-1,ayf-when-atheletes-learn-you-win,"When Atheletes Learn, You Win",verified_current,unknown,,false,true
+rebuild-ayf-here-1bf1698c73,ayf-here,here.,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-ayf-here-480a7bdb9d,ayf-here,here.,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-ayf-here-18c1886be3,ayf-here,here.,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-ayf-here-e14ef97a77,ayf-here,here.,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-ayf-here-96eed12bd1,ayf-here,here.,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-usafootball-youtube-f29390157f,usafootball-youtube,youtube,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-usafootball-youtube-8a646af91b,usafootball-youtube,youtube,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-usafootball-youtube-3ce8698b1d,usafootball-youtube,youtube,fallback_only,football_staff_directory,missing_contact_priority,false,true
+nfl-arizona-cardinals-mail-1,nfl-arizona-cardinals,Cardinals Roster Reset 2026: Defensive Line,verified_current,unknown,,false,true
+nfl-arizona-cardinals-mail-1,nfl-arizona-cardinals,Club Seating,verified_current,unknown,,false,true
+nfl-buffalo-bills-form-1,nfl-buffalo-bills,Club Seats,fallback_only,team_contact_form,fallback_label_check,false,true
+nfl-atlanta-falcons-mail-1,nfl-atlanta-falcons,Clubs & Suites,verified_current,unknown,,false,true
+nfl-arizona-cardinals-staff-2,nfl-arizona-cardinals,DOVE777: Team Arizona's 2026 Special Olympics USA Games Send-Off,verified_current,head_coach,,false,false
+nfl-carolina-panthers-staff-3,nfl-carolina-panthers,"Dan Morgan & Cake | JJ and Luke Ep. 5In this episode, JJ and Luke welcome their first ever guest to the pod, GM and Pres",verified_current,unknown,,false,false
+nfl-cincinnati-bengals-form-1,nfl-cincinnati-bengals,LEARN MORE,fallback_only,team_contact_form,fallback_label_check,false,true
+nfl-cincinnati-bengals-mail-2,nfl-cincinnati-bengals,LEARN MORE,verified_current,unknown,,false,true
+nfl-cincinnati-bengals-form-3,nfl-cincinnati-bengals,LEARN MORE,fallback_only,team_contact_form,fallback_label_check,false,true
+nfl-cleveland-browns-form-1,nfl-cleveland-browns,Premium Clubs,fallback_only,team_contact_form,fallback_label_check,false,true
+nfl-cincinnati-bengals-staff-3,nfl-cincinnati-bengals,"news
+        
+
+          How 'Mean' Joe Altered Burrow's Leadership Style To Fit Bengals' Urgency As Teammates Approve",verified_current,owner,,false,true
+nfl-cincinnati-bengals-staff-4,nfl-cincinnati-bengals,"news
+        
+
+          How 'Mean' Joe Altered Burrow's Leadership Style To Fit Bengals' Urgency As Teammates Approve",verified_current,owner,,false,true
+rebuild-acc-d40b72cbe1,acc,ACC Conference,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-org-affl-44c671f0de,org-affl,American Flag Football League,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-org-afa-c3b5dad4be,org-afa,American Football Association,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-aaf-effb2fc71c,aaf,American Football Association Germany,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-afa_semipro-9ce1c5b41a,afa_semipro,American Football Association Semi-Pro,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-org-afvd-37142318ba,org-afvd,American Football Verband Germany,fallback_only,football_staff_directory,missing_contact_priority,false,true
+ayf-mail-1,ayf,American Youth Football,verified_current,unknown,,false,true
+ayf-mail-2,ayf,American Youth Football,verified_current,unknown,,false,true
+ayf-mail-3,ayf,American Youth Football,verified_current,unknown,,false,true
+ayf-mail-4,ayf,American Youth Football,verified_current,unknown,,false,true
+ayf-mail-5,ayf,American Youth Football,verified_current,unknown,,false,true
+ayf-staff-6,ayf,American Youth Football,verified_current,unknown,,false,false
+ayf-staff-7,ayf,American Youth Football,verified_current,unknown,,false,false
+org-ayf-mail-1,org-ayf,American Youth Football,verified_current,unknown,,false,true
+org-ayf-mail-2,org-ayf,American Youth Football,verified_current,unknown,,false,true
+org-ayf-mail-3,org-ayf,American Youth Football,verified_current,unknown,,false,true
+org-ayf-mail-4,org-ayf,American Youth Football,verified_current,unknown,,false,true
+org-ayf-mail-5,org-ayf,American Youth Football,verified_current,unknown,,false,true
+org-bc-lions-form-2,org-bc-lions,BC Lions,fallback_only,team_contact_form,fallback_label_check,false,true
+org-bc-lions-staff-5,org-bc-lions,BC Lions,verified_current,position_coach,,false,true
+rebuild-big12-1d3551a4e1,big12,Big 12 Conference,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-bigten-30184a47ba,bigten,Big Ten Conference,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-bigten-6b926af6c4,bigten,Big Ten Conference,fallback_only,football_staff_directory,missing_contact_priority,false,true
+afa-form-1,afa,British American Football Association,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-form-2,afa,British American Football Association,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-form-3,afa,British American Football Association,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-contactus-4,afa,British American Football Association,fallback_only,staff_directory,fallback_label_check,false,true
+afa-form-9,afa,British American Football Association,fallback_only,team_contact_form,fallback_label_check,false,true
+afa-form-10,afa,British American Football Association,fallback_only,team_contact_form,fallback_label_check,false,true
+org-bafa-form-1,org-bafa,British American Football Association,fallback_only,team_contact_form,fallback_label_check,false,true
+org-bafa-form-2,org-bafa,British American Football Association,fallback_only,team_contact_form,fallback_label_check,false,true
+org-bafa-form-3,org-bafa,British American Football Association,fallback_only,team_contact_form,fallback_label_check,false,true
+org-bafa-contactus-4,org-bafa,British American Football Association,fallback_only,staff_directory,fallback_label_check,false,true
+org-bafa-form-9,org-bafa,British American Football Association,fallback_only,team_contact_form,fallback_label_check,false,true
+org-bafa-form-10,org-bafa,British American Football Association,fallback_only,team_contact_form,fallback_label_check,false,true
+org-buffalo-bills-staff-1,org-buffalo-bills,Buffalo Bills,verified_current,unknown,,false,true
+cfl-form-1,cfl,Canadian Football League,fallback_only,team_contact_form,fallback_label_check,false,true
+org-cfl-form-1,org-cfl,Canadian Football League,fallback_only,team_contact_form,fallback_label_check,false,true
+org-chi-parks-form-1,org-chi-parks,Chicago Park District,fallback_only,team_contact_form,fallback_label_check,false,true
+rebuild-org-canyons-f8a988fe37,org-canyons,College of the Canyons,fallback_only,general_athletics,missing_contact_priority,false,true
+afa_br-mail-1,afa_br,Confederacao Brasileira de Futebol Americano,verified_current,unknown,,false,true
+org-cbfa-mail-1,org-cbfa,Confederacao Brasileira de Futebol Americano,verified_current,unknown,,false,true
+rebuild-org-fffa-ea3ce64651,org-fffa,Federation Francaise de Football Americain,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-faf-ba85cd20f2,faf,Federation of American Football,fallback_only,football_staff_directory,missing_contact_priority,false,true
+hs_fl-contactus-1,hs_fl,Florida FHSAA Football,fallback_only,staff_directory,fallback_label_check,false,true
+hs_fl-contactus-1,hs_fl,Florida FHSAA Football,fallback_only,staff_directory,fallback_label_check,false,true
+org-fhsaa-contactus-1,org-fhsaa,Florida High School Athletic Association,fallback_only,staff_directory,fallback_label_check,false,true
+org-fhsaa-contactus-1,org-fhsaa,Florida High School Athletic Association,fallback_only,staff_directory,fallback_label_check,false,true
+org-ghsa-form-1,org-ghsa,Georgia High School Association,fallback_only,team_contact_form,fallback_label_check,false,true
+org-ghsa-form-2,org-ghsa,Georgia High School Association,fallback_only,team_contact_form,fallback_label_check,false,true
+rebuild-ifaf_flag-9b5f848832,ifaf_flag,IFAF Flag Football,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-ifaf-48105da230,ifaf,IFAF Member Federations,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-org-ifaf-48105da230,org-ifaf,International Federation of American Football,fallback_only,football_staff_directory,missing_contact_priority,false,true
+org-jmu-contactus-3,org-jmu,James Madison University,fallback_only,staff_directory,fallback_label_check,false,true
+afa_jp-email-1,afa_jp,Japan American Football Association,fallback_only,staff_directory,fallback_label_check,false,true
+org-jafa-email-1,org-jafa,Japan American Football Association,fallback_only,staff_directory,fallback_label_check,false,true
+org-lw-form-1,org-lw,Lindsey Wilson College,fallback_only,team_contact_form,fallback_label_check,false,true
+org-morningside-form-1,org-morningside,Morningside University,fallback_only,team_contact_form,fallback_label_check,false,true
+org-morningside-form-1,org-morningside,Morningside University,fallback_only,team_contact_form,fallback_label_check,false,true
+naia-form-1,naia,NAIA Member Institutions,fallback_only,team_contact_form,fallback_label_check,false,true
+nccaa-mail-1,nccaa,NCCAA Member Schools,verified_current,unknown,,false,true
+nccaa-form-2,nccaa,NCCAA Member Schools,fallback_only,team_contact_form,fallback_label_check,false,true
+nfhs-form-1,nfhs,NFHS State Associations,fallback_only,team_contact_form,fallback_label_check,false,true
+nflflag-mail-1,nflflag,NFL FLAG League Finder,verified_current,unknown,,false,true
+nfl-staff-1,nfl,National Football League,verified_current,unknown,,false,true
+rebuild-org-nds-ce11ed9e74,org-nds,North Dakota State University,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-pac12-e01224c714,pac12,Pac-12 Conference,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-org-psu-f70eb98983,org-psu,Penn State University,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-sec-4c9d9fecb7,sec,SEC Conference,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-sec-b8332a73de,sec,SEC Conference,fallback_only,football_staff_directory,missing_contact_priority,false,true
+org-sea-parks-form-1,org-sea-parks,Seattle Parks and Recreation,fallback_only,team_contact_form,fallback_label_check,false,true
+org-sea-parks-form-2,org-sea-parks,Seattle Parks and Recreation,fallback_only,team_contact_form,fallback_label_check,false,true
+org-sea-parks-mail-3,org-sea-parks,Seattle Parks and Recreation,verified_current,unknown,,false,true
+hs_tx-form-1,hs_tx,Texas UIL Football,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-form-1,usafootball,USA Football,fallback_only,team_contact_form,fallback_label_check,false,true
+usafootball-mail-3,usafootball,USA Football,verified_current,unknown,,false,true
+org-uiltx-form-1,org-uiltx,University Interscholastic League (Texas),fallback_only,team_contact_form,fallback_label_check,false,true
+rebuild-org-mountunion-78e1f0c1f5,org-mountunion,University of Mount Union,fallback_only,football_staff_directory,missing_contact_priority,false,true
+rebuild-org-nd-3136c05903,org-nd,University of Notre Dame,fallback_only,football_staff_directory,missing_contact_priority,false,true
+org-ut-contactus-1,org-ut,University of Texas,fallback_only,staff_directory,fallback_label_check,false,true
+org-ut-contactus-2,org-ut,University of Texas,fallback_only,staff_directory,fallback_label_check,false,true
+org-ut-contactus-3,org-ut,University of Texas,fallback_only,staff_directory,fallback_label_check,false,true

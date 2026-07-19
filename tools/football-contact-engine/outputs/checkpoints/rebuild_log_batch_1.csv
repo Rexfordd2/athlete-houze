@@ -1,0 +1,6 @@
+﻿batch_number,organization_id,organization_name,candidate_url,candidate_url_type,status,http_status,contacts_found,robots_allowed,message,timestamp
+1,nfl-arizona-cardinals,Coaches,https://www.azcardinals.com/team/coaches-roster/index,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+1,nfl-atlanta-falcons,Coaches,https://www.atlantafalcons.com/team/coaches-roster/,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+1,nfl-baltimore-ravens,Coaches,https://www.baltimoreravens.com/team/coaches-roster/,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+1,nfl-buffalo-bills,Coaches,https://www.buffalobills.com/team/coaches-roster,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+1,nfl-chicago-bears,Coaches,https://www.chicagobears.com/team/coaches/,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z

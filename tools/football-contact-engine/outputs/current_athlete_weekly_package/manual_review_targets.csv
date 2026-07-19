@@ -1,0 +1,2 @@
+﻿athlete_id,organization_id,organization_name,source_url,verification_status,notes
+athlete-demo-001,org-sample-demo,Sample Demo Football Club,https://example.com/sample-demo-football,manual_review,No verified contact path available

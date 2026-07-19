@@ -1,0 +1,2 @@
+﻿organization_id,organization_name,opportunity_level,organization_type,review_reason,failure_type,website_url,football_url,staff_url,contact_url,source_url,has_existing_contact,resolution_failure,recommended_action,notes
+org-sample-demo,Sample Demo Football Club,adult_amateur,club,already_resolved,already_resolved,,,,,https://example.com/sample-demo-football,true,,skip,Contact path exists in lake

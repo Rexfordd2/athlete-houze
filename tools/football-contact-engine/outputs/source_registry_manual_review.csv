@@ -1,0 +1,10 @@
+﻿review_id,attempted_url,source_id,organization_name,reason,category,created_at,notes
+sr-manual_seeds,,manual_seeds,Manual Seed Organizations,needs_official_source,college_school,,Expand college_school coverage
+sr-nccaa,https://www.nccaa.org/schools,nccaa,NCCAA Member Schools,needs_review,college_association,,NCCAA football programs
+sr-club_college,https://www.ncfafootball.org/,club_college,College Club Football Association,needs_review,college_association,,Club college team contacts
+sr-aaf_indoor,https://www.americanarenaleague.com/teams,aaf_indoor,American Arena League,needs_review,indoor_arena_league,,Arena team tryout contacts
+sr-gfl,https://www.gfl.info/,gfl,German Football League,needs_review,international_league,,GFL club contacts
+sr-ifaf_flag,https://www.americanfootball.sport/,ifaf_flag,IFAF Flag Football,needs_review,national_federation,,IFAF flag federation contacts
+sr-hs_tx,https://www.uiltexas.org/football,hs_tx,Texas UIL Football,needs_review,high_school_state_association,,TX district athletics pages
+sr-hs_ca,https://www.cifstate.org/sports/football,hs_ca,California CIF Football,needs_review,high_school_state_association,,CA section athletics pages
+sr-hs_fl,https://fhsaa.com/sports/football,hs_fl,Florida FHSAA Football,needs_review,high_school_state_association,,FL district athletics pages

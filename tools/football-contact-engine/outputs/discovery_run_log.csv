@@ -1,0 +1,604 @@
+﻿timestamp,depth,parent_org_id,discovered_url,organization_name,organization_type,status,message
+2026-07-09T05:04:39Z,0,nfl,https://www.nfl.com/teams/,National Football League,source,ok,Seeded 38 orgs
+2026-07-09T05:04:41Z,0,ufl,https://www.theufl.com/teams,United Football League,source,ok,Seeded 28 orgs
+2026-07-09T05:04:41Z,1,nfl-view-profile,https://www.nfl.com/teams/arizona-cardinals/,Info,discovered,ok,Found at depth 1
+2026-07-09T05:04:41Z,1,nfl-view-profile,https://www.nfl.com/teams/arizona-cardinals/roster,Roster,discovered,ok,Found at depth 1
+2026-07-09T05:04:41Z,1,nfl-view-profile,https://www.nfl.com/teams/arizona-cardinals/stats,Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:41Z,1,nfl-view-profile,https://www.nfl.com/news/could-one-of-these-seven-nfl-teams-finally-celebrate-first-super-bowl-era-mvp-in-2026,"newsCould one of these seven NFL teams finally celebrate first Super Bowl-era MVP in 2026?Jul 05, 2026",discovered,ok,Found at depth 1
+2026-07-09T05:04:41Z,1,nfl-view-profile,https://www.nfl.com/news/offseason-grades-for-every-nfc-team-cowboys-giants-rams-earn-high-marks,"newsOffseason grades for every NFC team: Cowboys, Giants, Rams earn high marksJul 02, 2026",discovered,ok,Found at depth 1
+2026-07-09T05:04:41Z,1,nfl-view-profile,https://www.nfl.com/news/seven-round-nfl-mock-draft-for-2026-season-every-team-s-full-set-of-win-now-picks,"newsSeven-round NFL mock draft for 2026 season: Every team's full set of win-now picksJun 30, 2026",discovered,ok,Found at depth 1
+2026-07-09T05:04:41Z,1,nfl-view-profile,https://www.nfl.com/news/seven-round-nfl-mock-draft-round-7-building-a-win-now-team-from-active-players-for-2026-season,"newsSeven-round NFL mock draft, Round 7: Building a win-now team from active players for 2026 seasonJun 30, 2026",discovered,ok,Found at depth 1
+2026-07-09T05:04:41Z,1,nfl-view-profile,https://www.nfl.com/news/seven-round-nfl-mock-draft-round-6-building-a-win-now-team-from-active-players-for-2026-season,"newsSeven-round NFL mock draft, Round 6: Building a win-now team from active players for 2026 seasonJun 30, 2026",discovered,ok,Found at depth 1
+2026-07-09T05:04:41Z,1,nfl-view-profile,https://www.nfl.com/news/seven-round-nfl-mock-draft-round-5-building-a-win-now-team-from-active-players-for-2026-season,"newsSeven-round NFL mock draft, Round 5: Building a win-now team from active players for 2026 seasonJun 30, 2026",discovered,ok,Found at depth 1
+2026-07-09T05:04:42Z,1,nfl-arizona-cardinals,https://www.azcardinals.com/team/players-roster/,TEAM,discovered,ok,Found at depth 1
+2026-07-09T05:04:42Z,1,nfl-arizona-cardinals,https://www.azcardinals.com/fans/kids-club/,KIDS CLUB,discovered,ok,Found at depth 1
+2026-07-09T05:04:42Z,1,nfl-arizona-cardinals,https://www.azcardinals.com/news/cardinals-roster-reset-2026-inside-linebacker,Cardinals Roster Reset 2026: Inside LinebackerReturn of the Mack to patrol up front,discovered,ok,Found at depth 1
+2026-07-09T05:04:42Z,1,nfl-arizona-cardinals,https://www.azcardinals.com/news/cardinals-roster-reset-2026-running-back,Cardinals Roster Reset 2026: Running BackLoaded RB room features strength in numbers,discovered,ok,Found at depth 1
+2026-07-09T05:04:42Z,1,nfl-arizona-cardinals,https://www.azcardinals.com/news/cardinals-roster-reset-2026-defensive-line,Cardinals Roster Reset 2026: Defensive Line,discovered,ok,Found at depth 1
+2026-07-09T05:04:42Z,1,nfl-arizona-cardinals,https://www.azcardinals.com/news/cardinals-roster-reset-2026-specialists,Cardinals Roster Reset 2026: Specialists,discovered,ok,Found at depth 1
+2026-07-09T05:04:42Z,1,nfl-arizona-cardinals,https://www.azcardinals.com/video/dove777-team-arizona-s-2026-special-olympics-usa-games-send-off,DOVE777: Team Arizona's 2026 Special Olympics USA Games Send-Off,discovered,ok,Found at depth 1
+2026-07-09T05:04:42Z,1,nfl-arizona-cardinals,https://www.azcardinals.com/podcasts/big-red-rage-a-tribute-to-dave-pasch-the-soundtrack-of-cardinals-football,"audioBig Red Rage - A Tribute To Dave Pasch, The Soundtrack Of Cardinals Football",discovered,ok,Found at depth 1
+2026-07-09T05:04:42Z,1,nfl-arizona-cardinals,https://www.azcardinals.com/team/players-roster/index,Roster,discovered,ok,Found at depth 1
+2026-07-09T05:04:42Z,1,nfl-arizona-cardinals,https://www.azcardinals.com/team/stats/index,Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:42Z,1,nfl-arizona-cardinals,https://www.azcardinals.com/team/injury-report/index,Injury Report,discovered,ok,Found at depth 1
+2026-07-09T05:04:42Z,1,nfl-arizona-cardinals,https://www.azcardinals.com/team/transactions/index,Transactions,discovered,ok,Found at depth 1
+2026-07-09T05:04:42Z,1,nfl-arizona-cardinals,https://www.azcardinals.com/team/coaches-roster/index,Coaches,discovered,ok,Found at depth 1
+2026-07-09T05:04:42Z,1,nfl-arizona-cardinals,https://www.azcardinals.com/team/front-office-roster/,Staff,discovered,ok,Found at depth 1
+2026-07-09T05:04:42Z,1,nfl-arizona-cardinals,https://www.azcardinals.com/tickets/premium-seating/club-seating,Club Seating,discovered,ok,Found at depth 1
+2026-07-09T05:04:42Z,1,nfl-arizona-cardinals,https://www.azcardinals.com/about-us/contact-us,Contact Us,discovered,ok,Found at depth 1
+2026-07-09T05:04:44Z,1,nfl-atlanta-falcons,https://www.atlantafalcons.com/team/players-roster/,TEAM,discovered,ok,Found at depth 1
+2026-07-09T05:04:44Z,1,nfl-atlanta-falcons,https://www.atlantafalcons.com/team-store,TEAM STORES,discovered,ok,Found at depth 1
+2026-07-09T05:04:44Z,1,nfl-atlanta-falcons,https://www.atlantafalcons.com/team/stats/index,Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:44Z,1,nfl-atlanta-falcons,https://www.atlantafalcons.com/team/injury-report/,Injury Report,discovered,ok,Found at depth 1
+2026-07-09T05:04:44Z,1,nfl-atlanta-falcons,https://www.atlantafalcons.com/team/transactions/,Transactions,discovered,ok,Found at depth 1
+2026-07-09T05:04:44Z,1,nfl-atlanta-falcons,https://www.atlantafalcons.com/team/standings,Standings,discovered,ok,Found at depth 1
+2026-07-09T05:04:44Z,1,nfl-atlanta-falcons,https://www.atlantafalcons.com/team/coaches-roster/,Coaches,discovered,ok,Found at depth 1
+2026-07-09T05:04:44Z,1,nfl-atlanta-falcons,https://www.atlantafalcons.com/team/front-office-roster/,Staff,discovered,ok,Found at depth 1
+2026-07-09T05:04:44Z,1,nfl-atlanta-falcons,https://www.atlantafalcons.com/tickets/suites,Clubs & Suites,discovered,ok,Found at depth 1
+2026-07-09T05:04:46Z,1,nfl-baltimore-ravens,https://www.baltimoreravens.com/team/players-roster/,TEAM,discovered,ok,Found at depth 1
+2026-07-09T05:04:46Z,1,nfl-baltimore-ravens,https://www.baltimoreravens.com/news/ravens-domestic-world-cup-region-best-players,"newsDomestic Cup of Ravens Football: Which U.S. Region Has Produced the Best Ravens?Jul 06, 2026",discovered,ok,Found at depth 1
+2026-07-09T05:04:46Z,1,nfl-baltimore-ravens,https://www.baltimoreravens.com/photos/ravens-who-shined-otas-organized-team-activities-2026,"gallery10 Ravens Who Shined During OTAsJun 05, 2026",discovered,ok,Found at depth 1
+2026-07-09T05:04:46Z,1,nfl-baltimore-ravens,https://www.baltimoreravens.com/contact-us,Contact Us,discovered,ok,Found at depth 1
+2026-07-09T05:04:46Z,1,nfl-baltimore-ravens,https://www.baltimoreravens.com/fellowship-for-diversity-in-football,Fellowship,discovered,ok,Found at depth 1
+2026-07-09T05:04:46Z,1,nfl-baltimore-ravens,https://www.baltimoreravens.com/team/transactions/,Transactions,discovered,ok,Found at depth 1
+2026-07-09T05:04:46Z,1,nfl-baltimore-ravens,https://www.baltimoreravens.com/team/stats/,Team Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:46Z,1,nfl-baltimore-ravens,https://www.baltimoreravens.com/team/coaches-roster/,Coaches,discovered,ok,Found at depth 1
+2026-07-09T05:04:46Z,1,nfl-baltimore-ravens,https://www.baltimoreravens.com/team/front-office-roster/,Front Office,discovered,ok,Found at depth 1
+2026-07-09T05:04:46Z,1,nfl-baltimore-ravens,https://www.baltimoreravens.com/team/history/,History,discovered,ok,Found at depth 1
+2026-07-09T05:04:46Z,1,nfl-baltimore-ravens,https://www.baltimoreravens.com/team/history/ring-of-honor,Ring of Honor,discovered,ok,Found at depth 1
+2026-07-09T05:04:47Z,1,nfl-buffalo-bills,https://www.buffalobills.com/team/players-roster/index,TEAM,discovered,ok,Found at depth 1
+2026-07-09T05:04:47Z,1,nfl-buffalo-bills,https://www.buffalobills.com/news/bills-announce-2026-high-school-girls-flag-football-coaches-of-the-year,Bills announce 2026 high school girls flag football Coaches of the Year,discovered,ok,Found at depth 1
+2026-07-09T05:04:47Z,1,nfl-buffalo-bills,https://www.buffalobills.com/video/dion-dawkins-dawson-knox-and-khalil-shakir-surprise-the-girls-flag-football-coaches-of-the-year,"Dion Dawkins, Dawson Knox, and Khalil Shakir Surprise The Girls Flag Football Coaches Of The Year!",discovered,ok,Found at depth 1
+2026-07-09T05:04:47Z,1,nfl-buffalo-bills,https://www.buffalobills.com/video/buffalo-bills-and-highmark-bcbs-staff-unite-for-buffalo-s-50th-juneteenth-celebration,"video
+        
+
+          Buffalo Bills and Highmark BCBS Staff Unite for Buffalo's 50th Juneteenth Celebration!",discovered,ok,Found at depth 1
+2026-07-09T05:04:47Z,1,nfl-buffalo-bills,https://www.buffalobills.com/news/buffalo-bills-make-5-roster-moves-as-2026-minicamp-ends,"news
+        
+
+          Buffalo Bills make 5 roster moves as 2026 minicamp ends",discovered,ok,Found at depth 1
+2026-07-09T05:04:47Z,1,nfl-buffalo-bills,https://www.buffalobills.com/photos/in-the-community-buffalo-bills-and-highmark-bcbs-staff-unite-for-buffalo-s-50th-juneteenth-celebration,"gallery
+        
+
+          In the Community | Buffalo Bills and Highmark BCBS Staff Unite for Buffalo's 50th Juneteenth",discovered,ok,Found at depth 1
+2026-07-09T05:04:47Z,1,nfl-buffalo-bills,https://www.buffalobills.com/team/players-roster,Roster,discovered,ok,Found at depth 1
+2026-07-09T05:04:47Z,1,nfl-buffalo-bills,https://www.buffalobills.com/team/depth-chart,Depth Chart,discovered,ok,Found at depth 1
+2026-07-09T05:04:47Z,1,nfl-buffalo-bills,https://www.buffalobills.com/team/coaches-roster,Coaches,discovered,ok,Found at depth 1
+2026-07-09T05:04:47Z,1,nfl-buffalo-bills,https://www.buffalobills.com/team/stats/,Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:47Z,1,nfl-buffalo-bills,https://www.buffalobills.com/team/injury-report/,Injury Report,discovered,ok,Found at depth 1
+2026-07-09T05:04:47Z,1,nfl-buffalo-bills,https://www.buffalobills.com/team/transactions,Transactions,discovered,ok,Found at depth 1
+2026-07-09T05:04:47Z,1,nfl-buffalo-bills,https://www.buffalobills.com/team/standings/,Standings,discovered,ok,Found at depth 1
+2026-07-09T05:04:47Z,1,nfl-buffalo-bills,https://www.buffalobills.com/team/limited-partners/,Limited Partners,discovered,ok,Found at depth 1
+2026-07-09T05:04:47Z,1,nfl-buffalo-bills,https://www.buffalobills.com/team/front-office-roster,Front Office,discovered,ok,Found at depth 1
+2026-07-09T05:04:47Z,1,nfl-buffalo-bills,https://www.buffalobills.com/team/alumni,Legends,discovered,ok,Found at depth 1
+2026-07-09T05:04:47Z,1,nfl-buffalo-bills,https://www.buffalobills.com/tickets/club-seats,Club Seats,discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/team/players-roster,TEAM,discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/news/for-ryan-fitzgerald-it-s-about-building-on-an-impressive-rookie-season,"newsFor Ryan Fitzgerald, it's about building on an impressive rookie seasonAfter winning the job in training camp last y",discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/news/panthers-special-teams-running-it-back-with-a-proven-crew,newsPanthers' special teams running it back with a proven crewThe Panthers' special teams unit returned proven contribut,discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/photos/photos-player-headshots-for-the-2026-roster,galleryPHOTOS: Player headshots for the 2026 rosterCheck out refreshed player headshots for your 2026 Carolina Panthers ,discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/photos/photos-best-of-special-teams-2025,PHOTOS: Best of special teams 2025Catch up on the best photos of Carolina Panthers special teams from 2025.,discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/photos/photos-mens-scottish,"PHOTOS: Scotland national football team visits Panthers minicampChe Adams, Craig Gordon, Angus Gunn and George Hirst of ",discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/photos/photos-bryce-young-hosts-youth-football-camp,PHOTOS: Bryce Young hosts youth football campPanthers teammates and coaches joined QB Bryce Young for a free football ca,discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/photos/photos-carolina-panthers-hendrick-motorsports,PHOTOS: Panthers shift gears with Hendrick MotorsportsPanthers head coach Dave Canales took the team on a trip to Hendri,discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/video/shipping-handling-happy-half-hour-ep-204-w-maema-njongmeta,"Shipping & Handling | Happy Half Hour Ep. 204 w/Maema NjongmetaToday on the Happy Half Hour, Darin and Kassidy are joine",discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/video/charlotteans-happy-half-hour-ep-203-w-aj-dillon,"Charlotteans | Happy Half Hour Ep. 203 w/AJ DillonToday on the Happy Half Hour, Darin and Kassidy are joined by Panthers",discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/video/the-nfl-schedule-is-out-jj-and-luke-ep-7,"The NFL Schedule is OUT! | JJ and Luke Ep. 7On this edition of the JJ and Luke podcast, the guys react to the release of",discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/video/dan-morgan-cake-jj-and-luke-ep-5,"Dan Morgan & Cake | JJ and Luke Ep. 5In this episode, JJ and Luke welcome their first ever guest to the pod, GM and Pres",discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/video/luke-s-draft-outlook-jj-and-luke-ep-4,"Luke's Draft Outlook | JJ and Luke Ep. 4In this episode, J.J. and Luke talk draft, free agent signings across the league",discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/video/they-smoked-us-jj-and-luke-ep-3,"""They Smoked Us"" | JJ and Luke Ep. 3In their third episode, JJ and Luke discuss Luke's recent venture into flag football",discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/video/free-agency-frenzy-jj-and-luke-ep-2,"Free Agency Frenzy | JJ and Luke Ep. 2In their second episode, JJ and Luke discuss the start of free agency week, how it",discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/video/takes-two-to-tango-jj-luke-ep-1,"Takes Two to Tango | JJ & Luke Ep. 1In their first episode together, JJ and Luke break down the NFL Combine experience -",discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/news/ask-the-old-guy-is-this-normal-nfl-draft-free-agency-ufl-flag-football-luke-kuechly,Ask The Old Guy: Is this normal?,discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/video/panthers-gm-dan-morgan-joins-the-insiders,"Panthers GM Dan Morgan joins 'The Insiders'May 12, 2026Carolina Panthers president of football operations and general ma",discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/video/panthers-cao-nicole-tepper-shares-excitement-with-gmfb-for-carolina-s-girls-hs-flag-football,"Panthers CAO Nicole Tepper shares excitement with 'GMFB' for Carolina's girls HS flag footballMay 07, 2026Carolina Panth",discovered,ok,Found at depth 1
+2026-07-09T05:04:49Z,1,nfl-carolina-panthers,https://www.panthers.com/video/nfc-south-recap-path-to-the-draft,"NFC South Recap 'Path To The Draft'Apr 30, 2026The ""Path To The Draft"" crew provide their favorite fits for each NFC Sou",discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/team/players-roster/,TEAM,discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/news/fast-facts-zavion-thomas,"Michael Hirschuber/Chicago BearsFast Facts: Zavion ThomasReceiver Zavion Thomas, the 89th overall pick in the 2026 NFL D",discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/photos/2026-chicago-bears-girls-flag-football-summer-league-championship,Emma Decasa/©Chicago Bears 20262026 Chicago Bears Girls Flag Football Summer League ChampionshipThe Bears hosted the fir,discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/news/bears-host-uk-girls-flag-football-league-finals-in-loughborough,Pablo Morales/Chicago BearsBears host UK girls flag football league finals in LoughboroughThe top eight teams from the B,discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/photos/2026-chicago-bears-uk-girls-flag-championships,Pablo Morales/Chicago Bears2026 Chicago Bears UK Girls Flag ChampionshipsThe Bears hosted their Girls Flag Football Cham,discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/news/montez-sweat-voted-no-91-on-nfl-top-100-list,"Montez Sweat voted No. 91 on NFL Top 100 listJun 26, 2026Bears defensive end Montez Sweat has been named the 91st best p",discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/news/live-from-liverpool-postcards-with-charles-peanut-tillman-tuesday-june-23,"Live from Liverpool: Postcards with Charles 'Peanut' Tillman | Tuesday, June 23Jun 23, 2026Former Bears cornerback Charl",discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/news/devin-hester-tours-manchester-united-s-old-trafford-during-bears-uk-summer-tour,"Devin Hester tours Manchester United's Old Trafford during Bears' UK summer tourJun 22, 2026Hall of Fame return speciali",discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/news/live-from-liverpool-postcards-with-josh-blackwell-monday-june-22,"Live from Liverpool: Postcards with Josh Blackwell | Monday, June 22Jun 22, 2026Cornerback and special teams ace Josh Bl",discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/news/bears-celebrate-fathers-day-with-meaningful-photos-messages,"Bears celebrate Father's Day with meaningful photos, messagesJun 21, 2026In celebration of Father's Day, Bears players, ",discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/video/a-special-delivery-for-newborn-families,"A special delivery for newborn familiesJun 18, 2026Chicago Bears players and new fathers Elijah Hicks and D'Marco Jackso",discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/team/players-roster/index,Roster,discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/team/depth-chart,Depth Chart,discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/team/coaches/,Coaches,discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/team/standings,Standings,discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/team/stats/,Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/team/transactions/,Transactions,discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/news/roster-moves,Roster Moves,discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/game-day/united-club,United Club,discovered,ok,Found at depth 1
+2026-07-09T05:04:51Z,1,nfl-chicago-bears,https://www.chicagobears.com/game-day/staff-recognition,Gameday Staff Recognition,discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/team/index,TEAM,discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/team/training-camp/index,TRAINING CAMP,discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/video/anthony-munoz-foundation-s-football-academy-community-video,Anthony MuÃ±oz Foundation's Football Academy | COMMUNITY VIDEO,discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/tickets/clubs,LEARN MORE,discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/video/2026-otas-day-1-recap-offseason-video,"video
+        
+
+          2026 OTAs Day 1 Recap | OFFSEASON VIDEO
+        
+
+Players continued Offseason Workouts with th",discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/photos/anthony-munoz-foundation-football-academy-community-photos,"gallery
+        
+
+          Anthony MuÃ±oz Foundation's Football Academy | COMMUNITY PHOTOS",discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/news/girls-flag-football-ohsaa-29th-recognized-sport,"news
+        
+
+          Girls Flag Football is Now OHSAA's 29th Recognized Sport",discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/news/how-mean-joe-altered-burrow-s-leadership-style-to-fit-bengals-urgency-as-teammates-approve,"news
+        
+
+          How 'Mean' Joe Altered Burrow's Leadership Style To Fit Bengals' Urgency As Teammates Approve",discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/audio/bengals-booth-podcast-long-long-way-from-home,"audio
+        
+
+          Bengals Booth Podcast: Long, Long Way from Home
+        
+
+Dan Hoard goes overseas to find out ",discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/audio/bengals-booth-podcast-call-me-al,"audio
+        
+
+          Bengals Booth Podcast: Call Me Al
+        
+
+Dan Hoard sits down for an in-depth conversation w",discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/audio/bengals-booth-podcast-home,"audio
+        
+
+          Bengals Booth Podcast: Home
+        
+
+Dan Hoard sits down for an in-depth conversation with sa",discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/audio/bengals-booth-podcast-back-in-the-high-life,"audio
+        
+
+          Bengals Booth Podcast: Back in the High Life
+        
+
+It's the ""Back in the High Life"" editio",discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/audio/bengals-booth-podcast-you-re-my-best-friend,"audio
+        
+
+          Bengals Booth Podcast: You're My Best Friend
+        
+
+Dan Hoard sits down with a pair of best",discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/audio/bengals-booth-podcast-i-love-it,"audio
+        
+
+          Bengals Booth Podcast: I Love It
+        
+
+Dan Hoard discusses Cincinnati's aggressive offseas",discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/photos/bengals-flag-clinics-in-canada-community-photos,"gallery
+        
+
+          Bengals Flag Clinics in Canada | COMMUNITY PHOTOS
+        
+
+The Bengals hosted 160+ kids for",discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/news/bengals-build-playground-at-hometown-huddle-event,"news
+        
+
+          Bengals Build Playground at Hometown Huddle Event
+        
+
+Bengals players, coaches, staff and",discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/photos/bengals-build-playground-at-hometown-huddle-event-community-photos,"gallery
+        
+
+          Bengals Build Playground at Hometown Huddle Event | COMMUNITY PHOTOS
+        
+
+Bengals playe",discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/photos/bengals-rookies-host-nfl-flag-in-school-event-at-ridgeway-elementary-school-community-photos,"gallery
+        
+
+          Bengals Rookies Host NFL Flag In-School Event at Ridgeway Elementary School | COMMUNITY PHOT",discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/news/bengals-girls-flag-regional-championship-ohsaa-state-championship-canton-2026,"news
+        
+
+          Canton to Host 2026 OHSAA Girls High School Flag Football State Championship Saturday
+        
+",discovered,ok,Found at depth 1
+2026-07-09T05:04:52Z,1,nfl-cincinnati-bengals,https://www.bengals.com/photos/2026-high-school-girls-flag-football-championship-community-photos,"gallery
+        
+
+          2026 High School Girls Flag Football Championship | COMMUNITY PHOTOS
+        
+
+View the best",discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/team/players-roster/,TEAM,discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/news/browns-named-finalist-for-espy-s-sports-humanitarian-team-of-the-year-award,Browns named finalist for ESPY's Sports Humanitarian Team of the Year Award,discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/news/browns-2026-rookie-class-kicks-off-browns-youth-football-camps,"news
+        
+
+          Browns' 2026 rookie class kicks off Browns Youth Football Camps
+        
+
+          Jun 16, 202",discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/news/browns-give-back-donates-over-250-000-in-football-equipment-to-local-high-schools,"news
+        
+
+          Browns Give Back donates over $250,000 in football equipment to local high schools
+        
+
+  ",discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/news/browns-provide-two-new-high-quality-synthetic-turf-fields-to-local-northeast-ohio-schools-and-communities,"news
+        
+
+          Browns provide two new high-quality synthetic turf fields to local Northeast Ohio schools and c",discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/news/browns-break-ground-on-18th-field-project-at-richmond-heights-high-school,"news
+        
+
+          Browns break ground on 18th field project at Richmond Heights High School
+        
+
+          M",discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/news/nordonia-wins-inaugural-girls-flag-football-state-championship,"news
+        
+
+          Nordonia wins inaugural Girls Flag Football State Championship
+        
+
+          May 18, 2026",discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/team/coaches-roster/,Coaches,discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/team/depth-chart,Depth Chart,discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/team/injury-report/,Injury Report,discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/team/transactions/,Transactions,discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/team/stats/,Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/team/standings,Standings,discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/team/front-office-roster/,Front Office,discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/team/history/hall-of-fame/,History,discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/tickets/clubs,Premium Clubs,discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/contact/,ABOUT,discovered,ok,Found at depth 1
+2026-07-09T05:04:53Z,1,nfl-cleveland-browns,https://www.clevelandbrowns.com/contact,Contact us,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/schedule,League Schedule,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/birmingham/schedule,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/columbus/schedule,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/dallas/schedule,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/dc/schedule,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/houston/schedule,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/louisville/schedule,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/orlando/schedule,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/st-louis/schedule,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/birmingham,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/columbus,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/dallas,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/dc,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/houston,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/louisville,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/orlando,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/st-louis,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/birmingham/stats,Birmingham Stallions Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/columbus/stats,Columbus Aviators Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:54Z,1,ufl-birmingham-stallions,https://www.theufl.com/teams/dallas/stats,Dallas Renegades Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/schedule,League Schedule,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/birmingham/schedule,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/columbus/schedule,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/dallas/schedule,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/dc/schedule,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/houston/schedule,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/louisville/schedule,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/orlando/schedule,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/st-louis/schedule,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/birmingham,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/columbus,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/dallas,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/dc,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/houston,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/louisville,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/orlando,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/st-louis,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/birmingham/stats,Birmingham Stallions Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/columbus/stats,Columbus Aviators Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:55Z,1,ufl-columbus-aviators,https://www.theufl.com/teams/dallas/stats,Dallas Renegades Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/schedule,League Schedule,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/birmingham/schedule,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/columbus/schedule,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/dallas/schedule,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/dc/schedule,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/houston/schedule,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/louisville/schedule,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/orlando/schedule,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/st-louis/schedule,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/birmingham,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/columbus,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/dallas,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/dc,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/houston,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/louisville,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/orlando,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/st-louis,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/birmingham/stats,Birmingham Stallions Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/columbus/stats,Columbus Aviators Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:56Z,1,ufl-dallas-renegades,https://www.theufl.com/teams/dallas/stats,Dallas Renegades Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/schedule,League Schedule,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/birmingham/schedule,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/columbus/schedule,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/dallas/schedule,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/dc/schedule,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/houston/schedule,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/louisville/schedule,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/orlando/schedule,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/st-louis/schedule,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/birmingham,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/columbus,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/dallas,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/dc,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/houston,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/louisville,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/orlando,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/st-louis,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/birmingham/stats,Birmingham Stallions Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/columbus/stats,Columbus Aviators Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-dc-defenders,https://www.theufl.com/teams/dallas/stats,Dallas Renegades Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/schedule,League Schedule,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/birmingham/schedule,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/columbus/schedule,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/dallas/schedule,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/dc/schedule,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/houston/schedule,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/louisville/schedule,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/orlando/schedule,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/st-louis/schedule,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/birmingham,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/columbus,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/dallas,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/dc,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/houston,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/louisville,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/orlando,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/st-louis,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/birmingham/stats,Birmingham Stallions Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/columbus/stats,Columbus Aviators Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:57Z,1,ufl-houston-gamblers,https://www.theufl.com/teams/dallas/stats,Dallas Renegades Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/schedule,League Schedule,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/birmingham/schedule,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/columbus/schedule,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/dallas/schedule,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/dc/schedule,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/houston/schedule,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/louisville/schedule,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/orlando/schedule,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/st-louis/schedule,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/birmingham,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/columbus,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/dallas,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/dc,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/houston,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/louisville,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/orlando,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/st-louis,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/birmingham/stats,Birmingham Stallions Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/columbus/stats,Columbus Aviators Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:58Z,1,ufl-louisville-kings,https://www.theufl.com/teams/dallas/stats,Dallas Renegades Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/schedule,League Schedule,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/birmingham/schedule,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/columbus/schedule,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/dallas/schedule,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/dc/schedule,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/houston/schedule,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/louisville/schedule,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/orlando/schedule,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/st-louis/schedule,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/birmingham,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/columbus,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/dallas,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/dc,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/houston,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/louisville,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/orlando,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/st-louis,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/birmingham/stats,Birmingham Stallions Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/columbus/stats,Columbus Aviators Stats,discovered,ok,Found at depth 1
+2026-07-09T05:04:59Z,1,ufl-orlando-storm,https://www.theufl.com/teams/dallas/stats,Dallas Renegades Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/schedule,League Schedule,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/birmingham/schedule,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/columbus/schedule,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/dallas/schedule,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/dc/schedule,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/houston/schedule,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/louisville/schedule,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/orlando/schedule,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/st-louis/schedule,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/birmingham,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/columbus,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/dallas,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/dc,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/houston,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/louisville,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/orlando,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/st-louis,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/birmingham/stats,Birmingham Stallions Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/columbus/stats,Columbus Aviators Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:00Z,1,ufl-st-louis-battlehawks,https://www.theufl.com/teams/dallas/stats,Dallas Renegades Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/schedule,League Schedule,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/birmingham/schedule,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/columbus/schedule,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/dallas/schedule,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/dc/schedule,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/houston/schedule,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/louisville/schedule,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/orlando/schedule,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/st-louis/schedule,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/birmingham,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/columbus,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/dallas,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/dc,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/houston,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/louisville,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/orlando,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/st-louis,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/birmingham/stats,Birmingham Stallions Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/columbus/stats,Columbus Aviators Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:01Z,1,ufl-birmingham-stallions-stats,https://www.theufl.com/teams/dallas/stats,Dallas Renegades Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/schedule,League Schedule,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/birmingham/schedule,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/columbus/schedule,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/dallas/schedule,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/dc/schedule,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/houston/schedule,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/louisville/schedule,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/orlando/schedule,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/st-louis/schedule,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/birmingham,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/columbus,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/dallas,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/dc,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/houston,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/louisville,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/orlando,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/st-louis,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/birmingham/stats,Birmingham Stallions Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/columbus/stats,Columbus Aviators Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:02Z,1,ufl-columbus-aviators-stats,https://www.theufl.com/teams/dallas/stats,Dallas Renegades Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/schedule,League Schedule,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/birmingham/schedule,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/columbus/schedule,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/dallas/schedule,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/dc/schedule,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/houston/schedule,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/louisville/schedule,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/orlando/schedule,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/st-louis/schedule,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/birmingham,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/columbus,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/dallas,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/dc,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/houston,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/louisville,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/orlando,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/st-louis,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/birmingham/stats,Birmingham Stallions Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/columbus/stats,Columbus Aviators Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:03Z,1,ufl-dallas-renegades-stats,https://www.theufl.com/teams/dallas/stats,Dallas Renegades Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/schedule,League Schedule,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/birmingham/schedule,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/columbus/schedule,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/dallas/schedule,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/dc/schedule,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/houston/schedule,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/louisville/schedule,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/orlando/schedule,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/st-louis/schedule,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/birmingham,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/columbus,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/dallas,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/dc,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/houston,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/louisville,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/orlando,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/st-louis,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/birmingham/stats,Birmingham Stallions Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/columbus/stats,Columbus Aviators Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-dc-defenders-stats,https://www.theufl.com/teams/dallas/stats,Dallas Renegades Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/schedule,League Schedule,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/birmingham/schedule,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/columbus/schedule,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/dallas/schedule,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/dc/schedule,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/houston/schedule,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/louisville/schedule,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/orlando/schedule,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/st-louis/schedule,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/birmingham,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/columbus,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/dallas,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/dc,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/houston,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/louisville,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/orlando,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/st-louis,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/birmingham/stats,Birmingham Stallions Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/columbus/stats,Columbus Aviators Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:04Z,1,ufl-houston-gamblers-stats,https://www.theufl.com/teams/dallas/stats,Dallas Renegades Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/schedule,League Schedule,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/birmingham/schedule,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/columbus/schedule,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/dallas/schedule,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/dc/schedule,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/houston/schedule,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/louisville/schedule,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/orlando/schedule,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/st-louis/schedule,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/birmingham,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/columbus,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/dallas,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/dc,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/houston,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/louisville,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/orlando,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/st-louis,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/birmingham/stats,Birmingham Stallions Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/columbus/stats,Columbus Aviators Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:05Z,1,ufl-louisville-kings-stats,https://www.theufl.com/teams/dallas/stats,Dallas Renegades Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/schedule,League Schedule,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/birmingham/schedule,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/columbus/schedule,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/dallas/schedule,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/dc/schedule,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/houston/schedule,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/louisville/schedule,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/orlando/schedule,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/st-louis/schedule,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/birmingham,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/columbus,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/dallas,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/dc,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/houston,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/louisville,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/orlando,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/st-louis,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/birmingham/stats,Birmingham Stallions Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/columbus/stats,Columbus Aviators Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:06Z,1,ufl-orlando-storm-stats,https://www.theufl.com/teams/dallas/stats,Dallas Renegades Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/schedule,League Schedule,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/birmingham/schedule,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/columbus/schedule,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/dallas/schedule,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/dc/schedule,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/houston/schedule,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/louisville/schedule,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/orlando/schedule,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/st-louis/schedule,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/birmingham,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/columbus,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/dallas,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/dc,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/houston,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/louisville,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/orlando,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/st-louis,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/birmingham/stats,Birmingham Stallions Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/columbus/stats,Columbus Aviators Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:07Z,1,ufl-st-louis-battlehawks-stats,https://www.theufl.com/teams/dallas/stats,Dallas Renegades Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/schedule,League Schedule,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/birmingham/schedule,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/columbus/schedule,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/dallas/schedule,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/dc/schedule,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/houston/schedule,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/louisville/schedule,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/orlando/schedule,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/st-louis/schedule,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/birmingham,Birmingham Stallions,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/columbus,Columbus Aviators,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/dallas,Dallas Renegades,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/dc,DC Defenders,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/houston,Houston Gamblers,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/louisville,Louisville Kings,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/orlando,Orlando Storm,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/st-louis,St. Louis Battlehawks,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/birmingham/stats,Birmingham Stallions Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/columbus/stats,Columbus Aviators Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-league-team-partners,https://www.theufl.com/teams/dallas/stats,Dallas Renegades Stats,discovered,ok,Found at depth 1
+2026-07-09T05:05:09Z,1,ufl-houston-roughnecks,https://www.theufl.com/teams/houston-roughnecks,Houston Roughnecks,franchise,fetch_failed,http_404
+2026-07-09T05:05:10Z,1,ufl-michigan-panthers,https://www.theufl.com/teams/michigan-panthers,Michigan Panthers,franchise,fetch_failed,http_404
