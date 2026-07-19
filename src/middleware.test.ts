@@ -106,14 +106,14 @@ describe("Clerk middleware coverage for public football flow", () => {
       "utf8",
     );
     const claimRoute = readFileSync(
-      path.join(repoRoot, "src/app/api/recruiting-board/claim-save/route.ts"),
+      path.join(repoRoot, "src/app/api/ownership/claim-save/route.ts"),
       "utf8",
     );
     expect(claimCore).toContain("claimAnonymousAthleteBoard");
     expect(claimCore).toContain("requireCurrentInternalUser");
     expect(claimRoute).toContain("claimAndSaveFootballBoard");
     expect(source).toContain("isRecruitingBoardClaimSave");
-    expect(source).toContain("/api/recruiting-board/claim-save");
+    expect(source).toContain("/api/ownership/claim-save");
     expect(defaultMiddlewareBody).toContain(
       "return clerkEdgeMiddleware(request, event)",
     );

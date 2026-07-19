@@ -38,7 +38,7 @@ import {
 import { useAuth, SignInButton } from "@clerk/nextjs";
 
 /** Lightweight claim transport — avoids football Server Action CPU module graph. */
-const CLAIM_SAVE_URL = "/api/recruiting-board/claim-save";
+const CLAIM_SAVE_URL = "/api/ownership/claim-save";
 /** Lightweight status transport — avoids football Server Action module graph. */
 const LEGAL_STATUS_URL = "/api/football/legal-status";
 

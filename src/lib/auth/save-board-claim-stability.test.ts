@@ -314,7 +314,7 @@ describe("Save Board claim stability", () => {
       ),
       "utf8",
     );
-    expect(panel).toContain("/api/recruiting-board/claim-save");
+    expect(panel).toContain("/api/ownership/claim-save");
     expect(panel).not.toContain("claimAndSaveFootballBoardAction");
     expect(panel).not.toContain("@/app/actions/ownership-actions");
   });
@@ -323,7 +323,7 @@ describe("Save Board claim stability", () => {
     const route = readFileSync(
       path.join(
         process.cwd(),
-        "src/app/api/recruiting-board/claim-save/route.ts",
+        "src/app/api/ownership/claim-save/route.ts",
       ),
       "utf8",
     );

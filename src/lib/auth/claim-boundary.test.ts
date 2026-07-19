@@ -22,7 +22,7 @@ describe("Save Board claim boundary", () => {
   });
 
   it("claim API route stays ownership-only", () => {
-    const route = read("src/app/api/recruiting-board/claim-save/route.ts");
+    const route = read("src/app/api/ownership/claim-save/route.ts");
     expect(route).toContain("claimAndSaveFootballBoard");
     expect(route).not.toMatch(/status:\s*503/);
     expect(route).not.toMatch(
@@ -32,7 +32,7 @@ describe("Save Board claim boundary", () => {
 
   it("Save Board panel initiates claim via API, not football server action", () => {
     const panel = read("src/components/football/FootballSaveBoardPanel.tsx");
-    expect(panel).toContain("/api/recruiting-board/claim-save");
+    expect(panel).toContain("/api/ownership/claim-save");
     expect(panel).not.toContain("claimAndSaveFootballBoardAction");
   });
 
@@ -43,7 +43,7 @@ describe("Save Board claim boundary", () => {
   });
 
   it("build initiation remains outside claim route", () => {
-    const claimRoute = read("src/app/api/recruiting-board/claim-save/route.ts");
+    const claimRoute = read("src/app/api/ownership/claim-save/route.ts");
     const buildRoute = read("src/app/api/recruiting-board/build/route.ts");
     expect(claimRoute).not.toContain("createAnonymousAthleteClaim");
     expect(buildRoute).toContain("createAnonymousAthleteClaim");

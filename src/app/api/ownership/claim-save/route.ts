@@ -10,9 +10,9 @@ export const runtime = "nodejs";
 /**
  * Authenticated Save Board claim — ownership only.
  *
- * Lives under `/api/recruiting-board/claim-save` (not `/api/football/*`) so
- * Clerk middleware still establishes session context, while staying off the
- * heavy `/football` Server Action entry that previously burned Worker CPU.
+ * Lives under `/api/ownership/claim-save` (outside `/api/recruiting-board/[sessionId]`
+ * and outside `/api/football/*`) so Clerk middleware establishes session context
+ * without dynamic-route collisions or anonymous CPU bypass.
  *
  * Does not call the external recruiting service, load contact datasets, rank
  * targets, or build boards.
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
       null;
     const limited = checkRateLimit(
-      clientKeyFromRequest({ ip, route: "recruiting-board-claim-save" }),
+      clientKeyFromRequest({ ip, route: "ownership-claim-save" }),
       { limit: 20, windowMs: 60_000 },
     );
     if (!limited.ok) {
