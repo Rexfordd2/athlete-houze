@@ -407,6 +407,29 @@ describe("authenticated athlete ownership", () => {
     );
   });
 
+  it("owned access recovers when session athlete_id was overwritten by intake key", async () => {
+    authMock.mockResolvedValue({ userId: "claimer_overwrite" });
+    const s = store();
+    await getOrCreateAuthenticatedUser(s);
+    const sessionId = "45555555-5555-4555-8555-555555555555";
+    const { claimToken } = await createAnonymousAthleteClaim(s, {
+      recruitingSessionId: sessionId,
+      anonymousAthleteKey: "web-athlete-overwrite",
+    });
+    const claimed = await claimAnonymousAthleteBoard(s, {
+      claimToken,
+      recruitingSessionId: sessionId,
+      gradYear: 2027,
+    });
+    // Simulate engine saveSession rewriting the claim UUID back to intake key.
+    await s.updateRecruitingSessionAthleteId(sessionId, "web-athlete-overwrite");
+    const access = await requireOwnedSessionAccess(s, sessionId, "write");
+    expect(access.athleteId).toBe(claimed.athleteId);
+    expect(await s.findRecruitingSessionAthleteId(sessionId)).toBe(
+      claimed.athleteId,
+    );
+  });
+
   it("claim by second user denied", async () => {
     const s = store();
     authMock.mockResolvedValue({ userId: "claimer_a" });

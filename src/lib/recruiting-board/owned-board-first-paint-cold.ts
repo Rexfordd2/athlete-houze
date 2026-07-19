@@ -9,6 +9,7 @@ import {
   assertNotDemoAthleteOwnership,
   requireCurrentInternalUser,
 } from "@/lib/auth/internal-user";
+import { isOwnedAthleteUuid } from "@/lib/auth/owned-athlete-id";
 import { getOwnershipStore } from "@/lib/auth/ownership-store";
 import {
   __shouldUseNeonServerlessForTests,
@@ -76,24 +77,31 @@ async function requireOwnedSessionReadNoWrite(
     throw new OwnershipAuthorizationError();
   }
 
-  const uuidLike =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  if (!uuidLike.test(linked) || linked === DEMO_ATHLETE_ID) {
+  let athleteId = linked;
+  if (!isOwnedAthleteUuid(linked)) {
+    const claim = await store.findClaimedBySessionId(sessionId.trim());
+    if (!claim?.athleteId || !isOwnedAthleteUuid(claim.athleteId)) {
+      throw new OwnershipAuthorizationError();
+    }
+    athleteId = claim.athleteId;
+  }
+
+  if (athleteId === DEMO_ATHLETE_ID) {
     throw new OwnershipAuthorizationError();
   }
 
   try {
-    assertNotDemoAthleteOwnership(linked);
+    assertNotDemoAthleteOwnership(athleteId);
   } catch {
     throw new OwnershipAuthorizationError();
   }
 
-  const rel = await store.findActiveRelationship(user.id, linked);
+  const rel = await store.findActiveRelationship(user.id, athleteId);
   if (!canReadAthleteResource(rel, "recruiting_board")) {
     throw new OwnershipAuthorizationError();
   }
 
-  return { userId: user.id, athleteId: linked };
+  return { userId: user.id, athleteId };
 }
 
 type CombinedColdRow = {
@@ -125,7 +133,7 @@ async function loadColdBundleOnNeon(
     select
       u.id as user_id,
       u.account_status,
-      s.athlete_id,
+      coalesce(c.athlete_id::text, s.athlete_id) as athlete_id,
       r.relationship_type,
       r.permission_scope,
       r.status as relationship_status,
@@ -158,9 +166,19 @@ async function loadColdBundleOnNeon(
     from users u
     inner join recruiting_board_sessions s
       on s.id = ${sessionId}::uuid
+    left join anonymous_athlete_claims c
+      on c.recruiting_session_id = s.id
+     and c.status = 'claimed'
     left join athlete_user_relationships r
       on r.user_id = u.id
-     and r.athlete_id = nullif(s.athlete_id, '')::uuid
+     and r.athlete_id = coalesce(
+       c.athlete_id,
+       case
+         when s.athlete_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+         then s.athlete_id::uuid
+         else null
+       end
+     )
      and r.status = 'active'
     where u.clerk_subject = ${subject}
     limit 1

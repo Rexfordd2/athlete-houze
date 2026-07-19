@@ -411,6 +411,19 @@ export function createDrizzleOwnershipStore(
         .limit(1);
       return row ?? null;
     },
+    async findClaimedBySessionId(sessionId) {
+      const [row] = await executor
+        .select()
+        .from(anonymousAthleteClaims)
+        .where(
+          and(
+            eq(anonymousAthleteClaims.recruitingSessionId, sessionId),
+            eq(anonymousAthleteClaims.status, "claimed"),
+          ),
+        )
+        .limit(1);
+      return row ?? null;
+    },
     async markClaimClaimed(input) {
       const [row] = await executor
         .update(anonymousAthleteClaims)

@@ -143,6 +143,9 @@ export interface OwnershipStore {
   findOpenClaimBySessionId(
     sessionId: string,
   ): Promise<AnonymousAthleteClaimRow | null>;
+  findClaimedBySessionId(
+    sessionId: string,
+  ): Promise<AnonymousAthleteClaimRow | null>;
   markClaimClaimed(input: {
     claimId: string;
     userId: string;

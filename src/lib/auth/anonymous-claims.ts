@@ -17,6 +17,7 @@ import {
   canReadAthleteResource,
   canWriteAthleteResource,
 } from "./athlete-authorization";
+import { isOwnedAthleteUuid } from "./owned-athlete-id";
 import {
   InvalidRecruitingSessionIdError,
   isRecruitingSessionIdFormat,
@@ -113,7 +114,19 @@ async function resolveAlreadyOwnedClaim(
   const rel = await store.findActiveRelationship(userId, claim.athleteId);
   if (!rel || rel.relationshipType !== "athlete_self") return null;
   const linked = await store.findRecruitingSessionAthleteId(sessionId);
-  if (linked && linked !== claim.athleteId) return null;
+  // Intake keys (web-athlete-*) may remain on the session row after claim if a
+  // later saveSession overwrote the owned UUID — treat those as unlinked, not
+  // as a conflicting owner.
+  if (
+    linked &&
+    isOwnedAthleteUuid(linked) &&
+    linked !== claim.athleteId
+  ) {
+    return null;
+  }
+  if (linked !== claim.athleteId) {
+    await store.updateRecruitingSessionAthleteId(sessionId, claim.athleteId);
+  }
   return {
     athleteId: claim.athleteId,
     userId,
@@ -388,22 +401,29 @@ export async function resolveOwnedAthleteAccessForSession(
   const linked = await store.findRecruitingSessionAthleteId(sessionId);
   if (!linked) return null;
 
-  // UUID owned athlete
-  const uuidLike =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  if (!uuidLike.test(linked)) {
-    return null;
+  let athleteId = linked;
+  if (!isOwnedAthleteUuid(linked)) {
+    // Claim creates an owned UUID on the session; engine/session saves may
+    // later rewrite athlete_id back to the intake web-athlete-* key. Resolve
+    // via the claimed athlete and restore the session linkage so later saves
+    // can preserve the owned UUID.
+    const claim = await store.findClaimedBySessionId(sessionId);
+    if (!claim?.athleteId || !isOwnedAthleteUuid(claim.athleteId)) {
+      return null;
+    }
+    athleteId = claim.athleteId;
+    await store.updateRecruitingSessionAthleteId(sessionId, athleteId);
   }
 
   try {
-    assertNotDemoAthleteOwnership(linked);
+    assertNotDemoAthleteOwnership(athleteId);
   } catch {
     return null;
   }
 
-  const rel = await store.findActiveRelationship(userId, linked);
+  const rel = await store.findActiveRelationship(userId, athleteId);
   if (!rel) return null;
-  return { athleteId: linked, relationship: rel };
+  return { athleteId, relationship: rel };
 }
 
 export async function requireOwnedSessionAccess(

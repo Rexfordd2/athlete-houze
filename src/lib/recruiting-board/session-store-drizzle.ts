@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import type { DbClient } from "@/db/client";
 import { getDb, getWorkerNeonSql, __shouldUseNeonServerlessForTests } from "@/db/client";
+import { isOwnedAthleteUuid } from "@/lib/auth/owned-athlete-id";
 import {
   recruitingBoardCoachNotes,
   recruitingBoardDrafts,
@@ -273,17 +274,46 @@ async function upsertSessionRow(
 ): Promise<void> {
   const now = new Date();
   const row = sessionToSessionRow(session, sourceType);
+  let athleteId = row.athleteId;
+
+  // Never let intake web-athlete-* keys overwrite an owned UUID set at claim.
+  if (!isOwnedAthleteUuid(athleteId)) {
+    if (__shouldUseNeonServerlessForTests()) {
+      const sql = getWorkerNeonSql();
+      const existing = (await sql`
+        select athlete_id
+        from recruiting_board_sessions
+        where id = ${session.id}::uuid
+        limit 1
+      `) as Array<{ athlete_id: string | null }>;
+      const current = existing[0]?.athlete_id;
+      if (current && isOwnedAthleteUuid(String(current))) {
+        athleteId = String(current);
+      }
+    } else {
+      const [existing] = await db
+        .select({ athleteId: recruitingBoardSessions.athleteId })
+        .from(recruitingBoardSessions)
+        .where(eq(recruitingBoardSessions.id, session.id))
+        .limit(1);
+      if (existing?.athleteId && isOwnedAthleteUuid(existing.athleteId)) {
+        athleteId = existing.athleteId;
+      }
+    }
+  }
+
   await db
     .insert(recruitingBoardSessions)
     .values({
       ...row,
+      athleteId,
       createdAt: new Date(session.createdAt),
       updatedAt: now,
     })
     .onConflictDoUpdate({
       target: recruitingBoardSessions.id,
       set: {
-        athleteId: row.athleteId,
+        athleteId,
         status: row.status,
         updatedAt: now,
         completedAt: row.completedAt,

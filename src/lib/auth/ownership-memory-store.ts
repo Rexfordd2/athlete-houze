@@ -181,6 +181,14 @@ export function createMemoryOwnershipStore(): OwnershipStore {
       }
       return null;
     },
+    async findClaimedBySessionId(sessionId) {
+      for (const row of claims.values()) {
+        if (row.recruitingSessionId === sessionId && row.status === "claimed") {
+          return { ...row, metadata: { ...row.metadata } };
+        }
+      }
+      return null;
+    },
     async markClaimClaimed(input) {
       const existing = claims.get(input.claimId);
       if (!existing || existing.status !== "open") return null;
