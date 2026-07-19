@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  getComparisonSelectionServerSnapshot,
+  getComparisonSelectionSnapshot,
   getValidatedComparisonSelection,
   readComparisonSelectionIds,
   setComparisonSelectionIds,
@@ -42,7 +44,7 @@ describe("school comparison selection client", () => {
     vi.unstubAllGlobals();
   });
 
-  it("persists and revalidates IDs against safe targets", () => {
+  function stubWindow() {
     vi.stubGlobal("window", {
       localStorage: {
         getItem: (key: string) => store.get(key) ?? null,
@@ -57,6 +59,10 @@ describe("school comparison selection client", () => {
       addEventListener: () => {},
       removeEventListener: () => {},
     });
+  }
+
+  it("persists and revalidates IDs against safe targets", () => {
+    stubWindow();
 
     const sessionId = "sess-compare-1";
     setComparisonSelectionIds(sessionId, ["a", "gone", "b"], [
@@ -65,10 +71,39 @@ describe("school comparison selection client", () => {
     ]);
     expect(readComparisonSelectionIds(sessionId)).toEqual(["a", "b"]);
 
-    const validated = getValidatedComparisonSelection(sessionId, [
-      makeTarget("b"),
-    ], { persistCleanup: true });
+    const validated = getValidatedComparisonSelection(
+      sessionId,
+      [makeTarget("b")],
+      { persistCleanup: true },
+    );
     expect(validated).toEqual(["b"]);
     expect(readComparisonSelectionIds(sessionId)).toEqual(["b"]);
+  });
+
+  it("returns a referentially stable empty snapshot for useSyncExternalStore", () => {
+    stubWindow();
+    const targets = [makeTarget("a"), makeTarget("b")];
+    const first = getComparisonSelectionSnapshot("sess-stable-empty", targets);
+    const second = getComparisonSelectionSnapshot("sess-stable-empty", targets);
+    expect(first).toBe(second);
+    expect(first).toEqual([]);
+    expect(getComparisonSelectionServerSnapshot()).toBe(
+      getComparisonSelectionServerSnapshot(),
+    );
+  });
+
+  it("returns a referentially stable non-empty snapshot until selection changes", () => {
+    stubWindow();
+    const targets = [makeTarget("a"), makeTarget("b")];
+    setComparisonSelectionIds("sess-stable", ["a", "b"], targets);
+    const first = getComparisonSelectionSnapshot("sess-stable", targets);
+    const second = getComparisonSelectionSnapshot("sess-stable", targets);
+    expect(first).toBe(second);
+    expect(first).toEqual(["a", "b"]);
+
+    setComparisonSelectionIds("sess-stable", ["a"], targets);
+    const third = getComparisonSelectionSnapshot("sess-stable", targets);
+    expect(third).not.toBe(first);
+    expect(third).toEqual(["a"]);
   });
 });

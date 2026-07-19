@@ -10,9 +10,30 @@ const COMPARISON_STORAGE_PREFIX =
   "athlete-houze-recruiting-board-school-comparison:";
 const COMPARISON_SYNC_EVENT =
   "athlete-houze-recruiting-board-school-comparison-sync";
+const EMPTY_COMPARISON_SELECTION: string[] = [];
+
+/**
+ * useSyncExternalStore getSnapshot must return a cached reference when the
+ * underlying selection has not changed. Re-running sanitize on every read
+ * allocates a new array and triggers React #185 on completed board mounts.
+ */
+let comparisonSnapshotCache: {
+  sessionId: string;
+  selectionSignature: string;
+  targetsSignature: string;
+  snapshot: string[];
+} | null = null;
 
 function storageKey(sessionId: string): string {
   return `${COMPARISON_STORAGE_PREFIX}${sessionId}`;
+}
+
+function selectionSignature(ids: string[]): string {
+  return ids.join("\0");
+}
+
+function targetsSignature(safeTargets: RecruitingTarget[]): string {
+  return safeTargets.map((t) => t.id).join("\0");
 }
 
 function notifyComparisonChange(sessionId: string): void {
@@ -45,7 +66,38 @@ export function writeComparisonSelectionIds(
     storageKey(sessionId),
     JSON.stringify(ids.slice(0, SCHOOL_COMPARISON_MAX)),
   );
+  comparisonSnapshotCache = null;
   notifyComparisonChange(sessionId);
+}
+
+/**
+ * Referentially stable snapshot for CompareTopSchools useSyncExternalStore.
+ */
+export function getComparisonSelectionSnapshot(
+  sessionId: string,
+  safeTargets: RecruitingTarget[],
+): string[] {
+  const validated = sanitizeComparisonSelectionIds(
+    readComparisonSelectionIds(sessionId),
+    safeTargets,
+  );
+  const selSig = selectionSignature(validated);
+  const tgtSig = targetsSignature(safeTargets);
+  if (
+    comparisonSnapshotCache?.sessionId === sessionId &&
+    comparisonSnapshotCache.selectionSignature === selSig &&
+    comparisonSnapshotCache.targetsSignature === tgtSig
+  ) {
+    return comparisonSnapshotCache.snapshot;
+  }
+  const snapshot = validated.length === 0 ? EMPTY_COMPARISON_SELECTION : validated;
+  comparisonSnapshotCache = {
+    sessionId,
+    selectionSignature: selSig,
+    targetsSignature: tgtSig,
+    snapshot,
+  };
+  return snapshot;
 }
 
 export function getValidatedComparisonSelection(
@@ -76,7 +128,7 @@ export function setComparisonSelectionIds(
 }
 
 export function getComparisonSelectionServerSnapshot(): string[] {
-  return [];
+  return EMPTY_COMPARISON_SELECTION;
 }
 
 export function subscribeToComparisonSelection(

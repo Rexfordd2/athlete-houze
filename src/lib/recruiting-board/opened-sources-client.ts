@@ -61,8 +61,10 @@ export function addOpenedSourceId(sessionId: string, targetId: string): void {
   notifyOpenedSourcesChange(sessionId);
 }
 
+const EMPTY_OPENED_SOURCE_IDS: Set<string> = new Set();
+
 export function getOpenedSourceIdsServerSnapshot(): Set<string> {
-  return new Set();
+  return EMPTY_OPENED_SOURCE_IDS;
 }
 
 export function subscribeToOpenedSourceIds(

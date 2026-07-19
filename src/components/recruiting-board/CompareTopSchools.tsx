@@ -10,15 +10,14 @@ import {
   SCHOOL_COMPARISON_MAX,
   buildSchoolComparison,
   listComparableTargets,
-  sanitizeComparisonSelectionIds,
   toggleComparisonSelection,
   type ComparisonCellValue,
   type SchoolComparisonRow,
 } from "@/lib/recruiting-board/school-comparison";
 import {
   getComparisonSelectionServerSnapshot,
+  getComparisonSelectionSnapshot,
   getValidatedComparisonSelection,
-  readComparisonSelectionIds,
   setComparisonSelectionIds,
   subscribeToComparisonSelection,
 } from "@/lib/recruiting-board/school-comparison-selection-client";
@@ -105,11 +104,7 @@ export function CompareTopSchools({
 
   const selectedIds = useSyncExternalStore(
     (onStoreChange) => subscribeToComparisonSelection(sessionId, onStoreChange),
-    () =>
-      sanitizeComparisonSelectionIds(
-        readComparisonSelectionIds(sessionId),
-        safeTargets,
-      ),
+    () => getComparisonSelectionSnapshot(sessionId, safeTargets),
     getComparisonSelectionServerSnapshot,
   );
 
