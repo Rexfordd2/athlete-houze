@@ -112,7 +112,8 @@ describe("Clerk middleware coverage for public football flow", () => {
     expect(claimCore).toContain("claimAnonymousAthleteBoard");
     expect(claimCore).toContain("requireCurrentInternalUser");
     expect(claimRoute).toContain("claimAndSaveFootballBoard");
-    expect(source).not.toContain('"/api/recruiting-board/claim-save"');
+    expect(source).toContain("isRecruitingBoardClaimSave");
+    expect(source).toContain("/api/recruiting-board/claim-save");
     expect(defaultMiddlewareBody).toContain(
       "return clerkEdgeMiddleware(request, event)",
     );

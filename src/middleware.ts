@@ -33,7 +33,15 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/dashboard/progress(.*)",
   "/dashboard/support-team(.*)",
   "/dashboard/passport(.*)",
-  "/api/recruiting-board/:sessionId(.*)",
+  // Session-scoped board APIs only — do not match static siblings like
+  // /claim-save, /build, /resume (those use UUID session segments).
+  "/api/recruiting-board/:sessionId/build-status(.*)",
+  "/api/recruiting-board/:sessionId/coach-review(.*)",
+  "/api/recruiting-board/:sessionId/retry(.*)",
+  "/api/recruiting-board/:sessionId/target-status(.*)",
+  "/api/recruiting-board/:sessionId/tracker(.*)",
+  "/api/recruiting-board/:sessionId/verify(.*)",
+  "/api/recruiting-board/:sessionId",
   "/api/recruiting-board/resume(.*)",
   "/api/passport/generate(.*)",
   "/api/passport/proof-cards(.*)",
@@ -42,6 +50,15 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/api/orchestration/run(.*)",
   "/api/agents/(.*)",
   "/api/autopilot-actions/(.*)",
+]);
+
+/**
+ * Authenticated Save Board claim — needs Clerk session context without
+ * auth.protect() (handler returns JSON 401). Must not match the sessionId
+ * private matcher above.
+ */
+const isRecruitingBoardClaimSave = createRouteMatcher([
+  "/api/recruiting-board/claim-save",
 ]);
 
 /** Public create remains anonymous; claim token issued for later authenticated save. */
@@ -87,6 +104,11 @@ const clerkEdgeMiddleware = clerkMiddleware(async (auth, request) => {
 
   // Public football page: establish Clerk context for server actions; no protect().
   if (isPublicFootballPage(request)) {
+    return;
+  }
+
+  // Save Board claim API: Clerk context without protect(); handler enforces auth.
+  if (isRecruitingBoardClaimSave(request)) {
     return;
   }
 
