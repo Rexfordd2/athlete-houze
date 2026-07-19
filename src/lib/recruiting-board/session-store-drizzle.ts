@@ -247,7 +247,14 @@ async function persistPackageChildren(
   ];
 
   if (targetRows.length > 0) {
-    await db.insert(recruitingBoardTargets).values(targetRows);
+    // Neon HTTP / Workers can fail a single large insert after the delete.
+    // Batch so a completed external package still lands durably.
+    const BATCH = 20;
+    for (let i = 0; i < targetRows.length; i += BATCH) {
+      await db
+        .insert(recruitingBoardTargets)
+        .values(targetRows.slice(i, i + BATCH));
+    }
   }
 
   const draftRows = pkg.outreachDrafts.map((draft) =>
@@ -258,7 +265,12 @@ async function persistPackageChildren(
     ),
   );
   if (draftRows.length > 0) {
-    await db.insert(recruitingBoardDrafts).values(draftRows);
+    const BATCH = 20;
+    for (let i = 0; i < draftRows.length; i += BATCH) {
+      await db
+        .insert(recruitingBoardDrafts)
+        .values(draftRows.slice(i, i + BATCH));
+    }
   }
 
   const gapRows = proofGapsFromPackage(sessionId, pkg);
@@ -415,9 +427,30 @@ function createDrizzleRecruitingSessionStore(db: DbClient): RecruitingSessionSto
 
     async appendJobLog(sessionId, line) {
       return withSessionWriteLock(sessionId, async () => {
+        const entry = `[${new Date().toISOString()}] ${line}`;
+        // Workers load a session shell without package children. A full
+        // saveSessionDb from that shell would rewrite output_counts to 0 and
+        // can wipe targets if an empty package object is present. Patch only.
+        if (__shouldUseNeonServerlessForTests()) {
+          const sql = getWorkerNeonSql();
+          await sql`
+            update recruiting_board_sessions
+            set
+              package_summary_json = jsonb_set(
+                coalesce(package_summary_json, '{}'::jsonb),
+                '{jobLog}',
+                coalesce(package_summary_json->'jobLog', '[]'::jsonb)
+                  || ${JSON.stringify([entry])}::jsonb
+              ),
+              updated_at = now()
+            where id = ${sessionId}::uuid
+          `;
+          return fetchSessionBundle(db, sessionId);
+        }
+
         const session = await fetchSessionBundle(db, sessionId);
         if (!session) return null;
-        session.jobLog.push(`[${new Date().toISOString()}] ${line}`);
+        session.jobLog.push(entry);
         await saveSessionDb(db, session);
         return session;
       });
@@ -425,6 +458,23 @@ function createDrizzleRecruitingSessionStore(db: DbClient): RecruitingSessionSto
 
     async updateSessionStage(sessionId, stage, status = "running") {
       return withSessionWriteLock(sessionId, async () => {
+        if (__shouldUseNeonServerlessForTests()) {
+          const sql = getWorkerNeonSql();
+          await sql`
+            update recruiting_board_sessions
+            set
+              status = ${status},
+              package_summary_json = jsonb_set(
+                coalesce(package_summary_json, '{}'::jsonb),
+                '{stage}',
+                ${JSON.stringify(stage)}::jsonb
+              ),
+              updated_at = now()
+            where id = ${sessionId}::uuid
+          `;
+          return fetchSessionBundle(db, sessionId);
+        }
+
         const session = await fetchSessionBundle(db, sessionId);
         if (!session) return null;
         session.stage = stage;
