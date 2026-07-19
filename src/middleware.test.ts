@@ -100,12 +100,19 @@ describe("Clerk middleware coverage for public football flow", () => {
     expect(source).toContain("/api/football/(.*)");
   });
 
-  it("allows Save Board server actions to reach auth() via Clerk context", () => {
-    const ownershipAction = readFileSync(
-      path.join(repoRoot, "src/app/actions/ownership-actions.ts"),
+  it("allows Save Board claim API to reach auth() via Clerk context", () => {
+    const claimCore = readFileSync(
+      path.join(repoRoot, "src/lib/auth/claim-and-save-board.ts"),
       "utf8",
     );
-    expect(ownershipAction).toContain("claimAnonymousAthleteBoard");
+    const claimRoute = readFileSync(
+      path.join(repoRoot, "src/app/api/recruiting-board/claim-save/route.ts"),
+      "utf8",
+    );
+    expect(claimCore).toContain("claimAnonymousAthleteBoard");
+    expect(claimCore).toContain("requireCurrentInternalUser");
+    expect(claimRoute).toContain("claimAndSaveFootballBoard");
+    expect(source).not.toContain('"/api/recruiting-board/claim-save"');
     expect(defaultMiddlewareBody).toContain(
       "return clerkEdgeMiddleware(request, event)",
     );
@@ -128,14 +135,14 @@ describe("Clerk middleware coverage for public football flow", () => {
     expect(panel).toContain("Sign in to save");
   });
 
-  it("ignores client-supplied user identity in Save Board action", () => {
-    const ownershipAction = readFileSync(
-      path.join(repoRoot, "src/app/actions/ownership-actions.ts"),
+  it("ignores client-supplied user identity in Save Board claim", () => {
+    const claimCore = readFileSync(
+      path.join(repoRoot, "src/lib/auth/claim-and-save-board.ts"),
       "utf8",
     );
-    expect(ownershipAction).toContain("// Ignored — never trusted for identity");
-    expect(ownershipAction).toContain("userId: z.string().optional()");
-    expect(ownershipAction).not.toMatch(/parsed\.data\.userId/);
+    expect(claimCore).toContain("// Ignored — never trusted for identity");
+    expect(claimCore).toContain("userId: z.string().optional()");
+    expect(claimCore).not.toMatch(/parsed\.data\.userId/);
   });
 
   it("covers /football server-action POST requests via default middleware path", () => {

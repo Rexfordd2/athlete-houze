@@ -11,9 +11,10 @@
  * Explicit `/dashboard/demo` remains soft-gated (operator), not Clerk-owned athlete data.
  *
  * CPU note: high-frequency anonymous polls (`/api/football/*`, public recruiting
- * build) skip Clerk middleware entirely. The `/football` page and its server
- * actions still run through `clerkMiddleware()` so Save Board can call `auth()`
- * without requiring sign-in for anonymous intake.
+ * build) skip Clerk middleware entirely. The `/football` page still runs through
+ * `clerkMiddleware()` for anonymous intake. Authenticated Save Board claim posts
+ * to `/api/recruiting-board/claim-save` (Clerk context, ownership-only) to avoid
+ * the heavy football Server Action module graph that previously caused Worker 503s.
  */
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";

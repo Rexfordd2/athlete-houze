@@ -31,15 +31,16 @@ import {
   retryableLegalStatusError,
   type LegalOnboardingStatusResult,
 } from "@/lib/privacy/legal-onboarding-status";
-import { claimAndSaveFootballBoardAction } from "@/app/actions/ownership-actions";
-
-/** Lightweight status transport — avoids football Server Action module graph. */
-const LEGAL_STATUS_URL = "/api/football/legal-status";
 import {
   clearClaimTokenForSession,
   readClaimTokenForSession,
 } from "@/lib/auth/claim-token-client";
 import { useAuth, SignInButton } from "@clerk/nextjs";
+
+/** Lightweight claim transport — avoids football Server Action CPU module graph. */
+const CLAIM_SAVE_URL = "/api/recruiting-board/claim-save";
+/** Lightweight status transport — avoids football Server Action module graph. */
+const LEGAL_STATUS_URL = "/api/football/legal-status";
 
 interface FootballSaveBoardPanelProps {
   plan: FootballGamePlanResult;
@@ -254,24 +255,61 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
         return;
       }
 
-      const serverResult = await claimAndSaveFootballBoardAction({
-        sessionId: plan.sessionId,
-        claimToken,
-        youthPath: plan.youthPath,
-        guardianAcknowledged,
-        unlockAcknowledged: true,
-        termsAcknowledged: true,
-        privacyNoticeAcknowledged: true,
-        ageGate: ageGate as AgeGateValue,
-        privacyVersion,
-        termsVersion,
+      const claimResponse = await fetch(CLAIM_SAVE_URL, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        credentials: "same-origin",
+        cache: "no-store",
+        body: JSON.stringify({
+          sessionId: plan.sessionId,
+          claimToken,
+          youthPath: plan.youthPath,
+          guardianAcknowledged,
+          unlockAcknowledged: true,
+          termsAcknowledged: true,
+          privacyNoticeAcknowledged: true,
+          ageGate: ageGate as AgeGateValue,
+          privacyVersion,
+          termsVersion,
+        }),
       });
 
+      const responseText = await claimResponse.text();
+      if (
+        claimResponse.status === 503 ||
+        /Error 1102|Worker exceeded resource limits|CPU time limit exceeded/i.test(
+          responseText,
+        )
+      ) {
+        setError("Could not save your board. Try again.");
+        setSaving(false);
+        return;
+      }
+
+      let serverResult: {
+        success: boolean;
+        error?: string;
+        requiresAuth?: boolean;
+        privacyVersion?: string;
+        termsVersion?: string;
+        sessionId?: string;
+      };
+      try {
+        serverResult = JSON.parse(responseText) as typeof serverResult;
+      } catch {
+        setError("Could not save your board. Try again.");
+        setSaving(false);
+        return;
+      }
+
       if (!serverResult.success) {
-        if ("requiresAuth" in serverResult && serverResult.requiresAuth) {
+        if (serverResult.requiresAuth || claimResponse.status === 401) {
           setError("Sign in to save your board to your account.");
         } else {
-          setError(serverResult.error);
+          setError(serverResult.error ?? "Could not save your board. Try again.");
         }
         setSaving(false);
         return;
@@ -284,8 +322,8 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
         guardianAcknowledged,
         unlockAcknowledged: true,
         ageGate: ageGate as AgeGateValue,
-        privacyVersion: serverResult.privacyVersion,
-        termsVersion: serverResult.termsVersion,
+        privacyVersion: serverResult.privacyVersion ?? privacyVersion,
+        termsVersion: serverResult.termsVersion ?? termsVersion,
         termsAcknowledged: true,
         privacyNoticeAcknowledged: true,
       });

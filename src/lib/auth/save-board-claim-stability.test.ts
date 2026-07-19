@@ -15,6 +15,7 @@ import {
 import { getOrCreateAuthenticatedUser } from "./internal-user";
 import { AuthenticationRequiredError } from "./identity";
 import { claimAndSaveFootballBoardAction } from "@/app/actions/ownership-actions";
+import { resetRateLimitBucketsForTests } from "@/lib/security/rate-limit";
 
 const authMock = vi.hoisted(() => vi.fn());
 const currentUserMock = vi.hoisted(() => vi.fn());
@@ -33,10 +34,10 @@ vi.mock("@/lib/recruiting-board/load-session-intake-for-claim", () => ({
   })),
 }));
 
-vi.mock("@/lib/privacy/server", async () => {
-  const actual = await vi.importActual<typeof import("@/lib/privacy/server")>(
-    "@/lib/privacy/server",
-  );
+vi.mock("@/lib/privacy/legal-documents", async () => {
+  const actual = await vi.importActual<
+    typeof import("@/lib/privacy/legal-documents")
+  >("@/lib/privacy/legal-documents");
   return {
     ...actual,
     assertPrivateOnboardingLegalReady: () => ({
@@ -44,10 +45,14 @@ vi.mock("@/lib/privacy/server", async () => {
       termsVersion: "terms-test-v1",
       mode: "configured",
     }),
-    recordConsentEvent: recordConsentMock,
-    findLatestConsentForSession: vi.fn(),
   };
 });
+
+vi.mock("@/lib/privacy/consent-record-memory", () => ({
+  recordConsentEventMemory: recordConsentMock,
+  listMemoryConsentForTests: vi.fn(() => []),
+  resetMemoryConsentForTests: vi.fn(),
+}));
 
 function store() {
   return createMemoryOwnershipStore();
@@ -58,6 +63,7 @@ describe("Save Board claim stability", () => {
     authMock.mockReset();
     currentUserMock.mockReset();
     recordConsentMock.mockReset();
+    resetRateLimitBucketsForTests();
     recordConsentMock.mockReturnValue({
       id: "consent-1",
       policyVersion: "privacy-test-v1",
@@ -178,7 +184,7 @@ describe("Save Board claim stability", () => {
     );
   });
 
-  it("post-persistence response failure retries without duplicate ownership", async () => {
+  it("post-persistence consent failure does not undo completed ownership", async () => {
     authMock.mockResolvedValue({ userId: "stab_user_response" });
     const s = store();
     useOwnershipStoreForTests(s);
@@ -204,9 +210,6 @@ describe("Save Board claim stability", () => {
       throw new Error("response preparation failed");
     });
 
-    await expect(claimAndSaveFootballBoardAction(payload)).resolves.toMatchObject({
-      success: false,
-    });
     await expect(claimAndSaveFootballBoardAction(payload)).resolves.toMatchObject({
       success: true,
       owned: true,
@@ -277,7 +280,7 @@ describe("Save Board claim stability", () => {
 
   it("Workers claim path skips full session select * and Clerk currentUser", () => {
     const action = readFileSync(
-      path.join(process.cwd(), "src/app/actions/ownership-actions.ts"),
+      path.join(process.cwd(), "src/lib/auth/claim-and-save-board.ts"),
       "utf8",
     );
     const intake = readFileSync(
@@ -293,6 +296,9 @@ describe("Save Board claim stability", () => {
     );
     expect(action).toContain("loadSessionIntakeForClaim");
     expect(action).not.toMatch(/loadSession\(/);
+    expect(action).not.toContain("@/lib/privacy/server");
+    expect(action).not.toMatch(/from ["']node:fs["']/);
+    expect(action).not.toMatch(/from ["']@\/lib\/recruiting-board\/recruiting-engine/);
     expect(intake).toContain("intake_snapshot_json");
     expect(intake).toMatch(/select id, intake_snapshot_json/);
     expect(intake).not.toMatch(/select\s+\*\s+from\s+recruiting_board_sessions/i);
@@ -300,6 +306,50 @@ describe("Save Board claim stability", () => {
     expect(internal).toContain("currentUser");
   });
 
+  it("panel posts claim to dedicated API route instead of football server action", () => {
+    const panel = readFileSync(
+      path.join(
+        process.cwd(),
+        "src/components/football/FootballSaveBoardPanel.tsx",
+      ),
+      "utf8",
+    );
+    expect(panel).toContain("/api/recruiting-board/claim-save");
+    expect(panel).not.toContain("claimAndSaveFootballBoardAction");
+    expect(panel).not.toContain("@/app/actions/ownership-actions");
+  });
+
+  it("claim API route never maps soft failures to HTTP 503", () => {
+    const route = readFileSync(
+      path.join(
+        process.cwd(),
+        "src/app/api/recruiting-board/claim-save/route.ts",
+      ),
+      "utf8",
+    );
+    expect(route).toContain("claimAndSaveFootballBoard");
+    expect(route).not.toMatch(/status:\s*503/);
+    expect(route).not.toMatch(/Service Unavailable/i);
+    expect(route).not.toMatch(/from ["']@\/lib\/recruiting-board\/recruiting-engine/);
+  });
+
+  it("no unbounded retries exist in claim action", () => {
+    const action = readFileSync(
+      path.join(process.cwd(), "src/lib/auth/claim-and-save-board.ts"),
+      "utf8",
+    );
+    expect(action).not.toMatch(/for\s*\(.*;\s*.*<.*;\s*.*\+\+.*\)\s*\{[\s\S]*claimAnonymous/);
+    expect(action).not.toMatch(/while\s*\(/);
+  });
+
+  it("does not emit HTTP 503 from the claim action body", () => {
+    const action = readFileSync(
+      path.join(process.cwd(), "src/lib/auth/claim-and-save-board.ts"),
+      "utf8",
+    );
+    expect(action).not.toMatch(/status:\s*503/);
+    expect(action).not.toMatch(/Service Unavailable/i);
+  });
   it("database call count remains bounded on memory claim path", async () => {
     authMock.mockResolvedValue({ userId: "stab_user_ops" });
     const s = store();
@@ -332,18 +382,8 @@ describe("Save Board claim stability", () => {
       recruitingSessionId: sessionId,
       gradYear: 2027,
     });
-    // user lookup+insert+audit + claim lookup + athlete + rel + session + mark + 3 audits
     expect(ops).toBeLessThanOrEqual(14);
     expect(ops).toBeGreaterThanOrEqual(8);
-  });
-
-  it("no unbounded retries exist in claim action", () => {
-    const action = readFileSync(
-      path.join(process.cwd(), "src/app/actions/ownership-actions.ts"),
-      "utf8",
-    );
-    expect(action).not.toMatch(/for\s*\(.*;\s*.*<.*;\s*.*\+\+.*\)\s*\{[\s\S]*claimAnonymous/);
-    expect(action).not.toMatch(/while\s*\(/);
   });
 
   it("unavailable dependency surfaces a truthful retry response", async () => {
@@ -353,9 +393,8 @@ describe("Save Board claim stability", () => {
       throw new Error("database timed out after 6000ms");
     };
     useOwnershipStoreForTests(s);
-    const sessionId = "13131313-1313-4131-8131-131313131313";
     const result = await claimAndSaveFootballBoardAction({
-      sessionId,
+      sessionId: "13131313-1313-4131-8131-131313131313",
       claimToken: "z".repeat(24),
       youthPath: false,
       guardianAcknowledged: false,
@@ -391,12 +430,65 @@ describe("Save Board claim stability", () => {
     expect(rels).toHaveLength(0);
   });
 
-  it("does not emit HTTP 503 from the claim action body", () => {
-    const action = readFileSync(
-      path.join(process.cwd(), "src/app/actions/ownership-actions.ts"),
-      "utf8",
-    );
-    expect(action).not.toMatch(/status:\s*503/);
-    expect(action).not.toMatch(/Service Unavailable/i);
+  it("unique conflict surfaces as claim rejection not unexplained 503", async () => {
+    authMock.mockResolvedValue({ userId: "stab_user_conflict" });
+    const s = store();
+    useOwnershipStoreForTests(s);
+    const sessionId = "15151515-1515-4151-8151-151515151515";
+    const { claimToken } = await createAnonymousAthleteClaim(s, {
+      recruitingSessionId: sessionId,
+      anonymousAthleteKey: "web-athlete-stab-conflict",
+    });
+    await getOrCreateAuthenticatedUser(s);
+    await claimAnonymousAthleteBoard(s, {
+      claimToken,
+      recruitingSessionId: sessionId,
+      gradYear: 2027,
+    });
+    authMock.mockResolvedValue({ userId: "stab_user_conflict_b" });
+    await getOrCreateAuthenticatedUser(s);
+    const result = await claimAndSaveFootballBoardAction({
+      sessionId,
+      claimToken,
+      youthPath: false,
+      guardianAcknowledged: false,
+      unlockAcknowledged: true,
+      termsAcknowledged: true,
+      privacyNoticeAcknowledged: true,
+      ageGate: "thirteen_plus",
+      privacyVersion: "privacy-test-v1",
+      termsVersion: "terms-test-v1",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error).toMatch(/already linked|already saved/i);
+    }
+  });
+
+  it("response payload stays small", async () => {
+    authMock.mockResolvedValue({ userId: "stab_user_small" });
+    const s = store();
+    useOwnershipStoreForTests(s);
+    const sessionId = "16161616-1616-4161-8161-161616161616";
+    const { claimToken } = await createAnonymousAthleteClaim(s, {
+      recruitingSessionId: sessionId,
+      anonymousAthleteKey: "web-athlete-stab-small",
+    });
+    await getOrCreateAuthenticatedUser(s);
+    const result = await claimAndSaveFootballBoardAction({
+      sessionId,
+      claimToken,
+      youthPath: false,
+      guardianAcknowledged: false,
+      unlockAcknowledged: true,
+      termsAcknowledged: true,
+      privacyNoticeAcknowledged: true,
+      ageGate: "thirteen_plus",
+      privacyVersion: "privacy-test-v1",
+      termsVersion: "terms-test-v1",
+    });
+    expect(result.success).toBe(true);
+    expect(JSON.stringify(result).length).toBeLessThan(500);
+    expect(JSON.stringify(result)).not.toMatch(/targets|draft|best_25|package/i);
   });
 });

@@ -16,7 +16,7 @@ describe("post-claim recruiting board handoff", () => {
     expect(panel).toContain(
       "`/dashboard/recruiting-board/board?session=${encodeURIComponent(plan.sessionId)}`",
     );
-    expect(panel).toContain("claimAndSaveFootballBoardAction");
+    expect(panel).toContain("/api/recruiting-board/claim-save");
     expect(panel).toMatch(/router\.push\(/);
   });
 

@@ -175,8 +175,8 @@ describe("legal-status CPU regression — contract", () => {
     expect(JSON.stringify(result).length).toBeLessThan(2_000);
   });
 
-  it("20. claim-side legal enforcement remains authoritative in ownership action", () => {
-    const claim = read("src/app/actions/ownership-actions.ts");
+  it("20. claim-side legal enforcement remains authoritative in claim core", () => {
+    const claim = read("src/lib/auth/claim-and-save-board.ts");
     expect(claim).toContain("assertPrivateOnboardingLegalReady");
     expect(claim).toContain("evaluateAgeGate");
     expect(claim).toContain("isYouthGuardianRequired");
