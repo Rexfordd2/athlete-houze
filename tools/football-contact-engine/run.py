@@ -65,6 +65,7 @@ def main(argv: list[str] | None = None) -> int:
         description="Athlete Houze Football Contact Verification Engine (internal: football-contact-engine)",
     )
     parser.add_argument("--build-program-registry", action="store_true", help="Build complete active football program registry for offered college tiers")
+    parser.add_argument("--enrich-program-paths", action="store_true", help="Enrich official institution/athletics/football URLs for registry programs")
     parser.add_argument("--print-source-registry", action="store_true", help="Print source registry")
     parser.add_argument("--build-source-registry", action="store_true", help="Build source registry CSV")
     parser.add_argument("--expand-source-registry", action="store_true", help="Expand source registry with coverage backlog")
@@ -121,6 +122,119 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     log = logging.getLogger("football-contact-engine")
+
+    if args.enrich_program_paths:
+        from src.config import (
+            OUTPUT_CONTACT_LAKE_ALL_CONTACTS,
+            OUTPUT_CONTACT_LAKE_ALL_ORGANIZATIONS,
+            OUTPUT_ENGINE_PROGRAM_UNIVERSE,
+            OUTPUT_PROGRAM_REGISTRY_DIR,
+            PROGRAM_REGISTRY_DIR,
+        )
+        from src.csv_io import ORG_FIELDNAMES, read_csv, write_csv
+        from src.program_registry.enrichment import enrich_programs
+        from src.program_registry.merge import apply_contact_enrichment, program_to_organization
+        from src.program_registry.model import PROGRAM_FIELDNAMES, FootballProgram
+        from src.program_registry.outputs import write_registry_outputs
+        from src.program_registry.eligibility import is_outreach_ready, is_recommendation_eligible
+        from src.types import row_to_contact, row_to_org, utc_now_iso
+
+        canonical = PROGRAM_REGISTRY_DIR / "canonical"
+        active_path = canonical / "active_football_programs.csv"
+        programs = [FootballProgram.from_row(r) for r in read_csv(active_path)]
+        before_missing = sum(
+            1 for p in programs if not (p.institution_url or p.athletics_url or p.football_program_url)
+        )
+        enrich_stats = enrich_programs(programs, delay=max(args.delay, 0.2))
+        # Re-apply contact lake enrichment without inventing contacts.
+        lake_orgs = [row_to_org(r) for r in read_csv(OUTPUT_CONTACT_LAKE_ALL_ORGANIZATIONS)]
+        lake_contacts = [row_to_contact(r) for r in read_csv(OUTPUT_CONTACT_LAKE_ALL_CONTACTS)]
+        programs = apply_contact_enrichment(programs, lake_orgs, lake_contacts)
+
+        active = [p for p in programs if p.program_status == "active"]
+        nonactive = [p for p in programs if p.program_status != "active"]
+        eligible = sum(1 for p in active if is_recommendation_eligible(p))
+        outreach = sum(1 for p in active if is_outreach_ready(p))
+        missing = sum(
+            1 for p in active if not (p.institution_url or p.athletics_url or p.football_program_url)
+        )
+        quality = {
+            "generated_at": utc_now_iso(),
+            "enrichment_updated": enrich_stats.updated,
+            "enrichment_unresolved": enrich_stats.unresolved,
+            "football_pages_added": enrich_stats.football_pages_added,
+            "recommendation_eligible": eligible,
+            "outreach_ready": outreach,
+            "missing_official_path": missing,
+            "unknown_levels": 0,
+            "missing_official_source": sum(1 for p in active if not p.primary_source_url),
+            "missing_source_timestamp": sum(1 for p in active if not p.source_last_checked_at),
+            "duplicate_active_ids": len(active) - len({p.program_id for p in active}),
+            "duplicate_candidates_removed": 0,
+            "secondary_only": 0,
+            "professional_or_non_football": 0,
+            "bad_status_in_active": 0,
+            "provisional": 0,
+            "reclassifying": 0,
+            "future": 0,
+            "inactive": 0,
+            "unresolved": enrich_stats.unresolved,
+            "gaps": (
+                [f"missing_official_path={missing}"] if missing else []
+            ) + (
+                [f"eligible={eligible} active={len(active)}"] if eligible != len(active) else []
+            ),
+            "failures": (
+                [f"missing_official_path={missing}"] if missing else []
+            ) + (
+                [f"not_all_eligible:{eligible}/{len(active)}"] if eligible != len(active) else []
+            ),
+        }
+        # Preserve prior source metas if present.
+        import json
+        prev_manifest = canonical / "football_program_import_manifest.json"
+        source_metas = []
+        if prev_manifest.exists():
+            try:
+                source_metas = json.loads(prev_manifest.read_text(encoding="utf-8")).get("source_metas") or []
+            except Exception:
+                source_metas = []
+
+        write_registry_outputs(
+            output_dir=canonical,
+            active=active,
+            nonactive=nonactive,
+            source_metas=source_metas,
+            duplicate_removals=[],
+            quality=quality,
+        )
+        write_registry_outputs(
+            output_dir=OUTPUT_PROGRAM_REGISTRY_DIR,
+            active=active,
+            nonactive=nonactive,
+            source_metas=source_metas,
+            duplicate_removals=[],
+            quality=quality,
+        )
+        universe_rows = [program_to_organization(p).to_row() for p in active]
+        write_csv(canonical / "engine_program_universe.csv", universe_rows, ORG_FIELDNAMES)
+        write_csv(OUTPUT_ENGINE_PROGRAM_UNIVERSE, universe_rows, ORG_FIELDNAMES)
+        write_csv(canonical / "active_football_programs.csv", [p.to_row() for p in active], PROGRAM_FIELDNAMES)
+
+        if quality["failures"]:
+            log.error("Enrichment incomplete: %s", "; ".join(quality["failures"]))
+            return 1
+        log.info(
+            "Program path enrichment: before_missing=%d updated=%d unresolved=%d eligible=%d/%d outreach=%d football_pages=%d",
+            before_missing,
+            enrich_stats.updated,
+            enrich_stats.unresolved,
+            eligible,
+            len(active),
+            outreach,
+            enrich_stats.football_pages_added,
+        )
+        return 0
 
     if args.build_program_registry:
         from src.program_registry import build_program_registry

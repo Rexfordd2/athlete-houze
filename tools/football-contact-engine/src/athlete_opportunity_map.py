@@ -298,15 +298,27 @@ def build_athlete_opportunity_map(
         best_25_rows.extend(athlete_best)
         additional_rows.extend(athlete_add)
 
-        # Drafts only from Best targets with usable contacts (never from
-        # relaxed alternatives or needs_contact_enrichment program-only paths).
+        # Drafts only from Best targets with actionable verified recruiting pathways.
+        # Athletics-page-only / football-page-only targets are recommendation-eligible
+        # but never auto-drafted.
         for t in athlete_best[: min(15, len(athlete_best))]:
             status = (t.get("verification_status") or "").lower()
+            path_type = (t.get("best_contact_path_type") or "").lower()
             warnings_l = (t.get("warnings") or "").lower()
-            if status == "fallback_only" or "needs_contact_enrichment" in warnings_l:
+            if "needs_contact_enrichment" in warnings_l:
+                continue
+            if status == "fallback_only" and path_type in {
+                "general_athletics", "unknown", "staff_directory",
+            } and not t.get("best_contact_id"):
+                # Staff directory without a verified named contact still should not
+                # invent a personalized coach draft unless questionnaire/contact id exists.
+                if path_type != "recruiting_questionnaire" and not t.get("best_email"):
+                    continue
+            if status == "fallback_only" and path_type == "general_athletics":
                 continue
             if not t.get("best_contact_id") and status not in ("verified_current", "verified_recent"):
-                continue
+                if path_type != "recruiting_questionnaire":
+                    continue
             subj, body = _draft_outreach(athlete, t["organization_name"], t["best_contact_path_type"])
             draft_rows.append({
                 "athlete_id": aid,

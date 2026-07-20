@@ -215,6 +215,8 @@ def _coverage_report_md(
     quality: dict[str, Any],
     tier_counts: dict[str, Any],
 ) -> str:
+    from .eligibility import is_outreach_ready, is_recommendation_eligible
+
     lines = [
         "# Football Program Coverage Report",
         "",
@@ -232,11 +234,24 @@ def _coverage_report_md(
         "| Junior college | juco | NJCAA | yes |",
         "| California community college | cccaa | CCCAA / 3C2A | yes |",
         "",
+        "## Final Availability",
+        "",
+        "| Tier | Active programs | Recommendation eligible | Outreach ready | Needs enrichment |",
+        "|------|-----------------|-------------------------|----------------|------------------|",
+    ]
+    for level in SUPPORTED_CANONICAL_LEVELS:
+        tier = [p for p in active if p.canonical_level == level]
+        eligible = sum(1 for p in tier if is_recommendation_eligible(p))
+        outreach = sum(1 for p in tier if is_outreach_ready(p))
+        needs = len(tier) - outreach
+        lines.append(f"| {level} | {len(tier)} | {eligible} | {outreach} | {needs} |")
+    lines.extend([
+        "",
         "## Tier Reconciliation",
         "",
         "| Tier | Official active | Registry active | Difference | Football URL | Staff URL | Contact ready | Manual review |",
         "|------|-----------------|-----------------|------------|--------------|-----------|---------------|---------------|",
-    ]
+    ])
     for level in SUPPORTED_CANONICAL_LEVELS:
         row = tier_counts["levels"][level]
         lines.append(
@@ -261,6 +276,8 @@ def _coverage_report_md(
         f"- Active programs: {len(active)}",
         f"- Nonactive programs: {len(nonactive)}",
         f"- Duplicate candidates removed: {len(duplicate_removals)}",
+        f"- Recommendation eligible: {quality.get('recommendation_eligible', sum(1 for p in active if is_recommendation_eligible(p)))}",
+        f"- Outreach ready: {quality.get('outreach_ready', sum(1 for p in active if is_outreach_ready(p)))}",
         f"- Unknown levels: {quality.get('unknown_levels', 0)}",
         f"- Missing official source URL: {quality.get('missing_official_source', 0)}",
         f"- Missing source-check timestamp: {quality.get('missing_source_timestamp', 0)}",

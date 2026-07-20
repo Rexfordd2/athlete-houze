@@ -8,6 +8,6 @@ Program existence is independent of verified coach contacts.
 | college_fcs | 0 | 0 | 0 | 128 | 0 | 0 |
 | college_d2 | 0 | 1 | 0 | 160 | 0 | 0 |
 | college_d3 | 0 | 1 | 0 | 242 | 0 | 0 |
-| naia | 0 | 0 | 0 | 0 | 95 | 0 |
+| naia | 0 | 1 | 0 | 0 | 94 | 0 |
 | juco | 0 | 2 | 0 | 0 | 52 | 0 |
-| cccaa | 0 | 0 | 0 | 0 | 70 | 0 |
+| cccaa | 0 | 1 | 0 | 0 | 69 | 0 |

@@ -138,6 +138,15 @@ def select_best_contact_path_for_organization(
                 )
             )
             warnings.append("needs_contact_enrichment — official program path only; verify before outreach")
+            next_action = (
+                "Complete official recruiting questionnaire"
+                if organization.recruiting_url
+                else "Open official staff directory and confirm the correct football recruiting contact"
+                if organization.staff_url
+                else "Review official football page"
+                if organization.football_url
+                else "Contact athletics administration for the correct football recruiting path"
+            )
             return {
                 "best_contact_id": "",
                 "best_contact_path_type": path_type,
@@ -153,7 +162,7 @@ def select_best_contact_path_for_organization(
                 ),
                 "fallback_contact_path": "",
                 "warnings": "; ".join(warnings),
-                "next_action": "Enrich official football staff or recruiting contact before outreach",
+                "next_action": next_action,
                 "recheck_after": "",
             }
         warnings.append("No verified contact path available")

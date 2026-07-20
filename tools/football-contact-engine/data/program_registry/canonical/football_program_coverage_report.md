@@ -1,6 +1,6 @@
 # Football Program Coverage Report
 
-Generated at: 2026-07-20T04:48:46Z
+Generated at: 2026-07-20T06:04:45Z
 
 ## Offered Tiers (frozen)
 
@@ -14,6 +14,18 @@ Generated at: 2026-07-20T04:48:46Z
 | Junior college | juco | NJCAA | yes |
 | California community college | cccaa | CCCAA / 3C2A | yes |
 
+## Final Availability
+
+| Tier | Active programs | Recommendation eligible | Outreach ready | Needs enrichment |
+|------|-----------------|-------------------------|----------------|------------------|
+| college_fbs | 138 | 138 | 9 | 129 |
+| college_fcs | 128 | 128 | 0 | 128 |
+| college_d2 | 161 | 161 | 1 | 160 |
+| college_d3 | 243 | 243 | 1 | 242 |
+| naia | 95 | 95 | 1 | 94 |
+| juco | 54 | 54 | 2 | 52 |
+| cccaa | 70 | 70 | 1 | 69 |
+
 ## Tier Reconciliation
 
 | Tier | Official active | Registry active | Difference | Football URL | Staff URL | Contact ready | Manual review |
@@ -22,9 +34,9 @@ Generated at: 2026-07-20T04:48:46Z
 | college_fcs | 128 | 128 | 0 | 0 | 0 | 0 | 0 |
 | college_d2 | 161 | 161 | 0 | 1 | 1 | 0 | 0 |
 | college_d3 | 243 | 243 | 0 | 1 | 1 | 0 | 0 |
-| naia | 95 | 95 | 0 | 0 | 0 | 0 | 95 |
-| juco | 54 | 54 | 0 | 0 | 2 | 0 | 54 |
-| cccaa | 70 | 70 | 0 | 0 | 0 | 0 | 70 |
+| naia | 95 | 95 | 0 | 0 | 1 | 0 | 0 |
+| juco | 54 | 54 | 0 | 0 | 2 | 0 | 0 |
+| cccaa | 70 | 70 | 0 | 0 | 1 | 0 | 0 |
 
 ## Source Metas
 
@@ -41,6 +53,8 @@ Generated at: 2026-07-20T04:48:46Z
 - Active programs: 889
 - Nonactive programs: 0
 - Duplicate candidates removed: 0
+- Recommendation eligible: 889
+- Outreach ready: 15
 - Unknown levels: 0
 - Missing official source URL: 0
 - Missing source-check timestamp: 0
@@ -51,23 +65,3 @@ Generated at: 2026-07-20T04:48:46Z
 ## Remaining Gaps
 
 - None recorded.
-
-## Engine Availability (shadow fixtures)
-
-| Tier | Program universe | Recommendation eligible | Outreach ready | Missing contact |
-|------|------------------|-------------------------|----------------|-----------------|
-| fbs_only | 138 | 138 | 0 | 138 |
-| fcs_only | 128 | 128 | 0 | 128 |
-| d2_only | 161 | 161 | 0 | 161 |
-| d3_only | 243 | 243 | 0 | 243 |
-| naia_only | 95 | 0 | 0 | 0 |
-| juco_only | 54 | 2 | 0 | 2 |
-| cccaa_only | 70 | 0 | 0 | 0 |
-| generic_college | 889 | 672 | 0 | 672 |
-
-## Remaining URL enrichment gaps
-
-- NAIA (95): official schedule proves sponsorship; institution/athletics URLs pending enrichment before recommendation eligibility.
-- NJCAA/juco (52 of 54): most programs pending institution/athletics URL enrichment; 2 matched from contact lake.
-- CCCAA/3C2A (70): official schedule proves sponsorship; institution/athletics URLs pending enrichment before recommendation eligibility.
-- NCAA tiers: athletics/institution URLs present; named recruiting contact enrichment remains the contact-lake backlog.

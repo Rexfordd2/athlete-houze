@@ -15,6 +15,7 @@ from ..athlete_opportunity_map import build_athlete_opportunity_map
 from ..athlete_board import load_engine_data
 from ..config import DATA_DIR, OUTPUTS_DIR, ensure_dirs
 from ..csv_io import read_csv
+from .eligibility import org_is_outreach_ready
 
 FIXTURE_DIR = DATA_DIR / "program_registry" / "fixtures"
 SHADOW_OUT = OUTPUTS_DIR / "program_registry" / "shadow"
@@ -102,7 +103,7 @@ def run_tier_shadow() -> dict:
                 c for c in org_contacts
                 if c.verification_status in ("verified_current", "verified_recent") and c.athlete_use_allowed
             ]
-            if verified:
+            if verified or org_is_outreach_ready(o) or bool(o.staff_url or o.recruiting_url):
                 outreach_ready += 1
             else:
                 missing_contact += 1

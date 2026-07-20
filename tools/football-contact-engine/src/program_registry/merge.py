@@ -106,8 +106,15 @@ def apply_contact_enrichment(
 
 def program_to_organization(program: FootballProgram) -> FootballOrganization:
     """Map registry program into engine organization shape for recommendation."""
+    from .eligibility import (
+        is_draft_eligible,
+        is_outreach_ready,
+        is_recommendation_eligible,
+        next_action_for_program,
+    )
+
     website = program.athletics_url or program.institution_url or program.football_program_url
-    return FootballOrganization(
+    org = FootballOrganization(
         organization_id=program.program_id,
         organization_name=program.public_display_name or program.canonical_institution_name,
         organization_type="college",
@@ -132,7 +139,13 @@ def program_to_organization(program: FootballProgram) -> FootballOrganization:
         discovery_method="program_registry",
         confidence=90 if program.program_status == "active" else 50,
         last_verified_at=program.program_last_verified_at or utc_now_iso(),
-        notes=f"contact_readiness={program.contact_readiness}; {program.notes}".strip("; "),
+        notes=(
+            f"contact_readiness={program.contact_readiness}"
+            f"; recommendation_eligible={'true' if is_recommendation_eligible(program) else 'false'}"
+            f"; outreach_ready={'true' if is_outreach_ready(program) else 'false'}"
+            f"; draft_eligible={'true' if is_draft_eligible(program) else 'false'}"
+            f"; {program.notes}"
+        ).strip("; "),
         coverage_status=(
             "complete_enough"
             if program.contact_readiness.startswith("verified_")
@@ -168,6 +181,10 @@ def program_to_organization(program: FootballProgram) -> FootballOrganization:
             or program.primary_source_url
         ),
     )
+    # Encode truthful next action into notes for package consumers.
+    action = next_action_for_program(program)
+    org.notes = f"{org.notes}; next_action={action}".strip("; ")
+    return org
 
 
 def remap_contacts_to_program_ids(

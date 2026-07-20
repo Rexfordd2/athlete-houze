@@ -12,7 +12,6 @@ _ABBREV = {
     "univ": "university",
     "u": "university",
     "coll": "college",
-    "st": "state",
     "intl": "international",
     "tech": "technological",
     "inst": "institute",
@@ -29,7 +28,8 @@ def normalize_institution_name(name: str) -> str:
     text = strip_diacritics(name or "").lower()
     text = text.replace("&", " and ")
     text = re.sub(r"[`'’]", "", text)
-    text = re.sub(r"[^a-z0-9\s\-]", " ", text)
+    text = text.replace("-", " ")
+    text = re.sub(r"[^a-z0-9\s]", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
     # Drop trailing parenthetical location hints used by stats sites.
     text = re.sub(r"\s+\([a-z]{2,}\)$", "", text)
