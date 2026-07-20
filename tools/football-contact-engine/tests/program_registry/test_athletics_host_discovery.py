@@ -224,6 +224,7 @@ def test_batch_002_tier_floors_and_reprocess():
         tier_floors=BATCH_002_TIER_FLOORS,
         previously_processed_ids=prior,
         prefer_unprocessed=True,
+        batch="002",
     )
     counts = {}
     for p, _ in selected:

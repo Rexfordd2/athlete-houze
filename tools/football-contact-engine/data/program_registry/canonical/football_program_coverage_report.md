@@ -1,6 +1,6 @@
 # Football Program Coverage Report
 
-Generated at: 2026-07-20T19:44:23Z
+Generated at: 2026-07-20T20:49:06Z
 
 ## Offered Tiers (frozen)
 
@@ -18,24 +18,24 @@ Generated at: 2026-07-20T19:44:23Z
 
 | Tier | Active programs | Recommendation eligible | Outreach ready | Needs enrichment |
 |------|-----------------|-------------------------|----------------|------------------|
-| college_fbs | 138 | 138 | 18 | 120 |
-| college_fcs | 128 | 128 | 22 | 106 |
-| college_d2 | 161 | 161 | 24 | 137 |
-| college_d3 | 243 | 243 | 22 | 221 |
-| naia | 95 | 95 | 16 | 79 |
-| juco | 54 | 54 | 4 | 50 |
+| college_fbs | 138 | 138 | 21 | 117 |
+| college_fcs | 128 | 128 | 40 | 88 |
+| college_d2 | 161 | 161 | 39 | 122 |
+| college_d3 | 243 | 243 | 30 | 213 |
+| naia | 95 | 95 | 31 | 64 |
+| juco | 54 | 54 | 10 | 44 |
 | cccaa | 70 | 70 | 2 | 68 |
 
 ## Tier Reconciliation
 
 | Tier | Official active | Registry active | Difference | Football URL | Staff URL | Contact ready | Manual review |
 |------|-----------------|-----------------|------------|--------------|-----------|---------------|---------------|
-| college_fbs | 138 | 138 | 0 | 24 | 18 | 0 | 1 |
-| college_fcs | 128 | 128 | 0 | 24 | 22 | 0 | 0 |
-| college_d2 | 161 | 161 | 0 | 23 | 24 | 0 | 1 |
-| college_d3 | 243 | 243 | 0 | 21 | 22 | 0 | 0 |
-| naia | 95 | 95 | 0 | 19 | 16 | 0 | 1 |
-| juco | 54 | 54 | 0 | 10 | 4 | 0 | 2 |
+| college_fbs | 138 | 138 | 0 | 28 | 21 | 0 | 1 |
+| college_fcs | 128 | 128 | 0 | 43 | 40 | 0 | 0 |
+| college_d2 | 161 | 161 | 0 | 38 | 39 | 0 | 1 |
+| college_d3 | 243 | 243 | 0 | 29 | 30 | 0 | 0 |
+| naia | 95 | 95 | 0 | 34 | 31 | 0 | 1 |
+| juco | 54 | 54 | 0 | 17 | 10 | 0 | 2 |
 | cccaa | 70 | 70 | 0 | 9 | 2 | 0 | 1 |
 
 ## Source Metas
@@ -54,7 +54,7 @@ Generated at: 2026-07-20T19:44:23Z
 - Nonactive programs: 0
 - Duplicate candidates removed: 0
 - Recommendation eligible: 889
-- Outreach ready: 108
+- Outreach ready: 173
 - Unknown levels: 0
 - Missing official source URL: 0
 - Missing source-check timestamp: 0

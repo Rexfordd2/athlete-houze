@@ -187,7 +187,13 @@ def test_batch_selection_priority_and_all_tiers():
     assert priority_bucket_for(
         _prog(program_id="n1", canonical_level="naia", state_province="OK"),
         best_ids=set(),
+        batch="002",
     ) == "4_naia"
+    assert priority_bucket_for(
+        _prog(program_id="c1", canonical_level="cccaa", state_province="OR"),
+        best_ids=set(),
+        batch="003",
+    ) == "4_cccaa"
 
 
 def test_draft_safety_football_and_athletics_only():

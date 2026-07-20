@@ -85,6 +85,27 @@ BATCH_002_TIER_FLOORS = {
     "college_fbs": 5,
 }
 
+# Batch 003: CCCAA / JUCO / NAIA hardest-path focus.
+BATCH_003_TIER_FLOORS = {
+    "cccaa": 35,
+    "juco": 30,
+    "naia": 35,
+    "college_fcs": 20,
+    "college_d2": 15,
+    "college_d3": 10,
+    "college_fbs": 5,
+}
+
+BATCH_003_TIER_ORDER = (
+    "cccaa",
+    "juco",
+    "naia",
+    "college_fcs",
+    "college_d2",
+    "college_d3",
+    "college_fbs",
+)
+
 RECHECK_DAYS = {
     "verified_recruiting_questionnaire": 60,
     "verified_staff_directory": 30,
@@ -335,6 +356,29 @@ def _page_title(html: str) -> str:
     return re.sub(r"\s+", " ", m.group(1)).strip()
 
 
+def is_empty_or_challenge_body(html: str = "", status_code: int = 200, title: str = "") -> str:
+    """Return rejection token for empty/challenge bodies, else empty string."""
+    body = html or ""
+    title_l = (title or _page_title(body)).lower()
+    if status_code in {202, 204} and len(body) < 200:
+        return "empty_body_or_challenge"
+    if len(body) < 20:
+        return "empty_body"
+    challenge_tokens = (
+        "captcha",
+        "cf-browser-verification",
+        "attention required",
+        "enable javascript",
+        "checking your browser",
+        "access denied",
+        "bot detection",
+    )
+    head = body[:4000].lower()
+    if any(tok in head or tok in title_l for tok in challenge_tokens) and "football" not in title_l:
+        return "challenge_page"
+    return ""
+
+
 def fetch_html(
     session: requests.Session,
     url: str,
@@ -343,8 +387,13 @@ def fetch_html(
     delay: float = 0.15,
     max_chars: int = 120_000,
     retries: int = 1,
+    sidearm_mode: bool = False,
 ) -> tuple[bool, str, str, int]:
-    """Return (ok, final_url, html, status). Caps body size for Sidearm pages."""
+    """Return (ok, final_url, html, status). Caps body size for Sidearm pages.
+
+    Sidearm mode: one normal request + one delayed retry on empty/challenge body.
+    Never treats empty content as a verified destination.
+    """
     raw = absolute_https_url(url)
     if not raw:
         return False, "", "", 0
@@ -353,9 +402,13 @@ def fetch_html(
     last_final = raw
     last_html = ""
     last_status = 0
-    for attempt in range(max(1, retries + 1)):
-        if delay:
-            time.sleep(delay if attempt == 0 else delay * 2)
+    attempts = max(1, retries + 1)
+    if sidearm_mode:
+        attempts = max(attempts, 2)
+    for attempt in range(attempts):
+        wait = delay if attempt == 0 else (max(delay, 0.5) * (2 if sidearm_mode else 2))
+        if wait:
+            time.sleep(wait)
         try:
             resp = session.get(raw, timeout=timeout, allow_redirects=True, stream=True)
             final = absolute_https_url(str(resp.url)) or str(resp.url)
@@ -375,10 +428,11 @@ def fetch_html(
                 resp.close()
             html = "".join(chunks)
             last_final, last_html, last_status = final, html, resp.status_code
+            empty_reason = is_empty_or_challenge_body(html, resp.status_code)
+            if empty_reason:
+                # Bounded recheck only — do not verify empty content.
+                continue
             if is_soft_404(final, html, resp.status_code):
-                # Retry once on empty/challenge bodies.
-                if resp.status_code in {202, 204} or len(html) < 80:
-                    continue
                 return False, final, html, resp.status_code
             if is_root_redirect(raw, final):
                 return False, final, html, resp.status_code
@@ -391,6 +445,7 @@ def fetch_html(
             return False, final, html, resp.status_code
         except requests.RequestException:
             continue
+    # Persistent empty/challenge after bounded retry.
     return False, last_final, last_html, last_status
 
 
@@ -614,6 +669,7 @@ def priority_bucket_for(
     program: FootballProgram,
     *,
     best_ids: set[str],
+    batch: str = "003",
 ) -> str:
     if program.program_id in best_ids:
         return "1_best_target"
@@ -623,7 +679,24 @@ def priority_bucket_for(
     if state == "TX":
         return "3_texas"
     level = program.canonical_level
-    # Batch 002 prefers weaker outreach tiers after CA/TX.
+    if batch == "003":
+        # Batch 003 prefers hardest remaining contact tiers after CA/TX.
+        if level == "cccaa":
+            return "4_cccaa"
+        if level == "juco":
+            return "5_juco"
+        if level == "naia":
+            return "6_naia"
+        if level == "college_fcs":
+            return "7_fcs"
+        if level == "college_d2":
+            return "8_division_ii"
+        if level == "college_d3":
+            return "9_division_iii"
+        if level == "college_fbs":
+            return "10_fbs"
+        return "11_other"
+    # Legacy Batch 002 ordering.
     if level == "naia":
         return "4_naia"
     if level == "juco":
@@ -650,17 +723,22 @@ def select_enrichment_batch(
     tier_floors: dict[str, int] | None = None,
     previously_processed_ids: Iterable[str] | None = None,
     prefer_unprocessed: bool = True,
+    batch: str = "003",
+    tier_order: tuple[str, ...] | None = None,
 ) -> list[tuple[FootballProgram, str]]:
     """Select up to `limit` programs needing path enrichment, with all-tier coverage.
 
-    Batch 002 default floors: NAIA 40, JUCO 30, CCCAA 40, FCS 15, D2 10, D3 10, FBS 5.
+    Batch 003 default floors: CCCAA 35, JUCO 30, NAIA 35, FCS 20, D2 15, D3 10, FBS 5.
     Prefer Best → California → Texas → weak tiers. Prefer programs not already
     processed in a prior batch when prefer_unprocessed is True, but allow
     reprocessing non-ready prior-batch programs when a tier would otherwise undershoot.
     """
     best = set(best_ids or [])
     prior = set(previously_processed_ids or [])
-    floors = tier_floors or dict(BATCH_002_TIER_FLOORS)
+    floors = tier_floors or (dict(BATCH_003_TIER_FLOORS) if batch == "003" else dict(BATCH_002_TIER_FLOORS))
+    order = tier_order or (BATCH_003_TIER_ORDER if batch == "003" else (
+        "naia", "juco", "cccaa", "college_fcs", "college_d2", "college_d3", "college_fbs"
+    ))
     candidates: list[FootballProgram] = []
     for p in programs:
         if p.program_status != "active":
@@ -676,12 +754,11 @@ def select_enrichment_batch(
         candidates.append(p)
 
     def sort_key(p: FootballProgram) -> tuple:
-        bucket = priority_bucket_for(p, best_ids=best)
+        bucket = priority_bucket_for(p, best_ids=best, batch=batch)
         rank = int(bucket.split("_", 1)[0])
         state = (p.state_province or "").upper()
         state_rank = 0 if state == "CA" else 1 if state == "TX" else 2
         processed_rank = 1 if (prefer_unprocessed and p.program_id in prior) else 0
-        # Prefer programs that already have a non-.edu athletics host or football page.
         host = _host(p.athletics_url or "")
         host_rank = 0 if host and not host.endswith(".edu") else 1
         has_fb = 0 if p.football_program_url else 1
@@ -694,29 +771,23 @@ def select_enrichment_batch(
     def _add(p: FootballProgram) -> None:
         if p.program_id in selected_ids or len(selected) >= limit:
             return
-        selected.append((p, priority_bucket_for(p, best_ids=best)))
+        selected.append((p, priority_bucket_for(p, best_ids=best, batch=batch)))
         selected_ids.add(p.program_id)
 
-    # 1) Best-target programs first.
     for p in scored:
         if p.program_id in best:
             _add(p)
 
-    # 2) Tier floors (still ordered by global priority inside each tier).
-    # Prefer unprocessed first; if floor not met, allow previously processed non-ready.
     by_level: dict[str, list[FootballProgram]] = {lvl: [] for lvl in SUPPORTED_CANONICAL_LEVELS}
     for p in scored:
         by_level.setdefault(p.canonical_level, []).append(p)
 
-    # Tier order for Batch 002 floors.
-    tier_order = ("naia", "juco", "cccaa", "college_fcs", "college_d2", "college_d3", "college_fbs")
-    for level in tier_order:
+    for level in order:
         need = max(0, int(floors.get(level, 0)))
         if need <= 0:
             continue
         have = sum(1 for p, _ in selected if p.canonical_level == level)
         pool = by_level.get(level, [])
-        # Pass A: unprocessed
         for p in pool:
             if have >= need or len(selected) >= limit:
                 break
@@ -726,7 +797,6 @@ def select_enrichment_batch(
                 continue
             _add(p)
             have += 1
-        # Pass B: allow prior-batch non-ready to fill floor
         if have < need:
             for p in pool:
                 if have >= need or len(selected) >= limit:
@@ -736,7 +806,6 @@ def select_enrichment_batch(
                 _add(p)
                 have += 1
 
-    # 3) Fill remainder by priority.
     for p in scored:
         if len(selected) >= limit:
             break
@@ -843,8 +912,13 @@ def _validate_candidate_page(
         )
         return False, "rejected_generic_athletics_fallback"
     if institution_name and record.athletics_host_discovered:
-        # Cross-check shared-platform identity when host differs from institution domain.
-        if _registrable_hint(_host(final)) != _registrable_hint(_host(base)):
+        # Cross-check shared-platform identity when host differs from institution domain
+        # or when Prestosports / shared athletics platforms are used.
+        host_final = _host(final)
+        shared_platform = any(
+            tok in host_final for tok in ("prestosports", "sidearm", "hometownticketing")
+        ) or _registrable_hint(host_final) != _registrable_hint(_host(base))
+        if shared_platform:
             ok_id, evidence = identity_evidence_for(institution_name, html, final, title)
             if not ok_id:
                 _record_rejection(
@@ -855,6 +929,17 @@ def _validate_candidate_page(
                     final_url=final,
                 )
                 return False, "rejected_wrong_institution"
+    # Empty/challenge bodies must never validate.
+    empty_reason = is_empty_or_challenge_body(html, 200, title)
+    if empty_reason:
+        _record_rejection(
+            record,
+            candidate_url=requested,
+            reason=f"rejected_{empty_reason}",
+            kind=kind,
+            final_url=final,
+        )
+        return False, f"rejected_{empty_reason}"
     return True, "ok"
 
 
@@ -875,8 +960,29 @@ def enrich_one_program(
     )
     notes: list[str] = []
 
+    def _looks_sidearm(url: str) -> bool:
+        low = (url or "").lower()
+        return "/landing/index" in low or "sidearm" in low or "sports/fball" in low
+
     def _fetch(url: str, *, timeout: int = 8) -> tuple[bool, str, str, int]:
-        return fetch_html(sess, url, delay=delay, timeout=timeout, retries=1)
+        sidearm = _looks_sidearm(url) or _looks_sidearm(program.athletics_url or "")
+        return fetch_html(
+            sess,
+            url,
+            delay=max(delay, 0.35) if sidearm else delay,
+            timeout=timeout,
+            retries=1,
+            sidearm_mode=sidearm,
+        )
+
+    # Conference / governing-body evidence (authority signal; not a contact path).
+    if program.official_directory_url or program.primary_source_url:
+        notes.append(
+            "conference_or_governing_body_evidence:"
+            f"{program.official_directory_url or program.primary_source_url}"
+        )
+        if not record.source_authority:
+            record.source_authority = "official_governing_body_or_conference_directory"
 
     # --- Phase: athletics-host-first discovery ---
     base = athletics_base_for(program)
@@ -966,7 +1072,7 @@ def enrich_one_program(
             notes.append("skipped_exhaustive_probe_institution_only")
             record.source_url = program.institution_url
             record.source_authority = "official_institution_page"
-            record.notes = f"contact_path_batch_002={';'.join(notes)}; checked={checked_at}"
+            record.notes = f"contact_path_batch_003={';'.join(notes)}; checked={checked_at}"
             program.notes = f"{(program.notes or '').strip()}; {record.notes}".strip("; ")
             record.recheck_date = recheck_date_for(program.contact_readiness, checked_at)
             return record
@@ -1222,7 +1328,7 @@ def enrich_one_program(
         record.source_url = program.institution_url
         record.source_authority = "official_institution_page"
 
-    enrich_note = f"contact_path_batch_002={';'.join(notes) or 'checked_no_actionable_path'}; checked={checked_at}"
+    enrich_note = f"contact_path_batch_003={';'.join(notes) or 'checked_no_actionable_path'}; checked={checked_at}"
     existing = (program.notes or "").strip()
     program.notes = f"{existing}; {enrich_note}".strip("; ")
     record.notes = enrich_note
@@ -1269,7 +1375,7 @@ def enrich_batch(
                 ready = sum(1 for r in out_by_id.values() if is_outreach_ready(r.program))
                 hosts = sum(1 for r in out_by_id.values() if r.athletics_host_discovered)
                 print(
-                    f"batch_002 progress {completed}/{total} ready_so_far={ready} hosts={hosts}",
+                    f"batch_003 progress {completed}/{total} ready_so_far={ready} hosts={hosts}",
                     flush=True,
                 )
 

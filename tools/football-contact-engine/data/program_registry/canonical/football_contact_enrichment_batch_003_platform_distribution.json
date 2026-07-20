@@ -1,0 +1,14 @@
+{
+  "generated_at": "2026-07-20T20:49:06Z",
+  "batch_id": "003",
+  "programs_discovered_by_platform": {
+    "unknown": 85,
+    "prestosports": 6,
+    "institution_owned": 13,
+    "sidearm": 22
+  },
+  "verified_ready_by_platform": {
+    "sidearm": 20,
+    "unknown": 45
+  }
+}
