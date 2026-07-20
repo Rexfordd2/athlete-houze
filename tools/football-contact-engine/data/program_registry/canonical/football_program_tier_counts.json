@@ -9,13 +9,13 @@
       "announced_future": 0,
       "inactive": 0,
       "unresolved": 0,
-      "football_url": 9,
-      "staff_url": 9,
+      "football_url": 19,
+      "staff_url": 13,
       "athletics_or_institution_url": 138,
-      "questionnaire_url": 1,
+      "questionnaire_url": 0,
       "contact_ready": 0,
       "needs_enrichment": 0,
-      "manual_review": 0
+      "manual_review": 1
     },
     "college_fcs": {
       "official_active": 128,
@@ -26,10 +26,10 @@
       "announced_future": 0,
       "inactive": 0,
       "unresolved": 0,
-      "football_url": 0,
-      "staff_url": 0,
+      "football_url": 10,
+      "staff_url": 9,
       "athletics_or_institution_url": 128,
-      "questionnaire_url": 0,
+      "questionnaire_url": 1,
       "contact_ready": 0,
       "needs_enrichment": 0,
       "manual_review": 0
@@ -43,10 +43,10 @@
       "announced_future": 0,
       "inactive": 0,
       "unresolved": 0,
-      "football_url": 1,
-      "staff_url": 1,
+      "football_url": 15,
+      "staff_url": 16,
       "athletics_or_institution_url": 161,
-      "questionnaire_url": 0,
+      "questionnaire_url": 1,
       "contact_ready": 0,
       "needs_enrichment": 0,
       "manual_review": 0
@@ -60,8 +60,8 @@
       "announced_future": 0,
       "inactive": 0,
       "unresolved": 0,
-      "football_url": 1,
-      "staff_url": 1,
+      "football_url": 11,
+      "staff_url": 13,
       "athletics_or_institution_url": 243,
       "questionnaire_url": 0,
       "contact_ready": 0,
@@ -82,7 +82,7 @@
       "athletics_or_institution_url": 95,
       "questionnaire_url": 0,
       "contact_ready": 0,
-      "needs_enrichment": 94,
+      "needs_enrichment": 87,
       "manual_review": 0
     },
     "juco": {
@@ -95,12 +95,12 @@
       "inactive": 0,
       "unresolved": 0,
       "football_url": 0,
-      "staff_url": 2,
+      "staff_url": 0,
       "athletics_or_institution_url": 54,
       "questionnaire_url": 0,
       "contact_ready": 0,
-      "needs_enrichment": 52,
-      "manual_review": 0
+      "needs_enrichment": 47,
+      "manual_review": 2
     },
     "cccaa": {
       "official_active": 70,
@@ -111,12 +111,12 @@
       "announced_future": 0,
       "inactive": 0,
       "unresolved": 0,
-      "football_url": 0,
-      "staff_url": 1,
+      "football_url": 4,
+      "staff_url": 2,
       "athletics_or_institution_url": 70,
       "questionnaire_url": 0,
       "contact_ready": 0,
-      "needs_enrichment": 69,
+      "needs_enrichment": 52,
       "manual_review": 0
     }
   },

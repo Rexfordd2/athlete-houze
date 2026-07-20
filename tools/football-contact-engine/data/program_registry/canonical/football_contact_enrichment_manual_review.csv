@@ -1,0 +1,18 @@
+﻿program_id,canonical_institution_name,canonical_level,state,contact_readiness,manual_review_reason,source_url,notes
+prog-ncaa-1222,Midwestern State University,college_d2,TX,verified_recruiting_questionnaire,dead_or_invalid_staff:fetch_failed_or_soft_404,https://msumustangs.com/sports/football/coaches,cleared_on_revalidation
+prog-ncaa-30170,Alfred State College,college_d3,NY,verified_athletics_page,dead_or_invalid_staff:fetch_failed_or_soft_404,https://alfredstateathletics.com/sports/football/coaches,cleared_on_revalidation
+prog-naia-naia-tx-wayland-baptist-tx,Wayland Baptist (TX),naia,TX,verified_athletics_page,dead_or_invalid_staff:fetch_failed_or_soft_404,https://www.wbu.edu/athletics/sports/football/coaches,cleared_on_revalidation
+prog-cccaa-cccaa-ca-cabrillo,Cabrillo,cccaa,CA,verified_football_page,dead_or_invalid_staff:rejected_weak_staff_signals,https://athletics.cabrillo.edu/sports/football/coaches,cleared_on_revalidation
+prog-cccaa-cccaa-ca-chabot,Chabot,cccaa,CA,verified_athletics_page,dead_or_invalid_staff:fetch_failed_or_soft_404,https://www.chabotcollege.edu/athletics/sports/football/coaches,cleared_on_revalidation
+prog-cccaa-cccaa-ca-hartnell,Hartnell,cccaa,CA,verified_athletics_page,dead_or_invalid_staff:fetch_failed_or_soft_404,https://www.hartnell.edu/athletics/sports/football/coaches,cleared_on_revalidation
+prog-cccaa-cccaa-ca-santa-ana,Santa Ana,cccaa,CA,verified_athletics_page,dead_or_invalid_staff:fetch_failed_or_soft_404,https://www.sac.edu/sports/sports/football/coaches,cleared_on_revalidation
+prog-cccaa-cccaa-ca-sierra,Sierra,cccaa,CA,verified_football_page,dead_or_invalid_staff:rejected_weak_staff_signals,https://athletics.sierracollege.edu/landing/index/sports/football/coaches,cleared_on_revalidation
+prog-ncaa-947,Arkansas Tech University,college_d2,AR,verified_athletics_page,dead_or_invalid_football:,https://arkansastechsports.com/sports/football,cleared_on_revalidation
+prog-ncaa-30170,Alfred State College,college_d3,NY,verified_athletics_page,dead_or_invalid_football:,https://alfredstateathletics.com/sports/football,cleared_on_revalidation
+prog-naia-naia-tx-wayland-baptist-tx,Wayland Baptist (TX),naia,TX,verified_athletics_page,dead_or_invalid_football:404 Not Found - Wayland Baptist University,https://www.wbu.edu/athletics/sports/football,cleared_on_revalidation
+prog-cccaa-cccaa-ca-chabot,Chabot,cccaa,CA,verified_athletics_page,dead_or_invalid_football:Not found - Chabot College,https://www.chabotcollege.edu/athletics/sports/football,cleared_on_revalidation
+prog-cccaa-cccaa-ca-hartnell,Hartnell,cccaa,CA,verified_athletics_page,dead_or_invalid_football:Help is here!,https://www.hartnell.edu/athletics/sports/football,cleared_on_revalidation
+prog-cccaa-cccaa-ca-santa-ana,Santa Ana,cccaa,CA,verified_athletics_page,dead_or_invalid_football:This page has has a new home.,https://www.sac.edu/sports/sports/football,cleared_on_revalidation
+prog-njcaa-juco-blinn-college,Blinn College,juco,,verified_athletics_page,athletics_homepage_mislabeled_as_staff,https://www.blinn.edu/athletics,baseline_false_ready_cleared_or_repaired
+prog-njcaa-juco-iowa-western-community-college,Iowa Western Community College,juco,,verified_athletics_page,athletics_homepage_mislabeled_as_staff,https://www.iwcc.edu/athletics,baseline_false_ready_cleared_or_repaired
+prog-ncaa-539,Pennsylvania State University,college_fbs,PA,verified_football_page,dead_staff_directory_404,https://goPSUsports.com,baseline_false_ready_cleared_or_repaired

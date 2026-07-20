@@ -1,0 +1,92 @@
+{
+  "generated_at": "2026-07-20T16:14:21Z",
+  "batch_id": "001",
+  "batch_size": 150,
+  "universe_active": 889,
+  "recommendation_eligible": 889,
+  "outreach_ready_total": 54,
+  "outreach_ready_baseline": 15,
+  "newly_outreach_ready_vs_baseline": 39,
+  "by_readiness": {
+    "verified_athletics_page": 638,
+    "verified_staff_directory": 52,
+    "verified_football_page": 11,
+    "verified_recruiting_questionnaire": 2,
+    "needs_contact_enrichment": 186
+  },
+  "batch_by_tier": [
+    {
+      "tier": "college_fbs",
+      "processed": 10,
+      "questionnaire": 0,
+      "staff_directory": 5,
+      "recruiting_contact": 0,
+      "football_page_only": 5,
+      "needs_enrichment": 0,
+      "manual_review": 0
+    },
+    {
+      "tier": "college_fcs",
+      "processed": 10,
+      "questionnaire": 1,
+      "staff_directory": 8,
+      "recruiting_contact": 0,
+      "football_page_only": 1,
+      "needs_enrichment": 0,
+      "manual_review": 0
+    },
+    {
+      "tier": "college_d2",
+      "processed": 18,
+      "questionnaire": 1,
+      "staff_directory": 14,
+      "recruiting_contact": 0,
+      "football_page_only": 1,
+      "needs_enrichment": 2,
+      "manual_review": 0
+    },
+    {
+      "tier": "college_d3",
+      "processed": 16,
+      "questionnaire": 0,
+      "staff_directory": 12,
+      "recruiting_contact": 0,
+      "football_page_only": 0,
+      "needs_enrichment": 4,
+      "manual_review": 0
+    },
+    {
+      "tier": "naia",
+      "processed": 15,
+      "questionnaire": 0,
+      "staff_directory": 0,
+      "recruiting_contact": 0,
+      "football_page_only": 0,
+      "needs_enrichment": 15,
+      "manual_review": 0
+    },
+    {
+      "tier": "juco",
+      "processed": 12,
+      "questionnaire": 0,
+      "staff_directory": 0,
+      "recruiting_contact": 0,
+      "football_page_only": 0,
+      "needs_enrichment": 12,
+      "manual_review": 0
+    },
+    {
+      "tier": "cccaa",
+      "processed": 69,
+      "questionnaire": 0,
+      "staff_directory": 1,
+      "recruiting_contact": 0,
+      "football_page_only": 3,
+      "needs_enrichment": 65,
+      "manual_review": 0
+    }
+  ],
+  "draft_eligible_in_batch": 42,
+  "invented_contacts": 0,
+  "secondary_only_contacts": 0
+}
