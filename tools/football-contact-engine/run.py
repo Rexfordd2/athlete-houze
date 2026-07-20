@@ -64,6 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Athlete Houze Football Contact Verification Engine (internal: football-contact-engine)",
     )
+    parser.add_argument("--build-program-registry", action="store_true", help="Build complete active football program registry for offered college tiers")
     parser.add_argument("--print-source-registry", action="store_true", help="Print source registry")
     parser.add_argument("--build-source-registry", action="store_true", help="Build source registry CSV")
     parser.add_argument("--expand-source-registry", action="store_true", help="Expand source registry with coverage backlog")
@@ -120,6 +121,15 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     log = logging.getLogger("football-contact-engine")
+
+    if args.build_program_registry:
+        from src.program_registry import build_program_registry
+        stats = build_program_registry(delay=max(args.delay, 0.35), fail_on_quality=True)
+        log.info(
+            "Program registry: active=%d nonactive=%d duplicates_removed=%d",
+            stats["active_count"], stats["nonactive_count"], stats["duplicate_candidates_removed"],
+        )
+        return 0
 
     if args.print_source_registry:
         print_source_registry()

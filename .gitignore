@@ -36,6 +36,8 @@ tools/football-contact-engine/data/athletes/job_*.csv
 # football-contact-engine local generated artifacts (reproducible via engine runs)
 tools/football-contact-engine/outputs/
 tools/football-contact-engine/**/__pycache__/
+# Large PrestoSports HTML schedule mirrors — regenerate via --build-program-registry
+tools/football-contact-engine/data/program_registry/snapshots/*.html
 *.py[cod]
 
 # misc

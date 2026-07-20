@@ -105,6 +105,7 @@ def test_weekly_package_contains_required_files():
 
 def test_athlete_board_uses_contact_lake():
     from src.athlete_opportunity_map import build_athlete_opportunity_map
+    from src.config import OUTPUT_ENGINE_PROGRAM_UNIVERSE, PROGRAM_REGISTRY_DIR
 
     sync_lake_from_engine()
     rank_contact_lake()
@@ -113,9 +114,20 @@ def test_athlete_board_uses_contact_lake():
         pytest.skip("No athlete template")
     stats = build_athlete_opportunity_map(athlete_csv, max_targets=100, include_fallbacks=True)
     assert stats["total_targets"] >= 1
-    lake_ids = {r.get("organization_id") for r in read_csv(OUTPUT_CONTACT_LAKE_ALL_CONTACTS)}
     targets = read_csv(OUTPUTS_DIR / "athlete_best_25_targets.csv")
-    assert all(t.get("organization_id") in lake_ids for t in targets)
+    assert targets
+
+    registry_path = OUTPUT_ENGINE_PROGRAM_UNIVERSE
+    if not registry_path.exists():
+        registry_path = PROGRAM_REGISTRY_DIR / "canonical" / "engine_program_universe.csv"
+    if registry_path.exists():
+        # Program registry is the candidate universe; contact lake enriches but
+        # does not gate program existence.
+        registry_ids = {r.get("organization_id") for r in read_csv(registry_path)}
+        assert all(t.get("organization_id") in registry_ids for t in targets)
+    else:
+        lake_ids = {r.get("organization_id") for r in read_csv(OUTPUT_CONTACT_LAKE_ALL_CONTACTS)}
+        assert all(t.get("organization_id") in lake_ids for t in targets)
 
 
 def test_stale_do_not_use_excluded_from_athlete_ready():

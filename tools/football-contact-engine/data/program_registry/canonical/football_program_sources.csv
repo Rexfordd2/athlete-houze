@@ -1,0 +1,8 @@
+﻿adapter,canonical_level,governing_body,source_url,directory_url,retrieved_at,source_season,official_active_count,official_total_count,provisional_count,reclassifying_count,notes
+ncaa_college_fbs,college_fbs,ncaa,https://web3.ncaa.org/directory/api/directory/memberList?type=12&division=I-FBS&sportCode=MFB,https://web3.ncaa.org/directory/memberList?division=I-FBS&sportCode=MFB&type=12,2026-07-20T04:48:22Z,2027,138,138,0,0,
+ncaa_college_fcs,college_fcs,ncaa,https://web3.ncaa.org/directory/api/directory/memberList?type=12&division=I-FCS&sportCode=MFB,https://web3.ncaa.org/directory/memberList?division=I-FCS&sportCode=MFB&type=12,2026-07-20T04:48:23Z,2027,128,128,0,0,
+ncaa_college_d2,college_d2,ncaa,https://web3.ncaa.org/directory/api/directory/memberList?type=12&division=II&sportCode=MFB,https://web3.ncaa.org/directory/memberList?division=II&sportCode=MFB&type=12,2026-07-20T04:48:24Z,2027,161,161,0,0,
+ncaa_college_d3,college_d3,ncaa,https://web3.ncaa.org/directory/api/directory/memberList?type=12&division=III&sportCode=MFB,https://web3.ncaa.org/directory/memberList?division=III&sportCode=MFB&type=12,2026-07-20T04:48:25Z,2027,243,243,0,0,
+naia_football,naia,naia,https://demo-naiastats.prestosports.com/sports/fball/2025-26/schedule,https://www.naia.org/sports/football,2026-07-20T04:48:38Z,2025-26,95,95,0,0,
+njcaa_football,juco,njcaa,https://njcaastats.prestosports.com/sports/fball/2025-26/div1/schedule,https://www.njcaa.org/sports/fball/index,2026-07-20T04:48:42Z,2025-26,54,54,0,0,
+cccaa_football,cccaa,cccaa,https://3c2asports.org/sports/fball/2025-26/schedule,https://3c2asports.org/sports/fball,2026-07-20T04:48:46Z,2025-26,70,70,0,0,CCCAA association public brand is 3C2A; intake canonical level remains cccaa

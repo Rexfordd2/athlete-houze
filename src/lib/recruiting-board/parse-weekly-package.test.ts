@@ -47,7 +47,22 @@ describe("recruiting-board parser", () => {
     expect(pkg.pathwaySummary?.additional75Count).toBe(
       pkg.additional75Targets.length,
     );
-    expect(pkg.outreachDrafts.length).toBeGreaterThan(0);
+    // Personalized drafts require verified named contacts. Program-registry
+    // athletics-only paths are labeled needs_contact_enrichment and intentionally
+    // skip auto-generated coach drafts.
+    expect(Array.isArray(pkg.outreachDrafts)).toBe(true);
+    const hasVerifiedContactTarget = pkg.best25Targets.some((t) => {
+      const status = String(
+        (t as { verificationStatus?: string; verification_status?: string })
+          .verificationStatus
+          ?? (t as { verification_status?: string }).verification_status
+          ?? "",
+      ).toLowerCase();
+      return status === "verified_current" || status === "verified_recent";
+    });
+    if (hasVerifiedContactTarget) {
+      expect(pkg.outreachDrafts.length).toBeGreaterThan(0);
+    }
     expect(pkg.pathwaySummary).not.toBeNull();
     expect(pkg.targetExpansionReportMd).toContain("Target Expansion Report");
     expect(pkg.readmeWeeklyUseMd).toContain("No automatic sending");

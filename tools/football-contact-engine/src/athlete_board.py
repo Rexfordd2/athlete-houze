@@ -260,13 +260,75 @@ def _seven_day_plan(
 
 
 def load_engine_data() -> tuple[list[FootballOrganization], list[FootballContact], list[FootballOpportunity]]:
-    """Load hydrated contact lake data for athlete targeting (RC-8)."""
-    org_path = OUTPUT_CONTACT_LAKE_ALL_ORGANIZATIONS if OUTPUT_CONTACT_LAKE_ALL_ORGANIZATIONS.exists() else OUTPUT_ORGS
+    """Load recommendation universe + contacts.
+
+    When the program registry exists, it is the complete candidate universe.
+    Contact-lake organizations enrich matching programs but do not gate existence.
+    """
+    from .config import (
+        OUTPUT_ENGINE_PROGRAM_UNIVERSE,
+        OUTPUT_ACTIVE_FOOTBALL_PROGRAMS,
+    )
+    from .program_registry.merge import (
+        apply_contact_enrichment,
+        program_to_organization,
+        remap_contacts_to_program_ids,
+    )
+    from .program_registry.model import FootballProgram
+
     contact_path = OUTPUT_CONTACT_LAKE_ALL_CONTACTS if OUTPUT_CONTACT_LAKE_ALL_CONTACTS.exists() else OUTPUT_CONTACTS
     opp_path = OUTPUT_CONTACT_LAKE_ALL_OPPORTUNITIES if OUTPUT_CONTACT_LAKE_ALL_OPPORTUNITIES.exists() else OUTPUT_OPPORTUNITIES
-    orgs = [row_to_org(r) for r in read_csv(org_path)]
+    lake_org_path = OUTPUT_CONTACT_LAKE_ALL_ORGANIZATIONS if OUTPUT_CONTACT_LAKE_ALL_ORGANIZATIONS.exists() else OUTPUT_ORGS
+
     contacts = [row_to_contact(r) for r in read_csv(contact_path)]
     opps = [row_to_opportunity(r) for r in read_csv(opp_path)]
+    lake_orgs = [row_to_org(r) for r in read_csv(lake_org_path)]
+
+    if OUTPUT_ENGINE_PROGRAM_UNIVERSE.exists() or OUTPUT_ACTIVE_FOOTBALL_PROGRAMS.exists():
+        universe_path = OUTPUT_ENGINE_PROGRAM_UNIVERSE
+        active_path = OUTPUT_ACTIVE_FOOTBALL_PROGRAMS
+    else:
+        # Fall back to committed canonical data when outputs/ was cleaned.
+        from .config import PROGRAM_REGISTRY_DIR
+        canonical = PROGRAM_REGISTRY_DIR / "canonical"
+        universe_path = canonical / "engine_program_universe.csv"
+        active_path = canonical / "active_football_programs.csv"
+
+    if universe_path.exists() or active_path.exists():
+        if universe_path.exists():
+            orgs = [row_to_org(r) for r in read_csv(universe_path)]
+        else:
+            programs = [FootballProgram.from_row(r) for r in read_csv(active_path)]
+            programs = apply_contact_enrichment(programs, lake_orgs, contacts)
+            orgs = [program_to_organization(p) for p in programs]
+        # Preserve lake orgs that are outside the varsity college registry
+        # (flag / semi-pro / international / etc.) so non-college intents still work.
+        registry_ids = {o.organization_id for o in orgs}
+        registry_names = {o.organization_name.casefold() for o in orgs}
+        college_levels = {
+            "college_fbs", "college_fcs", "college_d2", "college_d3",
+            "naia", "juco", "cccaa", "club_college", "college",
+        }
+        for lake_org in lake_orgs:
+            if lake_org.organization_id in registry_ids:
+                continue
+            if lake_org.organization_name.casefold() in registry_names:
+                continue
+            if (lake_org.opportunity_level or "").lower() in college_levels:
+                # College tier orgs missing from registry would recreate the coverage bug.
+                # Prefer registry-only for offered college tiers.
+                continue
+            orgs.append(lake_org)
+        contacts = remap_contacts_to_program_ids(
+            [FootballProgram.from_row(r) for r in read_csv(active_path)]
+            if active_path.exists()
+            else [],
+            lake_orgs,
+            contacts,
+        ) if active_path.exists() else contacts
+        return orgs, contacts, opps
+
+    orgs = lake_orgs
     return orgs, contacts, opps
 
 

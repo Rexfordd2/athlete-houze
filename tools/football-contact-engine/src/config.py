@@ -119,6 +119,13 @@ OUTPUT_ORGANIZATION_HYDRATION_REPORT = OUTPUTS_DIR / "organization_hydration_rep
 OUTPUT_TARGET_EXPANSION_REPORT = OUTPUTS_DIR / "target_expansion_report.md"
 OUTPUT_RC8_STARTING_STATE = OUTPUTS_DIR / "rc8_starting_state.md"
 
+# Program registry — complete varsity coverage independent of contact lake
+PROGRAM_REGISTRY_DIR = DATA_DIR / "program_registry"
+PROGRAM_REGISTRY_SNAPSHOT_DIR = PROGRAM_REGISTRY_DIR / "snapshots"
+OUTPUT_PROGRAM_REGISTRY_DIR = OUTPUTS_DIR / "program_registry"
+OUTPUT_ACTIVE_FOOTBALL_PROGRAMS = OUTPUT_PROGRAM_REGISTRY_DIR / "active_football_programs.csv"
+OUTPUT_ENGINE_PROGRAM_UNIVERSE = OUTPUT_PROGRAM_REGISTRY_DIR / "engine_program_universe.csv"
+
 USER_AGENT = "AthleteHouze-FootballOpportunityEngine/0.1 (+https://athletehouze.com; public-directory-research)"
 
 REJECTED_SEARCH_DOMAINS = frozenset({
@@ -138,6 +145,9 @@ def ensure_dirs() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
     DOCS_DIR.mkdir(parents=True, exist_ok=True)
+    PROGRAM_REGISTRY_DIR.mkdir(parents=True, exist_ok=True)
+    PROGRAM_REGISTRY_SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
+    OUTPUT_PROGRAM_REGISTRY_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def get_env(key: str, default: str = "") -> str:

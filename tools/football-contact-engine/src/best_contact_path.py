@@ -122,6 +122,40 @@ def select_best_contact_path_for_organization(
 
     warnings: list[str] = []
     if not best:
+        # Program-registry path: official athletics/football URL keeps the school
+        # recommendation-eligible without inventing a coach contact.
+        # Governing-body schedule/directory URLs alone do not qualify.
+        official_url = (
+            organization.staff_url
+            or organization.recruiting_url
+            or organization.football_url
+            or organization.website_url
+        )
+        if official_url and organization.source_type == "program_registry":
+            path_type = "staff_directory" if organization.staff_url else (
+                "recruiting_questionnaire" if organization.recruiting_url else (
+                    "general_athletics" if organization.football_url or organization.website_url else "unknown"
+                )
+            )
+            warnings.append("needs_contact_enrichment — official program path only; verify before outreach")
+            return {
+                "best_contact_id": "",
+                "best_contact_path_type": path_type,
+                "best_contact_label": organization.organization_name,
+                "best_contact_url": official_url,
+                "best_email": "",
+                "best_contact_form_url": organization.contact_url or organization.recruiting_url,
+                "priority": "fallback",
+                "verification_status": "fallback_only",
+                "why_this_contact": (
+                    "Official program/athletics path from program registry — "
+                    "no verified named recruiting contact yet"
+                ),
+                "fallback_contact_path": "",
+                "warnings": "; ".join(warnings),
+                "next_action": "Enrich official football staff or recruiting contact before outreach",
+                "recheck_after": "",
+            }
         warnings.append("No verified contact path available")
         return {
             "best_contact_id": "",

@@ -99,7 +99,8 @@ def _try_materialize_target(
             "notes": best.get("warnings", "Manual review required"),
         })
         return None
-    if not include_fallbacks and status == "fallback_only":
+    enrichment_only = "needs_contact_enrichment" in (best.get("warnings") or "").lower()
+    if not include_fallbacks and status == "fallback_only" and not enrichment_only:
         return None
     if status not in ("verified_current", "verified_recent", "fallback_only", "needs_recheck"):
         return None
@@ -297,8 +298,15 @@ def build_athlete_opportunity_map(
         best_25_rows.extend(athlete_best)
         additional_rows.extend(athlete_add)
 
-        # Drafts only from Best targets (never from relaxed alternatives).
+        # Drafts only from Best targets with usable contacts (never from
+        # relaxed alternatives or needs_contact_enrichment program-only paths).
         for t in athlete_best[: min(15, len(athlete_best))]:
+            status = (t.get("verification_status") or "").lower()
+            warnings_l = (t.get("warnings") or "").lower()
+            if status == "fallback_only" or "needs_contact_enrichment" in warnings_l:
+                continue
+            if not t.get("best_contact_id") and status not in ("verified_current", "verified_recent"):
+                continue
             subj, body = _draft_outreach(athlete, t["organization_name"], t["best_contact_path_type"])
             draft_rows.append({
                 "athlete_id": aid,

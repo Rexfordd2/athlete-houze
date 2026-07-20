@@ -1,0 +1,234 @@
+{
+  "fbs_only": {
+    "desired_levels": "college_fbs",
+    "program_universe": 138,
+    "recommendation_eligible": 138,
+    "outreach_ready": 0,
+    "missing_contact": 138,
+    "best_count": 25,
+    "additional_count": 75,
+    "excluded_wrong_level_in_best": 0,
+    "professional_leaks": 0,
+    "unknown_level_entries": 0,
+    "duplicate_entries": 0,
+    "opportunity_map_stats": {
+      "athletes": 1,
+      "total_targets": 100,
+      "best_25": 25,
+      "additional": 75,
+      "manual_review": 0,
+      "outreach_drafts": 0,
+      "expansion_tiers": {
+        "exact_match": 25,
+        "nearby_fit": 0,
+        "adjacent_level": 75,
+        "national_fit": 0,
+        "pathway_alternative": 0,
+        "fallback_research": 0
+      }
+    }
+  },
+  "fcs_only": {
+    "desired_levels": "college_fcs",
+    "program_universe": 128,
+    "recommendation_eligible": 128,
+    "outreach_ready": 0,
+    "missing_contact": 128,
+    "best_count": 25,
+    "additional_count": 75,
+    "excluded_wrong_level_in_best": 0,
+    "professional_leaks": 0,
+    "unknown_level_entries": 0,
+    "duplicate_entries": 0,
+    "opportunity_map_stats": {
+      "athletes": 1,
+      "total_targets": 100,
+      "best_25": 25,
+      "additional": 75,
+      "manual_review": 0,
+      "outreach_drafts": 0,
+      "expansion_tiers": {
+        "exact_match": 25,
+        "nearby_fit": 0,
+        "adjacent_level": 75,
+        "national_fit": 0,
+        "pathway_alternative": 0,
+        "fallback_research": 0
+      }
+    }
+  },
+  "d2_only": {
+    "desired_levels": "college_d2",
+    "program_universe": 161,
+    "recommendation_eligible": 161,
+    "outreach_ready": 0,
+    "missing_contact": 161,
+    "best_count": 25,
+    "additional_count": 75,
+    "excluded_wrong_level_in_best": 0,
+    "professional_leaks": 0,
+    "unknown_level_entries": 0,
+    "duplicate_entries": 0,
+    "opportunity_map_stats": {
+      "athletes": 1,
+      "total_targets": 100,
+      "best_25": 25,
+      "additional": 75,
+      "manual_review": 0,
+      "outreach_drafts": 0,
+      "expansion_tiers": {
+        "exact_match": 25,
+        "nearby_fit": 0,
+        "adjacent_level": 75,
+        "national_fit": 0,
+        "pathway_alternative": 0,
+        "fallback_research": 0
+      }
+    }
+  },
+  "d3_only": {
+    "desired_levels": "college_d3",
+    "program_universe": 243,
+    "recommendation_eligible": 243,
+    "outreach_ready": 0,
+    "missing_contact": 243,
+    "best_count": 25,
+    "additional_count": 75,
+    "excluded_wrong_level_in_best": 0,
+    "professional_leaks": 0,
+    "unknown_level_entries": 0,
+    "duplicate_entries": 0,
+    "opportunity_map_stats": {
+      "athletes": 1,
+      "total_targets": 100,
+      "best_25": 25,
+      "additional": 75,
+      "manual_review": 0,
+      "outreach_drafts": 0,
+      "expansion_tiers": {
+        "exact_match": 25,
+        "nearby_fit": 0,
+        "adjacent_level": 75,
+        "national_fit": 0,
+        "pathway_alternative": 0,
+        "fallback_research": 0
+      }
+    }
+  },
+  "naia_only": {
+    "desired_levels": "naia",
+    "program_universe": 95,
+    "recommendation_eligible": 0,
+    "outreach_ready": 0,
+    "missing_contact": 0,
+    "best_count": 0,
+    "additional_count": 75,
+    "excluded_wrong_level_in_best": 0,
+    "professional_leaks": 0,
+    "unknown_level_entries": 0,
+    "duplicate_entries": 0,
+    "opportunity_map_stats": {
+      "athletes": 1,
+      "total_targets": 75,
+      "best_25": 0,
+      "additional": 75,
+      "manual_review": 95,
+      "outreach_drafts": 0,
+      "expansion_tiers": {
+        "exact_match": 0,
+        "nearby_fit": 0,
+        "adjacent_level": 75,
+        "national_fit": 0,
+        "pathway_alternative": 0,
+        "fallback_research": 0
+      }
+    }
+  },
+  "juco_only": {
+    "desired_levels": "juco",
+    "program_universe": 54,
+    "recommendation_eligible": 2,
+    "outreach_ready": 0,
+    "missing_contact": 2,
+    "best_count": 0,
+    "additional_count": 75,
+    "excluded_wrong_level_in_best": 0,
+    "professional_leaks": 0,
+    "unknown_level_entries": 0,
+    "duplicate_entries": 0,
+    "opportunity_map_stats": {
+      "athletes": 1,
+      "total_targets": 75,
+      "best_25": 0,
+      "additional": 75,
+      "manual_review": 52,
+      "outreach_drafts": 0,
+      "expansion_tiers": {
+        "exact_match": 0,
+        "nearby_fit": 0,
+        "adjacent_level": 75,
+        "national_fit": 0,
+        "pathway_alternative": 0,
+        "fallback_research": 0
+      }
+    }
+  },
+  "cccaa_only": {
+    "desired_levels": "cccaa",
+    "program_universe": 70,
+    "recommendation_eligible": 0,
+    "outreach_ready": 0,
+    "missing_contact": 0,
+    "best_count": 0,
+    "additional_count": 75,
+    "excluded_wrong_level_in_best": 0,
+    "professional_leaks": 0,
+    "unknown_level_entries": 0,
+    "duplicate_entries": 0,
+    "opportunity_map_stats": {
+      "athletes": 1,
+      "total_targets": 75,
+      "best_25": 0,
+      "additional": 75,
+      "manual_review": 70,
+      "outreach_drafts": 0,
+      "expansion_tiers": {
+        "exact_match": 0,
+        "nearby_fit": 0,
+        "adjacent_level": 75,
+        "national_fit": 0,
+        "pathway_alternative": 0,
+        "fallback_research": 0
+      }
+    }
+  },
+  "generic_college": {
+    "desired_levels": "college",
+    "program_universe": 889,
+    "recommendation_eligible": 672,
+    "outreach_ready": 0,
+    "missing_contact": 672,
+    "best_count": 25,
+    "additional_count": 0,
+    "excluded_wrong_level_in_best": 0,
+    "professional_leaks": 0,
+    "unknown_level_entries": 0,
+    "duplicate_entries": 0,
+    "opportunity_map_stats": {
+      "athletes": 1,
+      "total_targets": 25,
+      "best_25": 25,
+      "additional": 0,
+      "manual_review": 0,
+      "outreach_drafts": 0,
+      "expansion_tiers": {
+        "exact_match": 25,
+        "nearby_fit": 0,
+        "adjacent_level": 0,
+        "national_fit": 0,
+        "pathway_alternative": 0,
+        "fallback_research": 0
+      }
+    }
+  }
+}
