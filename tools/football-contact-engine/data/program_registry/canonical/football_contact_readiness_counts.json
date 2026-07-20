@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-07-20T18:31:01Z",
+  "generated_at": "2026-07-20T19:44:23Z",
   "batch_id": "002",
   "batch_size": 150,
   "universe_active": 889,
@@ -8,11 +8,11 @@
   "outreach_ready_baseline": 51,
   "newly_outreach_ready_in_batch": 57,
   "by_readiness": {
-    "verified_athletics_page": 632,
+    "verified_athletics_page": 630,
     "verified_staff_directory": 105,
     "verified_football_page": 27,
     "verified_recruiting_questionnaire": 3,
-    "needs_contact_enrichment": 122
+    "needs_contact_enrichment": 124
   },
   "draft_eligible_in_batch": 57,
   "invented_contacts": 0,
@@ -72,7 +72,12 @@
         "football": "",
         "athletics": "https://www.msdelta.edu/news-room/mdcc-esports-program-caps-landmark-inaugural-season.php"
       }
-    ]
+    ],
+    "label": "Batch 002 candidates rejected during validation (not prior-ready demotions)",
+    "rejected_new_candidates": 5,
+    "prior_ready_demoted": 0,
+    "ready_before_scrub_universe": 113,
+    "ready_after_scrub_universe": 108
   },
   "batch_by_tier": [
     {
@@ -177,5 +182,35 @@
     "rejected_off_family_host": 21,
     "rejected_athletics_homepage_not_staff_directory": 4
   },
-  "athletics_hosts_discovered": 123
+  "athletics_hosts_discovered": 123,
+  "review_pass": "batch_002_verification",
+  "gross_batch_002_ready_candidates": 62,
+  "batch_002_candidates_rejected_during_validation": 5,
+  "valid_new_batch_002_ready": 57,
+  "prior_ready_demoted_during_batch_002": 0,
+  "reconciliation": {
+    "classification": "A_new_batch_002_false_positives",
+    "formula": "51 + 62 - 5 = 108",
+    "ready_before": 51,
+    "gross_candidates": 62,
+    "rejected_new_candidates": 5,
+    "valid_new_ready": 57,
+    "prior_ready_demoted": 0,
+    "final_ready": 108,
+    "passed": true
+  },
+  "invalid_athletics_urls_cleared_in_review": [
+    {
+      "program_id": "prog-njcaa-juco-mississippi-delta-community-college",
+      "name": "Mississippi Delta Community College",
+      "old": "https://www.msdelta.edu/news-room/mdcc-esports-program-caps-landmark-inaugural-season.php",
+      "after": "needs_contact_enrichment"
+    },
+    {
+      "program_id": "prog-njcaa-juco-garden-city-community-college",
+      "name": "Garden City Community College",
+      "old": "https://www.gcccks.edu/academics/divisions-folder/online_campus/default.aspx",
+      "after": "needs_contact_enrichment"
+    }
+  ]
 }

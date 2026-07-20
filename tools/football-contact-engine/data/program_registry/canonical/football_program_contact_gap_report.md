@@ -9,5 +9,5 @@ Program existence is independent of verified coach contacts.
 | college_d2 | 0 | 22 | 1 | 136 | 0 | 0 |
 | college_d3 | 0 | 22 | 1 | 220 | 0 | 0 |
 | naia | 0 | 16 | 4 | 22 | 53 | 0 |
-| juco | 0 | 4 | 6 | 20 | 24 | 0 |
+| juco | 0 | 4 | 6 | 18 | 26 | 0 |
 | cccaa | 0 | 2 | 7 | 16 | 45 | 0 |

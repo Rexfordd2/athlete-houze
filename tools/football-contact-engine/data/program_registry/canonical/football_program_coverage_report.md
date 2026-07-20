@@ -1,6 +1,6 @@
 # Football Program Coverage Report
 
-Generated at: 2026-07-20T18:31:01Z
+Generated at: 2026-07-20T19:44:23Z
 
 ## Offered Tiers (frozen)
 
