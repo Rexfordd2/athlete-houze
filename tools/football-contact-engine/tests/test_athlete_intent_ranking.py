@@ -186,11 +186,16 @@ def test_fbs_only_exact_ranks_above_adjacent():
     ]
     contacts = [_contact(o.organization_id) for o in orgs]
     ranked = rank_orgs_for_expansion(orgs, athlete, contacts)
-    assert ranked[0][2].organization_id == "fbs"
+    # Best-eligible ordering: FBS only in Best; D2 may still rank as additional.
+    best_only = [
+        o for _, _, o in ranked
+        if org_eligible_for_slot(o.opportunity_level, derive_athlete_intent(athlete), slot="best_25")[0]
+    ]
+    assert [o.organization_id for o in best_only] == ["fbs"]
     match_d2 = derive_athlete_intent(athlete)
     from src.athlete_level_taxonomy import level_match_type
     assert level_match_type("college_fbs", match_d2) == "exact"
-    assert level_match_type("college_d2", match_d2) == "adjacent_same_family"
+    assert level_match_type("college_d2", match_d2) in ("adjacent_same_family", "same_family_expansion")
 
 
 def test_naia_only_excludes_pro():
@@ -199,11 +204,84 @@ def test_naia_only_excludes_pro():
     assert org_eligible_for_slot("NFL", intent, slot="best_25")[0] is False
 
 
-def test_juco_cccaa_family():
+def test_juco_only_does_not_auto_include_cccaa_in_best():
     intent = derive_athlete_intent(_athlete(desired_levels="juco"))
     assert org_eligible_for_slot("juco", intent, slot="best_25")[0] is True
-    assert org_eligible_for_slot("cccaa", intent, slot="best_25")[0] is True
+    assert org_eligible_for_slot("cccaa", intent, slot="best_25")[0] is False
+    assert org_eligible_for_slot("cccaa", intent, slot="additional")[0] is True
     assert org_eligible_for_slot("UFL", intent, slot="best_25")[0] is False
+
+
+def test_juco_and_cccaa_both_in_best():
+    intent = derive_athlete_intent(_athlete(desired_levels="juco,cccaa"))
+    assert org_eligible_for_slot("juco", intent, slot="best_25")[0] is True
+    assert org_eligible_for_slot("cccaa", intent, slot="best_25")[0] is True
+    assert org_eligible_for_slot("college_d2", intent, slot="best_25")[0] is False
+    assert org_eligible_for_slot("college_d2", intent, slot="additional")[0] is True
+
+
+def test_d2_only_best_excludes_other_college_levels():
+    intent = derive_athlete_intent(_athlete(desired_levels="college_d2"))
+    assert intent.has_generic_family_token is False
+    assert intent.top25_levels == frozenset({"college_d2"})
+    for level in ("college_fbs", "college_fcs", "college_d3", "naia", "juco"):
+        assert org_eligible_for_slot(level, intent, slot="best_25")[0] is False, level
+        assert org_eligible_for_slot(level, intent, slot="additional")[0] is True, level
+    assert org_eligible_for_slot("college_d2", intent, slot="best_25")[0] is True
+    assert org_eligible_for_slot("college_d2", intent, slot="additional")[0] is False
+
+
+def test_d2_plus_naia_best_only_those_two():
+    intent = derive_athlete_intent(_athlete(desired_levels="college_d2,naia"))
+    assert org_eligible_for_slot("college_d2", intent, slot="best_25")[0] is True
+    assert org_eligible_for_slot("naia", intent, slot="best_25")[0] is True
+    assert org_eligible_for_slot("college_fbs", intent, slot="best_25")[0] is False
+    assert org_eligible_for_slot("college_fbs", intent, slot="additional")[0] is True
+
+
+def test_specific_d2_not_treated_as_generic_college():
+    specific = derive_athlete_intent(_athlete(desired_levels="college_d2"))
+    generic = derive_athlete_intent(_athlete(desired_levels="college"))
+    assert specific.has_generic_family_token is False
+    assert generic.has_generic_family_token is True
+    assert specific.top25_levels == frozenset({"college_d2"})
+    assert "college_fbs" in generic.top25_levels
+    assert "college_fbs" not in specific.top25_levels
+
+
+def test_fbs_high_confidence_excluded_from_d2_best_pool():
+    athlete = _athlete(desired_levels="college_d2")
+    orgs = [
+        _org("fbs", "college_fbs", state="TX", confidence=100),
+        _org("d2", "college_d2", state="OK", confidence=40),
+    ]
+    contacts = [_contact(o.organization_id) for o in orgs]
+    ranked = rank_orgs_for_expansion(orgs, athlete, contacts)
+    best_ids = [
+        o.organization_id for _, _, o in ranked
+        if org_eligible_for_slot(o.opportunity_level, derive_athlete_intent(athlete), slot="best_25")[0]
+    ]
+    assert best_ids == ["d2"]
+    add_ids = [
+        o.organization_id for _, _, o in ranked
+        if org_eligible_for_slot(o.opportunity_level, derive_athlete_intent(athlete), slot="additional")[0]
+    ]
+    assert "fbs" in add_ids
+
+
+def test_naia_only_best():
+    intent = derive_athlete_intent(_athlete(desired_levels="naia"))
+    assert org_eligible_for_slot("naia", intent, slot="best_25")[0] is True
+    assert org_eligible_for_slot("college_d2", intent, slot="best_25")[0] is False
+    assert org_eligible_for_slot("NFL", intent, slot="best_25")[0] is False
+
+
+def test_zero_exact_allows_empty_best_with_additional():
+    intent = derive_athlete_intent(_athlete(desired_levels="club_college"))
+    # No club_college orgs required — eligibility alone: Best only club_college.
+    assert intent.top25_levels == frozenset({"club_college"})
+    assert org_eligible_for_slot("college_d2", intent, slot="best_25")[0] is False
+    assert org_eligible_for_slot("college_d2", intent, slot="additional")[0] is True
 
 
 def test_transfer_college_athlete_college_only():

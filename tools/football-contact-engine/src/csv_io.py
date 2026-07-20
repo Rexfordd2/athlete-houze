@@ -100,6 +100,9 @@ ATHLETE_PATHWAY_SUMMARY_FIELDS = [
     "athlete_id", "best_25_count", "additional_75_count", "fallback_count",
     "nearby_count", "remote_count", "international_count", "flag_alternatives",
     "tackle_alternatives", "college_alternatives", "proof_gaps", "summary",
+    "requested_levels", "exact_best_count", "additional_alternative_count",
+    "shortfall_from_25", "best_level_distribution", "relaxed_level_distribution",
+    "excluded_professional_count", "excluded_unknown_count",
 ]
 
 SOURCE_SNAPSHOT_FIELDNAMES = [

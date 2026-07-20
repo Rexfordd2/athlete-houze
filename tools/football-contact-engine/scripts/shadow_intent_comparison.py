@@ -1,7 +1,4 @@
-"""Shadow comparison: college-intent athlete must not receive professional Top 25 leaks.
-
-Writes redacted aggregate metrics only (no private athlete identities).
-"""
+"""Shadow comparison: exact-level Best targets for specific D2 request."""
 
 from __future__ import annotations
 
@@ -15,7 +12,13 @@ sys.path.insert(0, str(TOOL_ROOT))
 
 from src.athlete_level_taxonomy import normalize_opportunity_level
 from src.athlete_opportunity_map import build_athlete_opportunity_map
-from src.config import OUTPUT_ATHLETE_BEST_25_TARGETS, OUTPUTS_DIR
+from src.config import (
+    OUTPUT_ATHLETE_ADDITIONAL_75_TARGETS,
+    OUTPUT_ATHLETE_BEST_25_TARGETS,
+    OUTPUT_ATHLETE_OUTREACH_DRAFTS,
+    OUTPUT_ATHLETE_PATHWAY_SUMMARY,
+    OUTPUTS_DIR,
+)
 from src.contact_lake import rank_contact_lake
 from src.csv_io import read_csv, write_csv
 from src.organization_hydration import hydrate_organizations_from_contact_lake
@@ -26,6 +29,7 @@ PRO = frozenset({
 })
 
 SHADOW_DIR = OUTPUTS_DIR / "intent_shadow"
+
 FIXTURES = [
     {
         "profile": "beta_college_d2",
@@ -46,26 +50,7 @@ FIXTURES = [
             "urgency": "medium",
             "notes": "",
         },
-    },
-    {
-        "profile": "hs_college_fcs",
-        "row": {
-            "athlete_id": "shadow-hs-fcs",
-            "athlete_name_optional": "",
-            "position": "QB",
-            "grad_year": "2027",
-            "current_level": "high_school",
-            "desired_levels": "college_fcs",
-            "states_regions": "TX",
-            "country_preference": "US",
-            "football_type": "tackle",
-            "radius_miles": "250",
-            "academic_gpa_optional": "",
-            "film_link_optional": "",
-            "profile_link_optional": "",
-            "urgency": "medium",
-            "notes": "",
-        },
+        "best_allowed": {"college_d2"},
     },
     {
         "profile": "hs_generic_college",
@@ -86,6 +71,31 @@ FIXTURES = [
             "urgency": "high",
             "notes": "",
         },
+        "best_allowed": {
+            "college_fbs", "college_fcs", "college_d2", "college_d3",
+            "naia", "juco", "cccaa", "club_college",
+        },
+    },
+    {
+        "profile": "naia_only",
+        "row": {
+            "athlete_id": "shadow-naia",
+            "athlete_name_optional": "",
+            "position": "DB",
+            "grad_year": "2027",
+            "current_level": "high_school",
+            "desired_levels": "naia",
+            "states_regions": "TX",
+            "country_preference": "US",
+            "football_type": "tackle",
+            "radius_miles": "300",
+            "academic_gpa_optional": "",
+            "film_link_optional": "",
+            "profile_link_optional": "",
+            "urgency": "medium",
+            "notes": "",
+        },
+        "best_allowed": {"naia"},
     },
 ]
 
@@ -104,62 +114,47 @@ def main() -> int:
     hydrate_organizations_from_contact_lake()
     rank_contact_lake()
 
-    # Documented pre-fix aggregates from local beta weekly package audit (college_d2 / FCS probes).
-    old_baseline = {
-        "beta_college_d2_or_fcs_probe_package": {
-            "old_professional_leaks": 6,
-            "old_level_distribution_sample": {
-                "nfl": 2,
-                "ufl": 1,
-                "semi_pro": 1,
-                "developmental_pro": 1,
-                "indoor_arena": 1,
-                "international_federation": 9,
-                "college_fcs": 2,
-                "college_fbs": 1,
-                "youth": 2,
-                "flag_*": 3,
-            },
-            "note": "Pre-fix best_25 from unconstrained national_fit + grad-year alternatives",
-        }
-    }
-
     results = []
     for fixture in FIXTURES:
         csv_path = SHADOW_DIR / f"{fixture['profile']}.csv"
         write_csv(csv_path, [fixture["row"]], list(fixture["row"].keys()))
-        stats = build_athlete_opportunity_map(csv_path, max_targets=100, include_fallbacks=True)
-        best = [r for r in read_csv(OUTPUT_ATHLETE_BEST_25_TARGETS) if r.get("athlete_id") == fixture["row"]["athlete_id"]]
-        levels = _level_counts(best)
-        pro = _pro_leaks(best)
-        unknown = levels.get("unknown", 0)
-        exact = sum(1 for r in best if r.get("level_match_type") == "exact")
-        adjacent = sum(1 for r in best if r.get("level_match_type") == "adjacent_same_family")
+        build_athlete_opportunity_map(csv_path, max_targets=100, include_fallbacks=True)
+        aid = fixture["row"]["athlete_id"]
+        best = [r for r in read_csv(OUTPUT_ATHLETE_BEST_25_TARGETS) if r.get("athlete_id") == aid]
+        add = [r for r in read_csv(OUTPUT_ATHLETE_ADDITIONAL_75_TARGETS) if r.get("athlete_id") == aid]
+        drafts = [r for r in read_csv(OUTPUT_ATHLETE_OUTREACH_DRAFTS) if r.get("athlete_id") == aid]
+        summary = next((r for r in read_csv(OUTPUT_ATHLETE_PATHWAY_SUMMARY) if r.get("athlete_id") == aid), {})
+
+        best_levels = _level_counts(best)
+        add_levels = _level_counts(add)
+        unselected_in_best = [
+            lvl for lvl in best_levels if lvl not in fixture["best_allowed"]
+        ]
+        assert _pro_leaks(best + add) == 0
+        assert not unselected_in_best, unselected_in_best
+        assert best_levels.get("unknown", 0) == 0
+
+        best_names = {r.get("organization_name") for r in best}
+        for d in drafts:
+            assert d.get("organization_name") in best_names
+
         results.append({
             "profile": fixture["profile"],
             "desired_levels": fixture["row"]["desired_levels"],
-            "new_best_count": len(best),
-            "new_professional_leaks": pro,
-            "new_unknown_level": unknown,
-            "new_exact_level_count": exact,
-            "new_adjacent_count": adjacent,
-            "new_level_distribution": levels,
-            "engine_stats": {
-                "best_25": stats.get("best_25"),
-                "additional": stats.get("additional"),
-                "total_targets": stats.get("total_targets"),
-            },
+            "exact_best_count": len(best),
+            "best_level_distribution": best_levels,
+            "additional_count": len(add),
+            "additional_level_distribution": add_levels,
+            "unselected_levels_in_best": unselected_in_best,
+            "professional_leaks": _pro_leaks(best + add),
+            "draft_count": len(drafts),
+            "summary": summary.get("summary", ""),
+            "shortfall_from_25": summary.get("shortfall_from_25", ""),
         })
-        assert pro == 0, f"professional leak in {fixture['profile']}: {levels}"
-        assert unknown == 0, f"unknown in best25 for {fixture['profile']}"
 
-    out = {
-        "old_baseline": old_baseline,
-        "new_results": results,
-    }
-    out_path = SHADOW_DIR / "shadow_comparison.json"
-    out_path.write_text(json.dumps(out, indent=2), encoding="utf-8")
-    print(json.dumps(out, indent=2))
+    out_path = SHADOW_DIR / "exact_level_shadow.json"
+    out_path.write_text(json.dumps({"results": results}, indent=2), encoding="utf-8")
+    print(json.dumps({"results": results}, indent=2))
     print(f"Wrote {out_path}")
     return 0
 

@@ -120,18 +120,23 @@ LEVEL_ALIASES: dict[str, str] = {
 }
 
 # Expand generic athlete intents into concrete canonical levels.
+# Only these literal tokens expand across a family. Specific levels stay exact.
+GENERIC_FAMILY_TOKENS = frozenset({"college", "flag", "international", "semi_pro"})
+
 LEVEL_EXPAND: dict[str, frozenset[str]] = {
     "college": COLLEGE_LEVELS,
     "flag": FLAG_LEVELS,
     "international": INTERNATIONAL_LEVELS,
     "semi_pro": frozenset({"semi_pro", "adult_amateur"}),
+    # Specific levels — never silently broaden.
     "college_fbs": frozenset({"college_fbs"}),
     "college_fcs": frozenset({"college_fcs"}),
     "college_d2": frozenset({"college_d2"}),
     "college_d3": frozenset({"college_d3"}),
     "naia": frozenset({"naia"}),
-    "juco": frozenset({"juco", "cccaa"}),
-    "cccaa": frozenset({"cccaa", "juco"}),
+    "juco": frozenset({"juco"}),
+    "cccaa": frozenset({"cccaa"}),
+    "club_college": frozenset({"club_college"}),
 }
 
 # Same-family neighboring levels for Top 25 relaxation (documented policy).
@@ -173,6 +178,7 @@ class AthleteIntent:
     allows_professional: bool
     allows_adult_alternative: bool
     empty_desired: bool
+    has_generic_family_token: bool
     notes: tuple[str, ...]
 
 
@@ -245,6 +251,8 @@ def _neighbors_for(levels: Iterable[str]) -> frozenset[str]:
 
 def derive_athlete_intent(athlete: dict[str, str]) -> AthleteIntent:
     raw_parts = tuple(parse_desired_level_tokens(athlete.get("desired_levels", "")))
+    tokens = [normalize_token(p) for p in raw_parts]
+    has_generic = any(t in GENERIC_FAMILY_TOKENS for t in tokens)
     exact = expand_desired_levels(athlete.get("desired_levels", ""))
     empty = not exact
 
@@ -264,19 +272,21 @@ def derive_athlete_intent(athlete: dict[str, str]) -> AthleteIntent:
             allows_professional=False,
             allows_adult_alternative=False,
             empty_desired=True,
+            has_generic_family_token=False,
             notes=("No desired levels submitted — recommendations constrained; no professional inference.",),
         )
 
-    adjacent = _neighbors_for(exact) - exact
-    # Keep adjacent inside selected families only.
+    # Same-family neighbors are Additional Alternatives only — never Best padding.
     adjacent = frozenset(
-        lvl for lvl in adjacent if family_for_level(lvl) in families
+        lvl for lvl in (_neighbors_for(exact) - exact)
+        if family_for_level(lvl) in families
     )
 
-    top25 = frozenset(exact | adjacent)
-    # Additional targets: same family only unless athlete explicitly selected
-    # FLAG / INTERNATIONAL / ADULT_ALTERNATIVE / PROFESSIONAL.
-    additional = set(top25)
+    # Best targets: exactly selected levels (or full family only when generic token used).
+    top25 = frozenset(exact)
+
+    # Additional: other same-family levels not explicitly selected.
+    additional: set[str] = set()
     for fam in families:
         if fam == PATHWAY_COLLEGE:
             additional.update(COLLEGE_LEVELS)
@@ -292,8 +302,16 @@ def derive_athlete_intent(athlete: dict[str, str]) -> AthleteIntent:
             additional.update(HIGH_SCHOOL_LEVELS)
         elif fam == PATHWAY_YOUTH:
             additional.update(YOUTH_LEVELS)
+    additional.difference_update(exact)
+    additional.update(adjacent)
 
     primary = PATHWAY_COLLEGE if PATHWAY_COLLEGE in families else sorted(families)[0]
+    notes: list[str] = []
+    if not has_generic and len(exact) == 1:
+        notes.append(
+            f"Specific level request ({next(iter(exact))}) — Best targets are exact-only; "
+            "same-family programs are Additional Alternatives."
+        )
 
     return AthleteIntent(
         raw_desired=raw_parts,
@@ -307,8 +325,21 @@ def derive_athlete_intent(athlete: dict[str, str]) -> AthleteIntent:
         allows_professional=PATHWAY_PROFESSIONAL in families,
         allows_adult_alternative=PATHWAY_ADULT_ALTERNATIVE in families,
         empty_desired=False,
-        notes=tuple(),
+        has_generic_family_token=has_generic,
+        notes=tuple(notes),
     )
+
+
+def is_eligible_for_best_target(org_level_raw: str, intent: AthleteIntent) -> tuple[bool, str]:
+    """Best targets require an explicitly selected level (or generic-family expansion)."""
+    return org_eligible_for_slot(org_level_raw, intent, slot="best_25")
+
+
+def is_eligible_for_additional_alternative(
+    org_level_raw: str, intent: AthleteIntent,
+) -> tuple[bool, str]:
+    """Additional alternatives are same-family levels not in the Best set."""
+    return org_eligible_for_slot(org_level_raw, intent, slot="additional")
 
 
 def org_eligible_for_slot(
@@ -320,6 +351,7 @@ def org_eligible_for_slot(
     """Hard eligibility for best_25 or additional slots.
 
     Returns (eligible, exclusion_reason_or_match_type).
+    Expansion-tier scoring must never override this.
     """
     if intent.empty_desired:
         return False, "excluded_empty_desired_levels"
@@ -335,13 +367,15 @@ def org_eligible_for_slot(
 
     if slot == "best_25":
         if canonical not in intent.top25_levels:
-            return False, f"excluded_not_top25_level:{canonical}"
-        return True, "eligible_top25"
+            return False, f"excluded_not_selected_level:{canonical}"
+        return True, "eligible_best_exact"
 
-    # additional
+    # additional — relaxed same-family only (never duplicate Best levels here)
+    if canonical in intent.top25_levels:
+        return False, "excluded_belongs_in_best"
     if canonical not in intent.additional_levels:
         return False, f"excluded_not_additional_level:{canonical}"
-    return True, "eligible_additional"
+    return True, "eligible_additional_relaxed"
 
 
 def level_match_type(org_level_raw: str, intent: AthleteIntent) -> str:
