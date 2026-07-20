@@ -16,3 +16,6 @@ prog-cccaa-cccaa-ca-santa-ana,Santa Ana,cccaa,CA,verified_athletics_page,dead_or
 prog-njcaa-juco-blinn-college,Blinn College,juco,,verified_athletics_page,athletics_homepage_mislabeled_as_staff,https://www.blinn.edu/athletics,baseline_false_ready_cleared_or_repaired
 prog-njcaa-juco-iowa-western-community-college,Iowa Western Community College,juco,,verified_athletics_page,athletics_homepage_mislabeled_as_staff,https://www.iwcc.edu/athletics,baseline_false_ready_cleared_or_repaired
 prog-ncaa-539,Pennsylvania State University,college_fbs,PA,verified_football_page,dead_staff_directory_404,https://goPSUsports.com,baseline_false_ready_cleared_or_repaired
+prog-cccaa-cccaa-ca-canyons,Canyons,cccaa,CA,verified_athletics_page,athletics_homepage_mislabeled_as_staff,https://www.canyons.edu/athletics,batch001_review_false_ready_cleared
+prog-naia-naia-morningside-iowa,Morningside (Iowa),naia,,verified_athletics_page,athletics_homepage_mislabeled_as_staff,https://www.morningside.edu/athletics,batch001_review_false_ready_cleared
+prog-ncaa-224,Ferris State University,college_d2,MI,verified_athletics_page,dead_staff_or_football_page_404,https://www.ferrisstatebulldogs.com,batch001_review_false_ready_cleared

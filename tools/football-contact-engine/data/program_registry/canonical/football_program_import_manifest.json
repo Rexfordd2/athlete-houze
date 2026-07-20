@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-07-20T16:14:21Z",
+  "generated_at": "2026-07-20T17:32:00Z",
   "active_count": 889,
   "nonactive_count": 0,
   "duplicate_candidates_removed": 0,
@@ -22,10 +22,10 @@
     "contact_gap": "football_program_contact_gap_report.md"
   },
   "quality": {
-    "generated_at": "2026-07-20T16:14:21Z",
+    "generated_at": "2026-07-20T17:32:00Z",
     "contact_enrichment_batch": "001",
     "recommendation_eligible": 889,
-    "outreach_ready": 54,
+    "outreach_ready": 51,
     "failures": []
   },
   "engine_availability": {},

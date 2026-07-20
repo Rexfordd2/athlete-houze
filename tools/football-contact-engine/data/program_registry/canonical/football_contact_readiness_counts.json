@@ -1,15 +1,15 @@
 {
-  "generated_at": "2026-07-20T16:14:21Z",
+  "generated_at": "2026-07-20T17:32:00Z",
   "batch_id": "001",
   "batch_size": 150,
   "universe_active": 889,
   "recommendation_eligible": 889,
-  "outreach_ready_total": 54,
+  "outreach_ready_total": 51,
   "outreach_ready_baseline": 15,
-  "newly_outreach_ready_vs_baseline": 39,
+  "newly_outreach_ready_vs_baseline": 36,
   "by_readiness": {
-    "verified_athletics_page": 638,
-    "verified_staff_directory": 52,
+    "verified_athletics_page": 641,
+    "verified_staff_directory": 49,
     "verified_football_page": 11,
     "verified_recruiting_questionnaire": 2,
     "needs_contact_enrichment": 186
@@ -88,5 +88,11 @@
   ],
   "draft_eligible_in_batch": 42,
   "invented_contacts": 0,
-  "secondary_only_contacts": 0
+  "secondary_only_contacts": 0,
+  "review_demotions": [
+    "Canyons",
+    "Morningside (Iowa)",
+    "Ferris State University"
+  ],
+  "false_ready_demoted_total": 6
 }

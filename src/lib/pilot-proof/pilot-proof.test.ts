@@ -762,22 +762,27 @@ describe("server actions are thin wrappers", () => {
     expect(source).not.toContain(".update(");
   });
 
-  it("rejects blank prospect registration in action", async () => {
-    vi.stubEnv("NODE_ENV", "development");
-    const { registerAthleteForAssessmentEventAction } = await import(
-      "@/app/actions/pilot-proof-actions"
-    );
+  // Server-action dynamic import regularly approaches/exceeds 5s under suite load.
+  it(
+    "rejects blank prospect registration in action",
+    async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      const { registerAthleteForAssessmentEventAction } = await import(
+        "@/app/actions/pilot-proof-actions"
+      );
 
-    const result = await registerAthleteForAssessmentEventAction({
-      eventId: "event-1",
-      prospectInfo: {},
-    });
+      const result = await registerAthleteForAssessmentEventAction({
+        eventId: "event-1",
+        prospectInfo: {},
+      });
 
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error).toContain("email, phone, or name");
-    }
-  });
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error).toContain("email, phone, or name");
+      }
+    },
+    15_000,
+  );
 });
 
 describe("production mutation guard — pilot proof", () => {

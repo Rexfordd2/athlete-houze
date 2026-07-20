@@ -43,13 +43,13 @@
       "announced_future": 0,
       "inactive": 0,
       "unresolved": 0,
-      "football_url": 15,
-      "staff_url": 16,
+      "football_url": 14,
+      "staff_url": 15,
       "athletics_or_institution_url": 161,
       "questionnaire_url": 1,
       "contact_ready": 0,
       "needs_enrichment": 0,
-      "manual_review": 0
+      "manual_review": 1
     },
     "college_d3": {
       "official_active": 243,
@@ -78,12 +78,12 @@
       "inactive": 0,
       "unresolved": 0,
       "football_url": 0,
-      "staff_url": 1,
+      "staff_url": 0,
       "athletics_or_institution_url": 95,
       "questionnaire_url": 0,
       "contact_ready": 0,
       "needs_enrichment": 87,
-      "manual_review": 0
+      "manual_review": 1
     },
     "juco": {
       "official_active": 54,
@@ -112,12 +112,12 @@
       "inactive": 0,
       "unresolved": 0,
       "football_url": 4,
-      "staff_url": 2,
+      "staff_url": 1,
       "athletics_or_institution_url": 70,
       "questionnaire_url": 0,
       "contact_ready": 0,
       "needs_enrichment": 52,
-      "manual_review": 0
+      "manual_review": 1
     }
   },
   "totals": {

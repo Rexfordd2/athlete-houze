@@ -518,14 +518,19 @@ describe("production mutation guard blocks orchestration", () => {
 });
 
 describe("updateActionStatus server action completion guard", () => {
-  it("rejects completed status — must use completeAction", async () => {
-    const { updateActionStatus } = await import("@/app/actions/autopilot-actions");
+  // Server-action dynamic import regularly approaches/exceeds 5s under suite load.
+  it(
+    "rejects completed status — must use completeAction",
+    async () => {
+      const { updateActionStatus } = await import("@/app/actions/autopilot-actions");
 
-    const result = await updateActionStatus("action-1", "completed");
+      const result = await updateActionStatus("action-1", "completed");
 
-    expect(result.success).toBe(false);
-    expect(result.error).toContain("completeAutopilotAction");
-  });
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("completeAutopilotAction");
+    },
+    15_000,
+  );
 });
 
 describe("generateWeeklyReviewAction service boundary", () => {

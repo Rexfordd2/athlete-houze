@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { mkdtemp, writeFile, mkdir } from "node:fs/promises";
+import { mkdtemp, writeFile, mkdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DurableJobStore } from "../src/durable-store.js";
+import { writeJsonAtomic } from "../src/durable-fs.js";
 import type { RecruitingEngineBuildRequest } from "@/lib/recruiting-board/recruiting-engine-contract";
 import { parsedWeeklyPackageToEngineResult } from "@/lib/recruiting-board/recruiting-engine-contract";
 import { buildDevSeedWeeklyPackage } from "@/lib/recruiting-board/dev-seed-session";
@@ -135,5 +136,21 @@ describe("durable job store", () => {
     ).readFile(path.join(dataDir, "jobs", "job-safe-1.json"), "utf8");
     expect(raw).not.toMatch(/Bearer|token|password|clerk|@example\.com/i);
     expect(raw).toContain("web-athlete-durable-test");
+  });
+
+  it("overwrites existing durable JSON files under concurrent replace pressure", async () => {
+    const dataDir = await tempDataDir();
+    const target = path.join(dataDir, "jobs", "overwrite-pressure.json");
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeJsonAtomic(target, { n: 0 });
+
+    await Promise.all(
+      Array.from({ length: 24 }, (_, i) => writeJsonAtomic(target, { n: i + 1 })),
+    );
+
+    const raw = await readFile(target, "utf8");
+    const parsed = JSON.parse(raw) as { n: number };
+    expect(parsed.n).toBeGreaterThanOrEqual(1);
+    expect(parsed.n).toBeLessThanOrEqual(24);
   });
 });

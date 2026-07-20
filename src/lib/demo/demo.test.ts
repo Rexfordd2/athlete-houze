@@ -463,14 +463,19 @@ describe("verifyDemoMutationGuardWiring", () => {
     vi.resetModules();
   });
 
-  it("passes when guard blocks production and demo actions exist", async () => {
-    vi.stubEnv("NODE_ENV", "development");
-    const { verifyDemoMutationGuardWiring } = await import(
-      "./verify-demo-guard-wiring"
-    );
-    const result = await verifyDemoMutationGuardWiring();
-    expect(result.pass).toBe(true);
-  });
+  // Dynamic import + source scan is regularly 6–9s on Windows under suite load.
+  it(
+    "passes when guard blocks production and demo actions exist",
+    async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      const { verifyDemoMutationGuardWiring } = await import(
+        "./verify-demo-guard-wiring"
+      );
+      const result = await verifyDemoMutationGuardWiring();
+      expect(result.pass).toBe(true);
+    },
+    20_000,
+  );
 
   it("blocks assertDemoMutationAllowed in production without ENABLE_DEMO_MUTATIONS", async () => {
     vi.stubEnv("NODE_ENV", "production");
