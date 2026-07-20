@@ -132,18 +132,25 @@ def test_target_expansion_attempts_multiple_tiers():
         organization_id="o3", opportunity_level="college_fbs", state_province="CA",
         country="US", football_type="tackle",
     )
-    alt_org = FootballOrganization(
-        organization_id="o4", opportunity_level="flag_adult", state_province="TX",
-        country="US", football_type="flag",
+    # Same-family adjacent (d2) — not an unconstrained flag/pro alternative.
+    adjacent_org = FootballOrganization(
+        organization_id="o4", opportunity_level="college_d2", state_province="TX",
+        country="US", football_type="tackle",
+    )
+    nfl_org = FootballOrganization(
+        organization_id="o5", opportunity_level="NFL", state_province="NY",
+        country="US", football_type="tackle", confidence="100",
     )
     tiers = {
         _classify_expansion_tier(exact_org, athlete, is_fallback=False)[0],
         _classify_expansion_tier(nearby_org, athlete, is_fallback=False)[0],
         _classify_expansion_tier(national_org, athlete, is_fallback=False)[0],
-        _classify_expansion_tier(alt_org, athlete, is_fallback=False)[0],
+        _classify_expansion_tier(adjacent_org, athlete, is_fallback=False)[0],
     }
     assert "exact_match" in tiers
-    assert tiers & {"nearby_fit", "national_fit", "adjacent_level", "pathway_alternative"}
+    assert tiers & {"nearby_fit", "national_fit", "adjacent_level"}
+    nfl_tier = _classify_expansion_tier(nfl_org, athlete, is_fallback=False)[0]
+    assert nfl_tier == "fallback_research"
 
 
 def test_target_board_does_not_claim_fallback_as_ideal():

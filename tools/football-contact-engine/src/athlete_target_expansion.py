@@ -1,10 +1,19 @@
-"""RC-8: Layered athlete target expansion across geography, level, and pathway type."""
+"""RC-8: Layered athlete target expansion with hard pathway-intent constraints."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from .athlete_board import LEVEL_MATCH, _parse_levels, _score_org_for_athlete
+from .athlete_board import _score_org_for_athlete, score_org_breakdown
+from .athlete_level_taxonomy import (
+    PATHWAY_UNKNOWN,
+    AthleteIntent,
+    derive_athlete_intent,
+    family_for_level,
+    level_match_type,
+    normalize_opportunity_level,
+    org_eligible_for_slot,
+)
 from .types import FootballContact, FootballOrganization
 
 EXPANSION_TIERS = (
@@ -15,6 +24,14 @@ EXPANSION_TIERS = (
     "pathway_alternative",
     "fallback_research",
 )
+
+# Best 25 may only use these tiers (never pathway_alternative / unconstrained national).
+BEST25_TIERS = frozenset({
+    "exact_match",
+    "nearby_fit",
+    "adjacent_level",
+    "national_fit",
+})
 
 US_NEIGHBORS: dict[str, set[str]] = {
     "AL": {"MS", "TN", "GA", "FL"},
@@ -79,31 +96,6 @@ REGION_STATES: dict[str, set[str]] = {
     "SOUTHEAST": {"FL", "GA", "SC", "NC", "AL", "MS", "TN", "KY", "LA", "AR"},
 }
 
-ADJACENT_LEVELS: dict[str, set[str]] = {
-    "high_school": {"juco", "cccaa", "naia", "college_d3", "college_d2", "college_fcs", "college_fbs", "youth"},
-    "youth": {"high_school", "flag_youth", "flag_adult"},
-    "juco": {"high_school", "cccaa", "naia", "college_d2", "college_d3", "college_fcs"},
-    "cccaa": {"juco", "naia", "college_d2", "college_d3"},
-    "naia": {"juco", "cccaa", "college_d2", "college_d3", "college_fcs"},
-    "college_d3": {"naia", "juco", "college_d2", "college_fcs"},
-    "college_d2": {"naia", "college_d3", "college_fcs", "college_fbs"},
-    "college_fcs": {"college_d2", "college_fbs", "naia", "juco"},
-    "college_fbs": {"college_fcs", "college_d2"},
-    "college": {"juco", "naia", "college_d2", "college_d3", "college_fcs", "college_fbs"},
-    "semi_pro": {"college_d2", "college_fcs", "college_fbs", "adult_amateur", "developmental_pro"},
-    "flag_youth": {"flag_adult", "flag_elite", "youth", "high_school"},
-    "flag_adult": {"flag_elite", "semi_pro", "adult_amateur"},
-    "international_federation": {"international_club", "international_league", "college_d2", "naia"},
-    "international_club": {"international_league", "international_federation"},
-}
-
-ALTERNATIVE_LEVELS = frozenset({
-    "juco", "cccaa", "naia", "college_d3", "college_d2", "club_college",
-    "semi_pro", "adult_amateur", "developmental_pro", "indoor_arena",
-    "flag_youth", "flag_adult", "flag_elite",
-    "international_federation", "international_club", "international_league",
-})
-
 
 def _parse_states_regions(raw: str) -> tuple[set[str], set[str]]:
     states: set[str] = set()
@@ -131,10 +123,6 @@ def _nearby_states(states: set[str], regions: set[str]) -> set[str]:
     return nearby
 
 
-def _desired_level_set(athlete: dict[str, str]) -> set[str]:
-    return _parse_levels(athlete.get("desired_levels", ""))
-
-
 def _football_type_match(org: FootballOrganization, athlete: dict[str, str]) -> bool:
     ftype = athlete.get("football_type", "").lower()
     if not ftype:
@@ -142,113 +130,106 @@ def _football_type_match(org: FootballOrganization, athlete: dict[str, str]) -> 
     return org.football_type in (ftype, "both", "")
 
 
+def _alternative_eligible(org_level: str, intent: AthleteIntent) -> bool:
+    """Pathway alternatives require explicit family opt-in — never grad-year inference."""
+    fam = family_for_level(org_level)
+    if fam == PATHWAY_UNKNOWN:
+        return False
+    if fam not in intent.families:
+        return False
+    # Same-family expansion beyond Top 25 neighbors (additional-only).
+    return org_level in intent.additional_levels and org_level not in intent.top25_levels
+
+
 def _classify_expansion_tier(
     org: FootballOrganization,
     athlete: dict[str, str],
     *,
     is_fallback: bool,
+    intent: AthleteIntent | None = None,
 ) -> tuple[str, str, str, str]:
-    """Return (tier, fit_reason, pathway_type, risk_warning)."""
-    desired = _desired_level_set(athlete)
+    """Return (tier, fit_reason, pathway_type, risk_warning).
+
+    Contact fallback status does not change pathway tier — only warnings.
+    """
+    intent = intent or derive_athlete_intent(athlete)
     states, regions = _parse_states_regions(athlete.get("states_regions", ""))
     nearby = _nearby_states(states, regions)
     country = athlete.get("country_preference", "US").upper()
     org_state = org.state_province.upper()
-    org_level = org.opportunity_level.lower()
-    current_level = athlete.get("current_level", "").lower()
+    org_level = normalize_opportunity_level(org.opportunity_level)
 
-    if is_fallback:
+    if intent.empty_desired or org_level == "unknown":
         return (
             "fallback_research",
-            "Fallback-only public contact path — verify carefully before outreach",
+            "Level intent missing or organization level unknown — excluded from primary ranking",
             org.football_type or "unknown",
-            "Not an ideal fit — general pathway only; confirm role and eligibility manually",
+            "Manual review — do not prioritize without confirming pathway fit",
         )
 
-    level_match = bool(desired and org.opportunity_level in desired)
+    match = level_match_type(org.opportunity_level, intent)
     state_match = bool(states and org_state in states)
     nearby_match = bool(nearby and org_state in nearby and not state_match)
     region_match = bool(regions and org_state in nearby and not state_match)
     country_match = org.country.upper() in (country, "US", "") or country == org.country.upper()
     ftype_match = _football_type_match(org, athlete)
 
-    adjacent_targets: set[str] = set()
-    for lvl in desired:
-        adjacent_targets.update(ADJACENT_LEVELS.get(lvl, set()))
-        adjacent_targets.update(LEVEL_MATCH.get(lvl, set()))
-    adjacent_match = org_level in adjacent_targets and not level_match
+    exact = match == "exact"
+    adjacent = match == "adjacent_same_family"
 
-    alt_match = org_level in ALTERNATIVE_LEVELS and not level_match and not adjacent_match
-
-    if level_match and (state_match or not states) and ftype_match and country_match:
+    if exact and (state_match or not states) and ftype_match and country_match:
         reason = "Exact level, region, and football type match"
         if state_match:
-            reason = f"Exact match — {org.opportunity_level} in desired level and {org_state}"
+            reason = f"Exact match — {org_level} in desired level and {org_state}"
         return ("exact_match", reason, org.football_type or "tackle", "")
 
-    if level_match and (nearby_match or region_match) and ftype_match:
+    if exact and (nearby_match or region_match) and ftype_match:
         return (
             "nearby_fit",
-            f"Same desired level ({org.opportunity_level}) in neighboring state/region ({org_state})",
+            f"Same desired level ({org_level}) in neighboring state/region ({org_state})",
             org.football_type or "tackle",
             "Geography stretch — confirm travel/logistics fit",
         )
 
-    if adjacent_match and (state_match or nearby_match or not states) and ftype_match:
+    if adjacent and (state_match or nearby_match or not states) and ftype_match and country_match:
         return (
             "adjacent_level",
-            f"Adjacent level pathway ({org.opportunity_level}) near athlete region",
+            f"Same-family adjacent level ({org_level}) near athlete region",
             org.football_type or "tackle",
-            "Level stretch — confirm eligibility and grad-year fit",
+            "Level stretch within selected pathway — confirm eligibility",
         )
 
-    if level_match and ftype_match and country_match and states and not nearby_match:
+    if exact and ftype_match and country_match and states and not nearby_match:
         return (
             "national_fit",
-            f"Desired level ({org.opportunity_level}) outside home region — national option",
+            f"Desired level ({org_level}) outside home region — national option",
             org.football_type or "tackle",
             "Remote pathway — research fit and logistics",
         )
 
-    if alt_match and _alternative_eligible(current_level, org_level, athlete):
+    if adjacent and ftype_match and country_match:
+        return (
+            "adjacent_level",
+            f"Same-family adjacent level ({org_level}) — national geography",
+            org.football_type or "tackle",
+            "Level + geography stretch within selected pathway",
+        )
+
+    if _alternative_eligible(org_level, intent) and ftype_match and country_match:
         return (
             "pathway_alternative",
-            f"Alternative pathway ({org.opportunity_level}) when exact filters are narrow",
+            f"Same-family expansion ({org_level}) outside Top 25 neighbor set",
             org.football_type or "unknown",
-            "Alternative route — confirm age, eligibility, and intent before outreach",
+            "Additional-target pathway only — not a Best 25 primary match",
         )
 
-    if ftype_match and country_match:
-        return (
-            "national_fit",
-            f"Expanded national search — {org.opportunity_level} / {org.football_type}",
-            org.football_type or "unknown",
-            "Broader fit — verify before prioritizing",
-        )
-
+    # Intentionally no football-type+country national_fit fallback (pro leak).
     return (
         "fallback_research",
-        "Low-confidence geographic/level fit — included only with fallbacks enabled",
+        "Outside approved level/geography policy for this athlete intent",
         org.football_type or "unknown",
-        "Verify carefully — may be outside primary athlete filters",
+        "Excluded from intent-aligned ranking unless fallbacks are explicitly enabled for research",
     )
-
-
-def _alternative_eligible(current_level: str, org_level: str, athlete: dict[str, str]) -> bool:
-    grad_year = athlete.get("grad_year", "")
-    try:
-        gy = int(grad_year)
-    except (TypeError, ValueError):
-        gy = 0
-    if org_level.startswith("international"):
-        return True
-    if org_level.startswith("flag"):
-        return True
-    if org_level in ("semi_pro", "adult_amateur", "developmental_pro", "indoor_arena"):
-        return current_level in ("college", "college_fbs", "college_fcs", "semi_pro") or gy >= 2024
-    if org_level in ("juco", "cccaa", "naia", "college_d3", "college_d2"):
-        return current_level in ("high_school", "juco", "college") or gy >= 2025
-    return False
 
 
 def rank_orgs_for_expansion(
@@ -256,16 +237,29 @@ def rank_orgs_for_expansion(
     athlete: dict[str, str],
     contacts: list[FootballContact],
 ) -> list[tuple[int, str, FootballOrganization]]:
-    """Score and tier-sort organizations for layered target expansion."""
+    """Score and tier-sort organizations after hard pathway filtering."""
+    intent = derive_athlete_intent(athlete)
     scored: list[tuple[int, str, FootballOrganization]] = []
     for org in orgs:
+        # Hard filter: must be eligible for additional OR best_25 to enter ranking pool.
+        ok_best, _ = org_eligible_for_slot(org.opportunity_level, intent, slot="best_25")
+        ok_add, _ = org_eligible_for_slot(org.opportunity_level, intent, slot="additional")
+        if not ok_best and not ok_add:
+            continue
+        if not _football_type_match(org, athlete):
+            continue
+
         base = _score_org_for_athlete(org, athlete, contacts)
         org_contacts = [c for c in contacts if c.organization_id == org.organization_id]
         is_fallback = all(
             c.verification_status == "fallback_only" or c.contact_priority == "fallback"
             for c in org_contacts if c.athlete_use_allowed
         ) if org_contacts else False
-        tier, _, _, _ = _classify_expansion_tier(org, athlete, is_fallback=is_fallback)
+        tier, _, _, _ = _classify_expansion_tier(
+            org, athlete, is_fallback=False, intent=intent,
+        )
+        if tier == "fallback_research":
+            continue
         tier_bonus = (len(EXPANSION_TIERS) - EXPANSION_TIERS.index(tier)) * 100
         scored.append((base + tier_bonus, tier, org))
     scored.sort(key=lambda x: (-x[0], x[2].organization_name.lower()))
@@ -278,13 +272,50 @@ def build_expansion_metadata(
     *,
     is_fallback: bool,
     best_contact: dict[str, Any],
+    intent: AthleteIntent | None = None,
+    final_score: int | None = None,
 ) -> dict[str, str]:
+    intent = intent or derive_athlete_intent(athlete)
     tier, fit_reason, pathway_type, risk_warning = _classify_expansion_tier(
-        org, athlete, is_fallback=is_fallback,
+        org, athlete, is_fallback=False, intent=intent,
     )
+    if is_fallback:
+        risk_warning = (
+            (risk_warning + " · Fallback-only contact — verify carefully before outreach").strip(" ·")
+        )
+        if "fallback" not in fit_reason.lower():
+            fit_reason = fit_reason + " (fallback-only contact path)"
     why = best_contact.get("why_this_contact", "")
     if is_fallback and "fallback" not in why.lower():
         why = (why + " · Fallback-only path").strip(" ·")
+
+    canonical = normalize_opportunity_level(org.opportunity_level)
+    match = level_match_type(org.opportunity_level, intent)
+    breakdown = score_org_breakdown(org, athlete, [])
+    states, _regions = _parse_states_regions(athlete.get("states_regions", ""))
+    org_state = org.state_province.upper()
+    if states and org_state in states:
+        geo = "home_state"
+    elif states:
+        nearby = _nearby_states(states, _regions)
+        geo = "nearby" if org_state in nearby else "national"
+    else:
+        geo = "unspecified_region"
+
+    relaxation = ""
+    if match == "adjacent_same_family":
+        relaxation = (
+            f"same_family_adjacent|requested={','.join(sorted(intent.exact_levels))}"
+            f"|returned={canonical}"
+        )
+    elif match == "same_family_expansion":
+        relaxation = (
+            f"same_family_expansion|requested={','.join(sorted(intent.exact_levels))}"
+            f"|returned={canonical}"
+        )
+
+    hard_ok_best, excl_best = org_eligible_for_slot(org.opportunity_level, intent, slot="best_25")
+    hard_ok_add, excl_add = org_eligible_for_slot(org.opportunity_level, intent, slot="additional")
 
     return {
         "expansion_tier": tier,
@@ -293,6 +324,21 @@ def build_expansion_metadata(
         "why_recommended": why or fit_reason,
         "risk_warning": risk_warning,
         "next_action": best_contact.get("next_action", "Verify official source URL before outreach"),
+        "intent_family": intent.primary_family,
+        "requested_levels": ",".join(sorted(intent.exact_levels)),
+        "organization_level": canonical,
+        "level_match_type": match,
+        "geography_match_type": geo,
+        "football_type_match": "true" if _football_type_match(org, athlete) else "false",
+        "academic_fit_status": breakdown.get("academic_status", "not_evaluated"),
+        "eligibility_status": "eligible" if (hard_ok_best or hard_ok_add) else "ineligible",
+        "contact_verification_status": best_contact.get("verification_status", ""),
+        "final_score": str(final_score if final_score is not None else breakdown.get("total", 0)),
+        "score_components": breakdown.get("components_str", ""),
+        "hard_constraints_passed": "true" if (hard_ok_best or hard_ok_add) else "false",
+        "relaxation_applied": relaxation,
+        "exclusion_reason": "" if (hard_ok_best or hard_ok_add) else (excl_best or excl_add),
+        "best25_eligible": "true" if hard_ok_best and tier in BEST25_TIERS else "false",
     }
 
 
@@ -303,3 +349,20 @@ def summarize_expansion_tiers(target_rows: list[dict[str, str]]) -> dict[str, in
         if tier in counts:
             counts[tier] += 1
     return counts
+
+
+# Back-compat aliases used by older tests/importers.
+ADJACENT_LEVELS = {
+    k: set(v) for k, v in {
+        "college_d2": {"college_d3", "college_fcs", "college_fbs", "naia"},
+        "college_fbs": {"college_fcs", "college_d2"},
+        "college_fcs": {"college_fbs", "college_d2", "naia", "juco"},
+        "juco": {"cccaa", "naia", "college_d2", "college_d3"},
+        "naia": {"juco", "cccaa", "college_d2", "college_d3", "college_fcs"},
+        "college_d3": {"naia", "juco", "college_d2"},
+        "flag_youth": {"flag_adult", "flag_elite"},
+        "flag_adult": {"flag_elite", "flag_youth"},
+    }.items()
+}
+
+ALTERNATIVE_LEVELS = frozenset()  # alternatives are intent-gated; keep empty for old imports

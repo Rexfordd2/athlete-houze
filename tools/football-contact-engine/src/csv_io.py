@@ -131,6 +131,10 @@ ATHLETE_TARGET_BOARD_FIELDS = [
 ATHLETE_OPPORTUNITY_MAP_FIELDS = ATHLETE_TARGET_BOARD_FIELDS + [
     "target_tier", "target_rank", "pathway_type", "is_fallback", "why_this_target",
     "expansion_tier", "fit_reason", "why_recommended", "risk_warning",
+    "intent_family", "requested_levels", "organization_level", "level_match_type",
+    "geography_match_type", "football_type_match", "academic_fit_status",
+    "eligibility_status", "final_score", "score_components",
+    "hard_constraints_passed", "relaxation_applied", "exclusion_reason",
 ]
 
 ATHLETE_CONTACT_PLAN_FIELDS = [

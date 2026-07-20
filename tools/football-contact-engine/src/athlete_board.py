@@ -35,31 +35,34 @@ from .csv_io import (
     read_csv,
     write_csv,
 )
+from .athlete_level_taxonomy import (
+    derive_athlete_intent,
+    expand_desired_levels,
+    level_match_type,
+    normalize_opportunity_level,
+)
 from .types import FootballContact, FootballOpportunity, FootballOrganization, row_to_contact, row_to_opportunity, row_to_org
 from .verification import verify_contact_row
 
+# Back-compat alias map (tests / older callers). Prefer athlete_level_taxonomy.
 LEVEL_MATCH = {
     "high_school": {"high_school"},
-    "college_fbs": {"college_fbs", "college_fcs", "college_d2", "college_d3", "naia", "juco", "cccaa"},
-    "college": {"college_fbs", "college_fcs", "college_d2", "college_d3", "naia", "juco", "cccaa"},
+    "college_fbs": {"college_fbs"},
+    "college_fcs": {"college_fcs"},
+    "college_d2": {"college_d2"},
+    "college_d3": {"college_d3"},
+    "college": {"college_fbs", "college_fcs", "college_d2", "college_d3", "naia", "juco", "cccaa", "club_college"},
     "juco": {"juco", "cccaa"},
     "naia": {"naia"},
     "flag": {"flag_youth", "flag_adult", "flag_elite"},
-    "youth": {"youth", "flag_youth"},
-    "semi_pro": {"semi_pro", "indoor_arena", "developmental_pro", "adult_amateur"},
+    "youth": {"youth"},
+    "semi_pro": {"semi_pro", "adult_amateur"},
     "international": {"international_federation", "international_club", "international_league"},
 }
 
 
 def _parse_levels(raw: str) -> set[str]:
-    parts = [p.strip().lower() for p in raw.replace(";", ",").split(",") if p.strip()]
-    levels: set[str] = set()
-    for p in parts:
-        if p in LEVEL_MATCH:
-            levels.update(LEVEL_MATCH[p])
-        else:
-            levels.add(p)
-    return levels
+    return set(expand_desired_levels(raw))
 
 
 def _missing_proof(athlete: dict[str, str]) -> list[dict[str, str]]:
@@ -76,37 +79,138 @@ def _missing_proof(athlete: dict[str, str]) -> list[dict[str, str]]:
     return items
 
 
+def score_org_breakdown(
+    org: FootballOrganization,
+    athlete: dict[str, str],
+    contacts: list[FootballContact],
+) -> dict[str, Any]:
+    """Deterministic score components. Level/pathway fit dominates; confidence never unlocks ineligible orgs."""
+    intent = derive_athlete_intent(athlete)
+    org_level = normalize_opportunity_level(org.opportunity_level)
+    match = level_match_type(org.opportunity_level, intent)
+
+    level_fit = 0
+    if match == "exact":
+        level_fit = 35
+    elif match == "adjacent_same_family":
+        level_fit = 28
+    elif match == "same_family_expansion":
+        level_fit = 18
+
+    states = [s.strip().upper() for s in athlete.get("states_regions", "").replace(";", ",").split(",") if s.strip()]
+    geo = 0
+    if states and org.state_province.upper() in states:
+        geo = 20
+    elif states:
+        # Light neighboring-state bonus without importing expansion (avoid cycles).
+        _NEIGHBORS = {
+            "TX": {"OK", "AR", "LA", "NM"},
+            "CA": {"OR", "NV", "AZ"},
+            "FL": {"GA", "AL"},
+            "NY": {"VT", "MA", "CT", "NJ", "PA"},
+            "OK": {"KS", "MO", "AR", "TX", "NM", "CO"},
+            "LA": {"TX", "AR", "MS"},
+            "AR": {"MO", "TN", "MS", "LA", "TX", "OK"},
+            "NM": {"CO", "OK", "TX", "AZ", "UT"},
+        }
+        nearby: set[str] = set()
+        for st in states:
+            nearby.update(_NEIGHBORS.get(st, set()))
+        if org.state_province.upper() in nearby:
+            geo = 12
+        else:
+            geo = 4
+    else:
+        geo = 8
+
+    if org.country.upper() not in (
+        athlete.get("country_preference", "US").upper(),
+        "US",
+        "",
+    ) and athlete.get("country_preference", "US").upper() != org.country.upper():
+        geo = max(0, geo - 8)
+
+    academic = 0
+    academic_status = "not_provided"
+    gpa_raw = (athlete.get("academic_gpa_optional") or "").strip()
+    if gpa_raw:
+        try:
+            gpa = float(gpa_raw)
+            academic_status = "provided"
+            if gpa >= 3.0:
+                academic = 15
+            elif gpa >= 2.5:
+                academic = 10
+            else:
+                academic = 5
+        except ValueError:
+            academic_status = "unparsed"
+            academic = 5
+
+    position_fit = 0
+    if athlete.get("position"):
+        # Position/scheme preference: modest boost when org has recruiting URL / complete coverage.
+        position_fit = 8
+        if org.recruiting_url or org.coverage_status == "complete_enough":
+            position_fit = 15
+
+    org_contacts = [c for c in contacts if c.organization_id == org.organization_id]
+    usable = [c for c in org_contacts if c.athlete_use_allowed]
+    contact_quality = 0
+    if usable:
+        contact_quality = min(
+            10,
+            max(
+                {
+                    "verified_current": 10,
+                    "verified_recent": 8,
+                    "fallback_only": 2,
+                    "needs_recheck": 1,
+                }.get(c.verification_status, 0)
+                for c in usable
+            ),
+        )
+
+    freshness = 0
+    if org.coverage_status == "complete_enough":
+        freshness = 5
+    elif org.coverage_status:
+        freshness = 2
+
+    # Org confidence is a tiny tie-breaker only (max 5), never a pathway unlock.
+    try:
+        conf = int(org.confidence or 0)
+    except (TypeError, ValueError):
+        conf = 0
+    confidence_tiebreak = min(5, max(0, conf // 20))
+
+    total = level_fit + geo + academic + position_fit + contact_quality + freshness + confidence_tiebreak
+    components = {
+        "level_fit": level_fit,
+        "geography": geo,
+        "academic": academic,
+        "position": position_fit,
+        "contact_quality": contact_quality,
+        "freshness": freshness,
+        "confidence_tiebreak": confidence_tiebreak,
+    }
+    return {
+        "total": total,
+        "components": components,
+        "components_str": "|".join(f"{k}:{v}" for k, v in components.items()),
+        "academic_status": academic_status,
+        "org_level": org_level,
+        "level_match_type": match,
+        "intent_family": intent.primary_family,
+    }
+
+
 def _score_org_for_athlete(
     org: FootballOrganization,
     athlete: dict[str, str],
     contacts: list[FootballContact],
 ) -> int:
-    score = int(org.confidence or 0)
-    desired = _parse_levels(athlete.get("desired_levels", ""))
-    if desired and org.opportunity_level in desired:
-        score += 25
-    states = [s.strip().upper() for s in athlete.get("states_regions", "").replace(";", ",").split(",") if s.strip()]
-    if states and org.state_province.upper() in states:
-        score += 15
-    country = athlete.get("country_preference", "US").upper()
-    if org.country.upper() == country or (country == "US" and org.country == "US"):
-        score += 10
-    ftype = athlete.get("football_type", "").lower()
-    if ftype and org.football_type in (ftype, "both"):
-        score += 10
-    org_contacts = [c for c in contacts if c.organization_id == org.organization_id]
-    usable = [c for c in org_contacts if c.athlete_use_allowed]
-    if usable:
-        best_status = max(
-            {"verified_current": 30, "verified_recent": 20, "fallback_only": 5, "needs_recheck": 0}.get(
-                c.verification_status, -10
-            )
-            for c in usable
-        )
-        score += best_status
-    if org.coverage_status == "complete_enough":
-        score += 10
-    return score
+    return int(score_org_breakdown(org, athlete, contacts)["total"])
 
 
 def _draft_outreach(athlete: dict[str, str], org_name: str, path_label: str) -> tuple[str, str]:

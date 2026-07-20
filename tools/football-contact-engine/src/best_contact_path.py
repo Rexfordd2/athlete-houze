@@ -55,11 +55,11 @@ def _level_bucket(opportunity_level: str) -> str:
         return "youth" if level == "youth" else "flag"
     if level in ("semi_pro", "indoor_arena", "adult_amateur", "developmental_pro"):
         return "semi_pro"
-    if level in ("NFL", "CFL", "UFL", "pro"):
+    if level in ("nfl", "cfl", "ufl", "pro", "professional"):
         return "pro"
     if level.startswith("international"):
         return "international"
-    return "college"
+    return "unknown"
 
 
 def _rank_contact(
