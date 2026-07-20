@@ -113,7 +113,7 @@ def test_questionnaire_rejects_publicity_and_admissions():
 def test_questionnaire_accepts_prospective_athlete_form():
     ok, reason = classify_questionnaire_page(
         "Prospective Athlete Form - Example Athletics",
-        "<html>football prospect questionnaire</html>",
+        "<html><form>football prospect questionnaire</form></html>",
         "https://athletics.example.edu/form/3",
     )
     assert ok
@@ -157,16 +157,18 @@ def test_batch_selection_priority_and_all_tiers():
     programs = []
     # Best-target D3
     programs.append(_prog(program_id="best-1", canonical_level="college_d3", state_province="OH"))
-    # CA / TX / tiers
+    # CA / TX / tiers — enough rows to satisfy Batch 002 floors without collapsing.
     for i, level in enumerate(SUPPORTED_CANONICAL_LEVELS):
-        programs.append(
-            _prog(
-                program_id=f"lvl-{i}",
-                canonical_level=level,
-                state_province="CA" if level == "cccaa" else ("TX" if level == "college_d2" else "NY"),
-                athletics_url=f"https://ath{i}.example.edu",
+        for n in range(45):
+            programs.append(
+                _prog(
+                    program_id=f"lvl-{i}-{n}",
+                    canonical_level=level,
+                    state_province="CA" if level == "cccaa" else ("TX" if level == "college_d2" else "NY"),
+                    athletics_url=f"https://ath{i}-{n}.example.edu",
+                    contact_readiness="needs_contact_enrichment",
+                )
             )
-        )
     # Already ready should be skipped
     programs.append(
         _prog(
@@ -175,13 +177,17 @@ def test_batch_selection_priority_and_all_tiers():
             contact_readiness="verified_staff_directory",
         )
     )
-    selected = select_enrichment_batch(programs, best_ids={"best-1"}, limit=20)
+    selected = select_enrichment_batch(programs, best_ids={"best-1"}, limit=150)
     ids = [p.program_id for p, _ in selected]
     assert "best-1" in ids
     assert "ready-1" not in ids
     levels = {p.canonical_level for p, _ in selected}
     assert levels == set(SUPPORTED_CANONICAL_LEVELS)
     assert priority_bucket_for(programs[0], best_ids={"best-1"}) == "1_best_target"
+    assert priority_bucket_for(
+        _prog(program_id="n1", canonical_level="naia", state_province="OK"),
+        best_ids=set(),
+    ) == "4_naia"
 
 
 def test_draft_safety_football_and_athletics_only():
