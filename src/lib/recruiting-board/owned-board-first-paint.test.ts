@@ -387,13 +387,16 @@ describe("hard-refresh source contract", () => {
     "utf8",
   );
 
-  it("board GET uses the cold-safe first-paint service", () => {
+  it("board GET uses the cold-safe first-paint service by default", () => {
     expect(route).toContain("getOwnedBoardFirstPaintColdSafe");
-    expect(route).not.toMatch(/requireApiOwnedSession\(/);
-    expect(route).not.toMatch(/loadSession\(/);
-    expect(route).not.toContain("gatePackageForClient");
     expect(route).not.toContain("sync-external-engine-session");
-    expect(route).not.toContain("loadOwnedBoardSummary");
+  });
+
+  it("drafts and plan surfaces require owned session before summary hydration", () => {
+    expect(route).toContain("loadOwnedBoardSummary");
+    expect(route).toContain("gateBoardSummaryForClient");
+    expect(route).toContain("requireApiOwnedSession");
+    expect(route).toMatch(/surface === \"board\"|parseSurface/);
   });
 
   it("board GET never imports the external-engine sync graph", () => {

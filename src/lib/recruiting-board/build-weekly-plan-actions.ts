@@ -3,8 +3,9 @@
  * Max three primary + optional secondary. Deterministic — no AI.
  */
 
+import { deriveAthleteRecruitingActionState } from "./athlete-action-state";
 import type { RecruitingPrimaryAction } from "./decide-recruiting-next-action";
-import { WEEKLY_TRACKER_PLAN } from "./weekly-tracker";
+import { getWeeklyTrackerPlanForDisplay } from "./weekly-tracker-display";
 import type {
   AthleteFacingWeeklyPackage,
   WeeklyRecruitingTracker,
@@ -63,6 +64,8 @@ export function buildWeeklyPlanActions(input: {
   primaryAction: RecruitingPrimaryAction;
   package?: AthleteFacingWeeklyPackage | null;
   weeklyTracker?: WeeklyRecruitingTracker | null;
+  /** Prefer output_counts draftCount when draft bodies are deferred on cold paint. */
+  draftCount?: number | null;
   journeyDomainLabel?: string | null;
   journeyBarrier?: string | null;
   now?: Date;
@@ -74,6 +77,11 @@ export function buildWeeklyPlanActions(input: {
   const pkg = input.package ?? null;
   const topSchool = pkg?.best25Targets?.[0]?.organizationName ?? null;
   const proofGap = pkg?.missingProof?.find((p) => p.priority === "high");
+  const actionState = deriveAthleteRecruitingActionState({
+    package: pkg,
+    draftCount: input.draftCount ?? pkg?.outreachDrafts.length ?? 0,
+  });
+  const displayPlan = getWeeklyTrackerPlanForDisplay(actionState.state);
 
   const candidates: WeeklyPlanAction[] = [];
 
@@ -96,7 +104,7 @@ export function buildWeeklyPlanActions(input: {
     href: input.primaryAction.destinationRoute,
   });
 
-  for (const day of WEEKLY_TRACKER_PLAN) {
+  for (const day of displayPlan) {
     const done = trackerDayDone(input.weeklyTracker, day.id);
     if (done) continue;
     const dayOffset =

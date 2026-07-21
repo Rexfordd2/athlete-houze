@@ -36,7 +36,10 @@
     "deploy:sites:preview": "tsx scripts/run-with-preview-env.ts -- tsx scripts/deploy-sites-preview.ts",
     "smoke:preview": "tsx scripts/run-with-preview-env.ts -- tsx scripts/smoke-preview.ts",
     "smoke:owned-board-cpu": "tsx scripts/run-with-preview-env.ts -- tsx scripts/smoke-owned-board-cpu.ts",
-    "preview:env:verify": "tsx scripts/run-with-preview-env.ts --verify-only"
+    "preview:env:verify": "tsx scripts/run-with-preview-env.ts --verify-only",
+    "test:e2e:user-a": "playwright test e2e/user-a-ownership.spec.ts --project=chromium",
+    "test:e2e:user-a-pass3": "playwright test e2e/user-a-pass3-restart.spec.ts --project=chromium",
+    "test:e2e:user-b": "playwright test e2e/user-b-denial.spec.ts --project=chromium"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.5.18",
@@ -59,7 +62,9 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@clerk/testing": "^2.2.10",
     "@opennextjs/cloudflare": "^1.19.11",
+    "@playwright/test": "^1.61.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

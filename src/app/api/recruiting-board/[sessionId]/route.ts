@@ -1,11 +1,19 @@
 import { NextResponse } from "next/server";
 import { getOwnedBoardFirstPaintColdSafe } from "@/lib/recruiting-board/owned-board-first-paint-cold";
 import {
+  gateBoardSummaryForClient,
+  loadOwnedBoardSummary,
+  type OwnedBoardSurface,
+} from "@/lib/recruiting-board/load-owned-board-summary";
+import {
   InvalidRecruitingSessionIdError,
   normalizeRecruitingSessionId,
 } from "@/lib/recruiting-board/session-id";
 import { recruitingBoardStoreErrorResponse } from "@/lib/recruiting-board/session-store-http";
-import { ownershipErrorResponse } from "@/lib/auth/api-guards";
+import {
+  ownershipErrorResponse,
+  requireApiOwnedSession,
+} from "@/lib/auth/api-guards";
 import type { ClientRecruitingPackage } from "@/lib/recruiting-board/types";
 
 interface RouteContext {
@@ -25,11 +33,17 @@ function jsonClientResponse(client: ClientRecruitingPackage): NextResponse {
   return NextResponse.json(plain);
 }
 
+function parseSurface(raw: string | null): OwnedBoardSurface {
+  if (raw === "drafts" || raw === "plan") return raw;
+  return "board";
+}
+
 /**
- * Owned-board first-paint GET — cold-isolate safe.
- * Read-only: no engine sync, no ranking, no package parse, no writes.
+ * Owned-board first-paint GET.
+ * - board (default): cold-isolate safe (auth inside cold loader; no draft bodies)
+ * - drafts / plan: require owned session, then surface-gated summary hydration
  */
-export async function GET(_request: Request, context: RouteContext) {
+export async function GET(request: Request, context: RouteContext) {
   try {
     const { sessionId: rawSessionId } = await context.params;
     const sessionId = normalizeRecruitingSessionId(rawSessionId);
@@ -37,12 +51,22 @@ export async function GET(_request: Request, context: RouteContext) {
       return invalidSessionResponse();
     }
 
-    const firstPaint = await getOwnedBoardFirstPaintColdSafe(sessionId);
-    if (!firstPaint) {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    const surface = parseSurface(new URL(request.url).searchParams.get("surface"));
+
+    if (surface === "board") {
+      const firstPaint = await getOwnedBoardFirstPaintColdSafe(sessionId);
+      if (!firstPaint) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+      return jsonClientResponse(firstPaint.client);
     }
 
-    return jsonClientResponse(firstPaint.client);
+    await requireApiOwnedSession(sessionId, "read");
+    const summary = await loadOwnedBoardSummary(sessionId, { surface });
+    if (!summary) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    return jsonClientResponse(gateBoardSummaryForClient(summary));
   } catch (error) {
     if (
       error instanceof InvalidRecruitingSessionIdError ||

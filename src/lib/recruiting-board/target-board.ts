@@ -21,11 +21,13 @@ const LEVEL_LABELS: Record<string, string> = {
   college: "College",
   juco: "Junior college",
   naia: "NAIA",
+  cccaa: "California community college",
   NFL: "Professional (NFL)",
   UFL: "Professional (UFL)",
   youth: "Youth",
   semi_pro: "Semi-pro",
   flag_elite: "Flag football",
+  flag: "Flag football",
 };
 
 export const VERIFICATION_BADGE_LABELS: Record<TargetVerificationBadge, string> = {

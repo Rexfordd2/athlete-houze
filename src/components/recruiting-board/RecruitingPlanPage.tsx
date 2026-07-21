@@ -19,7 +19,6 @@ import {
 } from "@/components/recruiting-board/useRecruitingSession";
 import { RECRUITING_GUIDANCE } from "@/lib/recruiting-board/recruiting-guidance";
 import {
-  findNextTrackerDay,
   recruitingTrackerDayElementId,
   scrollToRecruitingElement,
 } from "@/lib/recruiting-board/next-best-action";
@@ -28,6 +27,8 @@ import {
   decideRecruitingNextActionFromClientPackage,
 } from "@/lib/recruiting-board/decide-recruiting-next-action";
 import { buildWeeklyPlanActions } from "@/lib/recruiting-board/build-weekly-plan-actions";
+import { deriveAthleteRecruitingActionState } from "@/lib/recruiting-board/athlete-action-state";
+import { getWeeklyTrackerPlanForDisplay } from "@/lib/recruiting-board/weekly-tracker-display";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 
 function PlanContent() {
@@ -37,11 +38,6 @@ function PlanContent() {
     surface: "plan",
   });
   const [markingDone, setMarkingDone] = useState(false);
-
-  const nextTrackerDay = useMemo(
-    () => (data?.package ? findNextTrackerDay(data.weeklyTracker) : null),
-    [data],
-  );
 
   const primaryAction = useMemo(
     () =>
@@ -72,9 +68,27 @@ function PlanContent() {
         primaryAction,
         package: data?.package ?? null,
         weeklyTracker: data?.weeklyTracker ?? null,
+        draftCount: data?.draftCount,
       }),
     [sessionId, primaryAction, data],
   );
+
+  const displayPlan = useMemo(() => {
+    if (!data?.package) return null;
+    const action = deriveAthleteRecruitingActionState({
+      package: data.package,
+      draftCount: data.draftCount,
+      status: data.status,
+    });
+    return getWeeklyTrackerPlanForDisplay(action.state);
+  }, [data]);
+
+  const nextDisplayDay =
+    displayPlan && data?.weeklyTracker
+      ? displayPlan.find(
+          (day) => data.weeklyTracker.days[day.id]?.status !== "done",
+        ) ?? null
+      : null;
 
   const showPrimaryAction = Boolean(!sessionId || data || error);
 
@@ -142,11 +156,11 @@ function PlanContent() {
   }
 
   async function handleMarkNextTaskDone() {
-    if (!sessionId || !nextTrackerDay) return;
+    if (!sessionId || !nextDisplayDay) return;
     setMarkingDone(true);
     try {
-      await updateWeeklyTrackerDay(sessionId, nextTrackerDay.id, { status: "done" });
-      scrollToRecruitingElement(recruitingTrackerDayElementId(nextTrackerDay.id));
+      await updateWeeklyTrackerDay(sessionId, nextDisplayDay.id, { status: "done" });
+      scrollToRecruitingElement(recruitingTrackerDayElementId(nextDisplayDay.id));
       refresh();
     } finally {
       setMarkingDone(false);
@@ -179,20 +193,28 @@ function PlanContent() {
       <TargetStatusProgressSummary progress={data.targetStatusProgress} />
       <WeeklyPlanSummary
         pkg={data.package}
+        draftCount={data.draftCount}
         setupHref={`/dashboard/recruiting-board?session=${encodeURIComponent(sessionId)}`}
       />
-      <WeeklyRecruitingTracker
-        sessionId={sessionId}
-        tracker={data.weeklyTracker}
-        onUpdated={() => void refresh()}
-      />
+      {displayPlan ? (
+        <WeeklyRecruitingTracker
+          sessionId={sessionId}
+          tracker={data.weeklyTracker}
+          displayPlan={displayPlan}
+          onUpdated={() => void refresh()}
+        />
+      ) : null}
 
       <NextBestActionBar
-        hint={nextTrackerDay ? `${nextTrackerDay.label}: ${nextTrackerDay.tasks[0]}` : undefined}
+        hint={
+          nextDisplayDay
+            ? `${nextDisplayDay.label}: ${nextDisplayDay.tasks[0]}`
+            : undefined
+        }
         actionLabel="Mark next task done"
         onAction={() => void handleMarkNextTaskDone()}
         disabled={markingDone}
-        hidden={!nextTrackerDay}
+        hidden={!nextDisplayDay}
       />
     </div>
   );

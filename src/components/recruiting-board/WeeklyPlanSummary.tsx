@@ -5,11 +5,12 @@ import { buildPlainEnglishWeeklyPlan } from "@/lib/recruiting-board/weekly-plan-
 
 interface WeeklyPlanSummaryProps {
   pkg: AthleteFacingWeeklyPackage;
+  draftCount?: number | null;
   setupHref?: string;
 }
 
-export function WeeklyPlanSummary({ pkg, setupHref }: WeeklyPlanSummaryProps) {
-  const planLines = buildPlainEnglishWeeklyPlan(pkg);
+export function WeeklyPlanSummary({ pkg, draftCount, setupHref }: WeeklyPlanSummaryProps) {
+  const planLines = buildPlainEnglishWeeklyPlan(pkg, draftCount);
 
   return (
     <div className="space-y-4">

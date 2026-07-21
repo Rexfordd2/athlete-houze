@@ -96,7 +96,7 @@ describe("loadOwnedBoardSummary source contract", () => {
     expect(OWNED_BOARD_BEST25_LIMIT).toBe(25);
   });
 
-  it("board GET route uses cold-safe first-paint and never syncs the engine", () => {
+  it("board GET route uses cold-safe first-paint by default; drafts/plan hydrate via summary", () => {
     const route = readFileSync(
       path.join(
         process.cwd(),
@@ -105,10 +105,12 @@ describe("loadOwnedBoardSummary source contract", () => {
       "utf8",
     );
     expect(route).toContain("getOwnedBoardFirstPaintColdSafe");
-    expect(route).not.toContain("loadOwnedBoardSummary");
+    expect(route).toContain("loadOwnedBoardSummary");
+    expect(route).toContain("requireApiOwnedSession");
+    expect(route).toContain("gateBoardSummaryForClient");
     expect(route).not.toContain("sync-external-engine-session");
     expect(route).not.toMatch(/loadSession\(/);
-    expect(route).not.toContain("gatePackageForClient");
+    expect(route).toMatch(/surface === \"board\"|parseSurface/);
   });
 });
 

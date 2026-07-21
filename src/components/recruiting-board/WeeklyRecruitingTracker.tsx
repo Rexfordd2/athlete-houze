@@ -5,9 +5,9 @@ import { GlassPanel } from "@/components/ui/GlassPanel";
 import {
   countCompletedTrackerDays,
   WEEKLY_TRACKER_INTRO,
-  WEEKLY_TRACKER_PLAN,
   WEEKLY_TRACKER_STATUS_LABELS,
 } from "@/lib/recruiting-board/weekly-tracker";
+import type { WeeklyTrackerDisplayDay } from "@/lib/recruiting-board/weekly-tracker-display";
 import type { WeeklyRecruitingTracker, WeeklyTrackerDayId } from "@/lib/recruiting-board/types";
 import { updateWeeklyTrackerDay } from "@/components/recruiting-board/useRecruitingSession";
 import { recruitingTrackerDayElementId } from "@/lib/recruiting-board/next-best-action";
@@ -16,6 +16,8 @@ import { cn } from "@/lib/cn";
 interface WeeklyRecruitingTrackerProps {
   sessionId: string;
   tracker: WeeklyRecruitingTracker;
+  /** Display-adapted day labels/tasks; day ids must match persisted tracker keys. */
+  displayPlan: WeeklyTrackerDisplayDay[];
   onUpdated: () => void;
 }
 
@@ -39,7 +41,7 @@ function TrackerDayCard({
   onNotesChange,
   onNotesSave,
 }: {
-  day: (typeof WEEKLY_TRACKER_PLAN)[number];
+  day: WeeklyTrackerDisplayDay;
   state: DayDraft;
   saving: boolean;
   error: string | null;
@@ -125,6 +127,7 @@ function TrackerDayCard({
 export function WeeklyRecruitingTracker({
   sessionId,
   tracker,
+  displayPlan,
   onUpdated,
 }: WeeklyRecruitingTrackerProps) {
   const [drafts, setDrafts] = useState<Record<WeeklyTrackerDayId, DayDraft>>(() => tracker.days);
@@ -182,12 +185,12 @@ export function WeeklyRecruitingTracker({
         <h2 className="font-display text-xl text-white">Your week checklist</h2>
         <p className="text-sm text-muted">{WEEKLY_TRACKER_INTRO}</p>
         <p className="text-sm text-white/90">
-          Progress: {completedDays} of {WEEKLY_TRACKER_PLAN.length} steps marked done
+          Progress: {completedDays} of {displayPlan.length} steps marked done
         </p>
       </GlassPanel>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {WEEKLY_TRACKER_PLAN.map((day) => (
+        {displayPlan.map((day) => (
           <TrackerDayCard
             key={day.id}
             day={day}

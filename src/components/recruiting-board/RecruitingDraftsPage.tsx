@@ -27,6 +27,9 @@ import {
   buildReadyToActChecklist,
   decideRecruitingNextActionFromClientPackage,
 } from "@/lib/recruiting-board/decide-recruiting-next-action";
+import { deriveAthleteRecruitingActionState } from "@/lib/recruiting-board/athlete-action-state";
+import { buildZeroDraftEmptyStateModel } from "@/lib/recruiting-board/zero-draft-empty-state";
+import { ZeroDraftEmptyState } from "@/components/recruiting-board/ZeroDraftEmptyState";
 
 function DraftsContent() {
   const searchParams = useSearchParams();
@@ -140,6 +143,52 @@ function DraftsContent() {
   function handlePersonalizeNextDraft() {
     if (!nextDraft) return;
     scrollToRecruitingElement(recruitingDraftElementId(nextDraft.id));
+  }
+
+  const actionState = deriveAthleteRecruitingActionState({
+    package: data.package,
+    draftCount: data.draftCount,
+    status: data.status,
+  });
+  const zeroDraftModel =
+    actionState.counts.draftCount === 0
+      ? buildZeroDraftEmptyStateModel({
+          state: actionState.state,
+          counts: actionState.counts,
+          bestTargets: data.package.best25Targets,
+        })
+      : null;
+
+  if (zeroDraftModel) {
+    return (
+      <div className="space-y-6">
+        <header>
+          <h1 className="font-display text-2xl text-white">Draft Center</h1>
+          <p className="mt-1 text-sm text-muted">
+            Your board finished successfully. Outreach drafts appear here only when a verified
+            recruiting destination is safe to use.
+          </p>
+          <p className="mt-2 text-xs text-amber-100/90" data-outreach-guarantee="no-auto-send">
+            Athlete Houze never auto-sends recruiting messages.
+          </p>
+        </header>
+
+        {showPrimaryAction && (
+          <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
+        )}
+
+        {error ? (
+          <GlassPanel>
+            <p className="text-sm text-amber-200">
+              Could not refresh just now ({error}). Showing your last loaded status.
+            </p>
+          </GlassPanel>
+        ) : null}
+
+        <TargetStatusProgressSummary progress={data.targetStatusProgress} />
+        <ZeroDraftEmptyState sessionId={sessionId} model={zeroDraftModel} />
+      </div>
+    );
   }
 
   return (
