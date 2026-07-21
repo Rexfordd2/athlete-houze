@@ -24,6 +24,20 @@ function buildStatusApiUrl(sessionId: string): string {
   return `/api/recruiting-board/${sessionId}/build-status`;
 }
 
+async function readRecruitingSessionJson(
+  res: Response,
+): Promise<ClientRecruitingPackage & { error?: string }> {
+  const contentType = res.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) {
+    throw new Error(
+      res.ok
+        ? "Could not load session (unexpected response)."
+        : "Could not load session. Please try again.",
+    );
+  }
+  return (await res.json()) as ClientRecruitingPackage & { error?: string };
+}
+
 export function useRecruitingSession(
   sessionId: string | null,
   options?: { surface?: RecruitingSessionSurface },
@@ -44,7 +58,7 @@ export function useRecruitingSession(
         syncBuild ? buildStatusApiUrl(sessionId) : boardApiUrl(sessionId, surface),
         syncBuild ? { method: "POST" } : undefined,
       );
-      const json = (await res.json()) as ClientRecruitingPackage & { error?: string };
+      const json = await readRecruitingSessionJson(res);
       if (!res.ok) {
         throw new Error(json.error ?? "Could not load session.");
       }
@@ -69,7 +83,7 @@ export function useRecruitingSession(
     async function load() {
       try {
         const res = await fetch(boardApiUrl(activeSessionId, surface));
-        const json = (await res.json()) as ClientRecruitingPackage & { error?: string };
+        const json = await readRecruitingSessionJson(res);
         if (!res.ok) {
           throw new Error(json.error ?? "Could not load session.");
         }

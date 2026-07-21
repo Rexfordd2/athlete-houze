@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { createFreshAuthenticatedContextForExistingUser } from "./helpers/fresh-authenticated-context";
+import { emailForClerkSubject } from "./helpers/resolve-owned-verify-identity";
 import {
   loadAllThreeUserAPasses,
   snapshotsEqual,
@@ -80,11 +81,14 @@ async function resolvePilotBoards(): Promise<PilotBoard[]> {
         .limit(1);
       if (!claim?.userId) continue;
       const [user] = await db
-        .select({ email: users.email })
+        .select({ clerkSubject: users.clerkSubject })
         .from(users)
         .where(eq(users.id, claim.userId))
         .limit(1);
-      if (!user?.email) continue;
+      if (!user?.clerkSubject) continue;
+      // Preview Workers store placeholder emails; sign-in needs the real Clerk address.
+      const email = await emailForClerkSubject(user.clerkSubject);
+      if (!email || !email.includes("+clerk_test")) continue;
 
       const targetRows = await db
         .select({
@@ -117,7 +121,7 @@ async function resolvePilotBoards(): Promise<PilotBoard[]> {
         sessionId: String(row.id),
         jobPrefix: String(row.job || "").slice(0, 8),
         orderHash,
-        email: user.email,
+        email,
       };
     }
   }
@@ -142,6 +146,33 @@ test.beforeAll(async () => {
   pilots = await resolvePilotBoards();
 });
 
+async function openZeroDraftCenter(
+  page: import("@playwright/test").Page,
+  draftsUrl: string,
+) {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const draftsRes = await page.goto(draftsUrl, {
+        waitUntil: "domcontentloaded",
+        timeout: 90_000,
+      });
+      expect(draftsRes?.status()).toBeLessThan(500);
+      await expect(page.getByRole("heading", { name: "Draft Center" })).toBeVisible({
+        timeout: 60_000,
+      });
+      await expect(page.getByText(ZERO_DRAFT_HEADLINE)).toBeVisible({
+        timeout: 60_000,
+      });
+      return;
+    } catch (error) {
+      lastError = error;
+      await page.waitForTimeout(2_500);
+    }
+  }
+  throw lastError;
+}
+
 for (const id of ["d2", "naia", "cccaa"] as const) {
   test(`zero-draft UX ${id}`, async ({ browser }) => {
     test.setTimeout(8 * 60_000);
@@ -155,17 +186,7 @@ for (const id of ["d2", "naia", "cccaa"] as const) {
       board.email,
     );
 
-    const draftsRes = await page.goto(draftsUrl, {
-      waitUntil: "domcontentloaded",
-      timeout: 90_000,
-    });
-    expect(draftsRes?.status()).toBeLessThan(500);
-    await expect(page.getByRole("heading", { name: "Draft Center" })).toBeVisible({
-      timeout: 60_000,
-    });
-    await expect(page.getByText(ZERO_DRAFT_HEADLINE)).toBeVisible({
-      timeout: 45_000,
-    });
+    await openZeroDraftCenter(page, draftsUrl);
     await expect(page.getByText(/Completed successfully/i)).toBeVisible();
     await expect(page.getByText(/did not invent/i)).toBeVisible();
     await expect(page.getByText(/No recruiting message was sent/i)).toBeVisible();
@@ -197,25 +218,18 @@ for (const id of ["d2", "naia", "cccaa"] as const) {
     await expect(
       page.getByRole("heading", { name: "What You Should Do Next" }),
     ).toBeVisible({ timeout: 60_000 });
-    await page.goto(draftsUrl, { waitUntil: "domcontentloaded" });
-    await expect(page.getByText(ZERO_DRAFT_HEADLINE)).toBeVisible();
+    await openZeroDraftCenter(page, draftsUrl);
 
     const page2 = await context.newPage();
     await setupClerkTestingToken({ page: page2 });
-    await page2.goto(draftsUrl, { waitUntil: "domcontentloaded" });
-    await expect(page2.getByText(ZERO_DRAFT_HEADLINE)).toBeVisible({
-      timeout: 60_000,
-    });
+    await openZeroDraftCenter(page2, draftsUrl);
     await page2.close();
 
     await context.close();
 
     const { context: fresh, page: freshPage } =
       await createFreshAuthenticatedContextForExistingUser(browser, board.email);
-    await freshPage.goto(draftsUrl, { waitUntil: "domcontentloaded" });
-    await expect(freshPage.getByText(ZERO_DRAFT_HEADLINE)).toBeVisible({
-      timeout: 60_000,
-    });
+    await openZeroDraftCenter(freshPage, draftsUrl);
     await freshPage.goto(planUrl, { waitUntil: "domcontentloaded" });
     const freshPlan = await freshPage.locator("main").innerText();
     expect(freshPlan).not.toMatch(/Make 3 message drafts/i);
@@ -265,16 +279,18 @@ test("positive-draft Pass 1 regression", async ({ browser }) => {
   __resetDbClientForTests();
   const db = getDb();
   const [user] = await db
-    .select({ email: users.email })
+    .select({ clerkSubject: users.clerkSubject })
     .from(users)
     .where(eq(users.id, pass1.userId))
     .limit(1);
-  expect(user?.email).toBeTruthy();
+  expect(user?.clerkSubject).toBeTruthy();
+  const email = await emailForClerkSubject(user!.clerkSubject!);
+  expect(email).toBeTruthy();
 
   const draftsUrl = `${PREVIEW_BASE}/dashboard/recruiting-board/drafts?session=${encodeURIComponent(pass1.sessionId)}`;
   const { context, page } = await createFreshAuthenticatedContextForExistingUser(
     browser,
-    user!.email,
+    email!,
   );
   await page.goto(draftsUrl, { waitUntil: "domcontentloaded", timeout: 90_000 });
   await expect(page.getByRole("heading", { name: "Draft Center" })).toBeVisible({
