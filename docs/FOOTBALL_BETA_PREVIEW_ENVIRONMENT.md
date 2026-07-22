@@ -124,8 +124,8 @@ Do **not** set preview `SITE_URL` to `https://athletehouze.com`.
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Yes | Preview/development Clerk instance |
 | `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | Yes | Typically `/sign-in` |
 | `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | Yes | Typically `/sign-up` |
-| `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL` | Yes | Canary: `/dashboard/auth-check` |
-| `NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL` | Yes | Canary: `/dashboard/auth-check` |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL` | Yes | Participant setup: `/dashboard/setup` |
+| `NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL` | Yes | Participant setup: `/dashboard/setup` |
 
 Do not use deprecated `NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL` / `AFTER_SIGN_UP_URL`. Verify with `npm run preview:env:verify`.
 

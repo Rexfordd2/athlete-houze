@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { AHMonogram } from "@/components/brand/Logo";
+import { AuthEntryLinks } from "@/components/auth/AuthEntryLinks";
 import { cn } from "@/lib/cn";
 import { FOUNDER_TOOLS_LINK } from "./SystemNav";
 
@@ -74,6 +75,12 @@ export function ProductChrome({ children }: ProductChromeProps) {
             >
               Command Center
             </Link>
+            <AuthEntryLinks
+              returnTo="/football"
+              variant="header"
+              showContinueSetup={false}
+              className="shrink-0"
+            />
             <Link
               href="/demo"
               className="rounded-lg bg-gradient-to-r from-gold to-gold-dark px-4 py-2 font-hud text-[10px] uppercase tracking-wider text-carbon transition hover:shadow-[0_0_24px_rgba(201,169,98,0.45)] focus-ring"

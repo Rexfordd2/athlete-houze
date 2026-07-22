@@ -19,7 +19,8 @@ export type ConsentSource =
   | "football_save"
   | "progressive_guardian"
   | "privacy_page"
-  | "privacy_request";
+  | "privacy_request"
+  | "participant_setup";
 
 export type DsarRequestType = "delete" | "export";
 

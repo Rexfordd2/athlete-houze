@@ -1,0 +1,181 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { createMemoryOwnershipStore } from "./ownership-memory-store";
+import { createOwnedAthleteProfile } from "./create-owned-athlete";
+import { useOwnershipStoreForTests } from "./ownership-store";
+
+const authMock = vi.fn();
+
+vi.mock("@clerk/nextjs/server", () => ({
+  auth: () => authMock(),
+  currentUser: () => Promise.resolve(null),
+}));
+
+describe("createOwnedAthleteProfile", () => {
+  beforeEach(() => {
+    authMock.mockReset();
+    authMock.mockResolvedValue({ userId: "user_setup_1" });
+    useOwnershipStoreForTests(createMemoryOwnershipStore());
+  });
+
+  afterEach(() => {
+    useOwnershipStoreForTests(null);
+    vi.clearAllMocks();
+  });
+
+  it("creates athlete_self ownership for adult self-registration", async () => {
+    const store = createMemoryOwnershipStore();
+    useOwnershipStoreForTests(store);
+
+    const result = await createOwnedAthleteProfile(store, {
+      displayName: "Jordan Pilot",
+      gradYear: 2027,
+      relationshipIntent: "athlete_self",
+      classification: "adult",
+      primarySport: "football",
+      footballPosition: "WR",
+      state: "TX",
+      legalAcknowledged: true,
+      privacyVersion: "privacy-v-test",
+      termsVersion: "terms-v-test",
+    });
+
+    expect(result.alreadyOwned).toBe(false);
+    const rels = await store.listActiveRelationshipsForUser(result.userId);
+    expect(rels).toHaveLength(1);
+    expect(rels[0]?.relationshipType).toBe("athlete_self");
+    expect(rels[0]?.athleteId).toBe(result.athleteId);
+    const athlete = await store.findAthleteById(result.athleteId);
+    expect(athlete?.displayName).toBe("Jordan Pilot");
+    expect(athlete?.gradYear).toBe(2027);
+  });
+
+  it("is idempotent on duplicate setup submission", async () => {
+    const store = createMemoryOwnershipStore();
+    useOwnershipStoreForTests(store);
+
+    const first = await createOwnedAthleteProfile(store, {
+      displayName: "Jordan Pilot",
+      gradYear: 2027,
+      relationshipIntent: "athlete_self",
+      classification: "adult",
+      legalAcknowledged: true,
+      privacyVersion: "privacy-v-test",
+      termsVersion: "terms-v-test",
+    });
+    const second = await createOwnedAthleteProfile(store, {
+      displayName: "Other Name",
+      gradYear: 2028,
+      relationshipIntent: "athlete_self",
+      classification: "adult",
+      legalAcknowledged: true,
+      privacyVersion: "privacy-v-test",
+      termsVersion: "terms-v-test",
+    });
+
+    expect(second.alreadyOwned).toBe(true);
+    expect(second.athleteId).toBe(first.athleteId);
+    expect(second.relationshipId).toBe(first.relationshipId);
+    const rels = await store.listActiveRelationshipsForUser(first.userId);
+    expect(rels.filter((r) => r.relationshipType === "athlete_self")).toHaveLength(
+      1,
+    );
+    const athletes = await Promise.all(
+      rels.map((r) => store.findAthleteById(r.athleteId)),
+    );
+    expect(athletes).toHaveLength(1);
+  });
+
+  it("rejects parent intent instead of writing incorrect ownership", async () => {
+    const store = createMemoryOwnershipStore();
+    useOwnershipStoreForTests(store);
+
+    await expect(
+      createOwnedAthleteProfile(store, {
+        displayName: "Parent Name",
+        gradYear: 2027,
+        relationshipIntent: "guardian" as "athlete_self",
+        classification: "adult",
+        legalAcknowledged: true,
+        privacyVersion: "privacy-v-test",
+        termsVersion: "terms-v-test",
+      }),
+    ).rejects.toThrow(/Parent or guardian onboarding is not available/i);
+
+    const users = await store.findUserByClerkSubject("user_setup_1");
+    // User may exist from auth resolution, but no athlete_self relationship.
+    if (users) {
+      const rels = await store.listActiveRelationshipsForUser(users.id);
+      expect(rels).toHaveLength(0);
+    }
+  });
+});
+
+describe("auth onboarding surface contracts", () => {
+  it("SignIn and SignUp panels default to setup, not auth-check", () => {
+    const signIn = readFileSync(
+      path.join(process.cwd(), "src/components/auth/SignInPanel.tsx"),
+      "utf8",
+    );
+    const signUp = readFileSync(
+      path.join(process.cwd(), "src/components/auth/SignUpPanel.tsx"),
+      "utf8",
+    );
+    expect(signIn).toContain("DEFAULT_POST_AUTH_PATH");
+    expect(signUp).toContain("DEFAULT_POST_AUTH_PATH");
+    expect(signIn).not.toContain('fallbackRedirectUrl="/dashboard/auth-check"');
+    expect(signUp).not.toContain('fallbackRedirectUrl="/dashboard/auth-check"');
+    expect(signIn).toContain('signUpUrl="/sign-up"');
+    expect(signUp).toContain('signInUrl="/sign-in"');
+  });
+
+  it("sign-in page shows Create account; sign-up shows Sign in", () => {
+    const signInPage = readFileSync(
+      path.join(process.cwd(), "src/app/sign-in/[[...sign-in]]/page.tsx"),
+      "utf8",
+    );
+    const signUpPage = readFileSync(
+      path.join(process.cwd(), "src/app/sign-up/[[...sign-up]]/page.tsx"),
+      "utf8",
+    );
+    expect(signInPage).toContain("Create account");
+    expect(signInPage).toContain('href="/sign-up"');
+    expect(signUpPage).toContain("Sign in");
+    expect(signUpPage).toContain('href="/sign-in"');
+    expect(signUpPage).toContain("Create account");
+  });
+
+  it("ProductChrome and Save Board expose Create account", () => {
+    const chrome = readFileSync(
+      path.join(process.cwd(), "src/components/athlete-houze/ProductChrome.tsx"),
+      "utf8",
+    );
+    const saveBoard = readFileSync(
+      path.join(process.cwd(), "src/components/football/FootballSaveBoardPanel.tsx"),
+      "utf8",
+    );
+    expect(chrome).toContain("AuthEntryLinks");
+    expect(saveBoard).toContain("Create account to save your board");
+    expect(saveBoard).toContain("Already have an account?");
+  });
+
+  it("setup page is participant onboarding, not auth-check", () => {
+    const setup = readFileSync(
+      path.join(process.cwd(), "src/app/dashboard/setup/page.tsx"),
+      "utf8",
+    );
+    expect(setup).toContain("ParticipantSetupPanel");
+    expect(setup).not.toContain("Auth status");
+    expect(setup).toContain("Welcome to Athlete Houze");
+  });
+
+  it("dashboard gates operator tools behind isOperatorUiEnabled", () => {
+    const dashboard = readFileSync(
+      path.join(process.cwd(), "src/app/dashboard/page.tsx"),
+      "utf8",
+    );
+    expect(dashboard).toContain("isOperatorUiEnabled");
+    expect(dashboard).toContain("showOperatorTools");
+  });
+});

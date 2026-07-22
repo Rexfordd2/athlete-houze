@@ -65,3 +65,18 @@ export {
   defaultScopeForRelationship,
   intersectScopes,
 } from "./permission-scopes";
+
+export {
+  createOwnedAthleteProfile,
+  isSetupAuthError,
+  type CreateOwnedAthleteProfileInput,
+  type CreateOwnedAthleteProfileResult,
+} from "./create-owned-athlete";
+
+export {
+  DEFAULT_POST_AUTH_PATH,
+  buildAuthEntryHref,
+  readRedirectSearchParam,
+  resolvePostAuthRedirect,
+  sanitizeReturnPath,
+} from "./safe-redirect";

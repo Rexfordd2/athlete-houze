@@ -16,7 +16,9 @@
 | Interception file | `src/middleware.ts` (Edge; OpenNext Cloudflare) |
 | ClerkProvider | `src/components/auth/AppClerkProvider.tsx` → root layout |
 | Sign-in / sign-up | `/sign-in`, `/sign-up` |
-| After sign-in | `/dashboard/auth-check` (canary) or owned surfaces |
+| After sign-in | `/dashboard/setup` (participant onboarding) or validated return URL |
+| After sign-up | `/dashboard/setup` (participant onboarding) or validated return URL |
+| Auth canary | `/dashboard/auth-check` (diagnostics only — not the default post-auth destination) |
 | After sign-out | `/football` |
 
 ---

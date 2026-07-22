@@ -36,6 +36,7 @@ import { loadSupportTeamOverview } from "@/lib/support-team/load-overview";
 import { journeyDomainLabel } from "@/lib/athlete-journey/domains";
 import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
 import { getOwnershipStore } from "@/lib/auth";
+import { isOperatorUiEnabled } from "@/lib/dev/mvp-guards";
 
 export const dynamic = "force-dynamic";
 
@@ -169,7 +170,7 @@ export default async function DashboardPage() {
       })) ?? [];
 
   const overviewModel = buildAthleteOverviewModel({
-    athleteDisplayName: athlete?.displayName ?? "Demo Athlete",
+    athleteDisplayName: athlete?.displayName ?? "Athlete",
     primaryAction,
     readyChecklist,
     sessionId: null,
@@ -186,10 +187,13 @@ export default async function DashboardPage() {
     loadError: loadErrors.length > 0 ? loadErrors[0] : null,
   });
 
+  const showOperatorTools = isOperatorUiEnabled();
+
   return (
     <div className="space-y-8 overflow-x-hidden">
       <AthleteOverviewHome model={overviewModel} />
 
+      {showOperatorTools ? (
       <details className="group rounded-sm border border-white/10 bg-black/20 open:bg-black/30">
         <summary className="cursor-pointer list-none px-4 py-3 font-hud text-xs uppercase tracking-[0.2em] text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 [&::-webkit-details-marker]:hidden">
           <span className="text-gold">Operator tools</span>
@@ -205,7 +209,7 @@ export default async function DashboardPage() {
                 Command Center
               </p>
               <h2 className="mt-1 font-display text-2xl text-white">
-                {athlete?.displayName ?? "Demo Athlete"}
+                {athlete?.displayName ?? "Athlete"}
               </h2>
               <p className="mt-1 text-sm text-muted">
                 Athlete Graph · Momentum Scores · Autopilot Plan — operator view.
@@ -448,6 +452,7 @@ export default async function DashboardPage() {
           </section>
         </div>
       </details>
+      ) : null}
     </div>
   );
 }

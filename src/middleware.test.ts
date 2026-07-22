@@ -133,7 +133,11 @@ describe("Clerk middleware coverage for public football flow", () => {
       "utf8",
     );
     expect(panel).toContain("isSignedIn");
-    expect(panel).toContain("Sign in to save");
+    expect(panel).toContain("Create account to save your board");
+    expect(panel).toContain("Already have an account?");
+    expect(panel).toContain('buildAuthEntryHref("sign-up"');
+    expect(panel).toContain('buildAuthEntryHref("sign-in"');
+    expect(panel).toContain('"/football"');
   });
 
   it("ignores client-supplied user identity in Save Board claim", () => {

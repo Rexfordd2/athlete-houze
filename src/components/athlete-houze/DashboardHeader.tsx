@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { SignOutButton, UserButton } from "@clerk/nextjs";
 import { AHMonogram } from "@/components/brand/Logo";
 import { cn } from "@/lib/cn";
 import { AthleteProductNav } from "./AthleteProductNav";
@@ -35,6 +36,10 @@ const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> = {
   "/dashboard/journey": {
     title: "Athlete Journey",
     subtitle: "Floor · Gap · Edge · Strategy Lab · recruiting-linked decisions",
+  },
+  "/dashboard/setup": {
+    title: "Setup",
+    subtitle: "Create or connect your athlete profile",
   },
 };
 
@@ -74,7 +79,20 @@ export function DashboardHeader() {
             <p className="mt-0.5 text-xs text-muted">{route.subtitle}</p>
           </div>
         </div>
-        <AthleteProductNav />
+        <div className="flex flex-col gap-3 sm:items-end">
+          {pathname !== "/dashboard/setup" ? <AthleteProductNav /> : null}
+          <div className="flex items-center gap-3">
+            <UserButton />
+            <SignOutButton redirectUrl="/football">
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center font-hud text-[10px] uppercase tracking-wider text-muted transition hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+              >
+                Sign out
+              </button>
+            </SignOutButton>
+          </div>
+        </div>
       </div>
     </header>
   );

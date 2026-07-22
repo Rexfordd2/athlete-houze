@@ -35,7 +35,8 @@ import {
   clearClaimTokenForSession,
   readClaimTokenForSession,
 } from "@/lib/auth/claim-token-client";
-import { useAuth, SignInButton } from "@clerk/nextjs";
+import { useAuth } from "@clerk/nextjs";
+import { buildAuthEntryHref } from "@/lib/auth/safe-redirect";
 
 /** Lightweight claim transport — avoids football Server Action CPU module graph. */
 const CLAIM_SAVE_URL = "/api/ownership/claim-save";
@@ -392,15 +393,30 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
           ({termsVersion}).
         </p>
         {isLoaded && !isSignedIn ? (
-          <p className="rounded-sm border border-electric/30 bg-electric/10 p-3 text-sm text-white/90">
-            Sign in is required to save.{" "}
-            <SignInButton mode="modal">
-              <button type="button" className="text-electric underline">
-                Sign in
-              </button>
-            </SignInButton>{" "}
-            first, then complete the checkboxes below.
-          </p>
+          <div className="space-y-3 rounded-sm border border-electric/30 bg-electric/10 p-3 text-sm text-white/90">
+            <p>
+              Create an account to save your board and unlock your private
+              athlete dashboard. Your game-plan preview stays available without
+              saving.
+            </p>
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <Link
+                href={buildAuthEntryHref("sign-up", "/football")}
+                className="inline-flex min-h-11 items-center justify-center rounded-sm bg-gradient-to-r from-gold to-gold-dark px-4 py-2 font-hud text-[10px] uppercase tracking-wider text-carbon focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+              >
+                Create account to save your board
+              </Link>
+              <p className="text-sm text-white/80">
+                Already have an account?{" "}
+                <Link
+                  href={buildAuthEntryHref("sign-in", "/football")}
+                  className="text-electric underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                >
+                  Sign in
+                </Link>
+              </p>
+            </div>
+          </div>
         ) : null}
         {pendingLegalReview ? (
           <p className="rounded-sm border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-50">
