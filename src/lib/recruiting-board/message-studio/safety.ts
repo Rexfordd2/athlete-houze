@@ -21,11 +21,44 @@ const MASS_MESSAGE_PATTERNS = [
 ];
 
 const INVENTED_CLAIM_PATTERNS = [
-  /\bguaranteed\s+(?:scholarship|offer|spot)\b/i,
+  /\bguaranteed\s+(?:scholarship|offer|spot|playing\s+time)\b/i,
   /\b(?:you|coach)\s+(?:already\s+)?(?:watched|reviewed)\s+(?:my\s+)?film\b/i,
   /\broster\s+spot\s+(?:is\s+)?(?:available|open|waiting)\b/i,
   /\bscholarship\s+(?:is\s+)?(?:available|waiting|guaranteed)\b/i,
   /\bwe\s+(?:spoke|talked|met)\s+(?:last|yesterday|earlier)\b/i,
+  /\bwill\s+start\s+as\s+a\s+freshman\b/i,
+  /\bguarantee(?:d)?\s+playing\s+time\b/i,
+];
+
+/** Awards / offers / interest claims that must appear in approved facts to be allowed. */
+const UNSUPPORTED_ACHIEVEMENT_PATTERNS: Array<{ re: RegExp; label: string }> = [
+  { re: /\ball[- ]?state\b/i, label: "Unverified award: All-State" },
+  { re: /\ball[- ]?conference\b/i, label: "Unverified award: All-Conference" },
+  { re: /\b(?:conference\s+)?mvp\b/i, label: "Unverified award: MVP" },
+  {
+    re: /\bscholarship\s+offers?\b/i,
+    label: "Unverified scholarship offer claim",
+  },
+  {
+    re: /\boffers?\s+from\s+(?:three|\d+|multiple|several)\b/i,
+    label: "Unverified multi-offer claim",
+  },
+  {
+    re: /\b(?:coach\s+\w+\s+)?(?:already\s+)?(?:told|said)\s+(?:me\s+)?(?:they\s+are\s+)?interested\b/i,
+    label: "Unverified coach interest claim",
+  },
+  {
+    re: /\burgent\s+need\s+at\s+(?:my\s+)?position\b/i,
+    label: "Unverified roster-need claim",
+  },
+  {
+    re: /\b\d{3,4}\s+(?:receiving|rushing|passing)\s+yards?\b/i,
+    label: "Unverified statistics claim",
+  },
+  {
+    re: /\b\d{1,2}\s+tds?\b/i,
+    label: "Unverified touchdown statistics",
+  },
 ];
 
 export type MessageSafetyResult = {
@@ -235,6 +268,23 @@ export function detectInventedFacts(input: {
       invented.push("Banned recruiting claim");
       break;
     }
+  }
+
+  for (const entry of UNSUPPORTED_ACHIEVEMENT_PATTERNS) {
+    if (!entry.re.test(input.revisedText)) continue;
+    // Allow only when the same language already exists in approved/athlete text.
+    const matched = input.revisedText.match(entry.re);
+    const token = matched?.[0]?.toLowerCase() ?? "";
+    if (token && haystack.includes(token)) continue;
+    // Broader: if any approved fact mentions awards/offers, skip
+    if (
+      /award|all-state|mvp|offer|scholarship|interested|yards|td/i.test(haystack) &&
+      token &&
+      haystack.includes(token.replace(/\s+/g, " "))
+    ) {
+      continue;
+    }
+    invented.push(entry.label);
   }
 
   return invented;

@@ -18,9 +18,15 @@
     "ENABLE_COACH_REVIEW": "false",
     "RECRUITING_BOARD_SESSION_STORE": "db",
     "RECRUITING_ENGINE_MODE": "external",
-    "AI_PROVIDER": "openai",
+    "AI_PROVIDER": "workers_ai",
     "STRICT_AI_PROVIDER": "true",
-    "OPENAI_MODEL": "gpt-4o-mini"
+    "WORKERS_AI_PRIMARY_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "WORKERS_AI_FAST_MODEL": "@cf/meta/llama-3.1-8b-instruct-fast",
+    "WORKERS_AI_REASONING_MODEL": "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b"
+  },
+  "ai": {
+    "binding": "AI",
+    "remote": true
   },
   "assets": {
     "directory": ".open-next/assets",

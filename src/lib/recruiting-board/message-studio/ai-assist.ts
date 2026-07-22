@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { getAIProvider, getAIProviderConfig } from "@/lib/ai";
 import { validateAndRetry } from "@/lib/ai/structured-output";
+import { WorkersAiProviderError } from "@/lib/ai/workers-ai-provider";
 import {
   AI_ASSISTS_PER_DAY,
   AI_ASSISTS_PER_HOUR,
+  AI_QUOTA_EXHAUSTED_PUBLIC,
   AI_REQUEST_TIMEOUT_MS,
   AI_UNAVAILABLE_PUBLIC,
   MAX_CUSTOM_INSTRUCTION_CHARS,
@@ -31,7 +33,7 @@ import { buildRecruiterQuickView, scoreMessageQuality } from "./message-quality"
 import type { RecruitingMessageStore } from "./store.types";
 import { MessageValidationError } from "./store.types";
 
-export { AI_UNAVAILABLE_PUBLIC } from "./types";
+export { AI_UNAVAILABLE_PUBLIC, AI_QUOTA_EXHAUSTED_PUBLIC } from "./types";
 
 export const aiAssistOutputSchema = z.object({
   revisedSubject: z.string().max(200),
@@ -78,8 +80,16 @@ const OPERATION_LABELS: Record<AiAssistOperation, string> = {
   sound_like_me: "Make it sound like me",
 };
 
+/**
+ * Live AI is active when an explicit non-mock provider is selected and resolved.
+ * workers_ai requires no API key (Worker binding). openai requires OPENAI_API_KEY.
+ * Mock is never treated as live athlete-facing AI.
+ */
 export function isLiveAiConfigured(): boolean {
   const config = getAIProviderConfig();
+  if (config.requestedProvider === "workers_ai") {
+    return config.activeProvider === "workers_ai";
+  }
   return (
     config.requestedProvider === "openai" &&
     config.openaiConfigured &&
@@ -197,7 +207,7 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 
 /**
  * Server-side AI assist. Does not persist athlete text until Accept.
- * When live OpenAI is not configured, returns unavailable (no fake athlete-facing AI).
+ * When live AI is not configured, returns unavailable (no fake athlete-facing AI).
  */
 export async function runMessageAssist(input: {
   store: RecruitingMessageStore;
@@ -244,7 +254,17 @@ export async function runMessageAssist(input: {
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const hourCount = await input.store.countAiAssistsSince(input.message.athleteId, hourAgo);
   const dayCount = await input.store.countAiAssistsSince(input.message.athleteId, dayAgo);
-  if (hourCount >= AI_ASSISTS_PER_HOUR || dayCount >= AI_ASSISTS_PER_DAY) {
+  if (dayCount >= AI_ASSISTS_PER_DAY) {
+    return {
+      ok: false,
+      publicError: AI_QUOTA_EXHAUSTED_PUBLIC,
+      provider: config.activeProvider,
+      model: config.model,
+      latencyMs: Date.now() - started,
+      safetyOutcome: "quota_exhausted",
+    };
+  }
+  if (hourCount >= AI_ASSISTS_PER_HOUR) {
     return {
       ok: false,
       publicError: "AI help limit reached for now. Your message is saved — try again later.",
@@ -321,6 +341,7 @@ export async function runMessageAssist(input: {
         schema: aiAssistOutputSchema,
         contextSummary: `${input.target.schoolName}; facts=${approvedFacts.length}; fit=${fit.fitTier}`,
         baseConfidence: 0.8,
+        operation: input.operation,
         fallback: input.allowMockForTests
           ? async () => mockSafeSuggestion(input, fit)
           : undefined,
@@ -477,7 +498,20 @@ export async function runMessageAssist(input: {
       latencyMs: Date.now() - started,
       safetyOutcome: "ok",
       idempotencyKey: input.idempotencyKey,
-      tokenUsage: result.modelName ? { model: result.modelName } : {},
+      tokenUsage: {
+        model: result.modelName ?? config.model,
+        ...(result.usage?.inputTokens != null
+          ? { inputTokens: result.usage.inputTokens }
+          : {}),
+        ...(result.usage?.outputTokens != null
+          ? { outputTokens: result.usage.outputTokens }
+          : {}),
+        ...(result.usage?.totalTokens != null
+          ? { totalTokens: result.usage.totalTokens }
+          : {}),
+        ...(result.usage?.neurons != null ? { neurons: result.usage.neurons } : {}),
+        latencyMs: result.usage?.latencyMs ?? Date.now() - started,
+      },
     });
 
     return {
@@ -488,7 +522,17 @@ export async function runMessageAssist(input: {
       latencyMs: Date.now() - started,
       fitTier: fit.fitTier,
     };
-  } catch {
+  } catch (err) {
+    const quota =
+      (err instanceof WorkersAiProviderError && err.code === "quota_exhausted") ||
+      (err instanceof Error && /quota|neurons|free allocation/i.test(err.message));
+    const publicError = quota
+      ? AI_QUOTA_EXHAUSTED_PUBLIC
+      : err instanceof WorkersAiProviderError
+        ? err.publicMessage
+        : AI_UNAVAILABLE_PUBLIC;
+    const safetyOutcome = quota ? "quota_exhausted" : "provider_error";
+
     await input.store.createAiAudit({
       messageId: input.message.id,
       athleteId: input.message.athleteId,
@@ -498,17 +542,17 @@ export async function runMessageAssist(input: {
       model: config.model,
       success: false,
       latencyMs: Date.now() - started,
-      safetyOutcome: "provider_error",
+      safetyOutcome,
       idempotencyKey: input.idempotencyKey,
-      errorPublic: AI_UNAVAILABLE_PUBLIC,
+      errorPublic: publicError,
     });
     return {
       ok: false,
-      publicError: AI_UNAVAILABLE_PUBLIC,
+      publicError,
       provider: config.activeProvider,
       model: config.model,
       latencyMs: Date.now() - started,
-      safetyOutcome: "provider_error",
+      safetyOutcome,
     };
   }
 }

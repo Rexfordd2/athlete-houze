@@ -319,14 +319,19 @@ export const RECOMMENDED_WORD_MAX = 220;
 export const MAX_MESSAGE_INPUT_CHARS = 8_000;
 export const MAX_CUSTOM_INSTRUCTION_CHARS = 500;
 export const MAX_AI_OUTPUT_CHARS = 6_000;
-export const AI_REQUEST_TIMEOUT_MS = 25_000;
-export const AI_ASSISTS_PER_HOUR = 10;
-export const AI_ASSISTS_PER_DAY = 30;
+export const AI_REQUEST_TIMEOUT_MS = 45_000;
+/** Conservative free-allocation protection for Workers AI preview. */
+export const AI_ASSISTS_PER_HOUR = 8;
+export const AI_ASSISTS_PER_DAY = 20;
 export const DEFAULT_FOLLOW_UP_DAYS = 7;
 
-/** Athlete-facing copy when live OpenAI is unavailable — never show mock AI as live. */
+/** Athlete-facing copy when live AI is unavailable — never show mock AI as live. */
 export const AI_UNAVAILABLE_PUBLIC =
   "AI coaching is temporarily unavailable. Your message is saved and you can continue writing.";
+
+/** Athlete-facing copy when the daily free AI allocation is exhausted. */
+export const AI_QUOTA_EXHAUSTED_PUBLIC =
+  "AI coaching has reached today’s preview limit. Your message is saved and you can continue writing.";
 
 
 export function isMessageStatus(value: string): value is MessageStatus {

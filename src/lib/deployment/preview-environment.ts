@@ -51,6 +51,7 @@ export interface ParsedWranglerConfig {
   routes?: Array<{ pattern?: string; custom_domain?: boolean } | string>;
   vars?: Record<string, string | undefined>;
   assets?: { directory?: string; binding?: string };
+  ai?: { binding?: string };
   main?: string;
 }
 
@@ -385,6 +386,26 @@ export function validatePreviewWranglerIsolation(
         ? "pass"
         : "fail",
     detail: `RECRUITING_BOARD_SESSION_STORE=${preview.vars?.RECRUITING_BOARD_SESSION_STORE ?? "(missing)"}`,
+  });
+
+  checks.push({
+    key: "preview_workers_ai_binding",
+    status: preview.ai?.binding === "AI" ? "pass" : "fail",
+    detail: `preview ai.binding=${preview.ai?.binding ?? "(missing)"}`,
+  });
+
+  checks.push({
+    key: "preview_ai_provider_workers_ai",
+    status: preview.vars?.AI_PROVIDER === "workers_ai" ? "pass" : "fail",
+    detail: `AI_PROVIDER=${preview.vars?.AI_PROVIDER ?? "(missing)"}`,
+  });
+
+  checks.push({
+    key: "production_no_workers_ai_binding",
+    status: production.ai?.binding ? "fail" : "pass",
+    detail: production.ai?.binding
+      ? `production unexpectedly declares ai.binding=${production.ai.binding}`
+      : "production has no Workers AI binding",
   });
 
   return checks;

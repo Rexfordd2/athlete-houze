@@ -111,6 +111,12 @@ describe("football-beta preview environment isolation", () => {
     const checks = validatePreviewWranglerIsolation(preview, production, source);
     const appEnv = checks.find((c) => c.key === "preview_app_env");
     expect(appEnv?.status).toBe("pass");
+    const aiBinding = checks.find((c) => c.key === "preview_workers_ai_binding");
+    expect(aiBinding?.status).toBe("pass");
+    const aiProvider = checks.find((c) => c.key === "preview_ai_provider_workers_ai");
+    expect(aiProvider?.status).toBe("pass");
+    const prodAi = checks.find((c) => c.key === "production_no_workers_ai_binding");
+    expect(prodAi?.status).toBe("pass");
   });
 
   it("missing preview database configuration fails closed", () => {

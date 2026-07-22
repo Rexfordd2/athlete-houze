@@ -78,6 +78,7 @@ export async function validateAndRetry<T>(
         modelName: raw.modelName,
         repaired: wasRepaired,
         retryCount,
+        usage: raw.usage,
       };
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));
