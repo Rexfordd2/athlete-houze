@@ -4,25 +4,15 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { DraftCopyCard } from "@/components/recruiting-board/DraftCopyCard";
 import { GuidancePanel } from "@/components/recruiting-board/GuidancePanel";
-import { NextBestActionBar } from "@/components/recruiting-board/NextBestActionBar";
 import { TargetStatusProgressSummary } from "@/components/recruiting-board/TargetStatusProgressSummary";
 import { RecruitingBoardNav } from "@/components/recruiting-board/RecruitingBoardNav";
 import { SafetyBanner } from "@/components/recruiting-board/SafetyBanner";
 import { WhatYouShouldDoNext } from "@/components/recruiting-board/WhatYouShouldDoNext";
+import { MessageStudio } from "@/components/recruiting-board/message-studio/MessageStudio";
 import { useRecruitingSession } from "@/components/recruiting-board/useRecruitingSession";
 import { GlassPanel } from "@/components/ui/GlassPanel";
-import {
-  findTargetByOrganizationName,
-  isDraftCopyHiddenForTarget,
-} from "@/lib/recruiting-board/target-status";
 import { RECRUITING_GUIDANCE } from "@/lib/recruiting-board/recruiting-guidance";
-import {
-  findNextDraftToPersonalize,
-  recruitingDraftElementId,
-  scrollToRecruitingElement,
-} from "@/lib/recruiting-board/next-best-action";
 import {
   buildReadyToActChecklist,
   decideRecruitingNextActionFromClientPackage,
@@ -30,6 +20,10 @@ import {
 import { deriveAthleteRecruitingActionState } from "@/lib/recruiting-board/athlete-action-state";
 import { buildZeroDraftEmptyStateModel } from "@/lib/recruiting-board/zero-draft-empty-state";
 import { ZeroDraftEmptyState } from "@/components/recruiting-board/ZeroDraftEmptyState";
+import {
+  canCreateMessageWorkspace,
+  resolveActionablePath,
+} from "@/lib/recruiting-board/message-studio/actionable-path";
 
 function DraftsContent() {
   const searchParams = useSearchParams();
@@ -39,19 +33,6 @@ function DraftsContent() {
   });
 
   const outreachUnlocked = data?.verificationProgress.allVerified ?? false;
-
-  const nextDraft = useMemo(
-    () =>
-      data?.package
-        ? findNextDraftToPersonalize({
-            drafts: data.package.outreachDrafts,
-            targets: data.package.best25Targets,
-            targetStatuses: data.targetStatuses,
-            outreachUnlocked,
-          })
-        : null,
-    [data, outreachUnlocked],
-  );
 
   const primaryAction = useMemo(
     () =>
@@ -77,6 +58,19 @@ function DraftsContent() {
 
   const showPrimaryAction = Boolean(!sessionId || data || error);
 
+  const hasActionableCreatePath = useMemo(() => {
+    if (!data?.package) return false;
+    return data.package.best25Targets.some((target) => {
+      const path = resolveActionablePath(target);
+      const doNotUse = data.targetStatuses?.[target.id]?.status === "do_not_use";
+      return canCreateMessageWorkspace({
+        actionable: path.actionable,
+        hasEngineDraft: false,
+        doNotUse,
+      }).allowed;
+    });
+  }, [data]);
+
   if (!sessionId) {
     return (
       <div className="space-y-6">
@@ -97,7 +91,7 @@ function DraftsContent() {
   }
 
   if (loading && !data) {
-    return <p className="text-sm text-muted">Loading drafts...</p>;
+    return <p className="text-sm text-muted">Loading Message Studio…</p>;
   }
 
   if (error && !data) {
@@ -134,15 +128,12 @@ function DraftsContent() {
           </GlassPanel>
         ) : null}
         <GlassPanel>
-          <p className="text-sm text-muted">Drafts appear after your board build finishes.</p>
+          <p className="text-sm text-muted">
+            Messages appear here after your board build finishes.
+          </p>
         </GlassPanel>
       </div>
     );
-  }
-
-  function handlePersonalizeNextDraft() {
-    if (!nextDraft) return;
-    scrollToRecruitingElement(recruitingDraftElementId(nextDraft.id));
   }
 
   const actionState = deriveAthleteRecruitingActionState({
@@ -150,8 +141,9 @@ function DraftsContent() {
     draftCount: data.draftCount,
     status: data.status,
   });
+  const engineDraftCount = actionState.counts.draftCount;
   const zeroDraftModel =
-    actionState.counts.draftCount === 0
+    engineDraftCount === 0 && !hasActionableCreatePath
       ? buildZeroDraftEmptyStateModel({
           state: actionState.state,
           counts: actionState.counts,
@@ -163,10 +155,10 @@ function DraftsContent() {
     return (
       <div className="space-y-6">
         <header>
-          <h1 className="font-display text-2xl text-white">Draft Center</h1>
+          <h1 className="font-display text-2xl text-white">Recruiting Message Studio</h1>
           <p className="mt-1 text-sm text-muted">
-            Your board finished successfully. Outreach drafts appear here only when a verified
-            recruiting destination is safe to use.
+            Your board finished successfully. Messages appear here when a verified recruiting
+            destination is safe to use.
           </p>
           <p className="mt-2 text-xs text-amber-100/90" data-outreach-guarantee="no-auto-send">
             Athlete Houze never auto-sends recruiting messages.
@@ -194,14 +186,14 @@ function DraftsContent() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="font-display text-2xl text-white">Draft Center</h1>
+        <h1 className="font-display text-2xl text-white">Recruiting Message Studio</h1>
         <p className="mt-1 text-sm text-muted">
-          Personalize each draft, complete the checklist, then copy it yourself. Nothing is sent from
-          Athlete Houze.
+          Write one school message at a time. Check the list, then copy it yourself. Nothing is
+          sent from Athlete Houze.
         </p>
         <p className="mt-2 text-xs text-amber-100/90" data-outreach-guarantee="no-auto-send">
-          Athlete Houze never auto-sends recruiting messages. Copy one draft at a time and send it
-          yourself.
+          Athlete Houze never auto-sends recruiting messages. Copy one message at a time and send
+          it yourself.
         </p>
         <p className="mt-1 text-xs text-muted" data-outreach-guarantee="no-bulk">
           Work one school at a time. There is no bulk send, mail-merge, or spam tool.
@@ -215,7 +207,7 @@ function DraftsContent() {
       {error ? (
         <GlassPanel>
           <p className="text-sm text-amber-200">
-            Could not refresh just now ({error}). Showing your last loaded drafts.
+            Could not refresh just now ({error}). Showing your last loaded board.
           </p>
         </GlassPanel>
       ) : null}
@@ -224,46 +216,13 @@ function DraftsContent() {
 
       {!outreachUnlocked && (
         <GlassPanel className="border border-amber-500/30 text-sm leading-relaxed text-amber-100">
-          Verify all Best 25 source links on the board before copying drafts.
+          Verify all Best 25 source links on the board before copying messages.
         </GlassPanel>
       )}
 
       <TargetStatusProgressSummary progress={data.targetStatusProgress} />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {data.package.outreachDrafts.map((draft) => {
-          const target = findTargetByOrganizationName(
-            data.package?.best25Targets ?? [],
-            draft.organizationName,
-          );
-          const workflowStatus = target
-            ? data.targetStatuses[target.id]?.status
-            : undefined;
-          const draftHidden =
-            target && workflowStatus
-              ? isDraftCopyHiddenForTarget(target, workflowStatus)
-              : false;
-
-          return (
-            <DraftCopyCard
-              key={draft.id}
-              draft={draft}
-              outreachUnlocked={outreachUnlocked}
-              draftHidden={draftHidden}
-              followUpDays={
-                typeof draft.followUpDays === "number" ? draft.followUpDays : null
-              }
-            />
-          );
-        })}
-      </div>
-
-      <NextBestActionBar
-        hint={nextDraft?.organizationName}
-        actionLabel="Personalize next draft"
-        onAction={handlePersonalizeNextDraft}
-        hidden={!nextDraft}
-      />
+      <MessageStudio sessionId={sessionId} />
     </div>
   );
 }

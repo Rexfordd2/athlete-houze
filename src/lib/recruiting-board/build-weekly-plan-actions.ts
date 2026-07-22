@@ -11,6 +11,7 @@ import type {
   WeeklyRecruitingTracker,
   WeeklyTrackerDayId,
 } from "./types";
+import type { MessageWeeklyPlanHints } from "./message-studio/weekly-plan-mapping";
 
 export const MAX_WEEKLY_PRIMARY_ACTIONS = 3;
 
@@ -68,6 +69,8 @@ export function buildWeeklyPlanActions(input: {
   draftCount?: number | null;
   journeyDomainLabel?: string | null;
   journeyBarrier?: string | null;
+  /** Optional Message Studio hints — preferred when a message status is known. */
+  messageHints?: MessageWeeklyPlanHints | null;
   now?: Date;
 }): WeeklyPlanActionsResult {
   const now = input.now ?? new Date();
@@ -84,6 +87,28 @@ export function buildWeeklyPlanActions(input: {
   const displayPlan = getWeeklyTrackerPlanForDisplay(actionState.state);
 
   const candidates: WeeklyPlanAction[] = [];
+
+  if (input.messageHints && input.messageHints.actions.length > 0) {
+    const hrefBase = input.messageHints.hrefSuffix.startsWith("/")
+      ? input.messageHints.hrefSuffix
+      : `/dashboard/recruiting-board/drafts`;
+    candidates.push({
+      id: `message-studio-${input.messageHints.state}`,
+      priority: "primary",
+      title: input.messageHints.actions[0]!,
+      owner: "athlete",
+      reason: input.messageHints.actions.slice(1).join(" · ") ||
+        "Continue in Recruiting Message Studio.",
+      linkedSchoolOrJourneyDomain: topSchool,
+      dueDate: isoInDays(now, 2),
+      evidenceRequired: "Saved message progress or logged outcome in Message Studio",
+      completed: false,
+      barrier: null,
+      href: input.sessionId
+        ? `${hrefBase}${sessionQ}`
+        : hrefBase,
+    });
+  }
 
   candidates.push({
     id: `primary-${input.primaryAction.actionKey}`,

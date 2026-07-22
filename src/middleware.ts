@@ -37,6 +37,7 @@ const isPrivateAthleteSurface = createRouteMatcher([
   // /claim-save, /build, /resume (those use UUID session segments).
   "/api/recruiting-board/:sessionId/build-status(.*)",
   "/api/recruiting-board/:sessionId/coach-review(.*)",
+  "/api/recruiting-board/:sessionId/messages(.*)",
   "/api/recruiting-board/:sessionId/retry(.*)",
   "/api/recruiting-board/:sessionId/target-status(.*)",
   "/api/recruiting-board/:sessionId/tracker(.*)",

@@ -415,7 +415,7 @@ export function decideRecruitingNextAction(
         "Athlete Houze never sends recruiting messages. Copy your personalized draft outside the app, then mark contacted.",
       estimatedEffort: "5 minutes",
       destinationRoute: routeFor("drafts", sessionId),
-      ctaLabel: "Open draft center",
+      ctaLabel: "Open Message Studio",
       blocking: false,
     });
   }

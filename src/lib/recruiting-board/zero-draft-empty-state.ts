@@ -1,5 +1,5 @@
 /**
- * Athlete/parent copy and next-action rows for zero-draft Draft Center.
+ * Athlete/parent copy and next-action rows for zero-draft Message Studio.
  */
 import { isSafeHttpUrl } from "./safety-gates";
 import {

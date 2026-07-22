@@ -26,8 +26,8 @@ const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> = {
     subtitle: "Verify every source link before outreach",
   },
   "/dashboard/recruiting-board/drafts": {
-    title: "Draft Center",
-    subtitle: "Copy and edit outreach messages yourself",
+    title: "Recruiting Message Studio",
+    subtitle: "Write, review, and copy one school message at a time",
   },
   "/dashboard/recruiting-board/plan": {
     title: "Weekly Plan",

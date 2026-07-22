@@ -158,7 +158,7 @@ async function openZeroDraftCenter(
         timeout: 90_000,
       });
       expect(draftsRes?.status()).toBeLessThan(500);
-      await expect(page.getByRole("heading", { name: "Draft Center" })).toBeVisible({
+      await expect(page.getByRole("heading", { name: "Recruiting Message Studio" })).toBeVisible({
         timeout: 60_000,
       });
       await expect(page.getByText(ZERO_DRAFT_HEADLINE)).toBeVisible({
@@ -293,11 +293,11 @@ test("positive-draft Pass 1 regression", async ({ browser }) => {
     email!,
   );
   await page.goto(draftsUrl, { waitUntil: "domcontentloaded", timeout: 90_000 });
-  await expect(page.getByRole("heading", { name: "Draft Center" })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Recruiting Message Studio" })).toBeVisible({
     timeout: 60_000,
   });
   await expect(page.getByText(ZERO_DRAFT_HEADLINE)).toHaveCount(0);
-  await expect(page.getByText(/Personalize each draft/i)).toBeVisible();
+  await expect(page.getByText(/Write one school message/i)).toBeVisible();
   await expect(page.locator('[data-empty-state="zero-drafts"]')).toHaveCount(0);
 
   const after = await loadAllThreeUserAPasses();

@@ -132,7 +132,7 @@ describe("weekly plan copy + actions", () => {
     const lines = buildPlainEnglishWeeklyPlan(makePkg("staff_directory", 2), 2).join(
       " ",
     );
-    expect(lines).toMatch(/Copy a message draft/i);
+    expect(lines).toMatch(/Open Message Studio/i);
   });
 
   it("buildWeeklyPlanActions uses adapted zero-draft reasons", () => {

@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 const LINKS = [
   { href: "/dashboard/recruiting-board", label: "Start" },
   { href: "/dashboard/recruiting-board/board", label: "Best 25 Board" },
-  { href: "/dashboard/recruiting-board/drafts", label: "Draft Center" },
+  { href: "/dashboard/recruiting-board/drafts", label: "Message Studio" },
   { href: "/dashboard/recruiting-board/plan", label: "Weekly Plan" },
 ] as const;
 

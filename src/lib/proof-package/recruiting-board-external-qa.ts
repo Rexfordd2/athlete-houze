@@ -58,7 +58,7 @@ const EMPTY_STATE_MARKERS: Record<
     /Best 25 Board|Recruiting board sections|setup page|start page|Loading/i,
   ],
   "/dashboard/recruiting-board/drafts": [
-    /Draft Center|Recruiting board sections|start page|Loading/i,
+    /Draft Center|Message Studio|Recruiting Message Studio|Recruiting board sections|start page|Loading/i,
   ],
   "/dashboard/recruiting-board/plan": [
     /Weekly Plan|Recruiting board sections|start page|Loading/i,

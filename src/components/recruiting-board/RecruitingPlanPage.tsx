@@ -13,6 +13,7 @@ import { WeeklyPlanSummary } from "@/components/recruiting-board/WeeklyPlanSumma
 import { WeeklyRecruitingTracker } from "@/components/recruiting-board/WeeklyRecruitingTracker";
 import { WhatYouShouldDoNext } from "@/components/recruiting-board/WhatYouShouldDoNext";
 import { WeeklyPlanActionCards } from "@/components/recruiting-board/WeeklyPlanActionCards";
+import { MessageStudioPlanHints } from "@/components/recruiting-board/message-studio/MessageStudioPlanHints";
 import {
   updateWeeklyTrackerDay,
   useRecruitingSession,
@@ -189,6 +190,7 @@ function PlanContent() {
         primary={weeklyActions.primary}
         secondary={weeklyActions.secondary}
       />
+      <MessageStudioPlanHints sessionId={sessionId} />
       <GuidancePanel>{RECRUITING_GUIDANCE.plan}</GuidancePanel>
       <TargetStatusProgressSummary progress={data.targetStatusProgress} />
       <WeeklyPlanSummary

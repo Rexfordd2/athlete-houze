@@ -48,7 +48,7 @@ export function buildPlainEnglishWeeklyPlan(
   switch (action.state) {
     case "drafts_available":
       lines.push(
-        "Step 2: Copy a message draft from Draft Center. Rewrite it in your own words.",
+        "Step 2: Open Message Studio. Write or rewrite one school message in your own words, then copy it.",
       );
       lines.push(
         "Step 3: Send the message yourself through the way to reach the program you checked.",
@@ -83,7 +83,7 @@ export function buildPlainEnglishWeeklyPlan(
         "Step 2: Strengthen film and profile materials while contacts are verified.",
       );
       lines.push(
-        "Step 3: Return to Draft Center later — no drafts were created yet for safety.",
+        "Step 3: Return to Message Studio later — no messages were created yet for safety.",
       );
       break;
     case "completed_empty":

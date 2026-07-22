@@ -62,7 +62,7 @@ const QUESTIONNAIRE_PLAN = planFor([
     label: "Plan follow-up",
     tasks: [
       "Schedule a polite follow-up only after the school’s stated timeline",
-      "Return to Draft Center later if verified drafts become available",
+      "Return to Message Studio later if verified paths become available",
     ],
   },
 ]);
@@ -190,7 +190,7 @@ const ENRICHMENT_PENDING_PLAN = planFor([
     id: "day7",
     label: "Return later",
     tasks: [
-      "Check Draft Center when verified recruiting paths are available",
+      "Check Message Studio when verified recruiting paths are available",
       "Keep working one school at a time",
     ],
   },
