@@ -82,6 +82,15 @@ export const AI_ASSIST_OPERATIONS = [
   "add_verified_links",
   "check_missing",
   "check_risky_claims",
+  "explain_school_fit",
+  "explain_athlete_fit",
+  "recruiter_proof",
+  "easier_scan",
+  "strengthen_cta",
+  "prepare_follow_up",
+  "prepare_update",
+  "recruiter_scan",
+  "sound_like_me",
 ] as const;
 
 export type AiAssistOperation = (typeof AI_ASSIST_OPERATIONS)[number];
@@ -247,6 +256,12 @@ export interface AthleteMessageContext {
   currentLevel: string | null;
   gpaOrBand: string | null;
   state: string | null;
+  statesRegions: string[];
+  countryPreference: string | null;
+  footballType: string | null;
+  radiusMiles: number | null;
+  urgency: string | null;
+  desiredLevels: string[];
   verifiedMeasurables: string[];
   filmUrl: string | null;
   profileUrl: string | null;
@@ -255,6 +270,7 @@ export interface AthleteMessageContext {
   athleteNotes: string | null;
   desiredLevel: string | null;
   schemePreferences: string | null;
+  communicationVoice: string | null;
   factIds: string[];
 }
 
@@ -272,6 +288,10 @@ export interface TargetMessageContext {
   destinationType: MessageDestinationType;
   destinationUrl: string | null;
   actionable: boolean;
+  pathwayType: string | null;
+  riskWarning: string | null;
+  missingProof: string | null;
+  recheckAfter: string | null;
   factIds: string[];
 }
 
@@ -286,6 +306,12 @@ export interface AiAssistSuggestion {
   recommendedNextStep: string;
   confidenceScore: number;
   humanReviewRequired: boolean;
+  fitReasoningUsed: string[];
+  factsUsedReadable: string[];
+  recruiterReadabilityScore: number;
+  personalizationScore: number;
+  evidenceScore: number;
+  qualityOverallScore: number;
 }
 
 export const RECOMMENDED_WORD_MIN = 120;
@@ -297,6 +323,11 @@ export const AI_REQUEST_TIMEOUT_MS = 25_000;
 export const AI_ASSISTS_PER_HOUR = 10;
 export const AI_ASSISTS_PER_DAY = 30;
 export const DEFAULT_FOLLOW_UP_DAYS = 7;
+
+/** Athlete-facing copy when live OpenAI is unavailable — never show mock AI as live. */
+export const AI_UNAVAILABLE_PUBLIC =
+  "AI coaching is temporarily unavailable. Your message is saved and you can continue writing.";
+
 
 export function isMessageStatus(value: string): value is MessageStatus {
   return (MESSAGE_STATUSES as readonly string[]).includes(value);

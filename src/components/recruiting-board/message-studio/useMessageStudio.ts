@@ -21,6 +21,14 @@ import {
   validateMessageForCopy,
 } from "@/lib/recruiting-board/message-studio/safety";
 import type { ActionablePathResult } from "@/lib/recruiting-board/message-studio/actionable-path";
+import type { RecruitFitBrief } from "@/lib/recruiting-board/message-studio/fit-intelligence";
+import type { ClaimLedger } from "@/lib/recruiting-board/message-studio/claim-ledger";
+import type {
+  MessageQualityRubric,
+  RecruiterQuickView,
+} from "@/lib/recruiting-board/message-studio/message-quality";
+import type { CampaignSnapshot } from "@/lib/recruiting-board/message-studio/campaign";
+import { AI_UNAVAILABLE_PUBLIC } from "@/lib/recruiting-board/message-studio/types";
 
 export type SaveUiState =
   | "idle"
@@ -44,9 +52,6 @@ export type PendingSuggestion = {
 };
 
 const AUTOSAVE_MS = 800;
-const AI_UNAVAILABLE =
-  "AI help is temporarily unavailable. Your message is saved and you can continue editing.";
-
 type QueueResponse = {
   sessionId: string;
   messages: RecruitingMessageRecord[];
@@ -63,6 +68,11 @@ type MessageDetailResponse = {
   missingFacts: string[];
   actionablePath: ActionablePathResult | null;
   safety: MessageSafetyResult;
+  fitBrief: RecruitFitBrief | null;
+  claimLedger: ClaimLedger | null;
+  qualityRubric: MessageQualityRubric | null;
+  recruiterQuickView: RecruiterQuickView | null;
+  campaign: CampaignSnapshot | null;
   aiAvailable: boolean;
   doNotUse: boolean;
   outreachUnlocked: boolean;
@@ -107,6 +117,13 @@ export function useMessageStudio(sessionId: string | null) {
   const [versions, setVersions] = useState<RecruitingMessageVersionRecord[]>([]);
   const [targetContext, setTargetContext] = useState<TargetMessageContext | null>(null);
   const [missingFacts, setMissingFacts] = useState<string[]>([]);
+  const [fitBrief, setFitBrief] = useState<RecruitFitBrief | null>(null);
+  const [claimLedger, setClaimLedger] = useState<ClaimLedger | null>(null);
+  const [qualityRubric, setQualityRubric] = useState<MessageQualityRubric | null>(null);
+  const [recruiterQuickView, setRecruiterQuickView] = useState<RecruiterQuickView | null>(
+    null,
+  );
+  const [campaign, setCampaign] = useState<CampaignSnapshot | null>(null);
   const [actionablePath, setActionablePath] = useState<ActionablePathResult | null>(
     null,
   );
@@ -260,6 +277,11 @@ export function useMessageStudio(sessionId: string | null) {
         setVersions(data.versions ?? []);
         setTargetContext(data.targetContext);
         setMissingFacts(data.missingFacts ?? []);
+        setFitBrief(data.fitBrief ?? null);
+        setClaimLedger(data.claimLedger ?? null);
+        setQualityRubric(data.qualityRubric ?? null);
+        setRecruiterQuickView(data.recruiterQuickView ?? null);
+        setCampaign(data.campaign ?? null);
         setActionablePath(data.actionablePath);
         setDoNotUse(Boolean(data.doNotUse));
         setOutreachUnlocked(data.outreachUnlocked !== false);
@@ -456,7 +478,7 @@ export function useMessageStudio(sessionId: string | null) {
     async (operation: AiAssistOperation, customInstruction?: string) => {
       if (!sessionId || !message) return;
       if (!aiAvailable) {
-        setAssistError(AI_UNAVAILABLE);
+        setAssistError(AI_UNAVAILABLE_PUBLIC);
         return;
       }
       setAssistLoading(true);
@@ -490,16 +512,16 @@ export function useMessageStudio(sessionId: string | null) {
         if (!res.ok) {
           if (data.aiAvailable === false || res.status === 503) {
             setAiAvailable(false);
-            setAssistError(data.error ?? AI_UNAVAILABLE);
+            setAssistError(data.error ?? AI_UNAVAILABLE_PUBLIC);
           } else {
-            setAssistError(data.error ?? AI_UNAVAILABLE);
+            setAssistError(data.error ?? AI_UNAVAILABLE_PUBLIC);
           }
           return;
         }
         setPendingSuggestion({ suggestion: data.suggestion, operation });
       } catch {
         setAiAvailable(false);
-        setAssistError(AI_UNAVAILABLE);
+        setAssistError(AI_UNAVAILABLE_PUBLIC);
       } finally {
         setAssistLoading(false);
       }
@@ -801,7 +823,12 @@ export function useMessageStudio(sessionId: string | null) {
     hasActionableTargets,
     hasAnyMessages,
     hasEngineDrafts,
-    aiUnavailableMessage: AI_UNAVAILABLE,
+    fitBrief,
+    claimLedger,
+    qualityRubric,
+    recruiterQuickView,
+    campaign,
+    aiUnavailableMessage: AI_UNAVAILABLE_PUBLIC,
   };
 }
 

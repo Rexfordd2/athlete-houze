@@ -29,6 +29,13 @@ import {
 } from "@/lib/recruiting-board/message-studio/types";
 import { validateMessageForCopy } from "@/lib/recruiting-board/message-studio/safety";
 import { isLiveAiConfigured } from "@/lib/recruiting-board/message-studio/ai-assist";
+import { buildRecruitFitBrief } from "@/lib/recruiting-board/message-studio/fit-intelligence";
+import { buildClaimLedger } from "@/lib/recruiting-board/message-studio/claim-ledger";
+import {
+  buildRecruiterQuickView,
+  scoreMessageQuality,
+} from "@/lib/recruiting-board/message-studio/message-quality";
+import { resolveCampaignSnapshot } from "@/lib/recruiting-board/message-studio/campaign";
 
 interface RouteContext {
   params: Promise<{ sessionId: string; messageId: string }>;
@@ -88,6 +95,53 @@ export async function GET(_request: Request, context: RouteContext) {
       profileUrl: athleteContext.profileUrl,
     });
 
+    const doNotUse =
+      session.targetStatuses?.[message.targetId]?.status === "do_not_use";
+    const fitBrief = targetContext
+      ? buildRecruitFitBrief({ athlete: athleteContext, target: targetContext })
+      : null;
+    const claimLedger = targetContext
+      ? buildClaimLedger({
+          subject: message.subject,
+          body: message.body,
+          greeting: message.greeting,
+          closing: message.closing,
+          athlete: athleteContext,
+          target: targetContext,
+          fit: fitBrief,
+        })
+      : null;
+    const qualityRubric =
+      targetContext && fitBrief
+        ? scoreMessageQuality({
+            subject: message.subject,
+            body: message.body,
+            athlete: athleteContext,
+            target: targetContext,
+            fit: fitBrief,
+            ledger: claimLedger,
+          })
+        : null;
+    const recruiterQuickView =
+      targetContext && fitBrief
+        ? buildRecruiterQuickView({
+            subject: message.subject,
+            body: message.body,
+            athlete: athleteContext,
+            target: targetContext,
+            fit: fitBrief,
+          })
+        : null;
+    const campaign = resolveCampaignSnapshot({
+      message,
+      hasOfficialQuestionnaire: Boolean(targetContext?.officialQuestionnaire),
+      doNotUse,
+      parentReviewIncomplete:
+        message.parentReviewRequired &&
+        message.parentReviewStatus !== "approved" &&
+        message.parentReviewStatus !== "not_required",
+    });
+
     return NextResponse.json({
       message,
       versions,
@@ -96,8 +150,13 @@ export async function GET(_request: Request, context: RouteContext) {
       missingFacts: missingAthleteFacts(athleteContext),
       actionablePath: path,
       safety,
+      fitBrief,
+      claimLedger,
+      qualityRubric,
+      recruiterQuickView,
+      campaign,
       aiAvailable: isLiveAiConfigured(),
-      doNotUse: session.targetStatuses?.[message.targetId]?.status === "do_not_use",
+      doNotUse,
       outreachUnlocked: true,
     });
   } catch (error) {

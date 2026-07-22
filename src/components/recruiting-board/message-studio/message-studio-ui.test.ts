@@ -34,13 +34,16 @@ describe("Message Studio UI contracts", () => {
     const coach = read("MessageCoachPanel.tsx");
     const compare = read("AiSuggestionCompare.tsx");
     expect(coach).toMatch(/AI Message Coach/);
-    expect(compare).toMatch(/Accept|Keep my version|Try again/i);
+    expect(coach).toMatch(/Why this school may fit you/);
+    expect(coach).toMatch(/Recruiter Quick View/);
+    expect(coach).toMatch(/Facts used in this message/);
+    expect(compare).toMatch(/Accept|Keep my version|Try again|Keep mine/i);
   });
 
   it("hook autosaves and handles conflict", () => {
     const src = read("useMessageStudio.ts");
     expect(src).toMatch(/AUTOSAVE_MS|800/);
     expect(src).toMatch(/VERSION_CONFLICT|conflict/);
-    expect(src).toMatch(/temporarily unavailable/);
+    expect(src).toMatch(/AI_UNAVAILABLE_PUBLIC/);
   });
 });

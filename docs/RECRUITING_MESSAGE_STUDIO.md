@@ -16,8 +16,19 @@ Does **not** mutate `recruiting_board_drafts` engine package rows.
 
 - Copy-only; no automatic send, bulk, or mail merge
 - One school at a time
-- AI uses server-side provider only; athlete must accept suggestions
-- Live preview shows real OpenAI or a clear unavailable message (no fake AI)
+- Deterministic Recruit Fit Brief before AI outreach help
+- Claim ledger maps factual sentences to verified evidence
+- AI uses server-side OpenAI Responses API + strict Structured Outputs (`store: false`)
+- Athlete must accept suggestions; guardian/human checklists are never AI-marked
+- Live preview shows real OpenAI or: "AI coaching is temporarily unavailable. Your message is saved and you can continue writing."
+- Never present mock AI as live AI
+
+## Fit Intelligence
+
+- Hard constraints fail closed (level conflict cannot be hidden by soft scores)
+- Soft dimensions scored separately; contact readiness is not competitive proof
+- Fit tiers: Strong Evidence Fit · Promising Fit · Possible Fit — Research First · Not Currently Supported
+- Campaign stages are suggested timing only; generate next stage after outcome logging
 
 ## Preview migration
 

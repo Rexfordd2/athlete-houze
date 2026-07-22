@@ -12,11 +12,19 @@ export interface GenerateStructuredParams<T> {
   baseConfidence?: number;
 }
 
+export interface ProviderUsageMetadata {
+  inputTokens?: number;
+  outputTokens?: number;
+  totalTokens?: number;
+  latencyMs?: number;
+}
+
 export interface RawProviderResult<T> {
   output: T;
   confidenceScore: number;
   modelName?: string;
   reasoning?: string;
+  usage?: ProviderUsageMetadata;
 }
 
 export interface StructuredGenerationResult<T> {

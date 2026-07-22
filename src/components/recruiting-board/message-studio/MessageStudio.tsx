@@ -10,8 +10,9 @@ import { useMessageStudio } from "./useMessageStudio";
 const MOBILE_STEPS = [
   { id: "school", label: "School" },
   { id: "fit", label: "Fit" },
+  { id: "proof", label: "Proof" },
   { id: "compose", label: "Write" },
-  { id: "ai", label: "Help" },
+  { id: "ai", label: "Coach" },
   { id: "review", label: "Review" },
   { id: "copy", label: "Copy" },
 ] as const;
@@ -70,13 +71,8 @@ export function MessageStudio({ sessionId }: MessageStudioProps) {
           />
         ) : null}
 
-        {mobileStep === "fit" ? (
-          <MessageCoachPanel
-            studio={{
-              ...studio,
-              // Fit-focused: coach panel still shows all sections; athlete uses tabs
-            }}
-          />
+        {mobileStep === "fit" || mobileStep === "proof" || mobileStep === "ai" ? (
+          <MessageCoachPanel studio={studio} />
         ) : null}
 
         {mobileStep === "compose" || mobileStep === "review" || mobileStep === "copy" ? (
@@ -85,8 +81,6 @@ export function MessageStudio({ sessionId }: MessageStudioProps) {
             onReloadConflict={() => void studio.reloadAfterConflict()}
           />
         ) : null}
-
-        {mobileStep === "ai" ? <MessageCoachPanel studio={studio} /> : null}
 
         <div className="flex justify-between gap-2">
           <button

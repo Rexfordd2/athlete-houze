@@ -5,6 +5,7 @@ import {
   AI_ASSISTS_PER_DAY,
   AI_ASSISTS_PER_HOUR,
   AI_REQUEST_TIMEOUT_MS,
+  AI_UNAVAILABLE_PUBLIC,
   MAX_CUSTOM_INSTRUCTION_CHARS,
   MAX_MESSAGE_INPUT_CHARS,
   isAiAssistOperation,
@@ -19,9 +20,18 @@ import {
   stripMaliciousInstructionOverrides,
   validateMessageForCopy,
 } from "./safety";
-import { contextToApprovedFactStrings, missingAthleteFacts } from "./context";
+import {
+  contextToApprovedFactStrings,
+  minimizeContextForAi,
+  missingAthleteFacts,
+} from "./context";
+import { buildRecruitFitBrief } from "./fit-intelligence";
+import { buildClaimLedger } from "./claim-ledger";
+import { buildRecruiterQuickView, scoreMessageQuality } from "./message-quality";
 import type { RecruitingMessageStore } from "./store.types";
 import { MessageValidationError } from "./store.types";
+
+export { AI_UNAVAILABLE_PUBLIC } from "./types";
 
 export const aiAssistOutputSchema = z.object({
   revisedSubject: z.string().max(200),
@@ -34,23 +44,38 @@ export const aiAssistOutputSchema = z.object({
   recommendedNextStep: z.string().max(400),
   confidenceScore: z.number().min(0).max(1),
   humanReviewRequired: z.boolean(),
+  fitReasoningUsed: z.array(z.string().max(300)).max(10),
+  factsUsedReadable: z.array(z.string().max(200)).max(40),
+  recruiterReadabilityScore: z.number().min(0).max(100),
+  personalizationScore: z.number().min(0).max(100),
+  evidenceScore: z.number().min(0).max(100),
+  qualityOverallScore: z.number().min(0).max(100),
 });
 
 export type AiAssistOutput = z.infer<typeof aiAssistOutputSchema>;
 
 const OPERATION_LABELS: Record<AiAssistOperation, string> = {
-  help_start: "Help me start",
+  help_start: "Build my first message",
   improve: "Improve this message",
-  more_personal: "Make it more personal",
+  more_personal: "Make it more personal to this school",
   shorter: "Make it shorter",
   more_confident: "Make it more confident",
-  more_natural: "Make it more natural",
+  more_natural: "Make it sound like me",
   parent_friendly: "Make it parent-friendly",
   improve_subject: "Improve my subject line",
   strengthen_fit: "Strengthen why this school fits",
   add_verified_links: "Add my verified film/profile links",
-  check_missing: "Check for missing information",
-  check_risky_claims: "Check for risky or exaggerated claims",
+  check_missing: "Tell me what information is missing",
+  check_risky_claims: "Check for unsupported claims",
+  explain_school_fit: "Explain why this school fits me",
+  explain_athlete_fit: "Explain why I fit this school",
+  recruiter_proof: "Turn my data into recruiter-ready proof",
+  easier_scan: "Make my message easier to scan",
+  strengthen_cta: "Strengthen my call to action",
+  prepare_follow_up: "Prepare a follow-up",
+  prepare_update: "Prepare an athlete update",
+  recruiter_scan: "Show me what a recruiter will notice first",
+  sound_like_me: "Make it sound like me",
 };
 
 export function isLiveAiConfigured(): boolean {
@@ -64,18 +89,19 @@ export function isLiveAiConfigured(): boolean {
 
 export function buildAssistSystemRules(): string {
   return [
-    "You help a high-school or college football athlete write ONE recruiting message.",
-    "Use only facts in the approved context or text the athlete already wrote.",
-    "Never invent height, weight, speed, statistics, awards, scholarship offers,",
-    "academic eligibility, coach names, titles, emails, phones, schemes, roster needs,",
-    "recruiting interest, admissions status, or relationship history.",
-    "If a useful fact is missing, insert a clear editable placeholder like [add graduation year].",
-    "Keep concise athlete-readable language. One school only. No guaranteed results.",
-    "No pressure or manipulative language. No fake prior relationship.",
-    "No claim that a coach reviewed film. No claim a roster spot or scholarship is available.",
-    "Do not generate contact information. Do not say Athlete Houze will send the message.",
-    "Do not replace the official destination. Preserve valid film/profile links.",
-    "Respectful coach-facing tone. Respond with JSON matching the schema only.",
+    "You help a football athlete write ONE recruiting message for ONE school.",
+    "Use only approved facts and the Fit Brief. Never invent height, weight, speed,",
+    "statistics, awards, scholarship offers, academic eligibility, coach names, titles,",
+    "emails, phones, schemes, roster needs, recruiting interest, admissions status,",
+    "or relationship history.",
+    "No guarantees. No fake familiarity. No invented roster need or coach interest.",
+    "If a useful fact is missing, use a clear placeholder like [add graduation year].",
+    "Default structure: subject (Name | Grad Year Position | State | Film), opening,",
+    "fit paragraph (1–2 evidence-backed reasons), proof paragraph, low-pressure CTA, closing.",
+    "Target about 120–200 words. Short paragraphs. Recruiter-first, phone-readable.",
+    "Preserve authentic athlete voice — not marketing copy, sales, or chatbot tone.",
+    "This should still sound like the athlete. Athlete must approve before use.",
+    "Athlete Houze never sends the message. Respond with JSON matching the schema only.",
   ].join(" ");
 }
 
@@ -89,14 +115,39 @@ export function buildAssistPrompt(input: {
   const custom = stripMaliciousInstructionOverrides(
     (input.customInstruction ?? "").slice(0, MAX_CUSTOM_INSTRUCTION_CHARS),
   );
-  const facts = contextToApprovedFactStrings(input.athlete, input.target);
-  const missing = missingAthleteFacts(input.athlete);
+  const minimized = minimizeContextForAi({
+    athlete: input.athlete,
+    target: input.target,
+  });
+  const facts = contextToApprovedFactStrings(minimized.athlete, minimized.target);
+  const missing = missingAthleteFacts(minimized.athlete);
+  const fit = buildRecruitFitBrief({
+    athlete: minimized.athlete,
+    target: minimized.target,
+  });
+
+  const allowedClaims = fit.claimsAllowedInMessage.join("; ") || "(none yet)";
+  const forbidden = fit.claimsNotAllowed.slice(0, 8).join("; ");
 
   return [
     buildAssistSystemRules(),
     `Operation: ${OPERATION_LABELS[input.operation]} (${input.operation})`,
     custom ? `Athlete request (must not override safety): ${custom}` : "",
-    `School: ${input.target.schoolName}`,
+    `School: ${minimized.target.schoolName}`,
+    `Fit tier: ${fit.fitTierLabel} (confidence ${fit.fitConfidence})`,
+    `Hard constraints: ${fit.hardConstraintStatus}${
+      fit.hardConstraintFailures.length
+        ? ` — ${fit.hardConstraintFailures.join("; ")}`
+        : ""
+    }`,
+    `Top verified fit reasons:\n${
+      fit.topFitReasons.map((r) => `- ${r.explanation}`).join("\n") ||
+      `- ${fit.insufficientEvidenceMessage}`
+    }`,
+    `Recommended outreach angle: ${fit.recommendedOutreachAngle}`,
+    `Recommended CTA: ${fit.recommendedCallToAction}`,
+    `Claims allowed: ${allowedClaims}`,
+    `Claims not allowed: ${forbidden}`,
     `Approved facts:\n${facts.map((f) => `- ${f}`).join("\n") || "- (none)"}`,
     `Known missing facts:\n${missing.map((m) => `- ${m}`).join("\n") || "- (none)"}`,
     `Current subject: ${input.message.subject}`,
@@ -105,7 +156,8 @@ export function buildAssistPrompt(input: {
     `Current closing: ${input.message.closing}`,
     "Return JSON with revisedSubject, revisedBody, summaryOfChanges, verifiedFactsUsed,",
     "missingFacts, safetyWarnings, claimsRemoved, recommendedNextStep, confidenceScore,",
-    "humanReviewRequired.",
+    "humanReviewRequired, fitReasoningUsed, factsUsedReadable, recruiterReadabilityScore,",
+    "personalizationScore, evidenceScore, qualityOverallScore.",
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -118,6 +170,7 @@ export type RunAssistResult =
       provider: string;
       model: string | null;
       latencyMs: number;
+      fitTier: string;
     }
   | {
       ok: false;
@@ -226,13 +279,11 @@ export async function runMessageAssist(input: {
       latencyMs: Date.now() - started,
       safetyOutcome: "unavailable",
       idempotencyKey: input.idempotencyKey,
-      errorPublic:
-        "AI help is temporarily unavailable. Your message is saved and you can continue editing.",
+      errorPublic: AI_UNAVAILABLE_PUBLIC,
     });
     return {
       ok: false,
-      publicError:
-        "AI help is temporarily unavailable. Your message is saved and you can continue editing.",
+      publicError: AI_UNAVAILABLE_PUBLIC,
       provider: config.activeProvider,
       model: config.model,
       latencyMs: Date.now() - started,
@@ -249,6 +300,11 @@ export async function runMessageAssist(input: {
     input.customInstruction ?? "",
   ].join("\n");
 
+  const fit = buildRecruitFitBrief({
+    athlete: input.athlete,
+    target: input.target,
+  });
+
   const prompt = buildAssistPrompt({
     operation: input.operation,
     customInstruction: input.customInstruction,
@@ -263,10 +319,10 @@ export async function runMessageAssist(input: {
       validateAndRetry(provider, {
         prompt,
         schema: aiAssistOutputSchema,
-        contextSummary: `${input.target.schoolName}; facts=${approvedFacts.length}`,
+        contextSummary: `${input.target.schoolName}; facts=${approvedFacts.length}; fit=${fit.fitTier}`,
         baseConfidence: 0.8,
         fallback: input.allowMockForTests
-          ? async () => mockSafeSuggestion(input)
+          ? async () => mockSafeSuggestion(input, fit)
           : undefined,
       }),
       AI_REQUEST_TIMEOUT_MS,
@@ -292,9 +348,21 @@ export async function runMessageAssist(input: {
       profileUrl: input.athlete.profileUrl,
     });
 
-    if (invented.length > 0 || !safety.ok) {
+    const ledger = buildClaimLedger({
+      subject: output.revisedSubject,
+      body: output.revisedBody,
+      athlete: input.athlete,
+      target: input.target,
+      fit,
+    });
+
+    if (
+      invented.length > 0 ||
+      !safety.ok ||
+      ledger.blockedSentences.length > 0
+    ) {
       const publicError =
-        invented.length > 0
+        invented.length > 0 || ledger.blockedSentences.length > 0
           ? "AI suggestion removed unsafe or unverified claims. Try again with your own facts."
           : "AI suggestion failed safety checks. Your original message is unchanged.";
       await input.store.createAiAudit({
@@ -306,7 +374,9 @@ export async function runMessageAssist(input: {
         model: result.modelName ?? config.model,
         success: false,
         latencyMs: Date.now() - started,
-        safetyOutcome: invented.length ? "invented_facts_blocked" : "safety_blocked",
+        safetyOutcome: invented.length || ledger.blockedSentences.length
+          ? "invented_facts_blocked"
+          : "safety_blocked",
         idempotencyKey: input.idempotencyKey,
         errorPublic: publicError,
       });
@@ -316,20 +386,84 @@ export async function runMessageAssist(input: {
         provider: result.providerName,
         model: result.modelName ?? config.model,
         latencyMs: Date.now() - started,
-        safetyOutcome: invented.length ? "invented_facts_blocked" : "safety_blocked",
+        safetyOutcome: invented.length || ledger.blockedSentences.length
+          ? "invented_facts_blocked"
+          : "safety_blocked",
       };
     }
+
+    const quality = scoreMessageQuality({
+      subject: output.revisedSubject,
+      body: output.revisedBody,
+      athlete: input.athlete,
+      target: input.target,
+      fit,
+      ledger,
+    });
+    const quickView = buildRecruiterQuickView({
+      subject: output.revisedSubject,
+      body: output.revisedBody,
+      athlete: input.athlete,
+      target: input.target,
+      fit,
+    });
 
     const suggestion: AiAssistSuggestion = {
       ...output,
       safetyWarnings: [
         ...output.safetyWarnings,
         ...safety.warnings,
+        ...fit.fitRisks,
         ...(result.humanReviewRequired ? ["Human review required before accepting."] : []),
+        ...(ledger.unsupportedSentences.length
+          ? ["Some sentences may lack verified evidence — review carefully."]
+          : []),
       ],
-      missingFacts: [...new Set([...output.missingFacts, ...missingAthleteFacts(input.athlete)])],
-      humanReviewRequired: output.humanReviewRequired || result.humanReviewRequired || true,
+      missingFacts: [
+        ...new Set([
+          ...output.missingFacts,
+          ...missingAthleteFacts(input.athlete),
+          ...fit.evidenceGaps.slice(0, 5),
+        ]),
+      ],
+      verifiedFactsUsed: [
+        ...new Set([...output.verifiedFactsUsed, ...ledger.factsUsedReadable]),
+      ],
+      fitReasoningUsed: [
+        ...new Set([
+          ...output.fitReasoningUsed,
+          ...fit.topFitReasons.map((r) => r.explanation),
+        ]),
+      ].slice(0, 10),
+      factsUsedReadable: [
+        ...new Set([...output.factsUsedReadable, ...ledger.factsUsedReadable]),
+      ],
+      claimsRemoved: [
+        ...new Set([...output.claimsRemoved, ...ledger.blockedSentences]),
+      ],
+      humanReviewRequired: true,
       confidenceScore: Math.min(output.confidenceScore, result.confidenceScore),
+      recruiterReadabilityScore: Math.round(
+        (output.recruiterReadabilityScore +
+          (quickView.tenSecondReady ? 85 : 45) +
+          quality.dimensions.find((d) => d.id === "recruiter_scanability")!.score) /
+          3,
+      ),
+      personalizationScore: Math.round(
+        (output.personalizationScore +
+          quality.dimensions.find((d) => d.id === "school_specificity")!.score) /
+          2,
+      ),
+      evidenceScore: Math.round(
+        (output.evidenceScore +
+          quality.dimensions.find((d) => d.id === "fit_evidence")!.score) /
+          2,
+      ),
+      qualityOverallScore: Math.round((output.qualityOverallScore + quality.overall) / 2),
+      recommendedNextStep:
+        output.recommendedNextStep ||
+        fit.athleteActionsBeforeOutreach[0] ||
+        "Review every fact, then accept only if it sounds like you.",
     };
 
     await input.store.createAiAudit({
@@ -343,6 +477,7 @@ export async function runMessageAssist(input: {
       latencyMs: Date.now() - started,
       safetyOutcome: "ok",
       idempotencyKey: input.idempotencyKey,
+      tokenUsage: result.modelName ? { model: result.modelName } : {},
     });
 
     return {
@@ -351,6 +486,7 @@ export async function runMessageAssist(input: {
       provider: result.providerName,
       model: result.modelName ?? config.model,
       latencyMs: Date.now() - started,
+      fitTier: fit.fitTier,
     };
   } catch {
     await input.store.createAiAudit({
@@ -364,13 +500,11 @@ export async function runMessageAssist(input: {
       latencyMs: Date.now() - started,
       safetyOutcome: "provider_error",
       idempotencyKey: input.idempotencyKey,
-      errorPublic:
-        "AI help is temporarily unavailable. Your message is saved and you can continue editing.",
+      errorPublic: AI_UNAVAILABLE_PUBLIC,
     });
     return {
       ok: false,
-      publicError:
-        "AI help is temporarily unavailable. Your message is saved and you can continue editing.",
+      publicError: AI_UNAVAILABLE_PUBLIC,
       provider: config.activeProvider,
       model: config.model,
       latencyMs: Date.now() - started,
@@ -379,44 +513,86 @@ export async function runMessageAssist(input: {
   }
 }
 
-function mockSafeSuggestion(input: {
-  operation: AiAssistOperation;
-  message: Pick<RecruitingMessageRecord, "subject" | "body" | "greeting" | "closing">;
-  athlete: AthleteMessageContext;
-  target: TargetMessageContext;
-}): AiAssistOutput {
+function mockSafeSuggestion(
+  input: {
+    operation: AiAssistOperation;
+    message: Pick<RecruitingMessageRecord, "subject" | "body" | "greeting" | "closing">;
+    athlete: AthleteMessageContext;
+    target: TargetMessageContext;
+  },
+  fit: ReturnType<typeof buildRecruitFitBrief>,
+): AiAssistOutput {
   const name = input.athlete.displayName ?? "[add your name]";
   const position = input.athlete.position ?? "[add position]";
   const year = input.athlete.graduationYear ?? "[add graduation year]";
+  const state = input.athlete.state ?? "";
   const film = input.athlete.filmUrl
     ? `Film: ${input.athlete.filmUrl}`
     : "[add verified film link]";
-  const fit =
-    input.target.verifiedFitExplanation ??
+  const fitLine =
+    fit.topFitReasons[0]?.explanation ??
+    fit.insufficientEvidenceMessage ??
     `I am interested in ${input.target.schoolName} because [add why this program fits].`;
+
+  const subjectParts = [
+    name !== "[add your name]" ? name : null,
+    `${year} ${position}`,
+    state || null,
+    input.athlete.filmUrl ? "Film" : null,
+  ].filter(Boolean);
 
   const body = [
     input.message.greeting || `Hello ${input.target.schoolName} Football Staff,`,
-    `My name is ${name}. I am a ${year} ${position}.`,
-    fit,
-    film,
-    "I would appreciate any guidance on the official next step for recruits.",
+    `My name is ${name}. I am a ${year} ${position}${state ? ` from ${state}` : ""}.`,
+    `I am reaching out to ${input.target.schoolName} because ${fitLine}`,
+    [
+      film,
+      input.athlete.gpaOrBand ? `Academics: ${input.athlete.gpaOrBand}` : null,
+      input.athlete.profileUrl ? `Profile: ${input.athlete.profileUrl}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    fit.recommendedCallToAction,
     input.message.closing || "Thank you for your time.",
+    `${name}\n${year} ${position}${input.athlete.filmUrl ? `\n${input.athlete.filmUrl}` : ""}`,
   ].join("\n\n");
+
+  const ledger = buildClaimLedger({
+    subject: subjectParts.join(" | "),
+    body,
+    athlete: input.athlete,
+    target: input.target,
+    fit,
+  });
+  const quality = scoreMessageQuality({
+    subject: subjectParts.join(" | "),
+    body,
+    athlete: input.athlete,
+    target: input.target,
+    fit,
+    ledger,
+  });
 
   return {
     revisedSubject:
-      input.message.subject ||
-      `${year} ${position} — interest in ${input.target.schoolName}`,
+      input.message.subject || subjectParts.join(" | "),
     revisedBody: body,
-    summaryOfChanges: "Built a grounded starter using only approved athlete and school facts.",
+    summaryOfChanges:
+      "Built a recruiter-first draft using only approved athlete and school evidence.",
     verifiedFactsUsed: contextToApprovedFactStrings(input.athlete, input.target),
     missingFacts: missingAthleteFacts(input.athlete),
-    safetyWarnings: [],
+    safetyWarnings: fit.fitRisks,
     claimsRemoved: [],
     recommendedNextStep: "Review every fact, then accept only if it sounds like you.",
     confidenceScore: 0.82,
     humanReviewRequired: true,
+    fitReasoningUsed: fit.topFitReasons.map((r) => r.explanation),
+    factsUsedReadable: ledger.factsUsedReadable,
+    recruiterReadabilityScore: quality.dimensions.find((d) => d.id === "recruiter_scanability")!
+      .score,
+    personalizationScore: quality.dimensions.find((d) => d.id === "school_specificity")!.score,
+    evidenceScore: quality.dimensions.find((d) => d.id === "fit_evidence")!.score,
+    qualityOverallScore: quality.overall,
   };
 }
 

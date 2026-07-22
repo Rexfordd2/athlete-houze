@@ -67,6 +67,46 @@ export function AiSuggestionCompare({
         <p className="text-xs text-white/70">{suggestion.recommendedNextStep}</p>
       ) : null}
 
+      <div className="grid grid-cols-2 gap-2 text-[10px] uppercase tracking-wider text-muted sm:grid-cols-4">
+        <div>
+          <p>Recruiter scan</p>
+          <p className="mt-0.5 text-sm normal-case text-white/85">
+            {suggestion.recruiterReadabilityScore ?? "—"}
+          </p>
+        </div>
+        <div>
+          <p>Personal</p>
+          <p className="mt-0.5 text-sm normal-case text-white/85">
+            {suggestion.personalizationScore ?? "—"}
+          </p>
+        </div>
+        <div>
+          <p>Evidence</p>
+          <p className="mt-0.5 text-sm normal-case text-white/85">
+            {suggestion.evidenceScore ?? "—"}
+          </p>
+        </div>
+        <div>
+          <p>Quality</p>
+          <p className="mt-0.5 text-sm normal-case text-white/85">
+            {suggestion.qualityOverallScore ?? "—"}
+          </p>
+        </div>
+      </div>
+
+      {suggestion.factsUsedReadable?.length ? (
+        <div>
+          <p className="text-[10px] uppercase tracking-wider text-muted">Facts used</p>
+          <ul className="mt-1 space-y-1 text-xs text-white/75">
+            {suggestion.factsUsedReadable.slice(0, 8).map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      <p className="text-xs text-muted">This should still sound like you. Accept only if you approve.</p>
+
       <div className="flex flex-wrap gap-2">
         <button
           type="button"

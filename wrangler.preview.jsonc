@@ -17,7 +17,10 @@
     "ENABLE_DEV_HEALTH": "false",
     "ENABLE_COACH_REVIEW": "false",
     "RECRUITING_BOARD_SESSION_STORE": "db",
-    "RECRUITING_ENGINE_MODE": "external"
+    "RECRUITING_ENGINE_MODE": "external",
+    "AI_PROVIDER": "openai",
+    "STRICT_AI_PROVIDER": "true",
+    "OPENAI_MODEL": "gpt-4o-mini"
   },
   "assets": {
     "directory": ".open-next/assets",

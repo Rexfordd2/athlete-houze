@@ -442,6 +442,12 @@ describe("AI assist schema and fallback", () => {
       recommendedNextStep: "Review",
       confidenceScore: 0.9,
       humanReviewRequired: true,
+      fitReasoningUsed: ["Level match"],
+      factsUsedReadable: ["Name: Jordan"],
+      recruiterReadabilityScore: 80,
+      personalizationScore: 70,
+      evidenceScore: 75,
+      qualityOverallScore: 78,
     });
     expect(parsed.humanReviewRequired).toBe(true);
   });
