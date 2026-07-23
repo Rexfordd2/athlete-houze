@@ -73,7 +73,13 @@ export async function resolveReusableOwnedIdentity(): Promise<{
   redacted: RedactedResolveResult;
   identity: ResolvedOwnedIdentity | null;
 }> {
+  // Playwright loads `.env.clerk.testing.local` first. Preview env override must
+  // not erase the testing Clerk secret used for email→ticket sign-in.
+  const clerkTestingSecret = process.env.CLERK_SECRET_KEY?.trim();
   loadPreviewEnv({ override: true });
+  if (clerkTestingSecret) {
+    process.env.CLERK_SECRET_KEY = clerkTestingSecret;
+  }
   process.env.CLOUDFLARE_WORKERS = "1";
   __resetDbClientForTests();
   const db = getDb();
