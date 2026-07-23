@@ -21,6 +21,7 @@ import {
 } from "@/lib/recruiting-board/message-studio/store.types";
 import { buildAthleteMessageContext } from "@/lib/recruiting-board/message-studio/context";
 import { isLiveAiConfigured } from "@/lib/recruiting-board/message-studio/ai-assist";
+import { ensureWorkersAiEnvVars } from "@/lib/ai/cloudflare-ai-binding";
 
 interface RouteContext {
   params: Promise<{ sessionId: string }>;
@@ -43,6 +44,7 @@ export async function GET(_request: Request, context: RouteContext) {
   }
 
   try {
+    await ensureWorkersAiEnvVars();
     const sessionStore = getRecruitingSessionStore();
     const session = await sessionStore.getSession(sessionId);
     if (!session?.package) {
@@ -51,21 +53,31 @@ export async function GET(_request: Request, context: RouteContext) {
 
     const messageStore = getRecruitingMessageStore();
     const messages = await messageStore.listBySession(sessionId);
+    const bestTargets = session.package.best25Targets ?? [];
     const queue = buildMessageQueue({
-      bestTargets: session.package.best25Targets,
+      bestTargets,
       messages,
-      engineDrafts: session.package.outreachDrafts,
+      engineDrafts: session.package.outreachDrafts ?? [],
       targetStatuses: session.targetStatuses ?? null,
     });
+
+    const providerAvailable = isLiveAiConfigured();
 
     return NextResponse.json({
       sessionId,
       athleteId: access.athleteId,
       messages,
       queue,
-      aiAvailable: isLiveAiConfigured(),
+      // Backward-compatible flag: live provider selected (not quota/eligibility).
+      aiAvailable: providerAvailable,
+      providerAvailable,
       athleteContext: buildAthleteMessageContext(session.intake),
       userId: access.userId,
+      queueMeta: {
+        bestTargetCount: bestTargets.length,
+        messageCount: messages.length,
+        queueCount: queue.length,
+      },
     });
   } catch (error) {
     return NextResponse.json(

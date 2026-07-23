@@ -5,6 +5,7 @@
   "compatibility_date": "2025-06-20",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  "minify": true,
   "vars": {
     "APP_ENV": "preview",
     "CLOUDFLARE_WORKERS": "1",

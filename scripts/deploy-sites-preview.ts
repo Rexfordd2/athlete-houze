@@ -60,6 +60,7 @@ function main() {
     "--config",
     PREVIEW_WRANGLER_CONFIG,
     "--keep-vars",
+    "--minify",
   ]);
 
   console.log("\nPreview deploy command finished.");

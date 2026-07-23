@@ -4,6 +4,7 @@ import {
   unauthorizedJsonResponse,
 } from "@/lib/auth/identity";
 import { buildProviderIntegrityProof } from "@/lib/ai/provider-integrity";
+import { ensureWorkersAiEnvVars } from "@/lib/ai/cloudflare-ai-binding";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ export async function GET() {
     return unauthorizedJsonResponse();
   }
 
+  await ensureWorkersAiEnvVars();
   const proof = await buildProviderIntegrityProof();
   return NextResponse.json({
     ok: true,

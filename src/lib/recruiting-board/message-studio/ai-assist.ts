@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getAIProvider, getAIProviderConfig } from "@/lib/ai";
+import { getAIProvider, getAIProviderConfig } from "@/lib/ai/provider";
 import { validateAndRetry } from "@/lib/ai/structured-output";
 import { WorkersAiProviderError } from "@/lib/ai/workers-ai-provider";
 import {

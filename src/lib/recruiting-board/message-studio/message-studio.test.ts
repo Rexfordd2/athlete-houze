@@ -25,7 +25,7 @@ import {
   aiAssistOutputSchema,
 } from "./ai-assist";
 import { buildAthleteMessageContext, buildTargetMessageContext } from "./context";
-import { resetAIProviderCache } from "@/lib/ai";
+import { resetAIProviderCache } from "@/lib/ai/provider";
 
 function makeTarget(overrides: Partial<RecruitingTarget> = {}): RecruitingTarget {
   return {

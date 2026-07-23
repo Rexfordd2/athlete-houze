@@ -19,9 +19,6 @@ import { getAthleteGraph } from "@/lib/athlete-graph/get-athlete-graph";
 import { getReviewQueue } from "@/lib/reviews/get-review-queue";
 import { getLatestOrchestration } from "@/lib/orchestration";
 import { getPassportReadinessSummary } from "@/lib/passport";
-import { getPilotProofSummary } from "@/lib/pilot-proof";
-import { getGtmProofSummary } from "@/lib/gtm-proof";
-import { getDemoReadinessSummary } from "@/lib/demo";
 import { getDeploymentReadiness } from "@/lib/deployment";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import Link from "next/link";
@@ -73,14 +70,13 @@ export default async function DashboardPage() {
   );
   if (graphResult.error) loadErrors.push(graphResult.error);
 
+  const showOperatorTools = isOperatorUiEnabled();
+
   const [
     actionsResult,
     reviewQueueResult,
     orchestrationResult,
     passportResult,
-    pilotResult,
-    gtmResult,
-    demoResult,
     journeyResult,
     supportResult,
   ] = await Promise.all([
@@ -88,9 +84,6 @@ export default async function DashboardPage() {
     safeLoad("Review queue", () => getReviewQueue(db, athleteId)),
     safeLoad("Orchestration", () => getLatestOrchestration(db, athleteId)),
     safeLoad("Passport", () => getPassportReadinessSummary(db, athleteId)),
-    safeLoad("Pilot proof", () => getPilotProofSummary(db)),
-    safeLoad("GTM proof", () => getGtmProofSummary(db)),
-    safeLoad("Demo readiness", () => getDemoReadinessSummary(db)),
     safeLoad("Journey", () =>
       loadJourneyOverview(
         db,
@@ -110,6 +103,29 @@ export default async function DashboardPage() {
       }),
     ),
   ]);
+
+  // Founder/operator summaries stay out of the athlete-critical import graph
+  // when operator UI is disabled (preview default).
+  const [pilotResult, gtmResult, demoResult] = showOperatorTools
+    ? await Promise.all([
+        safeLoad("Pilot proof", async () => {
+          const { getPilotProofSummary } = await import("@/lib/pilot-proof");
+          return getPilotProofSummary(db);
+        }),
+        safeLoad("GTM proof", async () => {
+          const { getGtmProofSummary } = await import("@/lib/gtm-proof");
+          return getGtmProofSummary(db);
+        }),
+        safeLoad("Demo readiness", async () => {
+          const { getDemoReadinessSummary } = await import("@/lib/demo");
+          return getDemoReadinessSummary(db);
+        }),
+      ])
+    : [
+        { value: null, error: null },
+        { value: null, error: null },
+        { value: null, error: null },
+      ];
 
   for (const r of [
     actionsResult,
@@ -186,8 +202,6 @@ export default async function DashboardPage() {
       })) ?? [],
     loadError: loadErrors.length > 0 ? loadErrors[0] : null,
   });
-
-  const showOperatorTools = isOperatorUiEnabled();
 
   return (
     <div className="space-y-8 overflow-x-hidden">

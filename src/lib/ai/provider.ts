@@ -1,18 +1,22 @@
-import { createOpenAIProvider } from "./openai-provider";
+import type { AIProvider, AIProviderName } from "./types";
 import { mockProvider } from "./mock-provider";
 import { createWorkersAiProvider } from "./workers-ai-provider";
+import { createOpenAIProvider } from "./openai-provider";
 import {
   DEFAULT_WORKERS_AI_FAST_MODEL,
   DEFAULT_WORKERS_AI_PRIMARY_MODEL,
   DEFAULT_WORKERS_AI_REASONING_MODEL,
   getWorkersAiModelId,
 } from "./model-routing";
-import type { AIProvider, AIProviderName } from "./types";
 
 function isStrictMode(): boolean {
   return process.env.STRICT_AI_PROVIDER === "true";
 }
 
+/**
+ * Resolve AI_PROVIDER from process.env (OpenNext copies Worker vars here).
+ * Never invent a provider from TypeScript types alone.
+ */
 function requestedProvider(): AIProviderName {
   const value = process.env.AI_PROVIDER?.trim().toLowerCase();
   if (value === "openai") return "openai";
@@ -27,7 +31,8 @@ let cachedProvider: AIProvider | null = null;
  *
  * Preview order: workers_ai (primary) → no silent mock fallback when strict.
  * OpenAI remains an explicit operator option (AI_PROVIDER=openai + key).
- * Never silently falls back to mock when a live provider is requested in strict mode.
+ * Preview Workers AI builds webpack-alias openai-provider → stub so the OpenAI
+ * SDK is excluded from the Worker graph even with this static import.
  */
 export function getAIProvider(): AIProvider {
   if (cachedProvider) return cachedProvider;
@@ -35,8 +40,6 @@ export function getAIProvider(): AIProvider {
   const requested = requestedProvider();
 
   if (requested === "workers_ai") {
-    // Binding is resolved at call time inside the provider — do not require
-    // process.env keys. Failures surface as provider errors, not mock output.
     cachedProvider = createWorkersAiProvider();
     return cachedProvider;
   }
