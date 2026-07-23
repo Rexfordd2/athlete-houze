@@ -14,18 +14,25 @@
 | Production Worker | `athlete-houze` (`wrangler.jsonc`) |
 | Preview Worker | `athlete-houze-football-beta-preview` (`wrangler.preview.jsonc`) |
 | workers.dev | Enabled on preview (`workers_dev: true`) |
-| Custom domains | **None** on preview (no `athletehouze.com` / `www`) |
-| Production routes | **None** on preview |
+| Custom domains | **`beta.athletehouze.com` only** on preview (never `athletehouze.com` / `www`) |
+| Production routes | **None** on preview (apex/www remain on production Worker) |
 | Database | **Isolated preview Postgres only** — never production athlete data |
 | `APP_ENV` | `preview` (safe defaults; mutations off) |
 
-**Expected preview URL pattern** (Cloudflare account subdomain already used by production workers.dev):
+**Branded beta URL:**
+
+```text
+https://beta.athletehouze.com
+https://beta.athletehouze.com/football
+```
+
+**Operator fallback (workers.dev still enabled):**
 
 ```text
 https://athlete-houze-football-beta-preview.athlete-houze.workers.dev
 ```
 
-Confirm the exact URL from the first successful `deploy:sites:preview` output, then set `SITE_URL`.
+Confirm the exact URL from deploy output, then set `SITE_URL` / `NEXT_PUBLIC_SITE_URL` to `https://beta.athletehouze.com` (not the production apex).
 
 ---
 
@@ -63,7 +70,7 @@ Or disable the Worker in Cloudflare dashboard. This does **not** affect `athlete
 7. `npm run smoke:preview`
 8. Optional full matrix: `docs/FOOTBALL_BETA_SMOKE_TEST.md` against preview `SITE_URL`
 
-Do **not** set preview `SITE_URL` to `https://athletehouze.com`.
+Do **not** set preview `SITE_URL` to `https://athletehouze.com` or `https://www.athletehouze.com`. Use `https://beta.athletehouze.com` (or the workers.dev fallback).
 
 ---
 
@@ -172,7 +179,7 @@ npx wrangler secret put DATABASE_URL --config wrangler.preview.jsonc
 
 1. Separate config file — `deploy:sites:preview` never opens `wrangler.jsonc`.
 2. Preview Worker name ≠ `athlete-houze`.
-3. Preview config omits all custom domains / production routes.
+3. Preview config may attach **only** `beta.athletehouze.com` — never apex/`www`.
 4. `predeploy:preview` fails if preview config names production Worker, contains apex/www, `APP_ENV=production`, missing/prod-classified DB, dirty git tree, or local HEAD ≠ pushed branch tip.
 5. `tools/` must not appear in Wrangler assets / `.open-next` packaging inputs (local `tools/` remains `.git/info/exclude` only).
 6. `next.config.ts` sets `outputFileTracingExcludes` for `./tools/**/*`; `build:sites:preview` additionally scrubs any residual traced `tools/` from `.open-next` and fails closed if residual remains.

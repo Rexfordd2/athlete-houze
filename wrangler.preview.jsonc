@@ -6,6 +6,12 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "minify": true,
+  "routes": [
+    {
+      "pattern": "beta.athletehouze.com",
+      "custom_domain": true
+    }
+  ],
   "vars": {
     "APP_ENV": "preview",
     "CLOUDFLARE_WORKERS": "1",

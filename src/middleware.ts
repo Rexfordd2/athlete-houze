@@ -22,6 +22,8 @@ import type { NextFetchEvent, NextRequest } from "next/server";
 
 const APEX_HOST = "athletehouze.com";
 const WWW_HOST = `www.${APEX_HOST}`;
+const BETA_HOST = "beta.athletehouze.com";
+const BETA_ROBOTS_TAG = "noindex, nofollow, noarchive";
 
 const isPrivateAthleteSurface = createRouteMatcher([
   "/dashboard/auth-check(.*)",
@@ -82,8 +84,31 @@ const isPublicFootballPage = createRouteMatcher([
 /** High-frequency anonymous game-plan polls — stay off Clerk middleware CPU path. */
 const isPublicFootballApi = createRouteMatcher(["/api/football/(.*)"]);
 
+function requestHostname(request: NextRequest): string {
+  return request.headers.get("host")?.split(":")[0]?.toLowerCase() ?? "";
+}
+
+function isBetaHostname(host: string): boolean {
+  return host === BETA_HOST;
+}
+
+/** Invite-only beta host: never present as the public production index. */
+function withBetaRobotsTag(
+  request: NextRequest,
+  response: NextResponse,
+): NextResponse {
+  if (isBetaHostname(requestHostname(request))) {
+    response.headers.set("X-Robots-Tag", BETA_ROBOTS_TAG);
+  }
+  return response;
+}
+
+function nextWithBetaRobots(request: NextRequest): NextResponse {
+  return withBetaRobotsTag(request, NextResponse.next());
+}
+
 function wwwApexRedirect(request: NextRequest): NextResponse | null {
-  const host = request.headers.get("host")?.split(":")[0]?.toLowerCase();
+  const host = requestHostname(request);
   if (host !== WWW_HOST) return null;
   const url = request.nextUrl.clone();
   url.protocol = "https:";
@@ -102,30 +127,34 @@ function isClerkCpuBypassSurface(request: NextRequest): boolean {
 
 const clerkEdgeMiddleware = clerkMiddleware(async (auth, request) => {
   const redirect = wwwApexRedirect(request);
-  if (redirect) return redirect;
+  if (redirect) return withBetaRobotsTag(request, redirect);
 
   // Public football page: establish Clerk context for server actions; no protect().
   if (isPublicFootballPage(request)) {
-    return;
+    return nextWithBetaRobots(request);
   }
 
   // Save Board claim API: Clerk context without protect(); handler enforces auth.
   if (isRecruitingBoardClaimSave(request)) {
-    return;
+    return nextWithBetaRobots(request);
   }
 
   // Defense in depth — CPU bypass surfaces should not reach here.
   if (isClerkCpuBypassSurface(request)) {
-    return;
+    return nextWithBetaRobots(request);
   }
 
   if (isPrivateAthleteSurface(request)) {
     await auth.protect();
   }
+
+  return nextWithBetaRobots(request);
 });
 
 function legacyMiddleware(request: NextRequest): NextResponse {
-  return wwwApexRedirect(request) ?? NextResponse.next();
+  const redirect = wwwApexRedirect(request);
+  if (redirect) return withBetaRobotsTag(request, redirect);
+  return nextWithBetaRobots(request);
 }
 
 /**
@@ -135,14 +164,14 @@ function legacyMiddleware(request: NextRequest): NextResponse {
  */
 export default function middleware(request: NextRequest, event: NextFetchEvent) {
   const redirect = wwwApexRedirect(request);
-  if (redirect) return redirect;
+  if (redirect) return withBetaRobotsTag(request, redirect);
 
   if (!isClerkConfigured()) {
     return legacyMiddleware(request);
   }
 
   if (isClerkCpuBypassSurface(request)) {
-    return NextResponse.next();
+    return nextWithBetaRobots(request);
   }
 
   return clerkEdgeMiddleware(request, event);

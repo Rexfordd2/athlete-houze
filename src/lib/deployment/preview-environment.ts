@@ -23,6 +23,27 @@ export const PRODUCTION_HOSTS = [
   "www.athletehouze.com",
 ] as const;
 
+/** Sole branded custom domain allowed on the isolated preview Worker. */
+export const PREVIEW_ALLOWED_CUSTOM_DOMAINS = [
+  "beta.athletehouze.com",
+] as const;
+
+export function isProductionApexHostname(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase();
+  return (
+    host === "athletehouze.com" || host === "www.athletehouze.com"
+  );
+}
+
+/** True when a site URL points at production apex/www (not beta subdomain). */
+export function isForbiddenProductionSiteUrl(siteUrl: string): boolean {
+  try {
+    return isProductionApexHostname(new URL(siteUrl).hostname);
+  } catch {
+    return true;
+  }
+}
+
 /** Required secrets/names for preview deploy (values never logged). */
 export const PREVIEW_REQUIRED_SECRETS = [
   "DATABASE_URL",
@@ -79,12 +100,55 @@ export function routePatterns(config: ParsedWranglerConfig): string[] {
   );
 }
 
+/**
+ * True when config text mentions production apex/www hosts.
+ * Intentionally ignores `beta.athletehouze.com` (preview branded domain).
+ */
 export function configMentionsProductionHost(source: string): boolean {
   const lower = source.toLowerCase();
-  return (
-    lower.includes("athletehouze.com") ||
-    lower.includes("www.athletehouze.com")
+  // Match apex / www, but not the beta subdomain.
+  return /(?<!beta\.)athletehouze\.com/.test(lower);
+}
+
+export function previewCustomDomainPolicy(
+  preview: ParsedWranglerConfig,
+  previewSource: string,
+): PreviewCheckResult {
+  const previewRoutes = routePatterns(preview);
+  const allowed = new Set(
+    PREVIEW_ALLOWED_CUSTOM_DOMAINS.map((d) => d.toLowerCase()),
   );
+  const forbidden = previewRoutes.filter(
+    (pattern) => !allowed.has(pattern.toLowerCase()),
+  );
+  const hasProdHostMention = configMentionsProductionHost(previewSource);
+  const onlyAllowed =
+    previewRoutes.length > 0 &&
+    forbidden.length === 0 &&
+    previewRoutes.every((pattern) => allowed.has(pattern.toLowerCase()));
+  const none = previewRoutes.length === 0 && !hasProdHostMention;
+
+  if (none) {
+    return {
+      key: "preview_custom_domain_policy",
+      status: "pass",
+      detail: "no routes / custom domains in preview config",
+    };
+  }
+  if (onlyAllowed && !hasProdHostMention) {
+    return {
+      key: "preview_custom_domain_policy",
+      status: "pass",
+      detail: `preview custom domain(s): ${previewRoutes.join(", ")}`,
+    };
+  }
+  return {
+    key: "preview_custom_domain_policy",
+    status: "fail",
+    detail: hasProdHostMention
+      ? "preview config mentions production apex/www hosts"
+      : `preview routes must be empty or only ${PREVIEW_ALLOWED_CUSTOM_DOMAINS.join(", ")}; got: ${previewRoutes.join(", ") || "(none)"}`,
+  };
 }
 
 export function databaseHostFingerprint(databaseUrl: string): string | null {
@@ -331,23 +395,7 @@ export function validatePreviewWranglerIsolation(
     detail: `production name=${production.name ?? "(missing)"}`,
   });
 
-  const previewRoutes = routePatterns(preview);
-  const hasProdHostInRoutes = previewRoutes.some((pattern) =>
-    PRODUCTION_HOSTS.some((host) => pattern.toLowerCase().includes(host)),
-  );
-  checks.push({
-    key: "preview_no_custom_domains",
-    status:
-      previewRoutes.length === 0 &&
-      !configMentionsProductionHost(previewSource) &&
-      !hasProdHostInRoutes
-        ? "pass"
-        : "fail",
-    detail:
-      previewRoutes.length === 0
-        ? "no routes / custom domains in preview config"
-        : `preview routes present: ${previewRoutes.join(", ")}`,
-  });
+  checks.push(previewCustomDomainPolicy(preview, previewSource));
 
   const productionRoutes = routePatterns(production);
   checks.push({

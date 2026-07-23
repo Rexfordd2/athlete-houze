@@ -13,6 +13,7 @@ import {
   PREVIEW_WRANGLER_CONFIG,
   PREVIEW_WORKERS_DEV_URL_PATTERN,
   findBundledToolsPath,
+  isForbiddenProductionSiteUrl,
   scrubToolsFromOpenNextBundle,
 } from "@/lib/deployment/preview-environment";
 
@@ -38,18 +39,12 @@ function main() {
     env.NEXT_PUBLIC_SITE_URL?.trim() ||
     PREVIEW_WORKERS_DEV_URL_PATTERN;
 
-  const lower = siteUrl.toLowerCase();
-  if (
-    lower.includes("://athletehouze.com") ||
-    lower.includes("://www.athletehouze.com") ||
-    lower === "https://athletehouze.com" ||
-    lower === "http://athletehouze.com"
-  ) {
+  if (isForbiddenProductionSiteUrl(siteUrl)) {
     console.error(
       "✗ Preview build refused: NEXT_PUBLIC_SITE_URL / PREVIEW_SITE_URL points at production apex.",
     );
     console.error(
-      `  Use a workers.dev preview URL (e.g. ${PREVIEW_WORKERS_DEV_URL_PATTERN}).`,
+      `  Use https://beta.athletehouze.com or ${PREVIEW_WORKERS_DEV_URL_PATTERN}.`,
     );
     process.exit(1);
   }

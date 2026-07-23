@@ -9,9 +9,11 @@ import {
   PRODUCTION_WRANGLER_CONFIG,
   configMentionsProductionHost,
   isClassifiedProductionDatabase,
+  isForbiddenProductionSiteUrl,
   loadWranglerConfig,
   packageScriptsSelectProductionConfig,
   packageScriptsSelectPreviewConfig,
+  previewCustomDomainPolicy,
   previewDatabaseAssertionAccepted,
   summarizeChecks,
   toolsDirWouldBePackaged,
@@ -32,14 +34,33 @@ describe("football-beta preview environment isolation", () => {
     expect(preview.name).not.toBe(production.name);
   });
 
-  it("preview has no custom domains or production routes", () => {
+  it("preview allows only the branded beta custom domain (not apex/www)", () => {
     const previewPath = path.join(root, PREVIEW_WRANGLER_CONFIG);
     const source = readFileSync(previewPath, "utf8");
     const preview = loadWranglerConfig(previewPath);
-    expect(preview.routes ?? []).toEqual([]);
+    const patterns = (preview.routes ?? []).map((route) =>
+      typeof route === "string" ? route : route.pattern,
+    );
+    expect(patterns).toEqual(["beta.athletehouze.com"]);
     expect(configMentionsProductionHost(source)).toBe(false);
+    expect(configMentionsProductionHost('"athletehouze.com"')).toBe(true);
+    expect(configMentionsProductionHost('"www.athletehouze.com"')).toBe(true);
+    expect(configMentionsProductionHost('"beta.athletehouze.com"')).toBe(false);
+    expect(isForbiddenProductionSiteUrl("https://athletehouze.com")).toBe(true);
+    expect(isForbiddenProductionSiteUrl("https://www.athletehouze.com")).toBe(
+      true,
+    );
+    expect(isForbiddenProductionSiteUrl("https://beta.athletehouze.com")).toBe(
+      false,
+    );
+    expect(
+      isForbiddenProductionSiteUrl(
+        "https://athlete-houze-football-beta-preview.athlete-houze.workers.dev",
+      ),
+    ).toBe(false);
     expect(preview.workers_dev).toBe(true);
     expect(preview.vars?.APP_ENV).toBe(PREVIEW_APP_ENV);
+    expect(previewCustomDomainPolicy(preview, source).status).toBe("pass");
   });
 
   it("production configuration remains unchanged", () => {
