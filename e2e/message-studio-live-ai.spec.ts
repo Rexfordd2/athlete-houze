@@ -36,7 +36,13 @@ async function loadQueue(request: APIRequestContext, sessionId: string) {
   expect(contentType).toMatch(/json/i);
   const json = (await res.json()) as {
     sessionId?: string;
-    queue?: Array<{ targetId: string; organizationName?: string }>;
+    queue?: Array<{
+      targetId: string;
+      organizationName?: string;
+      actionable?: boolean;
+      doNotUse?: boolean;
+      hasEngineDraft?: boolean;
+    }>;
     messages?: MessageRow[];
     aiAvailable?: boolean;
     error?: string;
@@ -141,7 +147,13 @@ test.describe("Live Message Studio AI acceptance", () => {
         );
       }
 
-      const targetId = queueJson.queue![0]!.targetId;
+      expect(queueJson.aiAvailable).toBe(true);
+
+      const queueItem =
+        queueJson.queue!.find((q) => q.actionable) ??
+        queueJson.queue!.find((q) => !q.doNotUse) ??
+        queueJson.queue![0]!;
+      const targetId = queueItem.targetId;
       let messageId = queueJson.messages?.find((m) => m.targetId === targetId)?.id;
 
       if (!messageId) {
@@ -150,12 +162,17 @@ test.describe("Live Message Studio AI acceptance", () => {
           {
             data: {
               targetId,
-              createFromScratch: true,
+              createFromScratch: !queueItem.hasEngineDraft,
               allowPracticeDraft: true,
             },
           },
         );
-        expect([200, 201]).toContain(createRes.status());
+        if (![200, 201].includes(createRes.status())) {
+          const errBody = (await createRes.json()) as { error?: string };
+          throw new Error(
+            `Message create failed status=${createRes.status()} error=${errBody.error ?? "unknown"} actionable=${String(queueItem.actionable)} hasEngineDraft=${String(queueItem.hasEngineDraft)}`,
+          );
+        }
         const created = (await createRes.json()) as { message?: MessageRow };
         messageId = created.message?.id;
       }

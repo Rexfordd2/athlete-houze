@@ -127,12 +127,16 @@ export async function ensureMessageWorkspace(
   }
 
   if (!hasEngineDraft && input.createFromScratch && !path.actionable) {
-    return {
-      message: null,
-      created: false,
-      blockedReason:
-        "Create from scratch requires a verified actionable destination.",
-    };
+    // Practice workspaces may still open when the athlete explicitly allows
+    // practice drafts and a destination URL exists for the school.
+    if (!(input.allowPracticeDraft && path.destinationUrl)) {
+      return {
+        message: null,
+        created: false,
+        blockedReason:
+          "Create from scratch requires a verified actionable destination.",
+      };
+    }
   }
 
   const parent = parentReviewForYouth(Boolean(input.youthPath));

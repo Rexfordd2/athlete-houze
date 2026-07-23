@@ -170,6 +170,23 @@ describe("message creation and idempotency", () => {
     expect(ok.message).not.toBeNull();
     expect(ok.message?.isPracticeDraft).toBe(false);
   });
+
+  it("allows practice create-from-scratch when destination URL exists", async () => {
+    const store = createMemoryMessageStore();
+    const practice = await ensureMessageWorkspace({
+      store,
+      sessionId: "11111111-1111-1111-1111-111111111111",
+      athleteId: "a1",
+      target: makeTarget({
+        bestContactPathType: "football_program_page",
+        bestContactUrl: "https://example.edu/football",
+      }),
+      createFromScratch: true,
+      allowPracticeDraft: true,
+    });
+    expect(practice.message).not.toBeNull();
+    expect(practice.message?.isPracticeDraft).toBe(true);
+  });
 });
 
 describe("autosave and concurrency", () => {
