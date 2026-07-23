@@ -44,9 +44,15 @@ Mock responses are never shown as live AI.
 - Fast model for minor rewrites; primary for high-value fit/message work
 - Request timeout: 45s (`AI_REQUEST_TIMEOUT_MS` / `WORKERS_AI_TIMEOUT_MS`)
 
-When the free allocation is exhausted, athletes see:
+When the **Cloudflare free Workers AI allocation** is exhausted, athletes see:
 
-> AI coaching has reached today’s preview limit. Your message is saved and you can continue writing.
+> AI coaching has reached today’s preview capacity. Your message is saved and you can continue writing.
+
+When the **application athlete hour/day limit** is reached, athletes see:
+
+> AI coaching has reached your current usage limit. Your message is saved and you can continue writing.
+
+Internal `quotaClass` distinguishes these (never exposed as billing details).
 
 ## Privacy
 

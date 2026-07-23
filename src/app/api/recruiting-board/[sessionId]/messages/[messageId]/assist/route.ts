@@ -59,7 +59,12 @@ export async function POST(request: Request, context: RouteContext) {
   });
   if (!rl.ok) {
     return NextResponse.json(
-      { error: "Too many AI requests. Try again shortly." },
+      {
+        error: "Too many AI requests. Try again shortly.",
+        quotaClass: "ip_rate_limit",
+        aiAvailable: true,
+        quotaAvailable: false,
+      },
       { status: 429 },
     );
   }
@@ -123,13 +128,21 @@ export async function POST(request: Request, context: RouteContext) {
     });
 
     if (!result.ok) {
+      const status =
+        result.quotaClass === "athlete_hourly_limit" ||
+        result.quotaClass === "ip_rate_limit"
+          ? 429
+          : 503;
       return NextResponse.json(
         {
           error: result.publicError,
-          aiAvailable: false,
+          aiAvailable: true,
+          quotaAvailable: false,
           safetyOutcome: result.safetyOutcome,
+          // Internal classification for authenticated clients/tests only.
+          quotaClass: result.quotaClass,
         },
-        { status: result.safetyOutcome === "rate_limited" ? 429 : 503 },
+        { status },
       );
     }
 

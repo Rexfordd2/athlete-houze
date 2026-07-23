@@ -22,6 +22,7 @@ const FAST_OPERATIONS = new Set<AiAssistOperation>([
   "sound_like_me",
   "check_missing",
   "check_risky_claims",
+  "easier_scan",
 ]);
 
 export function resolveWorkersAiModelTier(

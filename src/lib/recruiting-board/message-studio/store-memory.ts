@@ -2,6 +2,7 @@
  * In-memory Recruiting Message store for tests and local json session mode.
  */
 import { randomUUID } from "node:crypto";
+import { AI_QUOTA_CONSUMING_OUTCOMES } from "@/lib/ai/quota-class";
 import type {
   MessageAiAuditRecord,
   RecruitingMessageRecord,
@@ -403,7 +404,10 @@ export function createMemoryMessageStore(): RecruitingMessageStore {
     async countAiAssistsSince(athleteId, sinceIso) {
       const since = Date.parse(sinceIso);
       return sharedDb.audits.filter(
-        (a) => a.athleteId === athleteId && Date.parse(a.createdAt) >= since,
+        (a) =>
+          a.athleteId === athleteId &&
+          Date.parse(a.createdAt) >= since &&
+          AI_QUOTA_CONSUMING_OUTCOMES.has(a.safetyOutcome),
       ).length;
     },
 

@@ -17,9 +17,13 @@ const DEFAULT_MAX_RETRIES = 1;
 const MAX_PROMPT_CHARS = 12_000;
 const MAX_OUTPUT_CHARS = 8_000;
 
+import {
+  AI_PREVIEW_ALLOCATION_PUBLIC,
+  classifyWorkersAiFailure,
+} from "./quota-class";
+
 /** Athlete-facing exhaustion copy — never mention Cloudflare billing. */
-export const WORKERS_AI_QUOTA_EXHAUSTED_PUBLIC =
-  "AI coaching has reached today’s preview limit. Your message is saved and you can continue writing.";
+export const WORKERS_AI_QUOTA_EXHAUSTED_PUBLIC = AI_PREVIEW_ALLOCATION_PUBLIC;
 
 export class WorkersAiProviderError extends Error {
   readonly code:
@@ -64,16 +68,10 @@ function boundPrompt(prompt: string): string {
 }
 
 function isQuotaExhaustedError(err: unknown): boolean {
-  const text = err instanceof Error ? err.message : String(err ?? "");
-  const lower = text.toLowerCase();
+  const cls = classifyWorkersAiFailure(err);
   return (
-    lower.includes("quota") ||
-    lower.includes("rate limit") ||
-    lower.includes("neurons") ||
-    lower.includes("free allocation") ||
-    lower.includes("429") ||
-    lower.includes("capacity") ||
-    lower.includes("budget")
+    cls === "cloudflare_workers_ai_allocation_exhausted" ||
+    cls === "model_capacity_or_rate_limit"
   );
 }
 

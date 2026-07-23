@@ -1,8 +1,9 @@
 import "server-only";
 
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/db/client";
+import { AI_QUOTA_CONSUMING_OUTCOMES } from "@/lib/ai/quota-class";
 import {
   recruitingMessageAiAudits,
   recruitingMessageVersions,
@@ -573,6 +574,9 @@ export function createDrizzleMessageStore(db: Db = getDb()): RecruitingMessageSt
     },
 
     async countAiAssistsSince(athleteId, sinceIso) {
+      // Only count real provider attempts toward athlete hour/day limits.
+      // Cloudflare allocation failures, unavailability, and busy locks do not.
+      const consuming = [...AI_QUOTA_CONSUMING_OUTCOMES];
       const rows = await db
         .select({ count: sql<number>`count(*)::int` })
         .from(recruitingMessageAiAudits)
@@ -580,6 +584,7 @@ export function createDrizzleMessageStore(db: Db = getDb()): RecruitingMessageSt
           and(
             eq(recruitingMessageAiAudits.athleteId, athleteId),
             gte(recruitingMessageAiAudits.createdAt, new Date(sinceIso)),
+            inArray(recruitingMessageAiAudits.safetyOutcome, consuming),
           ),
         );
       return Number(rows[0]?.count ?? 0);

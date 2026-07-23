@@ -3,9 +3,10 @@ import { getAIProvider, getAIProviderConfig } from "@/lib/ai/provider";
 import { validateAndRetry } from "@/lib/ai/structured-output";
 import { WorkersAiProviderError } from "@/lib/ai/workers-ai-provider";
 import {
+  AI_APPLICATION_LIMIT_PUBLIC,
   AI_ASSISTS_PER_DAY,
   AI_ASSISTS_PER_HOUR,
-  AI_QUOTA_EXHAUSTED_PUBLIC,
+  AI_PREVIEW_ALLOCATION_PUBLIC,
   AI_REQUEST_TIMEOUT_MS,
   AI_UNAVAILABLE_PUBLIC,
   MAX_CUSTOM_INSTRUCTION_CHARS,
@@ -17,6 +18,12 @@ import {
   type RecruitingMessageRecord,
   type TargetMessageContext,
 } from "./types";
+import {
+  classifyWorkersAiFailure,
+  publicCopyForQuotaClass,
+  safetyOutcomeForQuotaClass,
+  type AiAssistQuotaClass,
+} from "@/lib/ai/quota-class";
 import {
   detectInventedFacts,
   stripMaliciousInstructionOverrides,
@@ -33,7 +40,13 @@ import { buildRecruiterQuickView, scoreMessageQuality } from "./message-quality"
 import type { RecruitingMessageStore } from "./store.types";
 import { MessageValidationError } from "./store.types";
 
-export { AI_UNAVAILABLE_PUBLIC, AI_QUOTA_EXHAUSTED_PUBLIC } from "./types";
+export {
+  AI_UNAVAILABLE_PUBLIC,
+  AI_QUOTA_EXHAUSTED_PUBLIC,
+  AI_APPLICATION_LIMIT_PUBLIC,
+  AI_PREVIEW_ALLOCATION_PUBLIC,
+} from "./types";
+export type { AiAssistQuotaClass };
 
 export const aiAssistOutputSchema = z.object({
   revisedSubject: z.string().max(200),
@@ -189,6 +202,8 @@ export type RunAssistResult =
       model: string | null;
       latencyMs: number;
       safetyOutcome: string;
+      /** Internal classification for tests/operators — never billing details. */
+      quotaClass: AiAssistQuotaClass;
     };
 
 async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
@@ -230,6 +245,7 @@ export async function runMessageAssist(input: {
       model: config.model,
       latencyMs: Date.now() - started,
       safetyOutcome: "denied_do_not_use",
+      quotaClass: "none",
     };
   }
 
@@ -247,6 +263,7 @@ export async function runMessageAssist(input: {
       model: config.model,
       latencyMs: Date.now() - started,
       safetyOutcome: "denied_length",
+      quotaClass: "none",
     };
   }
 
@@ -257,32 +274,35 @@ export async function runMessageAssist(input: {
   if (dayCount >= AI_ASSISTS_PER_DAY) {
     return {
       ok: false,
-      publicError: AI_QUOTA_EXHAUSTED_PUBLIC,
+      publicError: AI_APPLICATION_LIMIT_PUBLIC,
       provider: config.activeProvider,
       model: config.model,
       latencyMs: Date.now() - started,
-      safetyOutcome: "quota_exhausted",
+      safetyOutcome: safetyOutcomeForQuotaClass("athlete_daily_limit"),
+      quotaClass: "athlete_daily_limit",
     };
   }
   if (hourCount >= AI_ASSISTS_PER_HOUR) {
     return {
       ok: false,
-      publicError: "AI help limit reached for now. Your message is saved — try again later.",
+      publicError: AI_APPLICATION_LIMIT_PUBLIC,
       provider: config.activeProvider,
       model: config.model,
       latencyMs: Date.now() - started,
-      safetyOutcome: "rate_limited",
+      safetyOutcome: safetyOutcomeForQuotaClass("athlete_hourly_limit"),
+      quotaClass: "athlete_hourly_limit",
     };
   }
 
   if (await input.store.hasActiveAiRequest(input.message.id, 20_000)) {
     return {
       ok: false,
-      publicError: "AI help is already running for this message.",
+      publicError: publicCopyForQuotaClass("message_concurrency_limit"),
       provider: config.activeProvider,
       model: config.model,
       latencyMs: Date.now() - started,
-      safetyOutcome: "busy",
+      safetyOutcome: safetyOutcomeForQuotaClass("message_concurrency_limit"),
+      quotaClass: "message_concurrency_limit",
     };
   }
 
@@ -308,6 +328,7 @@ export async function runMessageAssist(input: {
       model: config.model,
       latencyMs: Date.now() - started,
       safetyOutcome: "unavailable",
+      quotaClass: "provider_unavailable",
     };
   }
 
@@ -410,6 +431,7 @@ export async function runMessageAssist(input: {
         safetyOutcome: invented.length || ledger.blockedSentences.length
           ? "invented_facts_blocked"
           : "safety_blocked",
+        quotaClass: "none",
       };
     }
 
@@ -523,15 +545,27 @@ export async function runMessageAssist(input: {
       fitTier: fit.fitTier,
     };
   } catch (err) {
-    const quota =
-      (err instanceof WorkersAiProviderError && err.code === "quota_exhausted") ||
-      (err instanceof Error && /quota|neurons|free allocation/i.test(err.message));
-    const publicError = quota
-      ? AI_QUOTA_EXHAUSTED_PUBLIC
+    const quotaClass =
+      err instanceof WorkersAiProviderError && err.code === "quota_exhausted"
+        ? classifyWorkersAiFailure(err)
+        : err instanceof Error && /quota|neurons|free allocation/i.test(err.message)
+          ? classifyWorkersAiFailure(err)
+          : classifyWorkersAiFailure(err);
+
+    const isAllocation =
+      quotaClass === "cloudflare_workers_ai_allocation_exhausted" ||
+      quotaClass === "model_capacity_or_rate_limit";
+
+    const publicError = isAllocation
+      ? AI_PREVIEW_ALLOCATION_PUBLIC
       : err instanceof WorkersAiProviderError
         ? err.publicMessage
         : AI_UNAVAILABLE_PUBLIC;
-    const safetyOutcome = quota ? "quota_exhausted" : "provider_error";
+    const safetyOutcome = isAllocation
+      ? safetyOutcomeForQuotaClass(quotaClass)
+      : err instanceof WorkersAiProviderError && err.code === "timeout"
+        ? "unavailable"
+        : "provider_error";
 
     await input.store.createAiAudit({
       messageId: input.message.id,
@@ -553,6 +587,7 @@ export async function runMessageAssist(input: {
       model: config.model,
       latencyMs: Date.now() - started,
       safetyOutcome,
+      quotaClass: isAllocation ? quotaClass : "provider_unavailable",
     };
   }
 }

@@ -203,7 +203,7 @@ describe("workers AI provider", () => {
       expect(err).toBeInstanceOf(WorkersAiProviderError);
       expect((err as WorkersAiProviderError).code).toBe("quota_exhausted");
       expect((err as WorkersAiProviderError).publicMessage).toMatch(
-        /today’s preview limit/i,
+        /today’s preview capacity/i,
       );
       expect((err as WorkersAiProviderError).publicMessage.toLowerCase()).not.toContain(
         "cloudflare",

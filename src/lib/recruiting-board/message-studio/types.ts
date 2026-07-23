@@ -325,13 +325,26 @@ export const AI_ASSISTS_PER_HOUR = 8;
 export const AI_ASSISTS_PER_DAY = 20;
 export const DEFAULT_FOLLOW_UP_DAYS = 7;
 
-/** Athlete-facing copy when live AI is unavailable — never show mock AI as live. */
-export const AI_UNAVAILABLE_PUBLIC =
-  "AI coaching is temporarily unavailable. Your message is saved and you can continue writing.";
+import {
+  AI_APPLICATION_LIMIT_PUBLIC,
+  AI_PREVIEW_ALLOCATION_PUBLIC,
+  AI_PROVIDER_UNAVAILABLE_PUBLIC,
+} from "@/lib/ai/quota-class";
 
-/** Athlete-facing copy when the daily free AI allocation is exhausted. */
-export const AI_QUOTA_EXHAUSTED_PUBLIC =
-  "AI coaching has reached today’s preview limit. Your message is saved and you can continue writing.";
+/** Athlete-facing copy when live AI is unavailable — never show mock AI as live. */
+export const AI_UNAVAILABLE_PUBLIC = AI_PROVIDER_UNAVAILABLE_PUBLIC;
+
+/**
+ * @deprecated Prefer AI_PREVIEW_ALLOCATION_PUBLIC or AI_APPLICATION_LIMIT_PUBLIC.
+ * Kept for older callers; maps to Cloudflare preview-capacity copy.
+ */
+export const AI_QUOTA_EXHAUSTED_PUBLIC = AI_PREVIEW_ALLOCATION_PUBLIC;
+
+export {
+  AI_APPLICATION_LIMIT_PUBLIC,
+  AI_PREVIEW_ALLOCATION_PUBLIC,
+  AI_PROVIDER_UNAVAILABLE_PUBLIC,
+};
 
 
 export function isMessageStatus(value: string): value is MessageStatus {

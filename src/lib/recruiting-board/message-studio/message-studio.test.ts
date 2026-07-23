@@ -576,6 +576,7 @@ describe("AI assist schema and fallback", () => {
         operation: "improve",
         provider: "mock",
         success: true,
+        safetyOutcome: "ok",
       });
     }
     const result = await runMessageAssist({
@@ -599,6 +600,55 @@ describe("AI assist schema and fallback", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.safetyOutcome).toBe("rate_limited");
+      expect(result.quotaClass).toBe("athlete_hourly_limit");
     }
+  });
+
+  it("does not count Cloudflare allocation failures toward athlete rate limits", async () => {
+    const store = createMemoryMessageStore();
+    const message = await store.create({
+      athleteId: "cf-quota-athlete",
+      recruitingSessionId: "11111111-1111-1111-1111-111111111111",
+      targetId: "t1",
+      organizationName: "State University",
+      destinationType: "verified_questionnaire",
+      changeSource: "athlete_edit",
+    });
+    for (let i = 0; i < 20; i += 1) {
+      await store.createAiAudit({
+        messageId: message.id,
+        athleteId: "cf-quota-athlete",
+        sessionId: message.recruitingSessionId,
+        operation: "improve",
+        provider: "workers_ai",
+        success: false,
+        safetyOutcome: "cloudflare_allocation_exhausted",
+      });
+    }
+    const counted = await store.countAiAssistsSince(
+      "cf-quota-athlete",
+      new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    );
+    expect(counted).toBe(0);
+
+    const result = await runMessageAssist({
+      store,
+      message,
+      operation: "improve_subject",
+      athlete: buildAthleteMessageContext({
+        athleteId: "a1",
+        position: "WR",
+        gradYear: "2027",
+        currentLevel: "HS",
+        desiredLevels: ["D2"],
+        statesRegions: ["TX"],
+        countryPreference: "US",
+        footballType: "tackle",
+        urgency: "steady",
+      }),
+      target: buildTargetMessageContext(makeTarget()),
+      allowMockForTests: true,
+    });
+    expect(result.ok).toBe(true);
   });
 });
