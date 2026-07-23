@@ -100,11 +100,68 @@ function mapSessionRow(
   };
 }
 
+function asJsonRecord(value: unknown): Record<string, unknown> {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  return {};
+}
+
+function asStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(String) : [];
+}
+
+function mapTargetRow(
+  row: Record<string, unknown>,
+  sessionId: string,
+): typeof recruitingBoardTargets.$inferSelect {
+  return {
+    id: String(row.id),
+    sessionId,
+    rank: Number(row.rank),
+    boardType: String(row.board_type ?? "best_25"),
+    organizationName: String(row.organization_name ?? ""),
+    level: String(row.level ?? ""),
+    region: String(row.region ?? ""),
+    state: row.state == null ? null : String(row.state),
+    sourceUrl: String(row.source_url ?? ""),
+    fitReason: String(row.fit_reason ?? ""),
+    warningFlagsJson: asStringArray(row.warning_flags_json),
+    status: String(row.status ?? "new"),
+    sourceOpenedAt: row.source_opened_at
+      ? new Date(String(row.source_opened_at))
+      : null,
+    sourceConfirmedAt: row.source_confirmed_at
+      ? new Date(String(row.source_confirmed_at))
+      : null,
+    doNotUseAt: row.do_not_use_at ? new Date(String(row.do_not_use_at)) : null,
+    rawSafeJson: asJsonRecord(row.raw_safe_json),
+  };
+}
+
+function mapDraftRow(
+  row: Record<string, unknown>,
+  sessionId: string,
+): typeof recruitingBoardDrafts.$inferSelect {
+  return {
+    id: String(row.id),
+    sessionId,
+    targetId: row.target_id == null ? null : String(row.target_id),
+    draftType: String(row.draft_type ?? "outreach"),
+    draftTextSafe: String(row.draft_text_safe ?? ""),
+    editedTextSafe:
+      row.edited_text_safe == null ? null : String(row.edited_text_safe),
+    personalizationChecklistJson: asJsonRecord(row.personalization_checklist_json),
+    copyUnlocked: Boolean(row.copy_unlocked),
+    copiedAt: row.copied_at ? new Date(String(row.copied_at)) : null,
+    warningFlagsJson: asStringArray(row.warning_flags_json),
+  };
+}
+
 async function fetchSessionBundle(db: DbClient, sessionId: string) {
-  // Drizzle query-builder SELECTs fail on Cloudflare Workers + Neon HTTP, and
-  // per-call neon() clients blow the Worker subrequest limit. Reuse one neon
-  // client and skip child Drizzle SELECTs on Workers (session shell is enough
-  // for claim/save; children load on later polls when Hyperdrive lands).
+  // Drizzle query-builder SELECTs fail on Cloudflare Workers + Neon HTTP.
+  // Reuse one neon client and load Message Studio–critical children
+  // (targets + drafts) via tagged SQL. Heavier child tables stay deferred.
   const useNeon = __shouldUseNeonServerlessForTests();
   let session: typeof recruitingBoardSessions.$inferSelect | null = null;
 
@@ -136,7 +193,28 @@ async function fetchSessionBundle(db: DbClient, sessionId: string) {
   > = [];
   let coachNotes: Array<typeof recruitingBoardCoachNotes.$inferSelect> = [];
 
-  if (!useNeon) {
+  if (useNeon) {
+    const sql = getWorkerNeonSql();
+    const [targetRowsRaw, draftRowsRaw] = await Promise.all([
+      sql`
+        select *
+        from recruiting_board_targets
+        where session_id = ${sessionId}
+        order by board_type asc, rank asc
+      `,
+      sql`
+        select *
+        from recruiting_board_drafts
+        where session_id = ${sessionId}
+      `,
+    ]);
+    targets = (targetRowsRaw as Array<Record<string, unknown>>).map((row) =>
+      mapTargetRow(row, sessionId),
+    );
+    drafts = (draftRowsRaw as Array<Record<string, unknown>>).map((row) =>
+      mapDraftRow(row, sessionId),
+    );
+  } else {
     [targets, drafts, proofGaps, weeklyTasks, verificationEvents, coachNotes] =
       await Promise.all([
         db

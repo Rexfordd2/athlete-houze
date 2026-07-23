@@ -134,6 +134,17 @@ export async function resolveReusableOwnedIdentity(): Promise<{
       continue;
     }
 
+    const [best] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(recruitingBoardTargets)
+      .where(
+        and(
+          eq(recruitingBoardTargets.sessionId, row.sessionId),
+          eq(recruitingBoardTargets.boardType, "best_25"),
+        ),
+      );
+    if (Number(best?.n ?? 0) < 1) continue;
+
     // Exactly one claimed session preferred for clean User A reuse; allow
     // multi-session owners only when this session still maps cleanly.
     try {
