@@ -58,16 +58,19 @@ export const FOOTBALL_TYPE_PRESETS = [
   { value: "both", label: "Both" },
 ] as const;
 
+/**
+ * Universal note starters for every football position and pathway.
+ * These are prompts to complete in the notes box, not prewritten claims.
+ */
 export const NOTES_HELPER_CHIPS = [
-  "Air Raid / passing offense",
-  "West Coast concepts",
-  "Route running fit",
-  "YAC role",
-  "Slot receiver fit",
-  "Outside receiver fit",
-  "Academic fit matters",
-  "Stay close to home",
-  "Open to travel",
+  "My strongest football skills:",
+  "My playing style:",
+  "Verified stats or measurables:",
+  "Leadership, awards, or accomplishments:",
+  "What I am working to improve:",
+  "Academic priorities:",
+  "Travel or location preferences:",
+  "What coaches should know about me:",
 ] as const;
 
 export function isDesiredLevelPresetActive(
@@ -95,30 +98,23 @@ export function isSearchRadiusPresetActive(
 }
 
 export function appendNotePhrase(notes: string, phrase: string): string {
-  const trimmed = notes.trim();
-  const normalizedPhrase = phrase.trim().toLowerCase();
+  const trimmedNotes = notes.trimEnd();
+  const trimmedPhrase = phrase.trim();
+  const normalizedPhrase = trimmedPhrase.toLowerCase();
 
   if (!normalizedPhrase) {
     return notes;
   }
 
-  if (trimmed.toLowerCase().includes(normalizedPhrase)) {
+  if (notes.toLowerCase().includes(normalizedPhrase)) {
     return notes;
   }
 
-  const segments = trimmed
-    ? trimmed.split(/[,;]\s*/).map((part) => part.trim().toLowerCase())
-    : [];
-
-  if (segments.includes(normalizedPhrase)) {
-    return notes;
+  if (!trimmedNotes) {
+    return `${trimmedPhrase} `;
   }
 
-  if (!trimmed) {
-    return phrase;
-  }
-
-  return `${trimmed}, ${phrase}`;
+  return `${trimmedNotes}\n${trimmedPhrase} `;
 }
 
 export function formatRadiusSummary(radiusMiles: string): string {
