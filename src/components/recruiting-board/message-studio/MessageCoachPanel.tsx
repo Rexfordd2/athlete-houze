@@ -23,7 +23,7 @@ const AI_ACTIONS: Array<{ id: AiAssistOperation; label: string }> = [
   { id: "check_risky_claims", label: "Check unsupported claims" },
   { id: "check_missing", label: "What’s missing" },
   { id: "recruiter_scan", label: "Recruiter notices first" },
-  { id: "improve", label: "Improve this" },
+  { id: "improve", label: "Improve this message" },
   { id: "strengthen_fit", label: "Strengthen fit" },
   { id: "add_verified_links", label: "Add verified links" },
   { id: "more_natural", label: "More natural" },
@@ -326,6 +326,9 @@ export function MessageCoachPanel({ studio }: MessageCoachPanelProps) {
       <GlassPanel className="space-y-3">
         <h2 className="font-display text-lg text-white">AI Message Coach</h2>
         <p className="text-xs text-muted">This should still sound like you.</p>
+        <p className="text-xs text-muted">
+          Limits: 8 assists per hour and 20 per day. One AI request at a time per message.
+        </p>
         {!aiAvailable ? (
           <p className="text-sm text-amber-100">{aiUnavailableMessage}</p>
         ) : (

@@ -114,7 +114,7 @@ export function AiSuggestionCompare({
           onClick={onAccept}
           className="min-h-11 rounded-sm bg-gold/20 px-4 text-sm font-medium text-gold transition hover:bg-gold/30 disabled:opacity-50"
         >
-          Accept
+          Accept suggestion
         </button>
         <button
           type="button"
@@ -122,7 +122,7 @@ export function AiSuggestionCompare({
           onClick={onKeep}
           className="min-h-11 rounded-sm border border-white/15 bg-white/5 px-4 text-sm text-white transition hover:bg-white/10 disabled:opacity-50"
         >
-          Keep mine
+          Keep my version
         </button>
         <button
           type="button"

@@ -23,11 +23,14 @@ OpenNext does not expose bindings through `process.env`. The provider resolves:
 
 No separate Cloudflare API token is required for athlete-facing inference on the preview Worker.
 
+Authenticated integrity proof (no secrets): `GET /api/ai/provider-proof`
+
 ## Provider policy
 
 1. `workers_ai` (preview default)
 2. No silent mock fallback when a live provider is requested
 3. Optional operator switch: `AI_PROVIDER=openai` + `OPENAI_API_KEY` (never auto-called alongside Workers AI for the same athlete request)
+4. At most one bounded retry on transient provider errors (never on quota / binding / JSON-mode failures)
 
 Mock responses are never shown as live AI.
 
@@ -39,6 +42,7 @@ Mock responses are never shown as live AI.
 - No generation on page load or refresh
 - Idempotent audits; bounded prompt/output
 - Fast model for minor rewrites; primary for high-value fit/message work
+- Request timeout: 45s (`AI_REQUEST_TIMEOUT_MS` / `WORKERS_AI_TIMEOUT_MS`)
 
 When the free allocation is exhausted, athletes see:
 

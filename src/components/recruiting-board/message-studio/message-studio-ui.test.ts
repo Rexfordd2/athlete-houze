@@ -37,7 +37,7 @@ describe("Message Studio UI contracts", () => {
     expect(coach).toMatch(/Why this school may fit you/);
     expect(coach).toMatch(/Recruiter Quick View/);
     expect(coach).toMatch(/Facts used in this message/);
-    expect(compare).toMatch(/Accept|Keep my version|Try again|Keep mine/i);
+    expect(compare).toMatch(/Accept suggestion|Keep my version|Try again/i);
   });
 
   it("hook autosaves and handles conflict", () => {

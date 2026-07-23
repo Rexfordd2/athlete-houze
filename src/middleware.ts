@@ -51,6 +51,7 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/api/orchestration/run(.*)",
   "/api/agents/(.*)",
   "/api/autopilot-actions/(.*)",
+  "/api/ai/(.*)",
 ]);
 
 /**

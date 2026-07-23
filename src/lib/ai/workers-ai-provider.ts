@@ -12,7 +12,8 @@ import {
 } from "./model-routing";
 
 const DEFAULT_TIMEOUT_MS = 45_000;
-const DEFAULT_MAX_RETRIES = 2;
+/** One bounded retry max (2 total attempts). Never loop on quota. */
+const DEFAULT_MAX_RETRIES = 1;
 const MAX_PROMPT_CHARS = 12_000;
 const MAX_OUTPUT_CHARS = 8_000;
 
@@ -54,7 +55,7 @@ function getTimeoutMs(): number {
 
 function getMaxRetries(): number {
   const raw = Number(process.env.WORKERS_AI_MAX_RETRIES ?? DEFAULT_MAX_RETRIES);
-  return Number.isFinite(raw) && raw >= 0 ? Math.min(2, Math.floor(raw)) : DEFAULT_MAX_RETRIES;
+  return Number.isFinite(raw) && raw >= 0 ? Math.min(1, Math.floor(raw)) : DEFAULT_MAX_RETRIES;
 }
 
 function boundPrompt(prompt: string): string {

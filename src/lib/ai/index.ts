@@ -5,4 +5,5 @@ export * from "./openai-provider";
 export * from "./workers-ai-provider";
 export * from "./model-routing";
 export * from "./cloudflare-ai-binding";
+export * from "./provider-integrity";
 export * from "./structured-output";

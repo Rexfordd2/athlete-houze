@@ -18,10 +18,12 @@ Does **not** mutate `recruiting_board_drafts` engine package rows.
 - One school at a time
 - Deterministic Recruit Fit Brief before AI outreach help
 - Claim ledger maps factual sentences to verified evidence
-- AI uses server-side OpenAI Responses API + strict Structured Outputs (`store: false`)
+- Preview AI uses Cloudflare Workers AI via native `env.AI` binding + strict JSON Schema
+- OpenAI Responses API remains an optional operator provider (`AI_PROVIDER=openai` + key) — not the preview default
 - Athlete must accept suggestions; guardian/human checklists are never AI-marked
-- Live preview shows real OpenAI or: "AI coaching is temporarily unavailable. Your message is saved and you can continue writing."
+- Live preview shows real Workers AI or: "AI coaching is temporarily unavailable. Your message is saved and you can continue writing."
 - Never present mock AI as live AI
+- Athlete assist limits (enforced): 8 / hour and 20 / day; one active request per message
 
 ## Fit Intelligence
 
