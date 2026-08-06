@@ -8,22 +8,17 @@
 
 ## 1. Executive verdict
 
-**Overall: `FAIL` for main-domain launch completion; repository repairs are `PARTIAL` and ready to deploy.**
+**Overall: `PARTIAL`.**
 
-Codex’s claim that Recruiting Board, Intelligence, and Investor Deck were committed and deployed to production is **not supported by direct evidence** against `https://athletehouze.com`.
+Codex’s claim that Recruiting Board, Intelligence, and Investor Deck were already committed and deployed to the main domain was **not true** at audit start. After this audit’s repairs + `deploy:sites`:
 
-| Gate | Verdict |
-|------|---------|
-| Git / commit claims | **FAIL** (Investor SHA missing; Intelligence uncommitted; worktree dirty) |
-| Routes / navigation (repo) | **PARTIAL** (repairs added locally) |
-| Routes / navigation (apex production) | **FAIL** (stale Recruiter Map; missing alias + Intelligence) |
-| Recruiting Board functional | **PARTIAL** (board exists under `/dashboard/recruiting-board`; not at claimed `/recruiting-board` on apex) |
-| Intelligence integration | **PARTIAL** locally / **FAIL** on apex / Sites host is a **different demo shell** |
-| Investor Deck | **PARTIAL** (live on apex; slides 16–20 missing assets; fallback works) |
-| Automated validation | **PASS** after repairs (`test`, `typecheck`, `lint`, `build`; `build:sites` recorded below) |
-| Main-domain production | **FAIL** |
-| ChatGPT Sites fallback | **PARTIAL** (HTTP 200 shells; not proven identical to this repo; presents scored demo intelligence publicly) |
-| Deployment of repairs | **BLOCKED / pending** until `deploy:sites` completes and post-deploy recheck |
+- Recruiting Board alias + Recruiter Map redirect are **live on apex**.
+- Investor Deck remains **live** (slides 16–20 still missing assets).
+- Intelligence route is **deployed** but returns **500** without working Clerk session — same failure mode as other private dashboard pages.
+- Intelligence Spine is **committed** (`ac8360d`); live Vanta/NIL senders and Neon migration apply remain blockers.
+- ChatGPT Sites host remains a **separate demo shell** (not this Worker).
+
+Do **not** call main-domain launch complete while Intelligence and other authenticated dashboard surfaces 500 without Clerk.
 
 Product PDFs `Athlete House.pdf` and `Athlete Houze Master Plan.pdf` were **not found** in the repository (search returned 0 PDFs). Requirements below use in-repo docs and the principles stated in the audit brief.
 
@@ -191,21 +186,40 @@ DNS: apex A records on Cloudflare. HTTPS responds without client TLS error in `c
 
 ## 13. Final commit SHA
 
-Recorded after commit in section below / git log (fill at commit time).
+`ac8360dd76bd3b17545ea5e077656867fe83c72b` — `fix: close production acceptance gaps for board, intelligence, and deck routes.`
+
+Local HEAD after repair. Not yet proven deployed to apex until section 14 post-deploy checks pass.
 
 ## 14. Deployed production version
 
-**Pre-repair apex:** OpenNext Worker serving athletehouze.com; revision **does not match** current branch behavior for Recruiter Map / Intelligence.
+**Deploy command:** `npm run deploy:sites` (authorized OpenNext Cloudflare production workflow)  
+**Worker:** `athlete-houze`  
+**Version ID:** `9c3218ab-afb8-4b38-b27a-1b36b66fc2c3`  
+**Triggers:** `https://athlete-houze.athlete-houze.workers.dev`, `athletehouze.com`, `www.athletehouze.com`
 
-**Post-repair deploy:** Requires `npm run build:sites` + `npm run deploy:sites` (wrangler OAuth available on this machine with workers write). ChatGPT Sites host is **out of band** — not updated by `deploy:sites`.
+### Post-deploy recheck (cache-busted)
+
+| URL | Result |
+|-----|--------|
+| `/recruiting-board` | **PASS** — HTTP 307 → `/dashboard/recruiting-board` (h1 Recruiting Board) |
+| `/dashboard/recruiter-map` | **PASS** — HTTP 307 → `/dashboard/recruiting-board` (no fictional map) |
+| `/dashboard/recruiting-board` | **PASS** — 200 Recruiting Board |
+| `/investor-deck` | **PASS** — 200 |
+| `www` → apex | **PASS** |
+| `/dashboard/intelligence` | **FAIL** — HTTP **500** (same class of failure as `/dashboard`, `/dashboard/setup`, `/dashboard/journey` without a working Clerk session/config on this Worker) |
+
+Intelligence route **is present** after deploy (no longer 404). Live anonymous/unconfigured Clerk path returns 500 across multiple private dashboard pages — **production auth/Clerk Worker env blocker**, not a missing route.
+
+Uncached first hits to `/recruiting-board` briefly returned stale 404 until cache-bust; redirects are correct on current Worker version.
 
 ## 15. Remaining blockers and risks
 
-1. **Redeploy apex Worker** required for alias, Intelligence, Recruiter Map redirect, nav fixes.
+1. **Fix production Clerk / private dashboard 500s** (`/dashboard`, `/dashboard/intelligence`, `/dashboard/setup`, `/dashboard/journey`) — Worker secrets / publishable key / session path.
 2. **Apply Neon migration `0020_intelligence_spine`** before relying on ingest/assemble in production.
 3. Configure `APP_REPORT_TOKEN` / HMAC secrets in Worker/env; never ship to browser.
 4. **Live Vanta / NIL Roster senders BLOCKED** until those repos integrate against `/api/app-reports`.
 5. Replace or remove investor slide assets **16–20**; review financial claims on slide images.
 6. Do not treat ChatGPT Sites demo scores as production athlete intelligence.
 7. Product PDFs unavailable in repo — requirements cross-check incomplete.
-8. Authenticated apex E2E Recruiting Board → Intelligence path not re-run post-deploy in this session until deploy completes.
+8. Push commit `ac8360d` to `origin` if remote tracking is required (local deploy already used Worker upload).
+9. Authenticated E2E: signed-in athlete → Intelligence assemble → Board link still needs a healthy Clerk session on apex.
