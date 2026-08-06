@@ -16,6 +16,7 @@
 # local generated QA captures (reproducible via npm scripts / smoke runs)
 .qa-*
 .gate-*.log
+test-results/
 
 # next.js
 /.next/
