@@ -28,6 +28,8 @@
     "external:qa": "tsx scripts/external-demo-qa.ts",
     "external:qa:live": "tsx scripts/external-demo-qa.ts --live",
     "launch:check": "tsx scripts/final-launch-check.ts",
+    "clean:sites": "tsx scripts/clean-sites.ts",
+    "verify:artifact": "tsx scripts/verify-artifact.ts",
     "build:sites": "tsx scripts/build-sites.ts",
     "preview:sites": "opennextjs-cloudflare preview",
     "deploy:sites": "tsx scripts/deploy-sites.ts",

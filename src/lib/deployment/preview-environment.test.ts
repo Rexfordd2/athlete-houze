@@ -125,8 +125,10 @@ describe("football-beta preview environment isolation", () => {
       "utf8",
     );
     for (const script of [buildScript, deployScript]) {
-      expect(script).toContain("scrubToolsFromOpenNextBundle");
-      expect(script).toContain("findBundledToolsPath");
+      // Production scripts use the wider artifact guard; the preview scripts
+      // keep the original tools-only scrub.
+      expect(script).toContain("scrubForbiddenArtifactPaths");
+      expect(script).toContain("scanArtifactForForbiddenPaths");
       expect(script).toContain("process.exit(1)");
       expect(script).not.toContain(PREVIEW_WRANGLER_CONFIG);
     }

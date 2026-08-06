@@ -31,7 +31,10 @@
 services/recruiting-engine/.work/
 services/recruiting-engine/.work-test/
 services/recruiting-engine/.local-data/
-tools/football-contact-engine/data/athletes/job_*.csv
+# Athlete intake rows are real submissions - never track or package them.
+# Only the synthetic template_*.csv fixtures stay in the repository.
+tools/football-contact-engine/data/athletes/*.csv
+!tools/football-contact-engine/data/athletes/template_*.csv
 
 # football-contact-engine local generated artifacts (reproducible via engine runs)
 tools/football-contact-engine/outputs/

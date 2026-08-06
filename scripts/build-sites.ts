@@ -2,18 +2,20 @@
 /**
  * Production OpenNext build for the `athlete-houze` Worker.
  *
- * `outputFileTracingExcludes` does not reliably keep `tools/` out of the traced
- * server bundle, so the preview pipeline already scrubs and re-verifies it. The
- * production pipeline needs the same guarantee: `tools/football-contact-engine`
- * holds real athlete intake rows (including minors) and must never ship inside a
- * deployed Worker package.
+ * `outputFileTracingExcludes` does not reliably keep operator-only trees out of
+ * the traced server bundle, so the packaged output is scanned directly. Athlete
+ * intake data, engine outputs, local env files and the session store must never
+ * ship inside a deployed Worker package.
  */
 import { spawnSync } from "node:child_process";
+import path from "node:path";
 import {
-  PRODUCTION_WRANGLER_CONFIG,
-  findBundledToolsPath,
-  scrubToolsFromOpenNextBundle,
-} from "@/lib/deployment/preview-environment";
+  OPEN_NEXT_DIR,
+  describeFinding,
+  scanArtifactForForbiddenPaths,
+  scrubForbiddenArtifactPaths,
+} from "@/lib/deployment/artifact-guard";
+import { PRODUCTION_WRANGLER_CONFIG } from "@/lib/deployment/preview-environment";
 
 function main() {
   console.log(`> Production OpenNext build using ${PRODUCTION_WRANGLER_CONFIG}`);
@@ -28,20 +30,34 @@ function main() {
     process.exit(result.status ?? 1);
   }
 
-  const scrubbed = scrubToolsFromOpenNextBundle(process.cwd());
-  if (scrubbed.length > 0) {
+  const artifactRoot = path.join(process.cwd(), OPEN_NEXT_DIR);
+
+  const removed = scrubForbiddenArtifactPaths(artifactRoot);
+  if (removed.length > 0) {
     console.warn(
-      `! Removed traced tools/ paths from .open-next (${scrubbed.length}) — verify outputFileTracingExcludes.`,
+      `! Removed ${removed.length} forbidden path(s) from ${OPEN_NEXT_DIR} — verify outputFileTracingExcludes.`,
     );
+    for (const relativePath of removed) {
+      console.warn(`  - ${relativePath}`);
+    }
   }
 
-  const remaining = findBundledToolsPath(process.cwd());
-  if (remaining) {
-    console.error(`✗ tools/ still present in deployment package: ${remaining}`);
+  const scan = scanArtifactForForbiddenPaths(artifactRoot);
+  if (scan.forbidden.length > 0) {
+    console.error("✗ Refusing build: forbidden content remains in the package");
+    for (const finding of scan.forbidden) {
+      console.error(`  ${describeFinding(finding)}`);
+    }
     process.exit(1);
   }
 
-  console.log("✓ Production bundle excludes tools/");
+  for (const finding of scan.advisory) {
+    console.warn(`! ${describeFinding(finding)}`);
+  }
+
+  console.log(
+    `✓ Production package clean (${scan.filesScanned} files scanned, ${scan.advisory.length} advisory)`,
+  );
   process.exit(0);
 }
 

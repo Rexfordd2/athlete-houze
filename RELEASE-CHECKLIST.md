@@ -61,25 +61,27 @@ Baseline before this session: 1277 passed, **1 failed** (`preview-environment.te
 
 | # | Defect | Evidence | Status |
 |---|--------|----------|--------|
-| 1 | `tools/football-contact-engine` (real athlete intake rows incl. minors) traced into the production Worker package | `.open-next/server-functions/default/tools/football-contact-engine` — 1712 files | **FIXED** — production build/deploy now scrub and refuse |
+| 1 | Operator-only engine workspace with athlete intake data traced into the production Worker package | `.open-next/server-functions/default/tools/football-contact-engine` | **CONTAINED** — build/deploy scrub and refuse; **deploy still required** |
 | 2 | Unauthenticated `POST /api/app-reports` returned **500** instead of 401 | live apex probe | **FIXED** — audit write is best-effort; auth failures always 401 |
 | 3 | `/dashboard`, `/dashboard/intelligence`, `/dashboard/journey` returned **500** unauthenticated | live apex probe | **FIXED** — Clerk failure now fails closed to unauthenticated → `/sign-in` |
 | 4 | Failing test in baseline suite | `npm run test` | **FIXED** |
 
-### 1 — tools/ privacy leak (highest severity)
+### 1 — athlete intake data in the deployment artifact (highest severity)
 
 Only the **preview** pipeline scrubbed `tools/` before packaging; `build:sites` and
 `deploy:sites` called OpenNext directly with no scrub. `outputFileTracingExcludes` in
 `next.config.ts` is configured but does not reliably exclude the tree.
 
-Leaked content included `data/athletes/web_*.csv` rows carrying a real recruit's
-position, graduation year (2027 — a minor), GPA, region, and public MaxPreps/Hudl profile
-links. Not publicly reachable over HTTP (spot-checked paths returned 404), but present in
-the deployed artifact.
+A second exposure path was found later in this pass: the web-submitted intake files were
+also **tracked in git**, because `.gitignore` covered only `job_*.csv`.
 
-Fixed by routing `build:sites` / `deploy:sites` through `scripts/build-sites.ts` and
-`scripts/deploy-sites.ts`, which scrub and then **refuse to proceed** if any `tools/` path
-remains. Regression test added.
+Full redacted write-up, affected artifacts, category-level data inventory, exposure
+boundaries, and remaining remediation steps:
+[`docs/SECURITY_NOTE_ARTIFACT_INTAKE_EXPOSURE.md`](docs/SECURITY_NOTE_ARTIFACT_INTAKE_EXPOSURE.md).
+Do not restate identifying details here.
+
+**Contained in code, not remediated** — the active production Worker version still
+contains the data until a sanitized build is deployed.
 
 ### 2 — ingest returned 500 for unauthenticated callers
 

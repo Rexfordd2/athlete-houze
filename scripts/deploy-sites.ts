@@ -2,15 +2,18 @@
 /**
  * Production deploy for the `athlete-houze` Worker.
  *
- * Refuses to upload a package that still contains `tools/` (real athlete intake
- * rows, including minors). Mirrors the preview deploy guard so a bundle can only
- * reach production after the same privacy check.
+ * Refuses to upload a package containing operator-only data (athlete intake,
+ * engine outputs, local env files, session store). Mirrors the build guard so a
+ * package can only reach production after the same privacy check.
  */
 import { spawnSync } from "node:child_process";
+import path from "node:path";
 import {
-  findBundledToolsPath,
-  scrubToolsFromOpenNextBundle,
-} from "@/lib/deployment/preview-environment";
+  OPEN_NEXT_DIR,
+  describeFinding,
+  scanArtifactForForbiddenPaths,
+  scrubForbiddenArtifactPaths,
+} from "@/lib/deployment/artifact-guard";
 
 function run(command: string, args: string[]) {
   console.log(`\n> ${command} ${args.join(" ")}`);
@@ -25,18 +28,34 @@ function run(command: string, args: string[]) {
 }
 
 function main() {
-  const scrubbed = scrubToolsFromOpenNextBundle(process.cwd());
-  if (scrubbed.length > 0) {
+  const artifactRoot = path.join(process.cwd(), OPEN_NEXT_DIR);
+
+  const removed = scrubForbiddenArtifactPaths(artifactRoot);
+  if (removed.length > 0) {
     console.warn(
-      `! Scrubbed tools/ from .open-next before deploy (${scrubbed.length} path(s)).`,
+      `! Scrubbed ${removed.length} forbidden path(s) from ${OPEN_NEXT_DIR} before deploy.`,
     );
+    for (const relativePath of removed) {
+      console.warn(`  - ${relativePath}`);
+    }
   }
 
-  const leak = findBundledToolsPath(process.cwd());
-  if (leak) {
-    console.error(`✗ Refusing deploy: tools/ present in package at ${leak}`);
+  const scan = scanArtifactForForbiddenPaths(artifactRoot);
+  if (scan.forbidden.length > 0) {
+    console.error("✗ Refusing deploy: forbidden content present in the package");
+    for (const finding of scan.forbidden) {
+      console.error(`  ${describeFinding(finding)}`);
+    }
     process.exit(1);
   }
+
+  for (const finding of scan.advisory) {
+    console.warn(`! ${describeFinding(finding)}`);
+  }
+
+  console.log(
+    `✓ Package clean (${scan.filesScanned} files scanned) — proceeding to deploy`,
+  );
 
   run("npx", ["opennextjs-cloudflare", "deploy"]);
 
