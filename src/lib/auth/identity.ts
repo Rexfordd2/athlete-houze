@@ -34,9 +34,26 @@ export class AuthenticationRequiredError extends Error {
 /**
  * Read identity exclusively from Clerk session auth.
  * Request body, query string, and localStorage are never trusted.
+ *
+ * `auth()` throws when Clerk has no publishable/secret key or when
+ * `clerkMiddleware()` did not run for the request. A deployment in that state
+ * cannot produce a valid session, so it resolves to unauthenticated rather than
+ * propagating and turning every private surface into a 500. Callers keep
+ * redirecting to sign-in / returning 401, which stays fail-closed: no athlete
+ * data is reachable without an authenticated identity.
  */
 export async function getOptionalAuthenticatedIdentity(): Promise<OptionalAuthenticatedIdentity> {
-  const session = await auth();
+  let session: Awaited<ReturnType<typeof auth>>;
+  try {
+    session = await auth();
+  } catch (error) {
+    console.error(
+      "[auth] Clerk session lookup unavailable — treating request as unauthenticated",
+      error instanceof Error ? error.name : "error",
+    );
+    return { authenticated: false };
+  }
+
   const subject = session.userId?.trim();
   if (!subject) {
     return { authenticated: false };

@@ -42,6 +42,30 @@ describe("auth identity helpers", () => {
     });
   });
 
+  it("fails closed as unauthenticated when Clerk is unconfigured", async () => {
+    // Production reproduced 500s on /dashboard, /dashboard/intelligence and
+    // /dashboard/journey because auth() threw on a Worker with no Clerk keys.
+    authMock.mockRejectedValue(
+      new Error(
+        "@clerk/nextjs: auth() was called but Clerk can't detect usage of clerkMiddleware()",
+      ),
+    );
+    await expect(getOptionalAuthenticatedIdentity()).resolves.toEqual({
+      authenticated: false,
+    });
+    await expect(getAuthenticatedIdentity()).resolves.toBeNull();
+    await expect(requireAuthenticatedIdentity()).rejects.toBeInstanceOf(
+      AuthenticationRequiredError,
+    );
+  });
+
+  it("does not treat a Clerk outage as an authenticated session", async () => {
+    authMock.mockRejectedValue(new Error("publishable key not valid"));
+    const identity = await getOptionalAuthenticatedIdentity();
+    expect(identity.authenticated).toBe(false);
+    expect(identity).not.toHaveProperty("subject");
+  });
+
   it("requireAuthenticatedIdentity fails closed when unauthenticated", async () => {
     authMock.mockResolvedValue({ userId: null });
     await expect(requireAuthenticatedIdentity()).rejects.toBeInstanceOf(
