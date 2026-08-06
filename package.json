@@ -28,6 +28,8 @@
     "external:qa": "tsx scripts/external-demo-qa.ts",
     "external:qa:live": "tsx scripts/external-demo-qa.ts --live",
     "launch:check": "tsx scripts/final-launch-check.ts",
+    "check:links": "tsx scripts/check-internal-links.ts",
+    "test:a11y": "playwright test --config playwright.a11y.config.ts",
     "clean:sites": "tsx scripts/clean-sites.ts",
     "verify:artifact": "tsx scripts/verify-artifact.ts",
     "build:sites": "tsx scripts/build-sites.ts",
@@ -65,6 +67,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.12.1",
     "@clerk/testing": "^2.2.10",
     "@opennextjs/cloudflare": "^1.19.11",
     "@playwright/test": "^1.61.1",

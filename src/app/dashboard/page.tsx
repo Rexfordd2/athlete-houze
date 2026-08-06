@@ -425,7 +425,7 @@ export default async function DashboardPage() {
                 plan?.opportunityMission.currentUnlockCondition ??
                 context?.topOpportunityUnlock ??
                 momentum?.opportunity.nextBestAction ??
-                "No unlock loaded"
+                "Keep logging training and results — sponsor and alumni unlocks appear once there is enough evidence to justify one."
               }
               why={plan?.opportunityMission.sponsorOrAlumniFit}
             />

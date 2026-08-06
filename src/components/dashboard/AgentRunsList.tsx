@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { ReviewBadge } from "@/components/dashboard/ReviewBadge";
 
@@ -24,7 +25,18 @@ export function AgentRunsList({ runs }: AgentRunsListProps) {
       </p>
       <ul className="mt-4 space-y-3">
         {runs.length === 0 ? (
-          <li className="text-sm text-muted">No agent runs yet.</li>
+          <li className="space-y-2 text-sm text-muted">
+            <p>
+              Nothing has run yet. Agents draft your weekly plan and recruiting
+              messages once your profile has enough to work with.
+            </p>
+            <Link
+              href="/dashboard/setup"
+              className="focus-ring inline-block rounded-sm text-gold underline"
+            >
+              Finish your setup to start the first run
+            </Link>
+          </li>
         ) : (
           runs.map((run) => (
             <li

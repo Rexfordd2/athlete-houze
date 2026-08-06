@@ -8,9 +8,51 @@ import { AHMonogram } from "@/components/brand/Logo";
 import { GlowButton } from "@/components/ui/GlowButton";
 import { CarbonBackground } from "@/components/ui/CarbonBackground";
 import {
+  type InvestorDeckSlide,
   getDeckSlideSrc,
   investorDeckSlides,
 } from "@/lib/investor-deck";
+
+/**
+ * Title card for sections whose narrative is approved but whose visual has not
+ * been produced. Shows the real headline and says so plainly rather than
+ * rendering an error that reads like a broken asset.
+ */
+function PendingVisualCard({
+  slide,
+  compact,
+}: {
+  slide: InvestorDeckSlide;
+  compact?: boolean;
+}) {
+  return (
+    <div
+      className={`flex aspect-video flex-col justify-center gap-2 bg-gradient-to-br from-graphite to-carbon text-left ${
+        compact ? "p-2" : "p-8 md:p-12"
+      }`}
+    >
+      <p
+        className={`font-hud tracking-[0.25em] text-gold uppercase ${
+          compact ? "text-[6px]" : "text-[10px]"
+        }`}
+      >
+        {slide.id}
+      </p>
+      <p
+        className={`font-display leading-snug text-white ${
+          compact ? "line-clamp-3 text-[7px]" : "text-lg md:text-3xl"
+        }`}
+      >
+        {slide.title}
+      </p>
+      {!compact ? (
+        <p className="mt-3 font-hud text-xs tracking-wide text-muted">
+          Visual in production — the section content above is final.
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 function SlideImage({
   src,
@@ -29,9 +71,12 @@ function SlideImage({
 
   if (error) {
     return (
-      <div className="flex aspect-video items-center justify-center bg-graphite p-8 text-center">
+      <div
+        role="alert"
+        className="flex aspect-video items-center justify-center bg-graphite p-8 text-center"
+      >
         <p className="font-hud text-sm text-muted">
-          Slide asset unavailable — contact the briefing team.
+          This slide image did not load. Try reloading the page.
         </p>
       </div>
     );
@@ -136,16 +181,20 @@ export function InvestorDeckViewer() {
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden rounded-sm border border-white/10 shadow-[0_0_60px_rgba(0,180,255,0.08)]"
           >
-            <SlideImage
-              src={getDeckSlideSrc(activeSlide.filename)}
-              alt={activeSlide.title}
-              priority={activeIndex === 0}
-              className="h-auto w-full"
-            />
+            {activeSlide.visualStatus === "pending" ? (
+              <PendingVisualCard slide={activeSlide} />
+            ) : (
+              <SlideImage
+                src={getDeckSlideSrc(activeSlide.filename)}
+                alt={activeSlide.title}
+                priority={activeIndex === 0}
+                className="h-auto w-full"
+              />
+            )}
           </motion.div>
         </AnimatePresence>
 
-        <div className="mt-8 grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-8 lg:grid-cols-[repeat(15,minmax(0,1fr))]">
+        <div className="mt-8 grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-10">
           {investorDeckSlides.map((slide, index) => (
             <button
               key={slide.id}
@@ -156,15 +205,23 @@ export function InvestorDeckViewer() {
                   ? "border-gold ring-1 ring-gold/50"
                   : "border-white/10 opacity-60 hover:opacity-100"
               }`}
-              aria-label={`Go to slide ${slide.id}: ${slide.title}`}
+              aria-label={
+                slide.visualStatus === "pending"
+                  ? `Go to slide ${slide.id}: ${slide.title} (visual in production)`
+                  : `Go to slide ${slide.id}: ${slide.title}`
+              }
               aria-current={index === activeIndex ? "true" : undefined}
             >
-              <SlideImage
-                src={getDeckSlideSrc(slide.filename)}
-                alt=""
-                lazy
-                className="h-auto w-full"
-              />
+              {slide.visualStatus === "pending" ? (
+                <PendingVisualCard slide={slide} compact />
+              ) : (
+                <SlideImage
+                  src={getDeckSlideSrc(slide.filename)}
+                  alt=""
+                  lazy
+                  className="h-auto w-full"
+                />
+              )}
             </button>
           ))}
         </div>
