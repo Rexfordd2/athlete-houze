@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import path from "node:path";
+import path, { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   FORBIDDEN_ARTIFACT_RULES,
@@ -39,10 +39,24 @@ describe("deployment artifact guard", () => {
   it("passes a package that contains only ordinary build output", () => {
     writeSentinel("server-functions/default/index.mjs", "export default 1;\n");
     writeSentinel("assets/_next/static/chunk.js", "console.log(1);\n");
+    // Vendored packages legitimately ship their own tools/ directories.
+    writeSentinel(
+      "server-functions/default/node_modules/some-pkg/tools/helper.js",
+      "module.exports = 1;\n",
+    );
 
     const result = scanArtifactForForbiddenPaths(artifactRoot);
     expect(result.forbidden).toEqual([]);
     expect(result.filesScanned).toBeGreaterThan(0);
+  });
+
+  it("flags an emptied tools/ shell left behind by a partial scrub", () => {
+    mkdirSync(join(artifactRoot, "server-functions/default/tools"), {
+      recursive: true,
+    });
+
+    const result = scanArtifactForForbiddenPaths(artifactRoot);
+    expect(result.forbidden.map((f) => f.key)).toContain("engine_workspace");
   });
 
   it("detects a synthetic athlete-intake sentinel anywhere in the package", () => {

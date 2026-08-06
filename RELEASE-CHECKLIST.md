@@ -48,12 +48,18 @@ one backend exists.
 |------|---------|--------|
 | Typecheck | `npm run typecheck` | **PASS** |
 | Lint | `npm run lint` | **PASS** (0 errors, 7 pre-existing warnings) |
-| Tests | `npm run test` | **PASS** — 114 files, **1287** passed, 2 skipped |
-| Production build | `npm run build` | see session record |
-| Sites build | `npm run build:sites` | see session record |
+| Tests | `npm run test` | **PASS** — 120 files, **1330** passed, 2 skipped, 56.3s |
+| Production build | `npm run build` | **PASS** |
+| Sites build | `npm run build:sites` | **PASS** — guard scrubbed and re-verified |
+| Artifact inspection | `npm run verify:artifact` | **PASS** — 0 forbidden, 0 advisory |
+| Internal links | `npm run check:links` | **PASS** — 0 dead links across 329 files |
+| Accessibility + browser | `npm run test:a11y` | **PASS** — 38/38, desktop + mobile |
 
 Baseline before this session: 1277 passed, **1 failed** (`preview-environment.test.ts` —
 `tools/` leak detector). Now green.
+
+> Run the suite in a shell where `RECRUITING_BOARD_SESSION_STORE` is **unset**. Leaving it
+> exported from an earlier command makes several store-resolution tests fail spuriously.
 
 ---
 
@@ -155,6 +161,14 @@ Consequences while unset:
   they redirect to `/sign-in` instead of returning 500, but sign-in cannot complete.
 - No ingest secret → `POST /api/app-reports` correctly rejects every caller with 401.
 
+> `wrangler secret list` is **not** the full picture. It does not show non-secret
+> Worker `vars`, and it cannot show build-time values. `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
+> is inlined when `build:sites` runs, so setting it as a secret afterwards has no effect —
+> it must be present in the build environment and the result redeployed. The
+> source-derived matrix is in
+> [`docs/ENVIRONMENT_MATRIX.md`](docs/ENVIRONMENT_MATRIX.md), which also records that
+> `AI_INTERPRETER_URL` is documented but read by no source file.
+
 ---
 
 ## Live acceptance matrix — https://athletehouze.com (before redeploy)
@@ -170,8 +184,8 @@ Consequences while unset:
 | `/dashboard/intelligence` | **500** | Fixed in code; needs redeploy |
 | `/dashboard/journey` | **500** | Fixed in code; needs redeploy |
 | `/dashboard/setup` | **500** | Fixed in code; needs redeploy |
-| `/sign-in`, `/sign-up` | 200 | |
-| `/investor-deck` | 200 | Slides 16–20 still fall back |
+| `/sign-in`, `/sign-up` | 200 | Status 200 but the page **crashes** without Clerk keys — found in local browser acceptance, fixed in code, needs redeploy |
+| `/investor-deck` | 200 | Slides 16–20 showed "Slide asset unavailable"; fixed in code, needs redeploy |
 | `/investor-package` | 308 → `/investors` | |
 | `/api/healthz` | 200 | |
 | `/api/integrations/contract` | 200 | Public contract JSON, intentional |

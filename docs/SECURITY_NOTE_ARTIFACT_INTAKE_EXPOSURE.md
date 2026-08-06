@@ -97,13 +97,19 @@ build or deploy with a non-zero exit code.
 
 ```
 npm run clean:sites      -> Removed .open-next
-npm run build:sites      -> ! Removed 1 forbidden path(s): server-functions/default/tools/football-contact-engine
+npm run build:sites      -> ! Removed 1 forbidden path(s): server-functions/default/tools
                             Production package clean (1724 files scanned, 0 advisory)
 npm run verify:artifact  -> Scanned 1724 files; No forbidden content (exit 0)
 ```
 
 The build re-created the leak and the guard removed it, which confirms both that
 `outputFileTracingExcludes` is ineffective here and that the guard is load-bearing.
+
+The rule matches the whole `tools/` tree rather than the engine subdirectory. Scrubbing
+only the engine left an empty `tools/` shell that still failed the existing preview
+packaging check. Vendored tools directories inside `node_modules` are exempt.
+
+Zero advisory findings means the package contains no source maps.
 
 ## 7. Still required to remediate
 

@@ -38,10 +38,16 @@ export interface ArtifactScanResult {
   filesScanned: number;
 }
 
-/** Operator-only engine workspace: contains athlete intake and contact research. */
-const ENGINE_WORKSPACE = /(^|\/)tools\/football-contact-engine(\/|$)/;
+/**
+ * The repository's `tools/` tree is operator-only in its entirety, so match the
+ * directory itself rather than just the engine inside it. Scrubbing only the
+ * engine leaves an empty `tools/` shell that still trips the preview packaging
+ * check. Vendored tools directories inside node_modules are legitimate and exempt.
+ */
+const ENGINE_WORKSPACE = /(^|\/)tools(\/|$)/;
 /** Engine workspace can also be traced without its `tools/` parent segment. */
 const ENGINE_WORKSPACE_BARE = /(^|\/)football-contact-engine(\/|$)/;
+const VENDORED = /(^|\/)node_modules(\/|$)/;
 const ATHLETE_DATA_DIR = /(^|\/)data\/athletes(\/|$)/;
 const ATHLETE_INTAKE_CSV = /(^|\/)(web|job|current_athlete)_[^/]*\.csv$/i;
 const ENGINE_OUTPUTS = /(^|\/)outputs\/.*\.(csv|zip|log|bak)$/i;
@@ -52,8 +58,10 @@ const PROGRAM_REGISTRY_SNAPSHOT = /(^|\/)program_registry\/snapshots\/[^/]+\.htm
 export const FORBIDDEN_ARTIFACT_RULES: ForbiddenArtifactRule[] = [
   {
     key: "engine_workspace",
-    reason: "operator-only football-contact-engine workspace",
-    matches: (p) => ENGINE_WORKSPACE.test(p) || ENGINE_WORKSPACE_BARE.test(p),
+    reason: "operator-only tools/ workspace",
+    matches: (p) =>
+      !VENDORED.test(p) &&
+      (ENGINE_WORKSPACE.test(p) || ENGINE_WORKSPACE_BARE.test(p)),
   },
   {
     key: "athlete_intake_dir",
