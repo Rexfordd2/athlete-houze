@@ -16,6 +16,9 @@ const PREVIEW_BASE_URL =
 
 export default defineConfig({
   testDir: "./e2e",
+  // Accessibility specs run against a local build with no Clerk dependency;
+  // see playwright.a11y.config.ts.
+  testIgnore: ["**/a11y/**"],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,

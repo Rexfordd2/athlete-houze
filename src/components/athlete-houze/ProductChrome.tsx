@@ -45,7 +45,12 @@ export function ProductChrome({ children }: ProductChromeProps) {
         )}
       >
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <Link href="/" className="group flex items-center gap-3 focus-ring rounded-sm">
+          {/* Wordmark is hidden below sm, so the link needs its own name. */}
+          <Link
+            href="/"
+            aria-label="Athlete Houze home"
+            className="group flex items-center gap-3 focus-ring rounded-sm"
+          >
             <div className="h-9 w-9 transition group-hover:drop-shadow-[0_0_12px_rgba(201,169,98,0.5)]">
               <AHMonogram />
             </div>

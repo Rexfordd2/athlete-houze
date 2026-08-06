@@ -76,7 +76,11 @@ export function DashboardHeader() {
     >
       <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="flex items-start gap-3">
-          <Link href="/" className="mt-0.5 h-8 w-8 shrink-0 focus-ring rounded-sm">
+          <Link
+            href="/"
+            aria-label="Athlete Houze home"
+            className="mt-0.5 h-8 w-8 shrink-0 focus-ring rounded-sm"
+          >
             <AHMonogram />
           </Link>
           <div>

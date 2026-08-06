@@ -80,7 +80,17 @@ export function HeroSystemLoop({
         </div>
       ) : null}
 
-      <div className={`relative ${compact ? "overflow-x-auto pb-2" : ""}`}>
+      {/* Compact view scrolls horizontally, so it must be reachable by keyboard. */}
+      <div
+        className={`relative ${compact ? "focus-ring overflow-x-auto pb-2" : ""}`}
+        {...(compact
+          ? {
+              tabIndex: 0,
+              role: "region",
+              "aria-label": "Athlete Houze system loop — scroll to see all steps",
+            }
+          : {})}
+      >
         <div
           className={`flex items-center ${compact ? "min-w-max gap-0.5 px-1" : "flex-wrap justify-center gap-1 md:gap-2"}`}
         >

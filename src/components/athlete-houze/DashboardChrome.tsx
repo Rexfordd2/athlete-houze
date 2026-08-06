@@ -18,7 +18,12 @@ function MinimalBoardDocumentHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-graphite/80 backdrop-blur-xl">
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
-        <Link href="/" className="h-8 w-8 shrink-0 focus-ring rounded-sm" prefetch={false}>
+        <Link
+          href="/"
+          aria-label="Athlete Houze home"
+          className="h-8 w-8 shrink-0 focus-ring rounded-sm"
+          prefetch={false}
+        >
           <AHMonogram />
         </Link>
         <div className="min-w-0 flex-1">
