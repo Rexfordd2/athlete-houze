@@ -35,6 +35,7 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/dashboard/progress(.*)",
   "/dashboard/support-team(.*)",
   "/dashboard/passport(.*)",
+  "/dashboard/intelligence(.*)",
   // Session-scoped board APIs only — do not match static siblings like
   // /claim-save, /build, /resume (those use UUID session segments).
   "/api/recruiting-board/:sessionId/build-status(.*)",
@@ -50,6 +51,7 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/api/passport/proof-cards(.*)",
   "/api/passport/publish(.*)",
   "/api/passport/share-link(.*)",
+  "/api/athletes/(.*)/intelligence(.*)",
   "/api/orchestration/run(.*)",
   "/api/agents/(.*)",
   "/api/autopilot-actions/(.*)",

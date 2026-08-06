@@ -6,9 +6,11 @@ import {
   ATHLETE_PRODUCT_NAV,
   DEMO_CONTACT_TOOLS_PATH,
   RECRUITER_MAP_LEGACY_PATH,
+  RECRUITING_BOARD_ALIAS_PATH,
   RECRUITING_BOARD_START_PATH,
   athleteNavHref,
   buildRecruiterMapRedirectTarget,
+  buildRecruitingBoardAliasTarget,
 } from "./athlete-nav";
 
 const rootDir = process.cwd();
@@ -126,6 +128,35 @@ describe("athlete recruiting navigation", () => {
 
   it("legacy path constant matches bookmark route", () => {
     expect(RECRUITER_MAP_LEGACY_PATH).toBe("/dashboard/recruiter-map");
+  });
+
+  it("public recruiting-board alias redirects to the working board", () => {
+    expect(RECRUITING_BOARD_ALIAS_PATH).toBe("/recruiting-board");
+    expect(
+      buildRecruitingBoardAliasTarget({
+        session: "sess-9",
+        athleteId: "drop",
+      }),
+    ).toBe(`${RECRUITING_BOARD_START_PATH}?session=sess-9`);
+
+    const aliasPage = path.join(rootDir, "src/app/recruiting-board/page.tsx");
+    expect(existsSync(aliasPage)).toBe(true);
+    const source = readFileSync(aliasPage, "utf8");
+    expect(source).toContain("buildRecruitingBoardAliasTarget");
+    expect(source).toContain("force-dynamic");
+    expect(source).toContain("redirect(");
+  });
+
+  it("athlete nav includes Intelligence and excludes Recruiter Map", () => {
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "intelligence")?.href).toBe(
+      "/dashboard/intelligence",
+    );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "intelligence")?.label).toBe(
+      "Intelligence",
+    );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "intelligence")?.status).toBe(
+      "live_beta",
+    );
   });
 
   it("passport remains demo status; recruiting surfaces are live_beta", () => {

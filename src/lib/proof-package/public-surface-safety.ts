@@ -108,10 +108,12 @@ export function checkLegacyRecruiterMapSurface(
   status: number,
   body: string,
 ): string[] {
-  if (path !== "/dashboard/recruiter-map") return [];
+  if (path !== "/dashboard/recruiter-map" && path !== "/recruiting-board") {
+    return [];
+  }
 
   const blockers: string[] = [];
-  if (status === 200) {
+  if (status === 200 && path === "/dashboard/recruiter-map") {
     blockers.push(
       `${path}: expected redirect to Recruiting Board; got HTTP 200 (stale Recruiter Map risk)`,
     );
@@ -128,6 +130,14 @@ export function checkLegacyRecruiterMapSurface(
     if (/Football Opportunity Graph/i.test(body) && /Recruiter Map/i.test(body)) {
       blockers.push(
         `${path}: HTTP 200 body still renders obsolete Recruiter Map / Opportunity Graph UI`,
+      );
+    }
+  }
+  if (status === 200 && path === "/recruiting-board") {
+    // Alias must redirect; a 200 here usually means a stale or alternate deployment shell.
+    if (/Intelligence Layer/i.test(body) && !/Recruiting Board Builder/i.test(body)) {
+      blockers.push(
+        `${path}: HTTP 200 body looks like an alternate Sites shell, not the Athlete Houze board redirect`,
       );
     }
   }

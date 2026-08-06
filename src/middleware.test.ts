@@ -69,7 +69,7 @@ describe("Clerk middleware coverage for public football flow", () => {
   it("routes anonymous GET /football through Clerk middleware", () => {
     expect(source).toContain("isPublicFootballPage");
     expect(clerkCallbackBody).toMatch(
-      /if \(isPublicFootballPage\(request\)\) \{\s*return;\s*\}/,
+      /if \(isPublicFootballPage\(request\)\) \{\s*return nextWithBetaRobots\(request\);\s*\}/,
     );
     expect(defaultMiddlewareBody).not.toMatch(
       /if \(isPublicFootballPage\(request\)\) \{\s*return NextResponse\.next\(\);/,
@@ -79,7 +79,7 @@ describe("Clerk middleware coverage for public football flow", () => {
   it("keeps anonymous GET /football public without auth.protect()", () => {
     expect(source).toContain("isPrivateAthleteSurface");
     expect(clerkCallbackBody).toMatch(
-      /if \(isPublicFootballPage\(request\)\) \{\s*return;\s*\}/,
+      /if \(isPublicFootballPage\(request\)\) \{\s*return nextWithBetaRobots\(request\);\s*\}/,
     );
     expect(clerkCallbackBody).not.toMatch(
       /if \(isPublicFootballPage\(request\)\)[^{]*\{[^}]*auth\.protect\(\)/,
@@ -95,7 +95,7 @@ describe("Clerk middleware coverage for public football flow", () => {
     expect(source).toContain("isPublicFootballApi");
     expect(source).toContain("isClerkCpuBypassSurface");
     expect(defaultMiddlewareBody).toMatch(
-      /if \(isClerkCpuBypassSurface\(request\)\) \{\s*return NextResponse\.next\(\);/,
+      /if \(isClerkCpuBypassSurface\(request\)\) \{\s*return nextWithBetaRobots\(request\);\s*\}/,
     );
     expect(source).toContain("/api/football/(.*)");
   });

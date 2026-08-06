@@ -1,0 +1,233 @@
+import { and, eq } from "drizzle-orm";
+import type { DbExecutor } from "@/db/client";
+import { appReports } from "@/db/schema";
+import { writeAppReportAudit } from "./audit";
+import {
+  type AppReportInput,
+  validateAppReport,
+  APP_REPORT_MAX_BYTES,
+} from "./contract";
+import { hashRawBody } from "./auth";
+import { resolveAthleteIdentity } from "./identity";
+import { normalizePayloadMeasurements } from "./units";
+import { sanitizeUntrustedReportText } from "./redaction";
+
+export type IngestResult =
+  | {
+      status: "accepted" | "duplicated" | "unresolved" | "conflict";
+      reportId: string;
+      eventId: string;
+      athleteId: string | null;
+      identityStatus: string;
+      duplicate: boolean;
+    }
+  | {
+      status: "rejected";
+      errorCode: string;
+      errors?: string[];
+    };
+
+function sanitizePayload(data: AppReportInput): AppReportInput {
+  const payload = { ...data.payload };
+  if (payload.summary) {
+    payload.summary = sanitizeUntrustedReportText(payload.summary);
+  }
+  if (payload.title) {
+    payload.title = sanitizeUntrustedReportText(payload.title);
+  }
+  if (payload.measurements?.length) {
+    const normalized = normalizePayloadMeasurements(payload.measurements);
+    payload.measurements = normalized.map((m) => ({
+      name: m.name,
+      value: m.value,
+      unit: m.unit,
+      normalizedUnit: m.normalizedUnit,
+      normalizedValue: m.normalizedValue,
+    }));
+  }
+  return { ...data, payload };
+}
+
+export async function ingestAppReport(
+  db: DbExecutor,
+  opts: {
+    rawBody: string;
+    parsedJson: unknown;
+    requestId?: string;
+  },
+): Promise<IngestResult> {
+  if (Buffer.byteLength(opts.rawBody, "utf8") > APP_REPORT_MAX_BYTES) {
+    await writeAppReportAudit(db, {
+      outcome: "rejected",
+      errorCode: "PAYLOAD_TOO_LARGE",
+      requestId: opts.requestId,
+    });
+    return { status: "rejected", errorCode: "PAYLOAD_TOO_LARGE" };
+  }
+
+  const validated = validateAppReport(opts.parsedJson);
+  if (!validated.ok) {
+    await writeAppReportAudit(db, {
+      outcome: "rejected",
+      errorCode: validated.errorCode,
+      detail: validated.errors.slice(0, 5).join("; "),
+      requestId: opts.requestId,
+    });
+    return {
+      status: "rejected",
+      errorCode: validated.errorCode,
+      errors: validated.errors,
+    };
+  }
+
+  const data = sanitizePayload(validated.data);
+  const bodyHash = hashRawBody(opts.rawBody);
+
+  const existing = await db
+    .select({
+      id: appReports.id,
+      athleteId: appReports.athleteId,
+      identityStatus: appReports.identityStatus,
+      eventId: appReports.eventId,
+    })
+    .from(appReports)
+    .where(
+      and(
+        eq(appReports.sourceApp, data.sourceApp),
+        eq(appReports.idempotencyKey, data.idempotencyKey),
+      ),
+    )
+    .limit(1);
+
+  if (existing[0]) {
+    await writeAppReportAudit(db, {
+      outcome: "duplicated",
+      sourceApp: data.sourceApp,
+      eventId: data.eventId,
+      idempotencyKey: data.idempotencyKey,
+      athleteId: existing[0].athleteId,
+      externalAthleteId: data.externalAthleteId,
+      requestId: opts.requestId,
+    });
+    return {
+      status: "duplicated",
+      reportId: existing[0].id,
+      eventId: existing[0].eventId,
+      athleteId: existing[0].athleteId,
+      identityStatus: existing[0].identityStatus,
+      duplicate: true,
+    };
+  }
+
+  const identity = await resolveAthleteIdentity(db, {
+    sourceApp: data.sourceApp,
+    externalAthleteId: data.externalAthleteId,
+    claimedAthleteId: data.athleteId ?? null,
+  });
+
+  let identityStatus: string;
+  let athleteId: string | null = null;
+  let processingStatus = "accepted";
+
+  if (identity.status === "linked") {
+    identityStatus = "linked";
+    athleteId = identity.athleteId;
+  } else if (identity.status === "conflict") {
+    identityStatus = "conflict";
+    processingStatus = "identity_conflict";
+  } else {
+    identityStatus = "unresolved";
+    processingStatus = "identity_unresolved";
+  }
+
+  const [inserted] = await db
+    .insert(appReports)
+    .values({
+      schemaVersion: data.schemaVersion,
+      eventId: data.eventId,
+      eventType: data.eventType,
+      sourceApp: data.sourceApp,
+      sourceEnvironment: data.sourceEnvironment,
+      externalAthleteId: data.externalAthleteId,
+      athleteId,
+      identityStatus,
+      occurredAt: new Date(data.occurredAt),
+      reportedAt: new Date(data.reportedAt),
+      idempotencyKey: data.idempotencyKey,
+      payload: data.payload as Record<string, unknown>,
+      units: data.units,
+      provenance: data.provenance as Record<string, unknown>,
+      confidence: data.confidence as Record<string, unknown>,
+      consent: data.consent as Record<string, unknown>,
+      rawBodyHash: bodyHash,
+      processingStatus,
+    })
+    .onConflictDoNothing()
+    .returning();
+
+  if (!inserted) {
+    // Concurrent duplicate on unique index
+    const [race] = await db
+      .select()
+      .from(appReports)
+      .where(
+        and(
+          eq(appReports.sourceApp, data.sourceApp),
+          eq(appReports.idempotencyKey, data.idempotencyKey),
+        ),
+      )
+      .limit(1);
+    if (race) {
+      await writeAppReportAudit(db, {
+        outcome: "duplicated",
+        sourceApp: data.sourceApp,
+        eventId: data.eventId,
+        idempotencyKey: data.idempotencyKey,
+        athleteId: race.athleteId,
+        externalAthleteId: data.externalAthleteId,
+        requestId: opts.requestId,
+      });
+      return {
+        status: "duplicated",
+        reportId: race.id,
+        eventId: race.eventId,
+        athleteId: race.athleteId,
+        identityStatus: race.identityStatus,
+        duplicate: true,
+      };
+    }
+    return { status: "rejected", errorCode: "VALIDATION_FAILED" };
+  }
+
+  const outcome =
+    identityStatus === "linked"
+      ? "accepted"
+      : identityStatus === "conflict"
+        ? "conflict"
+        : "unresolved";
+
+  await writeAppReportAudit(db, {
+    outcome,
+    sourceApp: data.sourceApp,
+    eventId: data.eventId,
+    idempotencyKey: data.idempotencyKey,
+    athleteId,
+    externalAthleteId: data.externalAthleteId,
+    requestId: opts.requestId,
+    detail:
+      identity.status === "conflict"
+        ? identity.note
+        : identity.status === "unresolved"
+          ? identity.reason
+          : null,
+  });
+
+  return {
+    status: outcome,
+    reportId: inserted.id,
+    eventId: inserted.eventId,
+    athleteId,
+    identityStatus,
+    duplicate: false,
+  };
+}

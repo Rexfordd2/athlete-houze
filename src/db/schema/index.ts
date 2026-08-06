@@ -22,3 +22,4 @@ export * from "./athlete-graph";
 export * from "./privacy";
 export * from "./ownership-enums";
 export * from "./ownership";
+export * from "./intelligence-spine";

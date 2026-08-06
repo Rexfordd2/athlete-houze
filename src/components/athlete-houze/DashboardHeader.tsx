@@ -5,8 +5,12 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { SignOutButton, UserButton } from "@clerk/nextjs";
 import { AHMonogram } from "@/components/brand/Logo";
+import { isClerkPublishableKeyConfigured } from "@/lib/auth/clerk-configured";
 import { cn } from "@/lib/cn";
 import { AthleteProductNav } from "./AthleteProductNav";
+
+/** Matches AppClerkProvider — never mount Clerk UI without a publishable key. */
+const CLERK_CONFIGURED = isClerkPublishableKeyConfigured();
 
 const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> = {
   "/dashboard": {
@@ -40,6 +44,10 @@ const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> = {
   "/dashboard/setup": {
     title: "Setup",
     subtitle: "Create or connect your athlete profile",
+  },
+  "/dashboard/intelligence": {
+    title: "Intelligence",
+    subtitle: "Vanta · NIL Roster · Graph · Momentum · Autopilot",
   },
 };
 
@@ -81,17 +89,19 @@ export function DashboardHeader() {
         </div>
         <div className="flex flex-col gap-3 sm:items-end">
           {pathname !== "/dashboard/setup" ? <AthleteProductNav /> : null}
-          <div className="flex items-center gap-3">
-            <UserButton />
-            <SignOutButton redirectUrl="/football">
-              <button
-                type="button"
-                className="inline-flex min-h-11 items-center font-hud text-[10px] uppercase tracking-wider text-muted transition hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-              >
-                Sign out
-              </button>
-            </SignOutButton>
-          </div>
+          {CLERK_CONFIGURED ? (
+            <div className="flex items-center gap-3">
+              <UserButton />
+              <SignOutButton redirectUrl="/football">
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 items-center font-hud text-[10px] uppercase tracking-wider text-muted transition hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                >
+                  Sign out
+                </button>
+              </SignOutButton>
+            </div>
+          ) : null}
         </div>
       </div>
     </header>

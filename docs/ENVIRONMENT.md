@@ -247,3 +247,17 @@ Step-by-step checklist (env, migration, deploy order, QA, rollback, security):
 **Queue note:** The external engine’s in-memory job queue is **private-pilot only** (single replica). Do not run multiple engine replicas or treat in-memory jobs as public-production ready. Durable upgrade plan (docs only): **`docs/RECRUITING_ENGINE_DURABLE_QUEUE_PLAN.md`**.
 
 Engine host env template: `services/recruiting-engine/.env.example`.
+
+## Intelligence Spine (Vanta / NIL Roster)
+
+Cross-app report ingestion into Neon Postgres (not D1). Full reference: `docs/intelligence-spine/ENVIRONMENT.md`.
+
+| Variable | Purpose |
+|----------|---------|
+| `APP_REPORT_TOKEN` | Bearer token for `POST /api/app-reports` |
+| `APP_REPORT_HMAC_SECRET` | HMAC secret for signed requests |
+| `APP_REPORT_ALLOWED_ORIGINS` | Optional browser Origin allowlist |
+| `APP_REPORT_RATE_LIMIT` / `APP_REPORT_RATE_WINDOW_MS` | Ingest rate limiting |
+| `AI_INTERPRETER_URL` | Optional external brief explainer |
+
+Sender apps use `ATHLETE_HOUZE_REPORT_URL` + matching token/HMAC secrets (server-only).

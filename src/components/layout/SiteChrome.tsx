@@ -86,6 +86,12 @@ export function SiteChrome() {
             Dashboard
           </a>
           <a
+            href="/recruiting-board"
+            className="font-hud hidden text-xs tracking-widest text-muted uppercase transition-colors hover:text-white md:block"
+          >
+            Recruiting Board
+          </a>
+          <a
             href="/investor-deck"
             className="font-hud hidden text-xs tracking-widest text-muted uppercase transition-colors hover:text-white md:block"
           >
@@ -157,6 +163,13 @@ export function SiteChrome() {
                   {link.label}
                 </a>
               ))}
+              <a
+                href="/recruiting-board"
+                onClick={closeMenu}
+                className="glass-hud font-hud px-4 py-4 text-sm tracking-widest text-white uppercase transition-colors hover:border-gold/40"
+              >
+                Recruiting Board
+              </a>
               <a
                 href="/investor-deck"
                 onClick={closeMenu}

@@ -1,6 +1,8 @@
 import type { SurfaceStatus } from "./types";
 
 export const RECRUITING_BOARD_START_PATH = "/dashboard/recruiting-board";
+/** Public alias — redirects to {@link RECRUITING_BOARD_START_PATH}. */
+export const RECRUITING_BOARD_ALIAS_PATH = "/recruiting-board";
 export const RECRUITER_MAP_LEGACY_PATH = "/dashboard/recruiter-map";
 export const DEMO_CONTACT_TOOLS_PATH = "/demo/contact-tools";
 
@@ -42,6 +44,12 @@ export const ATHLETE_PRODUCT_NAV: readonly AthleteNavItem[] = [
     status: "live_beta",
   },
   {
+    id: "intelligence",
+    label: "Intelligence",
+    href: "/dashboard/intelligence",
+    status: "live_beta",
+  },
+  {
     id: "passport",
     label: "Passport",
     href: "/dashboard/passport",
@@ -66,13 +74,9 @@ export const ATHLETE_NAV_FUTURE: readonly AthleteNavItem[] = [] as const;
 
 const SAFE_QUERY_KEYS = new Set(["session", "new"]);
 
-/**
- * Build Recruiting Board destination for legacy Recruiter Map bookmarks.
- * Preserves only safe session/query context (`session`, `new`).
- */
-export function buildRecruiterMapRedirectTarget(
+function pickSafeBoardQuery(
   searchParams: URLSearchParams | Record<string, string | string[] | undefined | null>,
-): string {
+): URLSearchParams {
   const params = new URLSearchParams();
 
   if (searchParams instanceof URLSearchParams) {
@@ -89,8 +93,29 @@ export function buildRecruiterMapRedirectTarget(
     }
   }
 
+  return params;
+}
+
+/**
+ * Build Recruiting Board destination for legacy Recruiter Map bookmarks.
+ * Preserves only safe session/query context (`session`, `new`).
+ */
+export function buildRecruiterMapRedirectTarget(
+  searchParams: URLSearchParams | Record<string, string | string[] | undefined | null>,
+): string {
+  const params = pickSafeBoardQuery(searchParams);
   const qs = params.toString();
   return qs ? `${RECRUITING_BOARD_START_PATH}?${qs}` : RECRUITING_BOARD_START_PATH;
+}
+
+/**
+ * Build destination for the public `/recruiting-board` alias.
+ * Same safe query allowlist as the legacy Recruiter Map redirect.
+ */
+export function buildRecruitingBoardAliasTarget(
+  searchParams: URLSearchParams | Record<string, string | string[] | undefined | null>,
+): string {
+  return buildRecruiterMapRedirectTarget(searchParams);
 }
 
 /** Session-aware href for athlete product nav links. */

@@ -211,10 +211,10 @@ describe("public game-plan Worker boundaries", () => {
     expect(source).toContain("isPublicFootballApi");
     expect(source).toContain("isClerkCpuBypassSurface");
     expect(source).toMatch(
-      /if \(isPublicFootballPage\(request\)\) \{\s*return;\s*\}/,
+      /if \(isPublicFootballPage\(request\)\) \{\s*return nextWithBetaRobots\(request\);\s*\}/,
     );
     expect(source).toMatch(
-      /if \(isClerkCpuBypassSurface\(request\)\) \{\s*return NextResponse\.next\(\);/,
+      /if \(isClerkCpuBypassSurface\(request\)\) \{\s*return nextWithBetaRobots\(request\);\s*\}/,
     );
     expect(source).not.toContain("isAnonymousPublicSurface");
   });

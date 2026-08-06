@@ -1,0 +1,290 @@
+import Link from "next/link";
+import type { IntelligenceBundle, StakeholderRole } from "@/lib/intelligence-spine";
+import { STAKEHOLDER_ROLES } from "@/lib/intelligence-spine";
+
+const ROLE_LABELS: Record<StakeholderRole, string> = {
+  athlete: "Athlete",
+  parent: "Parent / guardian",
+  coach: "Coach / trainer",
+  recruiter: "Recruiter / school",
+  sponsor: "Sponsor / brand",
+  administrator: "Administrator",
+};
+
+export function IntelligenceDashboard({
+  bundle,
+  activeRole,
+}: {
+  bundle: IntelligenceBundle;
+  activeRole: StakeholderRole;
+}) {
+  const brief = bundle.briefs[0];
+  const overall = bundle.momentum.overall;
+
+  return (
+    <div className="space-y-8 overflow-x-hidden">
+      <header className="space-y-2">
+        <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
+          Intelligence Spine
+        </p>
+        <h1 className="font-display text-3xl text-white sm:text-4xl">
+          {bundle.displayName}
+        </h1>
+        <p className="max-w-2xl text-sm text-muted">
+          Verified signals from Vanta (performance) and NIL Roster (opportunity),
+          translated for each stakeholder without changing the underlying facts.
+        </p>
+      </header>
+
+      {bundle.states.empty ? (
+        <div
+          role="status"
+          className="glass-hud hud-bracket rounded-sm border border-white/10 p-4 sm:p-6"
+        >
+          <p className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
+            Empty
+          </p>
+          <p className="mt-2 text-sm text-muted">
+            No linked cross-app reports yet. Once Vanta and NIL Roster send
+            authenticated reports for this athlete, Graph, Passport, Momentum, and
+            Autopilot update here. Demo fixtures are labeled in development docs —
+            never shown as live production data.
+          </p>
+        </div>
+      ) : null}
+
+      {bundle.states.partial ? (
+        <div
+          role="status"
+          className="rounded-sm border border-amber-500/30 bg-amber-500/5 p-4"
+        >
+          <p className="text-sm text-amber-100">
+            Partial data — one source is missing or stale. Insufficient dimensions
+            are not scored as zero.
+          </p>
+        </div>
+      ) : null}
+
+      <section aria-labelledby="sync-heading" className="space-y-3">
+        <h2 id="sync-heading" className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
+          Source sync
+        </h2>
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {bundle.sync.map((s) => (
+            <li
+              key={s.sourceApp}
+              className="glass-hud rounded-sm border border-white/10 p-4"
+            >
+              <p className="font-hud text-xs uppercase tracking-[0.15em] text-white">
+                {s.sourceApp === "nil_roster" ? "NIL Roster" : "Vanta"}
+              </p>
+              <p className="mt-2 text-sm text-muted">
+                {s.reportCount} report{s.reportCount === 1 ? "" : "s"}
+                {s.lastSuccessAt
+                  ? ` · last ${new Date(s.lastSuccessAt).toLocaleString()}`
+                  : " · never synced"}
+              </p>
+              {s.stale ? (
+                <p className="mt-1 text-xs text-amber-200">Stale or missing (&gt;14d)</p>
+              ) : (
+                <p className="mt-1 text-xs text-emerald">Fresh enough</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="role-heading" className="space-y-3">
+        <h2 id="role-heading" className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
+          Stakeholder view
+        </h2>
+        <div className="flex flex-wrap gap-2" role="navigation" aria-label="Stakeholder roles">
+          {STAKEHOLDER_ROLES.map((role) => (
+            <Link
+              key={role}
+              href={`/dashboard/intelligence?role=${role}`}
+              className={`rounded-sm border px-3 py-2 font-hud text-[10px] uppercase tracking-[0.15em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 ${
+                role === activeRole
+                  ? "border-gold/50 bg-gold/10 text-gold"
+                  : "border-white/10 text-muted hover:border-white/25"
+              }`}
+            >
+              {ROLE_LABELS[role]}
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="momentum-heading" className="space-y-3">
+        <h2 id="momentum-heading" className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
+          Momentum Score
+        </h2>
+        <div className="glass-hud rounded-sm border border-white/10 p-4 sm:p-6">
+          {overall.status === "scored" ? (
+            <p className="font-display text-4xl text-white">{overall.score}</p>
+          ) : (
+            <p className="font-display text-2xl text-muted">Insufficient data</p>
+          )}
+          <p className="mt-2 text-sm text-muted">{overall.explanation}</p>
+          <ul className="mt-4 space-y-2">
+            {Object.entries(bundle.momentum.dimensions).map(([key, dim]) => (
+              <li key={key} className="text-sm text-muted">
+                <span className="text-white">{key}</span>
+                {dim.status === "scored" ? (
+                  <>
+                    {" "}
+                    — {dim.score}/100
+                    {dim.drivers[0] ? ` (${dim.drivers[0].label})` : ""}
+                  </>
+                ) : (
+                  <> — insufficient ({dim.missing.join("; ")})</>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-muted">
+            Evidence version {bundle.evidenceVersion}
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="graph-heading" className="space-y-3">
+        <h2 id="graph-heading" className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
+          Athlete Graph
+        </h2>
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {bundle.graph.nodes.map((node) => (
+            <li
+              key={node.id}
+              className="rounded-sm border border-white/10 bg-black/20 p-4"
+            >
+              <p className="text-sm text-white">{node.label}</p>
+              <p className="mt-1 text-xs text-muted">
+                {node.currentState} · {node.evidenceCount} evidence · trend{" "}
+                {node.trend}
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                Sources: {node.sourceApps.join(", ") || "none"} · completeness{" "}
+                {Math.round(node.dataCompleteness * 100)}%
+                {node.confidence != null
+                  ? ` · confidence ${Math.round(node.confidence * 100)}%`
+                  : " · confidence unknown"}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="passport-heading" className="space-y-3">
+        <h2 id="passport-heading" className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
+          Passport summary ({ROLE_LABELS[activeRole]})
+        </h2>
+        <ul className="space-y-2">
+          {bundle.passport.fields.map((field) => (
+            <li
+              key={field.key}
+              className="rounded-sm border border-white/10 px-4 py-3 text-sm"
+            >
+              <span className="text-white">{field.label}</span>
+              {field.restricted ? (
+                <span className="ml-2 text-muted">
+                  — {field.reason === "unauthorized" ? "not authorized" : "missing"}
+                </span>
+              ) : (
+                <span className="ml-2 text-muted">
+                  — {String(field.value)}{" "}
+                  <span className="text-xs">({field.sourceApp})</span>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="autopilot-heading" className="space-y-3">
+        <h2 id="autopilot-heading" className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
+          Autopilot actions
+        </h2>
+        <ul className="space-y-3">
+          {bundle.autopilot.actions.map((action) => (
+            <li
+              key={action.id}
+              className="glass-hud rounded-sm border border-white/10 p-4"
+            >
+              <p className="text-sm text-white">{action.action}</p>
+              <p className="mt-1 text-xs text-muted">{action.reason}</p>
+              <p className="mt-2 text-xs text-muted">
+                Owner {action.owner} · {action.priority} · {action.recommendedCadence}
+                {action.humanApprovalRequired ? " · human approval required" : ""}
+              </p>
+            </li>
+          ))}
+        </ul>
+        {bundle.autopilot.notes.map((note) => (
+          <p key={note} className="text-xs text-muted">
+            {note}
+          </p>
+        ))}
+      </section>
+
+      {brief ? (
+        <section aria-labelledby="brief-heading" className="space-y-3">
+          <h2 id="brief-heading" className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
+            Stakeholder brief
+          </h2>
+          <div className="glass-hud rounded-sm border border-white/10 p-4 sm:p-6 space-y-3">
+            <p className="text-sm text-white">
+              <span className="text-muted">What changed:</span> {brief.whatChanged}
+            </p>
+            <p className="text-sm text-white">
+              <span className="text-muted">Why it matters:</span> {brief.whyItMatters}
+            </p>
+            <p className="text-sm text-muted">
+              Evidence: {brief.evidenceEventIds.join(", ") || "none"}
+            </p>
+            <div>
+              <p className="text-xs uppercase tracking-[0.15em] text-muted">Next</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-white">
+                {brief.nextActions.map((a) => (
+                  <li key={a}>{a}</li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-[0.15em] text-muted">
+                Uncertain / missing
+              </p>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-muted">
+                {brief.uncertainties.map((u) => (
+                  <li key={u}>{u}</li>
+                ))}
+              </ul>
+            </div>
+            <p className="text-xs text-muted">
+              Align with: {brief.alignWith.join(", ")} · generated{" "}
+              {new Date(brief.generatedAt).toLocaleString()} via {brief.generator}
+              {bundle.ai.fallbackReason
+                ? ` (AI fallback: ${bundle.ai.fallbackReason})`
+                : ""}
+            </p>
+            <p className="text-xs text-muted">{brief.disclaimer}</p>
+          </div>
+        </section>
+      ) : null}
+
+      <p className="text-xs text-muted">
+        <Link href="/dashboard" className="text-gold underline">
+          Overview
+        </Link>
+        {" · "}
+        <Link href="/dashboard/recruiting-board" className="text-gold underline">
+          Recruiting Board
+        </Link>
+        {" · "}
+        <Link href="/dashboard/passport" className="text-gold underline">
+          Passport
+        </Link>
+      </p>
+    </div>
+  );
+}

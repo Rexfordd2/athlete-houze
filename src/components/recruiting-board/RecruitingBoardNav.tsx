@@ -6,10 +6,11 @@ import { isCoachReviewEnabledClient } from "@/lib/recruiting-board/coach-review-
 import { cn } from "@/lib/cn";
 
 const LINKS = [
-  { href: "/dashboard/recruiting-board", label: "Start" },
-  { href: "/dashboard/recruiting-board/board", label: "Best 25 Board" },
-  { href: "/dashboard/recruiting-board/drafts", label: "Message Studio" },
-  { href: "/dashboard/recruiting-board/plan", label: "Weekly Plan" },
+  { href: "/dashboard/recruiting-board", label: "Start", sessionAware: true },
+  { href: "/dashboard/recruiting-board/board", label: "Best 25 Board", sessionAware: true },
+  { href: "/dashboard/recruiting-board/drafts", label: "Message Studio", sessionAware: true },
+  { href: "/dashboard/recruiting-board/plan", label: "Weekly Plan", sessionAware: true },
+  { href: "/dashboard/intelligence", label: "Intelligence", sessionAware: false },
 ] as const;
 
 export function RecruitingBoardNav() {
@@ -35,10 +36,14 @@ export function RecruitingBoardNav() {
       aria-label="Recruiting board sections"
     >
       {LINKS.map((link) => {
-        const href = sessionId
-          ? `${link.href}?session=${encodeURIComponent(sessionId)}`
-          : link.href;
-        const active = pathname === link.href;
+        const href =
+          link.sessionAware && sessionId
+            ? `${link.href}?session=${encodeURIComponent(sessionId)}`
+            : link.href;
+        const active =
+          link.href === "/dashboard/intelligence"
+            ? pathname.startsWith("/dashboard/intelligence")
+            : pathname === link.href;
         return (
           <Link
             key={link.href}
