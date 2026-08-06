@@ -10,10 +10,19 @@ import {
 } from "@/lib/auth";
 import { AuthenticationRequiredError, unauthorizedJsonResponse } from "@/lib/auth/identity";
 import { AccountDisabledError } from "@/lib/auth/internal-user";
+import { isSchemaNotReadyError } from "@/lib/db/schema-readiness";
 
 /** Existence-hiding denial for private APIs. */
 export function notFoundJsonResponse(): NextResponse {
   return NextResponse.json({ error: "Not found" }, { status: 404 });
+}
+
+/** Required migrations are missing — retryable, and never accompanied by data. */
+export function schemaNotReadyJsonResponse(): NextResponse {
+  return NextResponse.json(
+    { error: "Service unavailable", code: "SCHEMA_NOT_READY" },
+    { status: 503, headers: { "Retry-After": "300" } },
+  );
 }
 
 export function ownershipErrorResponse(err: unknown): NextResponse {
@@ -22,6 +31,9 @@ export function ownershipErrorResponse(err: unknown): NextResponse {
     (err instanceof Error && err.name === "AuthenticationRequiredError")
   ) {
     return unauthorizedJsonResponse();
+  }
+  if (isSchemaNotReadyError(err)) {
+    return schemaNotReadyJsonResponse();
   }
   if (
     err instanceof AccountDisabledError ||

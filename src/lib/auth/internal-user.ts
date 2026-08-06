@@ -3,6 +3,7 @@ import "server-only";
 import { currentUser } from "@clerk/nextjs/server";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import { isCloudflareWorkersRuntime } from "@/lib/recruiting-board/recruiting-engine-mode";
+import { withSchemaReadiness } from "@/lib/db/schema-readiness";
 import {
   AuthenticationRequiredError,
   requireAuthenticatedIdentity,
@@ -58,7 +59,13 @@ export async function getOrCreateAuthenticatedUser(
   const identity = await requireAuthenticatedIdentity();
   const subject = identity.subject;
 
-  const existing = await store.findUserByClerkSubject(subject);
+  // `users.clerk_subject` arrives in migration 0018. Until it is applied this
+  // lookup raises undefined_column; surface it as a controlled not-ready state
+  // instead of a 500 on every protected request.
+  const existing = await withSchemaReadiness(
+    () => store.findUserByClerkSubject(subject),
+    "findUserByClerkSubject",
+  );
   if (existing) {
     if (existing.accountStatus === "disabled") {
       throw new AccountDisabledError();
