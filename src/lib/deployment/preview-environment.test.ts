@@ -107,12 +107,29 @@ describe("football-beta preview environment isolation", () => {
       readFileSync(path.join(root, "package.json"), "utf8"),
     ) as { scripts?: Record<string, string> };
     expect(packageScriptsSelectProductionConfig(pkg)).toBe(true);
-    expect(pkg.scripts?.["deploy:sites"]).toBe(
-      "opennextjs-cloudflare deploy",
-    );
+    expect(pkg.scripts?.["deploy:sites"]).toContain("scripts/deploy-sites.ts");
     expect(pkg.scripts?.["deploy:sites"]).not.toContain(
       PREVIEW_WRANGLER_CONFIG,
     );
+    expect(pkg.scripts?.["build:sites"]).toContain("scripts/build-sites.ts");
+    expect(pkg.scripts?.["build:sites"]).not.toContain(PREVIEW_WRANGLER_CONFIG);
+  });
+
+  it("production build and deploy refuse packages containing tools/", () => {
+    const buildScript = readFileSync(
+      path.join(root, "scripts/build-sites.ts"),
+      "utf8",
+    );
+    const deployScript = readFileSync(
+      path.join(root, "scripts/deploy-sites.ts"),
+      "utf8",
+    );
+    for (const script of [buildScript, deployScript]) {
+      expect(script).toContain("scrubToolsFromOpenNextBundle");
+      expect(script).toContain("findBundledToolsPath");
+      expect(script).toContain("process.exit(1)");
+      expect(script).not.toContain(PREVIEW_WRANGLER_CONFIG);
+    }
   });
 
   it("tools/ is absent from preview deployment inputs", () => {

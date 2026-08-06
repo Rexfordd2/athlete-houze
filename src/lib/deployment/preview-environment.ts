@@ -195,15 +195,27 @@ export function packageScriptsSelectPreviewConfig(packageJson: {
   );
 }
 
+/**
+ * Production scripts may invoke OpenNext directly or through the
+ * `scripts/build-sites.ts` / `scripts/deploy-sites.ts` wrappers that add the
+ * tools/ privacy scrub. Either form is accepted; selecting the preview
+ * Wrangler config from a production script never is.
+ */
 export function packageScriptsSelectProductionConfig(
   packageJson: { scripts?: Record<string, string> },
 ): boolean {
   const deploy = packageJson.scripts?.["deploy:sites"] ?? "";
   const build = packageJson.scripts?.["build:sites"] ?? "";
+  const deploySelectsProduction =
+    deploy.includes("opennextjs-cloudflare deploy") ||
+    deploy.includes("scripts/deploy-sites.ts");
+  const buildSelectsProduction =
+    build.includes("opennextjs-cloudflare build") ||
+    build.includes("scripts/build-sites.ts");
   return (
-    deploy.includes("opennextjs-cloudflare deploy") &&
+    deploySelectsProduction &&
     !deploy.includes(PREVIEW_WRANGLER_CONFIG) &&
-    build.includes("opennextjs-cloudflare build") &&
+    buildSelectsProduction &&
     !build.includes(PREVIEW_WRANGLER_CONFIG)
   );
 }

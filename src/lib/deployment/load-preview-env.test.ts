@@ -76,9 +76,24 @@ describe("preview env loader + Clerk public vars", () => {
     expect(pkg.scripts?.build).toBe("next build --webpack");
     expect(pkg.scripts?.build).not.toContain("run-with-preview-env");
     expect(pkg.scripts?.build).not.toContain(PREVIEW_ENV_FILENAME);
-    expect(pkg.scripts?.["deploy:sites"]).toBe("opennextjs-cloudflare deploy");
+    expect(pkg.scripts?.["deploy:sites"]).toContain("scripts/deploy-sites.ts");
     expect(pkg.scripts?.["deploy:sites"]).not.toContain("run-with-preview-env");
     expect(pkg.scripts?.["deploy:sites"]).not.toContain(PREVIEW_ENV_FILENAME);
+
+    // The production wrapper adds the tools/ scrub only; it must not pull in
+    // preview env loading the way the preview scripts do.
+    const deployScript = readFileSync(
+      path.join(root, "scripts/deploy-sites.ts"),
+      "utf8",
+    );
+    const buildScript = readFileSync(
+      path.join(root, "scripts/build-sites.ts"),
+      "utf8",
+    );
+    for (const script of [deployScript, buildScript]) {
+      expect(script).not.toContain("loadPreviewEnv");
+      expect(script).not.toContain(PREVIEW_ENV_FILENAME);
+    }
   });
 
   it("build-sites-preview and predeploy reference loadPreviewEnv / Clerk checks", () => {
