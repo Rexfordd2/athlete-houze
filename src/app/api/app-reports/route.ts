@@ -96,10 +96,13 @@ export async function POST(request: Request) {
       errorCode: auth.errorCode,
       requestId,
     });
-    const status = auth.errorCode === "AUTH_NOT_CONFIGURED" ? 503 : 401;
+    // Always 401 for a caller that failed authentication, including when the
+    // server has no ingest secret configured. A 503 there would both disclose
+    // deployment state to an unauthenticated caller and invite sender retries
+    // against a deliberate kill switch. The precise code stays in the audit row.
     return NextResponse.json(
       { error: publicErrorMessage(auth.errorCode), code: auth.errorCode },
-      { status },
+      { status: 401 },
     );
   }
 
