@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { SignOutButton, useAuth } from "@clerk/nextjs";
+import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { isClerkPublishableKeyConfigured } from "@/lib/auth/clerk-configured";
 import { buildAuthEntryHref } from "@/lib/auth/safe-redirect";
 import { cn } from "@/lib/cn";
@@ -39,7 +39,7 @@ function signedOutLinks({
         className,
       )}
     >
-      <Link
+      <PrefetchSafeLink
         href={signUpHref}
         className={cn(
           linkClass,
@@ -49,8 +49,8 @@ function signedOutLinks({
         )}
       >
         Create account
-      </Link>
-      <Link
+      </PrefetchSafeLink>
+      <PrefetchSafeLink
         href={signInHref}
         className={cn(
           linkClass,
@@ -59,7 +59,7 @@ function signedOutLinks({
         )}
       >
         Sign in
-      </Link>
+      </PrefetchSafeLink>
     </div>
   );
 }
@@ -96,13 +96,13 @@ function AuthEntryLinksWithClerk({
       )}
     >
       {showContinueSetup ? (
-        <Link href="/dashboard/setup" className={linkClass}>
+        <PrefetchSafeLink href="/dashboard/setup" className={linkClass}>
           Continue setup
-        </Link>
+        </PrefetchSafeLink>
       ) : (
-        <Link href="/dashboard" className={linkClass}>
+        <PrefetchSafeLink href="/dashboard" className={linkClass}>
           Dashboard
-        </Link>
+        </PrefetchSafeLink>
       )}
       <SignOutButton redirectUrl="/football">
         <button type="button" className={linkClass}>

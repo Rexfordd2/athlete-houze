@@ -41,3 +41,10 @@ export {
   buildPublicHealthPayload,
   runDeploymentSmokeChecks,
 } from "./run-deployment-smoke-checks";
+export {
+  FULL_GIT_SHA_RE,
+  normalizeReleaseSha,
+  resolveGitHeadSha,
+  resolveReleaseSha,
+  resolveReleaseShaFromEnv,
+} from "./release-sha";

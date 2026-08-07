@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 
 /** Public / marketing chrome — not the athlete product nav. */
 const PRIMARY_LINKS = [
@@ -23,13 +23,13 @@ export function SystemNav() {
       aria-label="Site navigation"
     >
       {PRIMARY_LINKS.map((link) => (
-        <Link
+        <PrefetchSafeLink
           key={link.href}
           href={link.href}
           className="text-muted transition hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
         >
           {link.label}
-        </Link>
+        </PrefetchSafeLink>
       ))}
     </nav>
   );

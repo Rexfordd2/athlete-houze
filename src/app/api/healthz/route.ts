@@ -57,6 +57,7 @@ export async function GET() {
         dbReachable: false,
         warningsCount: 0,
         blockersCount: 0,
+        releaseSha: null,
       },
       { status: 200 },
     );

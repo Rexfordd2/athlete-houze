@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { motion } from "framer-motion";
+import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { ReadinessLabelBadge } from "./ReadinessLabelBadge";
 import { staggerContainer, staggerItem } from "../visual/motion-presets";
 
@@ -74,7 +74,7 @@ export function WhatYouCanDoToday({ className }: WhatYouCanDoTodayProps) {
       >
         {ACTIONS.map((action) => (
           <motion.div key={action.id} variants={staggerItem}>
-            <Link
+            <PrefetchSafeLink
               href={`${action.href}${action.hash}`}
               className="group flex h-full flex-col rounded-xl border border-white/10 bg-graphite/50 p-4 transition hover:-translate-y-0.5 hover:border-gold/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
             >
@@ -86,7 +86,7 @@ export function WhatYouCanDoToday({ className }: WhatYouCanDoTodayProps) {
               <span className="mt-3 font-hud text-[10px] uppercase tracking-wider text-electric">
                 Open →
               </span>
-            </Link>
+            </PrefetchSafeLink>
           </motion.div>
         ))}
       </motion.div>

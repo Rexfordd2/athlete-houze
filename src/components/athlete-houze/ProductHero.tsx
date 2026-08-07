@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { motion } from "framer-motion";
+import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { CarbonBackground } from "@/components/ui/CarbonBackground";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { HeroKeywordTicker, ProductChrome } from "./ProductChrome";
@@ -49,18 +49,18 @@ export function ProductHero() {
             </div>
 
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <Link
+              <PrefetchSafeLink
                 href="/demo"
                 className="rounded-lg bg-gradient-to-r from-gold to-gold-dark px-6 py-2.5 font-hud text-xs uppercase tracking-wider text-carbon transition hover:shadow-[0_0_30px_rgba(201,169,98,0.45)] focus-ring"
               >
                 Enter the experience
-              </Link>
-              <Link
+              </PrefetchSafeLink>
+              <PrefetchSafeLink
                 href="/dashboard/passport"
                 className="rounded-lg border border-electric/40 bg-electric/10 px-6 py-2.5 font-hud text-xs uppercase tracking-wider text-electric transition hover:bg-electric/20 focus-ring"
               >
                 View passport
-              </Link>
+              </PrefetchSafeLink>
             </div>
 
             <p className="mt-3 text-[11px] text-muted/80">Momentum, not magic.</p>
@@ -123,18 +123,18 @@ export function ProductLandingPage() {
                 recruiter-ready visibility.
               </p>
               <div className="mt-8 flex flex-wrap justify-center gap-4">
-                <Link
+                <PrefetchSafeLink
                   href="/demo"
                   className="rounded-lg bg-gradient-to-r from-gold to-gold-dark px-6 py-3 font-hud text-xs uppercase tracking-wider text-carbon transition hover:shadow-[0_0_24px_rgba(201,169,98,0.4)] focus-ring"
                 >
                   Launch experience
-                </Link>
-                <Link
+                </PrefetchSafeLink>
+                <PrefetchSafeLink
                   href="/dashboard/passport"
                   className="rounded-lg border border-white/15 px-6 py-3 font-hud text-xs uppercase tracking-wider text-white transition hover:border-gold/40 hover:text-gold focus-ring"
                 >
                   Athlete Passport
-                </Link>
+                </PrefetchSafeLink>
               </div>
             </div>
           </div>

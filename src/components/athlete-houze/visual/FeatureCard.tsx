@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import Link from "next/link";
+import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { cn } from "@/lib/cn";
 import { IconChevronRight } from "./icons";
 
@@ -79,9 +79,13 @@ export function FeatureCard({
   if (href) {
     return (
       <motion.div whileHover={{ y: -4 }} transition={{ duration: 0.2 }}>
-        <Link href={href} className={className} aria-label={`Open ${title}`}>
+        <PrefetchSafeLink
+          href={href}
+          className={className}
+          aria-label={`Open ${title}`}
+        >
           {inner}
-        </Link>
+        </PrefetchSafeLink>
       </motion.div>
     );
   }

@@ -1,4 +1,6 @@
 import { getDeploymentReadiness } from "@/lib/deployment";
+import { BAKED_RELEASE_SHA } from "@/lib/deployment/release-marker.generated";
+import { resolveReleaseSha } from "@/lib/deployment/release-sha";
 import type { PublicHealthSafe } from "./types";
 import { STATIC_MVP_ROUTE_COUNT } from "./route-map";
 
@@ -27,5 +29,6 @@ export function buildStaticHealthPayload(): PublicHealthSafe {
     dbReachable: false,
     warningsCount: readiness.warnings.length,
     blockersCount: readiness.dbConfigured ? readiness.blockers.length : 0,
+    releaseSha: resolveReleaseSha({ baked: BAKED_RELEASE_SHA }),
   };
 }

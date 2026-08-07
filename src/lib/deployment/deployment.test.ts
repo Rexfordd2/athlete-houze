@@ -148,10 +148,16 @@ describe("healthz public payload", () => {
       "dbReachable",
       "warningsCount",
       "blockersCount",
+      "releaseSha",
     ]);
     for (const key of Object.keys(staticPayload)) {
       expect(allowedKeys.has(key), `unexpected key: ${key}`).toBe(true);
     }
+
+    expect(
+      staticPayload.releaseSha === null ||
+        /^[0-9a-f]{40}$/.test(staticPayload.releaseSha),
+    ).toBe(true);
   });
 
   it("/api/healthz DB payload does not include secrets or DB URL", async () => {

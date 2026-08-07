@@ -157,3 +157,77 @@ test("investor deck marks unproduced visuals instead of showing an error", async
   await page.goto("/investor-deck", { waitUntil: "load" });
   await expect(page.getByText(/slide asset unavailable/i)).toHaveCount(0);
 });
+
+/**
+ * Anonymous public pages must not RSC-prefetch auth-gated destinations.
+ * Those prefetches follow Clerk's cross-origin accounts host and surface as
+ * CORS console errors on mobile homepage / investors.
+ */
+async function assertNoAccountsCorsPrefetch(page: Page, path: string) {
+  const corsHits: string[] = [];
+  const consoleErrors: string[] = [];
+
+  page.on("console", (message) => {
+    if (message.type() !== "error") return;
+    const text = message.text();
+    consoleErrors.push(text);
+    if (/cors|access-control-allow-origin/i.test(text) && /accounts\.athletehouze\.com/i.test(text)) {
+      corsHits.push(text);
+    }
+  });
+  page.on("pageerror", (error) => consoleErrors.push(String(error)));
+  page.on("requestfailed", (request) => {
+    const url = request.url();
+    const failure = request.failure()?.errorText ?? "";
+    if (
+      /accounts\.athletehouze\.com/i.test(url) &&
+      (/cors/i.test(failure) || request.headers()["rsc"] === "1" || url.includes("_rsc"))
+    ) {
+      corsHits.push(`${url} :: ${failure}`);
+    }
+  });
+
+  await page.goto(path, { waitUntil: "networkidle" });
+  // Allow lazy viewport observers a beat without interacting.
+  await page.waitForTimeout(1500);
+
+  expect(corsHits, `${path} accounts CORS prefetch`).toEqual([]);
+
+  const meaningful = consoleErrors.filter(
+    (text) =>
+      !/favicon|third-party cookie|Download the React DevTools/i.test(text) &&
+      !/cors|access-control-allow-origin/i.test(text),
+  );
+  expect(meaningful, `${path} console errors`).toEqual([]);
+}
+
+test("homepage does not issue failing Clerk CORS RSC prefetches", async ({
+  page,
+}) => {
+  await assertNoAccountsCorsPrefetch(page, "/");
+});
+
+test("investors page does not issue failing Clerk CORS RSC prefetches", async ({
+  page,
+}) => {
+  await assertNoAccountsCorsPrefetch(page, "/investors");
+});
+
+test("protected public links remain keyboard reachable and clickable", async ({
+  page,
+}) => {
+  await page.goto("/", { waitUntil: "load" });
+
+  const passport = page.getByRole("link", { name: /view passport|athlete passport/i }).first();
+  await expect(passport).toBeVisible();
+  await passport.focus();
+  await expect(passport).toBeFocused();
+
+  // Click navigates (full document or soft nav) toward Clerk sign-in without
+  // relying on prefetch. Fail closed: never render Command Center anonymously.
+  await Promise.all([
+    page.waitForURL(/sign-in|accounts\.athletehouze\.com/i, { timeout: 45_000 }),
+    passport.click(),
+  ]);
+  await expect(page.getByText(/Command Center/i)).toHaveCount(0);
+});

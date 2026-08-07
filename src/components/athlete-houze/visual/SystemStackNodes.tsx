@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import Link from "next/link";
+import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { getSystemModuleById } from "@/lib/athlete-houze/system-stack";
 import { AnimatedFlowLine } from "./AnimatedFlowLine";
 import { IconChevronRight } from "./icons";
@@ -75,14 +75,14 @@ export function SystemStackNodes({
 
           if (node.href && mod) {
             return (
-              <Link
+              <PrefetchSafeLink
                 key={node.id}
                 href={node.href}
                 className="block"
                 aria-label={`Open ${node.name}`}
               >
                 {content}
-              </Link>
+              </PrefetchSafeLink>
             );
           }
 

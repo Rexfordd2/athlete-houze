@@ -239,6 +239,8 @@ export interface PublicHealthSafe {
   dbReachable: boolean;
   warningsCount: number;
   blockersCount: number;
+  /** Full Git SHA baked at build time, or null when unavailable. */
+  releaseSha: string | null;
 }
 
 export function toLegacyModuleStatus(phase: ModulePhase): ModuleStatus {

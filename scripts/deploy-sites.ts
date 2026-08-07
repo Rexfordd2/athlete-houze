@@ -5,6 +5,9 @@
  * Refuses to upload a package containing operator-only data (athlete intake,
  * engine outputs, local env files, session store). Mirrors the build guard so a
  * package can only reach production after the same privacy check.
+ *
+ * When Git HEAD resolves to a full SHA, that value is attached as Wrangler
+ * `--message` / `--tag` annotations alongside the baked `/api/healthz.releaseSha`.
  */
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -14,6 +17,7 @@ import {
   scanArtifactForForbiddenPaths,
   scrubForbiddenArtifactPaths,
 } from "@/lib/deployment/artifact-guard";
+import { resolveGitHeadSha } from "@/lib/deployment/release-sha";
 
 function run(command: string, args: string[]) {
   console.log(`\n> ${command} ${args.join(" ")}`);
@@ -57,7 +61,19 @@ function main() {
     `✓ Package clean (${scan.filesScanned} files scanned) — proceeding to deploy`,
   );
 
-  run("npx", ["opennextjs-cloudflare", "deploy"]);
+  const releaseSha = resolveGitHeadSha();
+  const deployArgs = ["opennextjs-cloudflare", "deploy"];
+  if (releaseSha) {
+    deployArgs.push(`--message=releaseSha:${releaseSha}`);
+    deployArgs.push(`--tag=git-${releaseSha}`);
+    console.log(`> Annotating deployment with releaseSha ${releaseSha}`);
+  } else {
+    console.warn(
+      "! Git HEAD SHA unavailable — deploying without message/tag annotation",
+    );
+  }
+
+  run("npx", deployArgs);
 
   console.log("\nProduction deploy command finished.");
 }

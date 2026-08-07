@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { InvestorForm } from "@/components/investor/InvestorForm";
 import { AHMonogram } from "@/components/brand/Logo";
+import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { GlowButton } from "@/components/ui/GlowButton";
 import { cn } from "@/lib/cn";
 import type { InvestorProofType } from "@/data/investor-proof";
@@ -160,13 +160,13 @@ function SectionBody({
       {section.proofLinks && section.proofLinks.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {section.proofLinks.map((link) => (
-            <Link
+            <PrefetchSafeLink
               key={link.href}
               href={link.href}
               className="focus-ring rounded-sm border border-gold/30 bg-gold/5 px-3 py-2 font-hud text-xs uppercase tracking-wide text-gold-light hover:border-gold/50 hover:bg-gold/10"
             >
               {link.label} →
-            </Link>
+            </PrefetchSafeLink>
           ))}
         </div>
       ) : null}

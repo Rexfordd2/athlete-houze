@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import Link from "next/link";
+import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import {
   AthleteDemoInputPanel,
   CopyableOutputCard,
@@ -182,12 +182,12 @@ export function AthleteValueLoop() {
                     <li key={g}>• Gap: {g}</li>
                   ))}
                 </ul>
-                <Link
+                <PrefetchSafeLink
                   href="/dashboard/passport"
                   className="mt-4 inline-flex min-h-[44px] items-center rounded-lg border border-electric/30 bg-electric/10 px-4 py-2 font-hud text-[10px] uppercase tracking-wider text-electric"
                 >
                   Open full passport builder →
-                </Link>
+                </PrefetchSafeLink>
               </StepCard>
             ) : null}
 
@@ -198,12 +198,12 @@ export function AthleteValueLoop() {
                   Demo sample: {board.tiers[1]?.tier}: {board.tiers[1]?.schools[0]?.name}{" "}
                   (fictional — not live beta)
                 </p>
-                <Link
+                <PrefetchSafeLink
                   href="/dashboard/recruiting-board"
                   className="mt-4 inline-flex min-h-[44px] items-center rounded-lg border border-electric/30 bg-electric/10 px-4 py-2 font-hud text-[10px] uppercase tracking-wider text-electric"
                 >
                   Open Recruiting Board →
-                </Link>
+                </PrefetchSafeLink>
               </StepCard>
             ) : null}
 
@@ -221,12 +221,12 @@ export function AthleteValueLoop() {
                     </li>
                   ))}
                 </ul>
-                <Link
+                <PrefetchSafeLink
                   href="/demo/contact-tools"
                   className="mt-4 inline-flex min-h-[44px] items-center rounded-lg border border-electric/30 bg-electric/10 px-4 py-2 font-hud text-[10px] uppercase tracking-wider text-electric"
                 >
                   Explore Demo contact tools →
-                </Link>
+                </PrefetchSafeLink>
               </StepCard>
             ) : null}
 

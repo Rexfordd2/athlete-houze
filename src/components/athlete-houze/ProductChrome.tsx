@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { AHMonogram } from "@/components/brand/Logo";
 import { AuthEntryLinks } from "@/components/auth/AuthEntryLinks";
+import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { cn } from "@/lib/cn";
 import { FOUNDER_TOOLS_LINK } from "./SystemNav";
 
@@ -46,7 +46,7 @@ export function ProductChrome({ children }: ProductChromeProps) {
       >
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           {/* Wordmark is hidden below sm, so the link needs its own name. */}
-          <Link
+          <PrefetchSafeLink
             href="/"
             aria-label="Athlete Houze home"
             className="group flex items-center gap-3 focus-ring rounded-sm"
@@ -60,38 +60,38 @@ export function ProductChrome({ children }: ProductChromeProps) {
                 AI Growth Staff · Private beta
               </p>
             </div>
-          </Link>
+          </PrefetchSafeLink>
 
           <nav className="flex items-center gap-4 sm:gap-6">
             {PRODUCT_LINKS.map((link) => (
-              <Link
+              <PrefetchSafeLink
                 key={link.href}
                 href={link.href}
                 prefetch={link.prefetch}
                 className="hidden font-hud text-xs uppercase tracking-wider text-muted transition hover:text-gold sm:inline"
               >
                 {link.label}
-              </Link>
+              </PrefetchSafeLink>
             ))}
-            <Link
+            <PrefetchSafeLink
               href="/dashboard"
               prefetch={false}
               className="hidden font-hud text-xs uppercase tracking-wider text-muted transition hover:text-white sm:inline"
             >
               Command Center
-            </Link>
+            </PrefetchSafeLink>
             <AuthEntryLinks
               returnTo="/football"
               variant="header"
               showContinueSetup={false}
               className="shrink-0"
             />
-            <Link
+            <PrefetchSafeLink
               href="/demo"
               className="rounded-lg bg-gradient-to-r from-gold to-gold-dark px-4 py-2 font-hud text-[10px] uppercase tracking-wider text-carbon transition hover:shadow-[0_0_24px_rgba(201,169,98,0.45)] focus-ring"
             >
               Enter demo
-            </Link>
+            </PrefetchSafeLink>
           </nav>
         </div>
       </header>
@@ -107,24 +107,24 @@ export function ProductChrome({ children }: ProductChromeProps) {
             </p>
           </div>
           <div className="flex flex-wrap gap-4 font-hud text-[10px] uppercase tracking-wider">
-            <Link href="/privacy" className="text-muted transition hover:text-gold">
+            <PrefetchSafeLink href="/privacy" className="text-muted transition hover:text-gold">
               Privacy
-            </Link>
-            <Link href="/terms" className="text-muted transition hover:text-gold">
+            </PrefetchSafeLink>
+            <PrefetchSafeLink href="/terms" className="text-muted transition hover:text-gold">
               Terms
-            </Link>
-            <Link href="/ecosystem-demo" className="text-muted transition hover:text-gold">
+            </PrefetchSafeLink>
+            <PrefetchSafeLink href="/ecosystem-demo" className="text-muted transition hover:text-gold">
               Ecosystem
-            </Link>
-            <Link href="/investor-package" className="text-muted transition hover:text-gold">
+            </PrefetchSafeLink>
+            <PrefetchSafeLink href="/investor-package" className="text-muted transition hover:text-gold">
               Investors
-            </Link>
-            <Link href="/demo/walkthrough" className="text-muted transition hover:text-gold">
+            </PrefetchSafeLink>
+            <PrefetchSafeLink href="/demo/walkthrough" className="text-muted transition hover:text-gold">
               Walkthrough
-            </Link>
-            <Link href={FOUNDER_TOOLS_LINK.href} className="text-muted transition hover:text-gold">
+            </PrefetchSafeLink>
+            <PrefetchSafeLink href={FOUNDER_TOOLS_LINK.href} className="text-muted transition hover:text-gold">
               {FOUNDER_TOOLS_LINK.label}
-            </Link>
+            </PrefetchSafeLink>
           </div>
         </div>
       </footer>

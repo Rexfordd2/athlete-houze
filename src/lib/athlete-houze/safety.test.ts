@@ -97,6 +97,7 @@ const PUBLIC_HEALTH_SAFE_KEYS = new Set([
   "dbReachable",
   "warningsCount",
   "blockersCount",
+  "releaseSha",
 ]);
 
 function buildPublicMvpCorpus(): string {
