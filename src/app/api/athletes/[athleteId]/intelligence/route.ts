@@ -16,6 +16,10 @@ type RouteContext = { params: Promise<{ athleteId: string }> };
 /**
  * GET /api/athletes/<athleteId>/intelligence
  * Clerk-authenticated, ownership-scoped intelligence bundle.
+ *
+ * Authorization failures (missing / inaccessible athlete) map to existence-hiding
+ * 404 via ownershipErrorResponse. Assembly failures after a successful auth check
+ * remain controlled 500s and must not be collapsed into 404.
  */
 export async function GET(request: Request, context: RouteContext) {
   const { athleteId } = await context.params;
@@ -28,21 +32,18 @@ export async function GET(request: Request, context: RouteContext) {
 
   try {
     await requireApiAthleteRead(athleteId, "journey");
+  } catch (error) {
+    return ownershipErrorResponse(error);
+  }
+
+  try {
     const bundle = await assembleAthleteIntelligence(db, {
       athleteId,
       viewerRole: roleParsed.data,
       persist: false,
     });
     return NextResponse.json(bundle);
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      (error.name === "OwnershipAuthorizationError" ||
-        error.name === "AuthenticationRequiredError" ||
-        error.name === "AccountDisabledError")
-    ) {
-      return ownershipErrorResponse(error);
-    }
+  } catch {
     return NextResponse.json(
       { error: "Failed to assemble intelligence" },
       { status: 500 },

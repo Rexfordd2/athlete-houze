@@ -8,6 +8,7 @@ import {
   assertNotDemoAthleteOwnership,
   requireCurrentInternalUser,
 } from "./internal-user";
+import { isOwnedAthleteUuid } from "./owned-athlete-id";
 import {
   GUARDIAN_FORBIDDEN_WRITE_RESOURCES,
   SUPPORT_FORBIDDEN_READ_RESOURCES,
@@ -29,6 +30,15 @@ export type AthleteAccessContext = {
   effectiveScope: PermissionScopeBundle;
 };
 
+/**
+ * Record an unauthorized athlete access attempt without blocking the denial.
+ *
+ * `ownership_audit_events.athlete_id` FKs to `athletes.id`. Requested IDs for
+ * nonexistent athletes must not be written to that column or the audit insert
+ * fails and previously leaked as HTTP 500 on private APIs. The requested
+ * identifier is retained only on the text `entity_id` column. Audit write
+ * failures are swallowed so denial always remains existence-hiding 404.
+ */
 async function auditUnauthorized(
   store: OwnershipStore,
   input: {
@@ -37,15 +47,20 @@ async function auditUnauthorized(
     category: string;
   },
 ) {
-  await store.insertAudit({
-    action: "unauthorized_access_attempt",
-    actorUserId: input.actorUserId ?? null,
-    athleteId: input.athleteId ?? null,
-    entityType: "authorization",
-    entityId: input.athleteId ?? "unknown",
-    summary: "Unauthorized athlete access attempt",
-    metadata: redactOwnershipAuditMetadata({ category: input.category }),
-  });
+  try {
+    await store.insertAudit({
+      action: "unauthorized_access_attempt",
+      actorUserId: input.actorUserId ?? null,
+      // Never set the athletes FK from an unverified request id.
+      athleteId: null,
+      entityType: "authorization",
+      entityId: input.athleteId ?? "unknown",
+      summary: "Unauthorized athlete access attempt",
+      metadata: redactOwnershipAuditMetadata({ category: input.category }),
+    });
+  } catch {
+    // Denial must not depend on audit durability.
+  }
 }
 
 export async function getAthleteRelationship(
@@ -115,6 +130,16 @@ async function requireRelationshipAccess(
   },
 ): Promise<AthleteAccessContext> {
   assertNotDemoAthleteOwnership(athleteId);
+
+  // Reject malformed selectors before any UUID-typed query so Postgres cast
+  // failures cannot surface as uncontrolled 500s on private APIs.
+  if (!isOwnedAthleteUuid(athleteId)) {
+    await auditUnauthorized(store, {
+      athleteId,
+      category: "invalid_athlete_id",
+    });
+    throw new OwnershipAuthorizationError();
+  }
 
   let user: InternalUserRecord;
   if (opts.reuse?.user) {

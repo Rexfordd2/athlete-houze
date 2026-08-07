@@ -542,6 +542,103 @@ describe("authenticated athlete ownership", () => {
     }
   });
 
+  it("nonexistent and unauthorized athlete denials are indistinguishable", async () => {
+    authMock.mockResolvedValue({ userId: "enum_owner" });
+    const s = store();
+    const owner = await getOrCreateAuthenticatedUser(s);
+    const owned = await s.insertAthlete({
+      userId: owner.id,
+      displayName: "Owned",
+      gradYear: 2027,
+    });
+    await s.insertRelationship({
+      athleteId: owned.id,
+      userId: owner.id,
+      relationshipType: "athlete_self",
+      permissionScope: defaultScopeForRelationship("athlete_self"),
+      status: "active",
+      createdByUserId: owner.id,
+    });
+
+    authMock.mockResolvedValue({ userId: "enum_stranger" });
+    await getOrCreateAuthenticatedUser(s);
+
+    const missingId = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+    let missingErr: unknown;
+    let deniedErr: unknown;
+    try {
+      await requireAthleteReadAccess(s, missingId);
+    } catch (err) {
+      missingErr = err;
+    }
+    try {
+      await requireAthleteReadAccess(s, owned.id);
+    } catch (err) {
+      deniedErr = err;
+    }
+
+    expect(missingErr).toBeInstanceOf(OwnershipAuthorizationError);
+    expect(deniedErr).toBeInstanceOf(OwnershipAuthorizationError);
+    expect((missingErr as Error).message).toBe((deniedErr as Error).message);
+    expect((missingErr as OwnershipAuthorizationError).status).toBe(
+      (deniedErr as OwnershipAuthorizationError).status,
+    );
+  });
+
+  it("unauthorized audit omits athletes FK and records once per attempt", async () => {
+    authMock.mockResolvedValue({ userId: "audit_once" });
+    const s = store();
+    await getOrCreateAuthenticatedUser(s);
+    const audits: Array<Record<string, unknown>> = [];
+    const original = s.insertAudit.bind(s);
+    s.insertAudit = async (input) => {
+      audits.push({ ...input });
+      return original(input);
+    };
+
+    const missingId = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+    await expect(requireAthleteReadAccess(s, missingId)).rejects.toBeInstanceOf(
+      OwnershipAuthorizationError,
+    );
+    await expect(requireAthleteReadAccess(s, missingId)).rejects.toBeInstanceOf(
+      OwnershipAuthorizationError,
+    );
+
+    const unauthorized = audits.filter(
+      (a) => a.action === "unauthorized_access_attempt",
+    );
+    expect(unauthorized).toHaveLength(2);
+    for (const row of unauthorized) {
+      expect(row.athleteId).toBeNull();
+      expect(row.entityId).toBe(missingId);
+      expect(row.metadata).toMatchObject({ category: "no_relationship" });
+    }
+  });
+
+  it("audit insert failure still yields existence-hiding denial", async () => {
+    authMock.mockResolvedValue({ userId: "audit_fail" });
+    const s = store();
+    await getOrCreateAuthenticatedUser(s);
+    s.insertAudit = async () => {
+      throw new Error(
+        'insert or update on table "ownership_audit_events" violates foreign key constraint',
+      );
+    };
+
+    await expect(
+      requireAthleteReadAccess(s, "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"),
+    ).rejects.toBeInstanceOf(OwnershipAuthorizationError);
+  });
+
+  it("malformed athlete id is denied without treating as assembly failure", async () => {
+    authMock.mockResolvedValue({ userId: "bad_id" });
+    const s = store();
+    await getOrCreateAuthenticatedUser(s);
+    await expect(
+      requireAthleteReadAccess(s, "not-a-uuid"),
+    ).rejects.toBeInstanceOf(OwnershipAuthorizationError);
+  });
+
   it("no Clerk token stored in database schema / claim metadata", () => {
     const sql = readFileSync(
       path.join(
