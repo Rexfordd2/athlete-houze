@@ -16,6 +16,15 @@ import {
   type StakeholderBrief,
 } from "./interpret";
 import type { StakeholderRole } from "./contract";
+import {
+  buildSourceConnectivity,
+  type SourceConnectivity,
+} from "./connectivity";
+import {
+  recordProjectionFailure,
+  recordProjectionSuccess,
+  recordIntelligenceMetric,
+} from "./observability";
 
 export type SyncStatus = {
   sourceApp: string;
@@ -23,6 +32,18 @@ export type SyncStatus = {
   reportCount: number;
   stale: boolean;
 };
+
+export type IntelligenceSurfaceState =
+  | "empty"
+  | "partial"
+  | "source_disconnected"
+  | "processing"
+  | "ready"
+  | "stale"
+  | "conflicting"
+  | "permission_denied"
+  | "recoverable_error"
+  | "non_recoverable_error";
 
 export type IntelligenceBundle = {
   athleteId: string;
@@ -36,16 +57,27 @@ export type IntelligenceBundle = {
     identityStatus: string;
   }>;
   sync: SyncStatus[];
+  connectivity: SourceConnectivity[];
   graph: ReturnType<typeof buildAthleteGraphFromReports>;
   passport: ReturnType<typeof buildPassportFromReports>;
   momentum: ReturnType<typeof computeSpineMomentum>;
   autopilot: ReturnType<typeof buildAutopilotFromIntelligence>;
   briefs: StakeholderBrief[];
   ai: { used: boolean; fallbackReason: string | null; stale: boolean };
+  computation: {
+    lastSuccessfulAt: string;
+    lastFailedAt: string | null;
+  };
   states: {
     empty: boolean;
     partial: boolean;
+    sourceDisconnected: boolean;
+    processing: boolean;
+    ready: boolean;
+    stale: boolean;
+    conflicting: boolean;
     unauthorized?: boolean;
+    surface: IntelligenceSurfaceState;
   };
 };
 
@@ -63,7 +95,7 @@ export async function listReportsForAthlete(
 }
 
 export function buildSyncStatus(reports: AppReportRow[], now = new Date()): SyncStatus[] {
-  const apps = ["vanta", "nil_roster"] as const;
+  const apps = ["vanta", "nil_roster", "athlete_houze"] as const;
   return apps.map((sourceApp) => {
     const subset = reports.filter((r) => r.sourceApp === sourceApp);
     const last = subset[0]?.occurredAt ?? null;
@@ -76,6 +108,23 @@ export function buildSyncStatus(reports: AppReportRow[], now = new Date()): Sync
   });
 }
 
+export function deriveIntelligenceSurfaceState(opts: {
+  empty: boolean;
+  partial: boolean;
+  stale: boolean;
+  conflicting: boolean;
+  sourceDisconnected: boolean;
+  unauthorized?: boolean;
+}): IntelligenceSurfaceState {
+  if (opts.unauthorized) return "permission_denied";
+  if (opts.conflicting) return "conflicting";
+  if (opts.empty && opts.sourceDisconnected) return "source_disconnected";
+  if (opts.empty) return "empty";
+  if (opts.stale) return "stale";
+  if (opts.partial) return "partial";
+  return "ready";
+}
+
 export async function assembleAthleteIntelligence(
   db: DbExecutor,
   opts: {
@@ -85,97 +134,146 @@ export async function assembleAthleteIntelligence(
     aiInterpret?: (prompt: string) => Promise<unknown>;
   },
 ): Promise<IntelligenceBundle> {
-  const [athlete] = await db
-    .select({
-      id: athletes.id,
-      displayName: athletes.displayName,
-    })
-    .from(athletes)
-    .where(eq(athletes.id, opts.athleteId))
-    .limit(1);
-
-  const reports = await listReportsForAthlete(db, opts.athleteId);
-  const evidenceVersion = evidenceVersionFromReports(reports);
-  const graph = buildAthleteGraphFromReports(reports);
-  const momentum = computeSpineMomentum(reports);
-  const passport = buildPassportFromReports({
-    athleteId: opts.athleteId,
-    viewerRole: opts.viewerRole,
-    reports,
-    displayName: athlete?.displayName,
-  });
-  const autopilot = buildAutopilotFromIntelligence({
-    reports,
-    momentum,
-    graph,
-  });
-
-  const { briefs, aiUsed, aiFallbackReason } = await generateStakeholderBriefs({
-    reports,
-    momentum,
-    graph,
-    autopilot,
-    evidenceVersion,
-    roles: [opts.viewerRole],
-    aiInterpret: opts.aiInterpret,
-  });
-
-  if (opts.persist && athlete) {
-    await db
-      .insert(intelligenceSnapshots)
-      .values({
-        athleteId: opts.athleteId,
-        evidenceVersion,
-        graphJson: graph as unknown as Record<string, unknown>,
-        passportJson: passport as unknown as Record<string, unknown>,
-        momentumJson: momentum as unknown as Record<string, unknown>,
-        autopilotJson: autopilot as unknown as Record<string, unknown>,
-        reportCount: reports.length,
+  try {
+    const [athlete] = await db
+      .select({
+        id: athletes.id,
+        displayName: athletes.displayName,
       })
-      .onConflictDoNothing();
+      .from(athletes)
+      .where(eq(athletes.id, opts.athleteId))
+      .limit(1);
 
-    for (const brief of briefs) {
-      await db.insert(intelligenceBriefs).values({
-        athleteId: opts.athleteId,
-        stakeholderRole: brief.role,
-        briefJson: brief as unknown as Record<string, unknown>,
-        evidenceVersion,
-        evidenceEventIds: brief.evidenceEventIds,
-        generator: brief.generator,
-        generatedAt: new Date(brief.generatedAt),
-        staleAfter: new Date(Date.now() + STALE_MS),
-      });
+    const reports = await listReportsForAthlete(db, opts.athleteId);
+    const evidenceVersion = evidenceVersionFromReports(reports);
+    const graph = buildAthleteGraphFromReports(reports);
+    const momentum = computeSpineMomentum(reports);
+    const passport = buildPassportFromReports({
+      athleteId: opts.athleteId,
+      viewerRole: opts.viewerRole,
+      reports,
+      displayName: athlete?.displayName,
+    });
+    const autopilot = buildAutopilotFromIntelligence({
+      reports,
+      momentum,
+      graph,
+    });
+
+    const { briefs, aiUsed, aiFallbackReason } = await generateStakeholderBriefs({
+      reports,
+      momentum,
+      graph,
+      autopilot,
+      evidenceVersion,
+      roles: [opts.viewerRole],
+      aiInterpret: opts.aiInterpret,
+    });
+
+    if (aiFallbackReason) {
+      recordIntelligenceMetric("ai_provider_failures");
     }
+
+    if (opts.persist && athlete) {
+      await db
+        .insert(intelligenceSnapshots)
+        .values({
+          athleteId: opts.athleteId,
+          evidenceVersion,
+          graphJson: graph as unknown as Record<string, unknown>,
+          passportJson: passport as unknown as Record<string, unknown>,
+          momentumJson: momentum as unknown as Record<string, unknown>,
+          autopilotJson: autopilot as unknown as Record<string, unknown>,
+          reportCount: reports.length,
+        })
+        .onConflictDoNothing();
+
+      for (const brief of briefs) {
+        await db.insert(intelligenceBriefs).values({
+          athleteId: opts.athleteId,
+          stakeholderRole: brief.role,
+          briefJson: brief as unknown as Record<string, unknown>,
+          evidenceVersion,
+          evidenceEventIds: brief.evidenceEventIds,
+          generator: brief.generator,
+          generatedAt: new Date(brief.generatedAt),
+          staleAfter: new Date(Date.now() + STALE_MS),
+        });
+      }
+    }
+
+    const sync = buildSyncStatus(reports);
+    const connectivity = buildSourceConnectivity({ sync });
+    const empty = reports.length === 0;
+    const partial =
+      sync
+        .filter((s) => s.sourceApp === "vanta" || s.sourceApp === "nil_roster")
+        .some((s) => s.reportCount === 0) && !empty;
+    const stale = sync
+      .filter((s) => s.sourceApp === "vanta" || s.sourceApp === "nil_roster")
+      .some((s) => s.reportCount > 0 && s.stale);
+    const conflicting = reports.some((r) => r.identityStatus === "conflict");
+    const sourceDisconnected = connectivity
+      .filter((c) => c.sourceApp === "vanta" || c.sourceApp === "nil_roster")
+      .every((c) => c.status === "Not connected");
+    const ready = !empty && !partial && !stale && !conflicting;
+    const surface = deriveIntelligenceSurfaceState({
+      empty,
+      partial,
+      stale,
+      conflicting,
+      sourceDisconnected,
+    });
+
+    if (stale) {
+      recordIntelligenceMetric("stale_evidence_views");
+    }
+
+    const computedAt = new Date().toISOString();
+    recordProjectionSuccess(new Date(computedAt));
+
+    return {
+      athleteId: opts.athleteId,
+      displayName: athlete?.displayName ?? "Athlete",
+      evidenceVersion,
+      reports: reports.map((r) => ({
+        eventId: r.eventId,
+        eventType: r.eventType,
+        sourceApp: r.sourceApp,
+        occurredAt: r.occurredAt.toISOString(),
+        identityStatus: r.identityStatus,
+      })),
+      sync,
+      connectivity,
+      graph,
+      passport,
+      momentum,
+      autopilot,
+      briefs,
+      ai: {
+        used: aiUsed,
+        fallbackReason: aiFallbackReason,
+        stale: false,
+      },
+      computation: {
+        lastSuccessfulAt: computedAt,
+        lastFailedAt: null,
+      },
+      states: {
+        empty,
+        partial,
+        sourceDisconnected,
+        processing: false,
+        ready,
+        stale,
+        conflicting,
+        surface,
+      },
+    };
+  } catch (error) {
+    recordProjectionFailure();
+    throw error;
   }
-
-  const sync = buildSyncStatus(reports);
-  const empty = reports.length === 0;
-  const partial = sync.some((s) => s.reportCount === 0) && !empty;
-
-  return {
-    athleteId: opts.athleteId,
-    displayName: athlete?.displayName ?? "Athlete",
-    evidenceVersion,
-    reports: reports.map((r) => ({
-      eventId: r.eventId,
-      eventType: r.eventType,
-      sourceApp: r.sourceApp,
-      occurredAt: r.occurredAt.toISOString(),
-      identityStatus: r.identityStatus,
-    })),
-    sync,
-    graph,
-    passport,
-    momentum,
-    autopilot,
-    briefs,
-    ai: {
-      used: aiUsed,
-      fallbackReason: aiFallbackReason,
-      stale: false,
-    },
-    states: { empty, partial },
-  };
 }
 
 export async function listAcceptedReportsForQuery(

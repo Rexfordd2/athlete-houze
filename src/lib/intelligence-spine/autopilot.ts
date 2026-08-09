@@ -45,8 +45,10 @@ export function buildAutopilotFromIntelligence(opts: {
   if (perf.status === "insufficient_data") {
     actions.push({
       id: actionId("capture-vanta", []),
-      action: "Complete a Vanta performance assessment or training session",
-      reason: "Performance dimension lacks verified evidence",
+      action:
+        "Capture a Vanta performance assessment once Vanta is Connected (currently may be Not connected)",
+      reason:
+        "Performance dimension lacks verified evidence — recommendation is rule-based and cites missing proof only",
       linkedEvidenceEventIds: [],
       owner: "athlete",
       priority: "high",
@@ -55,7 +57,7 @@ export function buildAutopilotFromIntelligence(opts: {
       dependencies: [],
       successCondition: "At least one linked Vanta performance report arrives",
       confidence: 0.9,
-      humanApprovalRequired: false,
+      humanApprovalRequired: true,
     });
   }
 
@@ -63,17 +65,19 @@ export function buildAutopilotFromIntelligence(opts: {
   if (opp.status === "insufficient_data") {
     actions.push({
       id: actionId("update-nil", []),
-      action: "Update NIL Roster recruiting interest or readiness",
-      reason: "Opportunity dimension lacks verified evidence",
+      action:
+        "Update NILRoster recruiting interest or readiness once NILRoster is Connected",
+      reason:
+        "Opportunity dimension lacks verified evidence — do not treat this as a live NILRoster connection",
       linkedEvidenceEventIds: [],
       owner: "athlete",
       priority: "high",
       recommendedCadence: "this week",
       status: "proposed",
       dependencies: [],
-      successCondition: "At least one linked NIL Roster opportunity report arrives",
+      successCondition: "At least one linked NILRoster opportunity report arrives",
       confidence: 0.9,
-      humanApprovalRequired: false,
+      humanApprovalRequired: true,
     });
   }
 
