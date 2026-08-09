@@ -16,6 +16,7 @@ const PUBLIC_ROUTES = [
   { path: "/recruiting-board", name: "recruiting board" },
   { path: "/experience", name: "session command center" },
   { path: "/portfolio-preview", name: "nilroster portfolio preview" },
+  { path: "/founding-athlete", name: "founding athlete pilot" },
   { path: "/account/readiness", name: "account readiness" },
   { path: "/investors", name: "investors" },
   { path: "/investor-deck", name: "investor deck" },

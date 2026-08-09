@@ -131,6 +131,12 @@ export function ProductChrome({ children }: ProductChromeProps) {
             <PrefetchSafeLink href="/terms" className="text-muted transition hover:text-gold">
               Terms
             </PrefetchSafeLink>
+            <PrefetchSafeLink
+              href="/founding-athlete"
+              className="text-muted transition hover:text-gold"
+            >
+              Founding Athlete Pilot
+            </PrefetchSafeLink>
             <PrefetchSafeLink href="/ecosystem-demo" className="text-muted transition hover:text-gold">
               Ecosystem
             </PrefetchSafeLink>

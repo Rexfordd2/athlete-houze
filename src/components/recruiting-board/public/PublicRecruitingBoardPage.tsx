@@ -671,6 +671,12 @@ function PublicRecruitingBoardContent({
                 >
                   Open NILRoster Portfolio Preview
                 </a>
+                <a
+                  href="/founding-athlete"
+                  className="inline-flex min-h-11 items-center text-sm text-white underline-offset-2 hover:text-gold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                >
+                  Explore the Founding Athlete Pilot
+                </a>
               </div>
             </GlassPanel>
 

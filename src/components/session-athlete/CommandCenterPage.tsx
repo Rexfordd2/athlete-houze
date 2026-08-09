@@ -353,6 +353,12 @@ function OverviewSurface({
           >
             Open NILRoster Portfolio Preview
           </a>
+          <a
+            href="/founding-athlete"
+            className="inline-flex min-h-11 items-center rounded-sm border border-white/15 px-3 py-2 text-sm text-white hover:border-gold/40 hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+          >
+            Explore the Founding Athlete Pilot
+          </a>
         </div>
       </GlassPanel>
       <ManualBetaOnboardingCta context="command-center-overview" />
@@ -790,6 +796,12 @@ function ParentSurface({
             className="inline-flex min-h-11 items-center rounded-sm border border-white/20 px-4 py-2 text-sm text-white hover:border-gold/40 hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
           >
             Preview NILRoster portfolio (session)
+          </a>
+          <a
+            href="/founding-athlete"
+            className="inline-flex min-h-11 items-center rounded-sm border border-white/20 px-4 py-2 text-sm text-white hover:border-gold/40 hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+          >
+            Explore the Founding Athlete Pilot
           </a>
           <button
             type="button"

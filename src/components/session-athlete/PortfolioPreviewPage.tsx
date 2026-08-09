@@ -461,6 +461,25 @@ export function PortfolioPreviewPage() {
           </>
         )}
 
+        <GlassPanel className="space-y-3 border border-gold/20 bg-gold/5 p-5">
+          <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
+            Founding Athlete Pilot
+          </p>
+          <p className="text-sm text-white/90">
+            Want help turning this preview into a manual action plan?
+          </p>
+          <p className="text-sm text-muted">
+            Explore the Founding Athlete Pilot. It is a guardian-first guided
+            conversation — not a request to save or publish athlete information.
+          </p>
+          <a
+            href="/founding-athlete"
+            className="inline-flex min-h-11 items-center rounded-sm border border-gold/40 bg-gold/10 px-4 py-2 text-sm text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+          >
+            Explore the Founding Athlete Pilot
+          </a>
+        </GlassPanel>
+
         <ManualBetaOnboardingCta context="portfolio-preview" />
       </div>
     </ProductChrome>
