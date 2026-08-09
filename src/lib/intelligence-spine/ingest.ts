@@ -11,6 +11,11 @@ import { hashRawBody } from "./auth";
 import { resolveAthleteIdentity } from "./identity";
 import { normalizePayloadMeasurements } from "./units";
 import { sanitizeUntrustedReportText } from "./redaction";
+import {
+  recordHealthySourceSync,
+  recordIngestLatency,
+  recordIntelligenceMetric,
+} from "./observability";
 
 export type IngestResult =
   | {
@@ -56,23 +61,28 @@ export async function ingestAppReport(
     requestId?: string;
   },
 ): Promise<IngestResult> {
+  const started = Date.now();
   if (Buffer.byteLength(opts.rawBody, "utf8") > APP_REPORT_MAX_BYTES) {
+    recordIntelligenceMetric("source_events_rejected");
     await writeAppReportAudit(db, {
       outcome: "rejected",
       errorCode: "PAYLOAD_TOO_LARGE",
       requestId: opts.requestId,
     });
+    recordIngestLatency(Date.now() - started);
     return { status: "rejected", errorCode: "PAYLOAD_TOO_LARGE" };
   }
 
   const validated = validateAppReport(opts.parsedJson);
   if (!validated.ok) {
+    recordIntelligenceMetric("source_events_rejected");
     await writeAppReportAudit(db, {
       outcome: "rejected",
       errorCode: validated.errorCode,
       detail: validated.errors.slice(0, 5).join("; "),
       requestId: opts.requestId,
     });
+    recordIngestLatency(Date.now() - started);
     return {
       status: "rejected",
       errorCode: validated.errorCode,
@@ -100,6 +110,7 @@ export async function ingestAppReport(
     .limit(1);
 
   if (existing[0]) {
+    recordIntelligenceMetric("source_events_duplicated");
     await writeAppReportAudit(db, {
       outcome: "duplicated",
       sourceApp: data.sourceApp,
@@ -109,6 +120,7 @@ export async function ingestAppReport(
       externalAthleteId: data.externalAthleteId,
       requestId: opts.requestId,
     });
+    recordIngestLatency(Date.now() - started);
     return {
       status: "duplicated",
       reportId: existing[0].id,
@@ -134,10 +146,15 @@ export async function ingestAppReport(
     athleteId = identity.athleteId;
   } else if (identity.status === "conflict") {
     identityStatus = "conflict";
+    // Quarantine: retained for operator review, never projected as linked truth.
     processingStatus = "identity_conflict";
+    recordIntelligenceMetric("identity_resolution_failures");
+    recordIntelligenceMetric("events_quarantined");
   } else {
     identityStatus = "unresolved";
     processingStatus = "identity_unresolved";
+    recordIntelligenceMetric("identity_resolution_failures");
+    recordIntelligenceMetric("events_quarantined");
   }
 
   const [inserted] = await db
@@ -221,6 +238,12 @@ export async function ingestAppReport(
           ? identity.reason
           : null,
   });
+
+  if (outcome === "accepted") {
+    recordIntelligenceMetric("source_events_accepted");
+    recordHealthySourceSync();
+  }
+  recordIngestLatency(Date.now() - started);
 
   return {
     status: outcome,

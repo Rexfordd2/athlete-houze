@@ -10,6 +10,7 @@ import {
   listAcceptedReportsForQuery,
   publicErrorMessage,
   writeAppReportAudit,
+  recordIntelligenceMetric,
 } from "@/lib/intelligence-spine";
 import {
   ownershipErrorResponse,
@@ -91,6 +92,7 @@ export async function POST(request: Request) {
     rawBody,
   });
   if (!auth.ok) {
+    recordIntelligenceMetric("ingest_auth_failures");
     await writeAppReportAudit(db, {
       outcome: "rejected",
       errorCode: auth.errorCode,
