@@ -119,7 +119,12 @@ function wwwApexRedirect(request: NextRequest): NextResponse | null {
 }
 
 function isClerkConfigured(): boolean {
-  return Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim());
+  // Both keys are required to enter the Clerk edge path. A publishable key
+  // alone throws Missing secretKey and breaks public surfaces / a11y preview.
+  return Boolean(
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() &&
+      process.env.CLERK_SECRET_KEY?.trim(),
+  );
 }
 
 /** Surfaces that bypass Clerk entirely to preserve Worker CPU on anonymous polls. */

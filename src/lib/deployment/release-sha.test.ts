@@ -30,7 +30,7 @@ describe("release SHA normalization", () => {
   it("never fabricates a SHA when env and baked marker are absent", () => {
     expect(
       resolveReleaseSha({
-        env: {},
+        env: {} as unknown as NodeJS.ProcessEnv,
         baked: null,
         allowGitHead: false,
       }),
@@ -40,7 +40,7 @@ describe("release SHA normalization", () => {
   it("prefers env over baked marker", () => {
     expect(
       resolveReleaseSha({
-        env: { RELEASE_SHA: SAMPLE_SHA },
+        env: { RELEASE_SHA: SAMPLE_SHA } as unknown as NodeJS.ProcessEnv,
         baked: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         allowGitHead: false,
       }),
@@ -49,9 +49,15 @@ describe("release SHA normalization", () => {
 
   it("reads RELEASE_SHA / NEXT_PUBLIC_RELEASE_SHA from env", () => {
     expect(
-      resolveReleaseShaFromEnv({ NEXT_PUBLIC_RELEASE_SHA: SAMPLE_SHA }),
+      resolveReleaseShaFromEnv({
+        NEXT_PUBLIC_RELEASE_SHA: SAMPLE_SHA,
+      } as unknown as NodeJS.ProcessEnv),
     ).toBe(SAMPLE_SHA);
-    expect(resolveReleaseShaFromEnv({ RELEASE_SHA: "short" })).toBeNull();
+    expect(
+      resolveReleaseShaFromEnv({
+        RELEASE_SHA: "short",
+      } as unknown as NodeJS.ProcessEnv),
+    ).toBeNull();
   });
 });
 

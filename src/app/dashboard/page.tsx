@@ -387,7 +387,7 @@ export default async function DashboardPage() {
               body={
                 plan?.trainingMission.whatToTrain ??
                 momentum?.performance.nextBestAction ??
-                "No mission loaded"
+                "No training mission yet. Open Recruiting Board or log a session when you are ready."
               }
               why={
                 plan?.trainingMission.whyItMatters ??
@@ -399,7 +399,7 @@ export default async function DashboardPage() {
               body={
                 plan?.contentMission.whatToCapture ??
                 momentum?.content.nextBestAction ??
-                "No capture loaded"
+                "No content capture planned yet. Capture public film or a highlight when you have something shareable."
               }
               why={
                 plan

@@ -1,7 +1,7 @@
 import type { SurfaceStatus } from "./types";
 
 export const RECRUITING_BOARD_START_PATH = "/dashboard/recruiting-board";
-/** Public alias — redirects to {@link RECRUITING_BOARD_START_PATH}. */
+/** Public Recruiting Board surface (anonymous browse + progressive intake). */
 export const RECRUITING_BOARD_ALIAS_PATH = "/recruiting-board";
 export const RECRUITER_MAP_LEGACY_PATH = "/dashboard/recruiter-map";
 export const DEMO_CONTACT_TOOLS_PATH = "/demo/contact-tools";

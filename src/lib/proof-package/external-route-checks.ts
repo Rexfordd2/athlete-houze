@@ -19,7 +19,7 @@ export const EXTERNAL_DEMO_ROUTES = [
   { path: "/investor-package", label: "Investor package (legacy redirect)" },
   { path: "/dashboard/passport", label: "Athlete Passport" },
   { path: "/dashboard/recruiter-map", label: "Legacy Recruiter Map redirect" },
-  { path: "/recruiting-board", label: "Recruiting Board alias redirect" },
+  { path: "/recruiting-board", label: "Public Recruiting Board" },
   { path: "/dashboard/recruiting-board", label: "Recruiting Board Builder" },
   { path: "/dashboard/intelligence", label: "Intelligence hub" },
   { path: "/investor-deck", label: "Investor Deck" },
@@ -179,7 +179,7 @@ export function analyzeExternalRouteContent(
     }
     if (path === "/recruiting-board") {
       warnings.push(
-        `${path}: public Recruiting Board alias redirects to /dashboard/recruiting-board (documented)`,
+        `${path}: public Recruiting Board returned a redirect (durable board handoff)`,
       );
     }
     if (path === "/investor-package") {

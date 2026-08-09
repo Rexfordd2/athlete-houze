@@ -1,20 +1,20 @@
-import { redirect } from "next/navigation";
-import { buildRecruitingBoardAliasTarget } from "@/lib/athlete-houze/athlete-nav";
-
-type SearchParams = Record<string, string | string[] | undefined>;
+import type { Metadata } from "next";
+import { PublicRecruitingBoardPage } from "@/components/recruiting-board/public/PublicRecruitingBoardPage";
 
 /**
- * Public alias for the working Recruiting Board.
- * Canonical authenticated surface remains `/dashboard/recruiting-board`.
+ * Public Recruiting Board — browse public-source opportunities, run progressive
+ * intake when builds are available, and continue via the manual beta pathway.
+ * Canonical authenticated durable board remains `/dashboard/recruiting-board`.
  * force-dynamic avoids year-long CDN caches of obsolete HTML.
  */
 export const dynamic = "force-dynamic";
 
-export default async function RecruitingBoardAliasPage({
-  searchParams,
-}: {
-  searchParams: Promise<SearchParams>;
-}) {
-  const params = await searchParams;
-  redirect(buildRecruitingBoardAliasTarget(params));
+export const metadata: Metadata = {
+  title: "Recruiting Board · Athlete Houze",
+  description:
+    "Browse public-source football recruiting opportunities, understand fit, identify missing information, and take a clear next step. Draft-only — no automated outreach.",
+};
+
+export default function RecruitingBoardPublicPage() {
+  return <PublicRecruitingBoardPage />;
 }

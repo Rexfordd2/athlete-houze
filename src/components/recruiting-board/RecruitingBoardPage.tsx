@@ -64,6 +64,7 @@ function BoardControls({
   onLevelFilterChange,
   onRegionFilterChange,
   onSortChange,
+  onResetFilters,
 }: {
   verificationFilter: VerificationFilter;
   levelFilter: string;
@@ -77,6 +78,7 @@ function BoardControls({
   onLevelFilterChange: (value: string) => void;
   onRegionFilterChange: (value: string) => void;
   onSortChange: (value: BoardSort) => void;
+  onResetFilters: () => void;
 }) {
   const verificationOptions: { value: VerificationFilter; label: string }[] = [
     { value: "all", label: "All" },
@@ -91,12 +93,31 @@ function BoardControls({
     { value: "warnings", label: "Warnings first" },
   ];
 
+  const filtersAreDefault =
+    verificationFilter === "all" &&
+    levelFilter === "all" &&
+    regionFilter === "all" &&
+    sort === "rank";
+
   return (
     <GlassPanel className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-white">
           Showing {resultCount} of {totalCount} schools
         </p>
+        <button
+          type="button"
+          onClick={onResetFilters}
+          disabled={filtersAreDefault}
+          className={cn(
+            "min-h-11 rounded-sm border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
+            filtersAreDefault
+              ? "cursor-not-allowed border-white/5 text-muted"
+              : "border-white/20 text-white hover:border-gold/40 hover:text-gold",
+          )}
+        >
+          Reset filters
+        </button>
       </div>
 
       <FilterChipGroup
@@ -158,7 +179,7 @@ function FilterChipGroup<T extends string>({
             onClick={() => onChange(option.value)}
             aria-pressed={value === option.value}
             className={cn(
-              "min-h-11 rounded-sm border px-3 py-2.5 text-sm transition",
+              "min-h-11 rounded-sm border px-3 py-2.5 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
               value === option.value
                 ? "border-gold/40 bg-gold/10 text-gold"
                 : "border-white/10 bg-black/20 text-white hover:border-white/20",
@@ -497,13 +518,31 @@ function BoardContent() {
         onLevelFilterChange={setLevelFilter}
         onRegionFilterChange={setRegionFilter}
         onSortChange={setSort}
+        onResetFilters={() => {
+          setVerificationFilter("all");
+          setLevelFilter("all");
+          setRegionFilter("all");
+          setSort("rank");
+        }}
       />
 
       {visibleItems.length === 0 ? (
-        <GlassPanel>
+        <GlassPanel className="space-y-3">
           <p className="text-sm text-muted">
             No schools match these filters. Try another filter or reset to see your full board.
           </p>
+          <button
+            type="button"
+            onClick={() => {
+              setVerificationFilter("all");
+              setLevelFilter("all");
+              setRegionFilter("all");
+              setSort("rank");
+            }}
+            className="min-h-11 rounded-sm border border-gold/40 bg-gold/10 px-4 py-2 text-sm text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+          >
+            Reset filters
+          </button>
         </GlassPanel>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

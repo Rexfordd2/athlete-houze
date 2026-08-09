@@ -134,10 +134,20 @@ export function checkLegacyRecruiterMapSurface(
     }
   }
   if (status === 200 && path === "/recruiting-board") {
-    // Alias must redirect; a 200 here usually means a stale or alternate deployment shell.
-    if (/Intelligence Layer/i.test(body) && !/Recruiting Board Builder/i.test(body)) {
+    // Public board is a real 200 surface. Fail closed on obsolete Recruiter Map fiction.
+    if (/Fictional sample schools/i.test(body)) {
       blockers.push(
-        `${path}: HTTP 200 body looks like an alternate Sites shell, not the Athlete Houze board redirect`,
+        `${path}: public Recruiting Board must not show fictional sample schools`,
+      );
+    }
+    if (/tools\/football-contact-engine/i.test(body)) {
+      blockers.push(
+        `${path}: public Recruiting Board must not expose football-contact-engine paths`,
+      );
+    }
+    if (/Intelligence Layer/i.test(body) && !/Recruiting Board/i.test(body)) {
+      blockers.push(
+        `${path}: HTTP 200 body looks like an alternate Sites shell, not the Athlete Houze Recruiting Board`,
       );
     }
   }

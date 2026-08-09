@@ -317,9 +317,16 @@ export function AthleteOverviewHome({ model }: AthleteOverviewHomeProps) {
 
       <div className="flex flex-wrap gap-2">
         <Link
-          href="/dashboard/recruiting-board/plan"
+          href="/dashboard/recruiting-board"
           prefetch={false}
           className="inline-flex min-h-11 items-center rounded-sm border border-gold/40 bg-gold/10 px-4 py-2 font-hud text-xs uppercase tracking-wider text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+        >
+          Recruiting Board
+        </Link>
+        <Link
+          href="/dashboard/recruiting-board/plan"
+          prefetch={false}
+          className="inline-flex min-h-11 items-center rounded-sm border border-white/20 px-4 py-2 font-hud text-xs uppercase tracking-wider text-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
         >
           Weekly Plan
         </Link>

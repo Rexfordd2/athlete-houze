@@ -130,7 +130,7 @@ describe("athlete recruiting navigation", () => {
     expect(RECRUITER_MAP_LEGACY_PATH).toBe("/dashboard/recruiter-map");
   });
 
-  it("public recruiting-board alias redirects to the working board", () => {
+  it("public recruiting-board is a real page; durable handoff still targets the working board", () => {
     expect(RECRUITING_BOARD_ALIAS_PATH).toBe("/recruiting-board");
     expect(
       buildRecruitingBoardAliasTarget({
@@ -142,9 +142,24 @@ describe("athlete recruiting navigation", () => {
     const aliasPage = path.join(rootDir, "src/app/recruiting-board/page.tsx");
     expect(existsSync(aliasPage)).toBe(true);
     const source = readFileSync(aliasPage, "utf8");
-    expect(source).toContain("buildRecruitingBoardAliasTarget");
+    expect(source).toContain("PublicRecruitingBoardPage");
     expect(source).toContain("force-dynamic");
-    expect(source).toContain("redirect(");
+    expect(source).not.toContain("redirect(");
+
+    const siteChrome = readFileSync(
+      path.join(rootDir, "src/components/layout/SiteChrome.tsx"),
+      "utf8",
+    );
+    expect(siteChrome).toContain('href="/recruiting-board"');
+    expect(siteChrome).toContain("Recruiting Board");
+    expect(siteChrome).not.toContain("Recruiter Map");
+  });
+
+  it("legacy recruiter-map target resolves to the shared board", () => {
+    expect(buildRecruiterMapRedirectTarget({})).toBe(RECRUITING_BOARD_START_PATH);
+    expect(
+      buildRecruiterMapRedirectTarget({ session: "abc", junk: "x" }),
+    ).toBe(`${RECRUITING_BOARD_START_PATH}?session=abc`);
   });
 
   it("athlete nav includes Intelligence and excludes Recruiter Map", () => {

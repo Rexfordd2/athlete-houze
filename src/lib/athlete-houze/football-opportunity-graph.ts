@@ -1,5 +1,5 @@
 /**
- * Static subset of Football Opportunity Graph data for Next.js Recruiter Map preview.
+ * Static subset of Football Opportunity Graph data for Next.js Recruiting Board preview.
  * Operator contact exports are maintained offline — client copy uses opaque labels only.
  */
 

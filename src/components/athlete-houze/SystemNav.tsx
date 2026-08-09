@@ -5,7 +5,7 @@ const PRIMARY_LINKS = [
   { href: "/", label: "Home" },
   { href: "/demo", label: "Demo" },
   { href: "/dashboard/passport", label: "Passport" },
-  { href: "/dashboard/recruiting-board", label: "Recruiting Board" },
+  { href: "/recruiting-board", label: "Recruiting Board" },
   { href: "/ecosystem-demo", label: "Ecosystem" },
   { href: "/investor-package", label: "Investors" },
 ] as const;

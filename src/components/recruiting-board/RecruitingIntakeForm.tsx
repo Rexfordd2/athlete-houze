@@ -154,6 +154,8 @@ interface RecruitingIntakeFormProps {
   submitLabel?: string;
   submittingLabel?: string;
   onIntakeStarted?: () => void;
+  /** Optional hook when the build request fails (public board honest fallback). */
+  onBuildError?: (message: string) => void;
 }
 
 export function RecruitingIntakeForm({
@@ -161,6 +163,7 @@ export function RecruitingIntakeForm({
   submitLabel = "Build my recruiting board",
   submittingLabel = "Building your board...",
   onIntakeStarted,
+  onBuildError,
 }: RecruitingIntakeFormProps) {
   const [step, setStep] = useState(1);
   const [values, setValues] = useState<RecruitingIntakeWizardState>(
@@ -286,7 +289,10 @@ export function RecruitingIntakeForm({
       );
       onBuilt(json.sessionId);
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Could not start build.");
+      const message =
+        err instanceof Error ? err.message : "Could not start build.";
+      setSubmitError(message);
+      onBuildError?.(message);
     } finally {
       setSubmitting(false);
     }

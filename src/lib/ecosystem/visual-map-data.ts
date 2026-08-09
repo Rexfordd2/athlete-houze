@@ -69,7 +69,7 @@ export const USER_JOURNEY_FLOW: UserJourneyNode[] = [
     label: "Discover",
     summary: "Find Athlete Houze through school, club, or pilot.",
     icon: "◎",
-    modules: ["Recruiter Map"],
+    modules: ["Recruiting Board"],
   },
   {
     id: "join",
@@ -118,7 +118,7 @@ export const USER_JOURNEY_FLOW: UserJourneyNode[] = [
     label: "Target Opportunities",
     summary: "Map fit to programs, sponsors, and outreach targets.",
     icon: "◎",
-    modules: ["Recruiter Map", "FitMap", "NILRoster"],
+    modules: ["Recruiting Board", "FitMap", "NILRoster"],
   },
   {
     id: "engage",
@@ -210,7 +210,7 @@ export const ROADMAP_ITEMS: RoadmapItem[] = [
   { id: "momentum", label: "Momentum Scores", phase: "now", moduleId: "command-center" },
   { id: "autopilot", label: "Autopilot Plan", phase: "now", moduleId: "command-center" },
   { id: "passport", label: "Athlete Passport", phase: "now", moduleId: "command-center" },
-  { id: "recruiter-map", label: "Recruiter Map", phase: "now", moduleId: "recruiter-map" },
+  { id: "recruiter-map", label: "Recruiting Board", phase: "now", moduleId: "recruiter-map" },
   { id: "demand-crm", label: "Demand Validation CRM", phase: "future-state", moduleId: "demand-crm" },
   { id: "fitmap", label: "FitMap", phase: "near-term", moduleId: "fitmap" },
   { id: "nilroster", label: "NILRoster", phase: "near-term", moduleId: "nilroster" },

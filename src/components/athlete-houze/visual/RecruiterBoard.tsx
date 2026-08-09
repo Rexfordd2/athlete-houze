@@ -209,7 +209,7 @@ function PassportToRecruiterFlow() {
   const steps = [
     { label: "Passport", detail: DEMO_ATHLETE_PASSPORT.displayName },
     { label: "Fit tiers", detail: "School match scored" },
-    { label: "Recruiter Map", detail: "Outreach draft queued" },
+    { label: "Recruiting Board", detail: "Outreach draft queued" },
   ];
 
   useEffect(() => {
@@ -221,10 +221,10 @@ function PassportToRecruiterFlow() {
   return (
     <div
       className="rounded-xl border border-white/10 bg-graphite/40 p-4"
-      aria-label="Flow from Athlete Passport to Recruiter Map"
+      aria-label="Flow from Athlete Passport to Recruiting Board"
     >
       <p className="font-hud text-[10px] uppercase tracking-wider text-gold">
-        Passport → Recruiter Map · explanatory flow
+        Passport → Recruiting Board · explanatory flow
       </p>
       <div className="mt-3 flex items-center gap-1 overflow-x-auto pb-1">
         {steps.map((s, i) => (
