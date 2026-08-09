@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  EVIDENCE_CATEGORIES,
+  VERIFICATION_STATUSES,
+  normalizeIncomingEvidenceEvent,
+} from "./canonical";
 
 /** Shared Intelligence Spine contract — schemaVersion 1.0.0 */
 
@@ -35,10 +40,21 @@ export const NIL_ROSTER_EVENT_TYPES = [
   "nil.readiness.updated",
 ] as const;
 
+/** Internal session / Houze-derived evidence — never invents external facts. */
+export const ATHLETE_HOUZE_EVENT_TYPES = [
+  "session.intake.completed",
+  "session.recruiting_board.scored",
+  "session.portfolio_preview.generated",
+  "session.command_center.updated",
+] as const;
+
 export const ALL_EVENT_TYPES = [
   ...VANTA_EVENT_TYPES,
   ...NIL_ROSTER_EVENT_TYPES,
+  ...ATHLETE_HOUZE_EVENT_TYPES,
 ] as const;
+
+export { EVIDENCE_CATEGORIES, VERIFICATION_STATUSES };
 
 export type AppReportEventType = (typeof ALL_EVENT_TYPES)[number];
 
@@ -78,6 +94,11 @@ const provenanceSchema = z
       .default([]),
     collectedBy: z.string().max(200).optional(),
     deviceOrSystem: z.string().max(200).optional(),
+    /** Canonical contract fields folded into provenance for storage. */
+    sourceRecordId: z.string().min(1).max(200).optional(),
+    correlationId: z.string().min(1).max(200).optional(),
+    evidenceCategory: z.enum(EVIDENCE_CATEGORIES).optional(),
+    verificationStatus: z.enum(VERIFICATION_STATUSES).optional(),
   })
   .strict();
 
@@ -171,6 +192,19 @@ export const appReportSchema = z
         });
       }
     }
+    if (data.sourceApp === "athlete_houze") {
+      if (
+        !(ATHLETE_HOUZE_EVENT_TYPES as readonly string[]).includes(
+          data.eventType,
+        )
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "eventType is not valid for sourceApp=athlete_houze",
+          path: ["eventType"],
+        });
+      }
+    }
     const occurred = Date.parse(data.occurredAt);
     const reported = Date.parse(data.reportedAt);
     if (occurred > reported + 60_000) {
@@ -191,7 +225,24 @@ export type ContractValidationResult =
 export function validateAppReport(
   input: unknown,
 ): ContractValidationResult {
-  const parsed = appReportSchema.safeParse(input);
+  const normalized = normalizeIncomingEvidenceEvent(input);
+  if (
+    isRecord(normalized) &&
+    typeof normalized.schemaVersion === "string" &&
+    !(SUPPORTED_SCHEMA_VERSIONS as readonly string[]).includes(
+      normalized.schemaVersion,
+    )
+  ) {
+    return {
+      ok: false,
+      errorCode: "UNSUPPORTED_SCHEMA_VERSION",
+      errors: [
+        `schemaVersion: unsupported version ${normalized.schemaVersion}`,
+      ],
+    };
+  }
+
+  const parsed = appReportSchema.safeParse(normalized);
   if (!parsed.success) {
     return {
       ok: false,
@@ -204,6 +255,10 @@ export function validateAppReport(
   return { ok: true, data: parsed.data };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
 export function getPublicContractDocument() {
   return {
     schemaVersion: INTELLIGENCE_SPINE_SCHEMA_VERSION,
@@ -213,6 +268,32 @@ export function getPublicContractDocument() {
     eventTypes: {
       vanta: [...VANTA_EVENT_TYPES],
       nil_roster: [...NIL_ROSTER_EVENT_TYPES],
+      athlete_houze: [...ATHLETE_HOUZE_EVENT_TYPES],
+    },
+    canonicalFields: [
+      "eventId",
+      "eventType",
+      "schemaVersion",
+      "sourceSystem",
+      "sourceRecordId",
+      "canonicalAthleteId",
+      "occurredAt",
+      "receivedAt",
+      "evidenceCategory",
+      "evidencePayload",
+      "provenance",
+      "verificationStatus",
+      "confidence",
+      "consentScope",
+      "idempotencyKey",
+      "correlationId",
+    ],
+    fieldAliases: {
+      sourceSystem: "sourceApp",
+      canonicalAthleteId: "athleteId",
+      receivedAt: "reportedAt",
+      evidencePayload: "payload",
+      consentScope: "consent.sharingScope",
     },
     requiredFields: [
       "schemaVersion",
@@ -232,7 +313,23 @@ export function getPublicContractDocument() {
       "provenance",
       "confidence",
       "consent",
+      "sourceRecordId",
+      "correlationId",
+      "evidenceCategory",
+      "verificationStatus",
+      "consentScope",
+      "sourceSystem",
+      "canonicalAthleteId",
+      "receivedAt",
+      "evidencePayload",
     ],
+    evidenceCategories: [...EVIDENCE_CATEGORIES],
+    verificationStatuses: [...VERIFICATION_STATUSES],
+    identityResolution: {
+      mode: "stable_identifier_or_operator_mapping",
+      fuzzyPersonalDataMatching: false,
+      unmappedBehavior: "quarantine_unresolved",
+    },
     maxPayloadBytes: APP_REPORT_MAX_BYTES,
     auth: {
       modes: ["bearer_token", "hmac_sha256"],

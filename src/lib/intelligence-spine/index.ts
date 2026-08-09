@@ -1,4 +1,5 @@
 export * from "./contract";
+export * from "./canonical";
 export * from "./auth";
 export * from "./units";
 export * from "./identity";
@@ -13,3 +14,6 @@ export * from "./autopilot";
 export * from "./interpret";
 export * from "./assemble";
 export * from "./fixtures";
+export * from "./observability";
+export * from "./connectivity";
+export * from "./session-adapter";
