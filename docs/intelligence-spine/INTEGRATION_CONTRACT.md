@@ -2,6 +2,26 @@
 
 Canonical live document: `GET /api/integrations/contract`
 
+## Canonical evidence fields
+
+Callers may send either the storage names or the canonical aliases. Aliases are
+normalized before validation:
+
+| Canonical | Storage / wire |
+|-----------|----------------|
+| `sourceSystem` | `sourceApp` |
+| `canonicalAthleteId` | `athleteId` |
+| `receivedAt` | `reportedAt` |
+| `evidencePayload` | `payload` |
+| `consentScope` | `consent.sharingScope` |
+| `sourceRecordId` | stored on `provenance.sourceRecordId` |
+| `correlationId` | stored on `provenance.correlationId` |
+| `evidenceCategory` | stored on `provenance.evidenceCategory` |
+| `verificationStatus` | stored on `provenance.verificationStatus` |
+
+Identity resolution uses a stable external id + operator mapping only.
+Fuzzy matching on name, school, email, phone, or social handles is **disabled**.
+
 ## Required fields
 
 | Field | Type | Notes |
@@ -17,7 +37,8 @@ Canonical live document: `GET /api/integrations/contract`
 | `idempotencyKey` | string 8–200 | Unique per `sourceApp` — retries are safe |
 | `payload` | object | Structured; free text sanitized |
 
-Optional: `athleteId` (canonical UUID), `units`, `provenance`, `confidence`, `consent`.
+Optional: `athleteId` (canonical UUID), `units`, `provenance`, `confidence`, `consent`,
+plus canonical aliases above.
 
 ## Auth
 

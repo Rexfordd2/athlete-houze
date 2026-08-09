@@ -3,7 +3,9 @@
 ## Status
 
 - Athlete Houze receiver: implemented (`POST /api/app-reports`)
-- Vanta server helper: `src/lib/athlete-houze-bridge/report-to-houze.ts`
+- Vanta server helper (copy into Vanta): `integrations/vanta-reporter/report-to-houze.ts`
+- In-repo bridge import path: `src/lib/athlete-houze-bridge/report-to-houze.ts`
+- Production label remains **Not connected** until live sender credentials, operator identity mapping, and a dual-source canary succeed
 - End-to-end live wiring requires env vars on both deployments and a post-commit call site after Vanta persists analysis/session scores
 
 ## Environment (Vanta server only)
