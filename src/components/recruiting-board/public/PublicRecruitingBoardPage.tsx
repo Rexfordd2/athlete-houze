@@ -9,6 +9,7 @@ import { PublicPreviewResultView } from "@/components/recruiting-board/public/Pu
 import { ProductChrome } from "@/components/athlete-houze/ProductChrome";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { GlowButton } from "@/components/ui/GlowButton";
+import { useSessionAthlete } from "@/hooks/useSessionAthlete";
 import { cn } from "@/lib/cn";
 import { isSafeHttpUrl } from "@/lib/recruiting-board/safety-gates";
 import type { PublicPreviewResult } from "@/lib/recruiting-board/public-preview-match";
@@ -30,6 +31,10 @@ import {
 } from "@/lib/recruiting-board/public-board-view";
 
 type Phase = "explore" | "intake" | "result";
+
+function initialPhaseFromSession(hasSessionMatch: boolean): Phase {
+  return hasSessionMatch ? "result" : "explore";
+}
 
 /** Cards rendered before the "show more" control — the catalog is large. */
 const INITIAL_CARD_COUNT = 24;
@@ -376,9 +381,13 @@ function PublicRecruitingBoardContent({
 }: {
   privateSavingEnabled: boolean;
 }) {
-  const [phase, setPhase] = useState<Phase>("explore");
+  const { snapshot, commitIntake, resetSession } = useSessionAthlete();
+  const sessionMatch = snapshot.matching;
+  const [phase, setPhase] = useState<Phase>(() =>
+    initialPhaseFromSession(Boolean(sessionMatch)),
+  );
   const [publicPreview, setPublicPreview] = useState<PublicPreviewResult | null>(
-    null,
+    () => sessionMatch,
   );
   const [buildsUnavailableMessage, setBuildsUnavailableMessage] = useState<
     string | null
@@ -391,9 +400,12 @@ function PublicRecruitingBoardContent({
    */
   const [legacySessionId, setLegacySessionId] = useState<string | null>(null);
 
+  // Keep Board cards aligned with the shared Command Center snapshot.
+  const activePreview = publicPreview ?? sessionMatch;
+
   const { data: legacyPlan, loading: legacyLoading, error: legacyError } =
     useFootballGamePlan(
-      privateSavingEnabled && phase === "result" && !publicPreview
+      privateSavingEnabled && phase === "result" && !activePreview
         ? legacySessionId
         : null,
     );
@@ -417,13 +429,14 @@ function PublicRecruitingBoardContent({
 
   function resetAll() {
     setBuildsUnavailableMessage(null);
+    resetSession();
     backToExplore();
   }
 
   /**
-   * Deterministic session-only preview. Nothing is persisted: the result lives in
-   * component state and is discarded when the tab closes. No durable browser
-   * storage and no database write.
+   * Deterministic session-only preview. Nothing is persisted to databases or
+   * durable browser storage. The shared in-memory session athlete snapshot is
+   * updated so Command Center surfaces stay in sync; a refresh clears both.
    */
   async function submitPublicPreview(payload: unknown) {
     setPreviewLoading(true);
@@ -444,6 +457,8 @@ function PublicRecruitingBoardContent({
         );
       }
       const result = (await res.json()) as PublicPreviewResult;
+      // One shared snapshot for Board + Command Center (in-memory only).
+      commitIntake(payload as Record<string, unknown>, { matching: result });
       setPublicPreview(result);
       setPhase("result");
       setBuildsUnavailableMessage(null);
@@ -556,7 +571,7 @@ function PublicRecruitingBoardContent({
               </div>
             </div>
 
-            {previewLoading && !publicPreview ? (
+            {previewLoading && !activePreview ? (
               <GlassPanel className="animate-pulse space-y-3 p-6" aria-busy="true">
                 <div className="h-6 w-48 rounded-sm bg-white/10" />
                 <div className="h-4 w-full max-w-md rounded-sm bg-white/5" />
@@ -564,7 +579,7 @@ function PublicRecruitingBoardContent({
               </GlassPanel>
             ) : null}
 
-            {previewError && !publicPreview ? (
+            {previewError && !activePreview ? (
               <GlassPanel className="space-y-3 border border-red-500/30 p-5">
                 <p className="font-hud text-xs uppercase tracking-wider text-red-200">
                   Could not load preview
@@ -589,15 +604,15 @@ function PublicRecruitingBoardContent({
               </GlassPanel>
             ) : null}
 
-            {publicPreview ? (
+            {activePreview ? (
               <PublicPreviewResultView
-                result={publicPreview}
+                result={activePreview}
                 onReviseIntake={startIntake}
                 onResetToBoard={resetAll}
               />
             ) : null}
 
-            {privateSavingEnabled && legacyLoading && !legacyPlan && !publicPreview ? (
+            {privateSavingEnabled && legacyLoading && !legacyPlan && !activePreview ? (
               <GlassPanel className="animate-pulse space-y-3 p-6" aria-busy="true">
                 <div className="h-6 w-48 rounded-sm bg-white/10" />
                 <div className="h-4 w-full max-w-md rounded-sm bg-white/5" />
@@ -605,7 +620,7 @@ function PublicRecruitingBoardContent({
               </GlassPanel>
             ) : null}
 
-            {privateSavingEnabled && legacyError && !publicPreview ? (
+            {privateSavingEnabled && legacyError && !activePreview ? (
               <GlassPanel className="space-y-3 border border-red-500/30 p-5">
                 <p className="font-hud text-xs uppercase tracking-wider text-red-200">
                   Could not load preview
@@ -630,12 +645,25 @@ function PublicRecruitingBoardContent({
               </GlassPanel>
             ) : null}
 
-            {privateSavingEnabled && legacyPlan && !publicPreview ? (
+            {privateSavingEnabled && legacyPlan && !activePreview ? (
               <FootballGamePlanResultView
                 plan={legacyPlan}
                 allowSaveBoard={privateSavingEnabled}
               />
             ) : null}
+
+            <GlassPanel className="space-y-2 p-4">
+              <p className="text-sm text-muted">
+                Continue in the Connected Experience to review Graph, Passport,
+                Momentum, Autopilot, and Parent View from this same session.
+              </p>
+              <a
+                href="/experience"
+                className="inline-flex min-h-11 items-center text-sm text-gold underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+              >
+                Open Session Command Center
+              </a>
+            </GlassPanel>
 
             <SessionOnlyNotice onBackToPublic={backToExplore} />
             <ManualBetaOnboardingCta context="result" />

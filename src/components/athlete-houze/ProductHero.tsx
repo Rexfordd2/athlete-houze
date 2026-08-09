@@ -4,8 +4,21 @@ import { motion } from "framer-motion";
 import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { CarbonBackground } from "@/components/ui/CarbonBackground";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { buildManualBetaMailtoHref } from "@/lib/recruiting-board/manual-beta-onboarding";
 import { HeroKeywordTicker, ProductChrome } from "./ProductChrome";
 import { LiveGrowthStage, OpportunityUnlockVisual, SystemStackNodes } from "./visual";
+
+const PARTNER_HREF = buildManualBetaMailtoHref();
+
+const ECOSYSTEM_SUMMARY = [
+  "Performance",
+  "Opportunity",
+  "Sports Technology",
+  "Education",
+  "Recovery",
+  "Media",
+  "Enterprise NIL Infrastructure",
+] as const;
 
 export function ProductHero() {
   const reduced = useReducedMotion();
@@ -50,7 +63,7 @@ export function ProductHero() {
 
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <PrefetchSafeLink
-                href="/demo"
+                href="/experience"
                 className="rounded-lg bg-gradient-to-r from-gold to-gold-dark px-6 py-2.5 font-hud text-xs uppercase tracking-wider text-carbon transition hover:shadow-[0_0_30px_rgba(201,169,98,0.45)] focus-ring"
               >
                 Enter the experience
@@ -61,12 +74,12 @@ export function ProductHero() {
               >
                 Open Recruiting Board
               </PrefetchSafeLink>
-              <PrefetchSafeLink
-                href="/dashboard/passport"
+              <a
+                href={PARTNER_HREF}
                 className="rounded-lg border border-white/15 px-6 py-2.5 font-hud text-xs uppercase tracking-wider text-white transition hover:border-gold/40 hover:text-gold focus-ring"
               >
-                View passport
-              </PrefetchSafeLink>
+                Partner With Us
+              </a>
             </div>
 
             <p className="mt-3 text-[11px] text-muted/80">Momentum, not magic.</p>
@@ -110,6 +123,10 @@ export function ProductLandingPage() {
             Athlete Graph powers momentum, autopilot, passport, recruiting board, opportunity graph,
             public-source contacts, and draft-only outreach — not scattered apps.
           </p>
+          <p className="mt-4 max-w-2xl text-sm text-muted">
+            Ecosystem domains (destination map — not claimed live integrations):{" "}
+            {ECOSYSTEM_SUMMARY.join(" · ")}.
+          </p>
           <div className="mt-10">
             <SystemStackNodes />
           </div>
@@ -130,16 +147,16 @@ export function ProductLandingPage() {
               </p>
               <div className="mt-8 flex flex-wrap justify-center gap-4">
                 <PrefetchSafeLink
-                  href="/demo"
+                  href="/experience"
                   className="rounded-lg bg-gradient-to-r from-gold to-gold-dark px-6 py-3 font-hud text-xs uppercase tracking-wider text-carbon transition hover:shadow-[0_0_24px_rgba(201,169,98,0.4)] focus-ring"
                 >
                   Launch experience
                 </PrefetchSafeLink>
                 <PrefetchSafeLink
-                  href="/dashboard/passport"
+                  href="/investor-deck"
                   className="rounded-lg border border-white/15 px-6 py-3 font-hud text-xs uppercase tracking-wider text-white transition hover:border-gold/40 hover:text-gold focus-ring"
                 >
-                  Athlete Passport
+                  Investor experience
                 </PrefetchSafeLink>
               </div>
             </div>

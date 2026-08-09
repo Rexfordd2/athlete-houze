@@ -7,6 +7,7 @@ import { AuthEntryLinks } from "@/components/auth/AuthEntryLinks";
 import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { cn } from "@/lib/cn";
 import { FOUNDER_TOOLS_LINK } from "./SystemNav";
+import { buildManualBetaMailtoHref } from "@/lib/recruiting-board/manual-beta-onboarding";
 
 /**
  * Public product chrome. Private dashboard destinations set prefetch={false}
@@ -16,11 +17,15 @@ import { FOUNDER_TOOLS_LINK } from "./SystemNav";
 const PRODUCT_LINKS = [
   // Recruiting Board is the public entry point, so it stays visible at every breakpoint.
   { href: "/recruiting-board", label: "Recruiting Board", prefetch: true, alwaysVisible: true },
+  { href: "/experience", label: "Connected Experience", prefetch: true, alwaysVisible: true },
+  { href: "/investor-deck", label: "Investor experience", prefetch: true, alwaysVisible: false },
   { href: "/football", label: "Football Plan", prefetch: true, alwaysVisible: false },
-  { href: "/#growth-loop", label: "Growth Loop", prefetch: true, alwaysVisible: false },
-  { href: "/demo", label: "Experience", prefetch: true, alwaysVisible: false },
+  // Private dashboard destinations stay prefetch={false} so public Save Board
+  // status checks are not starved by expensive protected RSC prefetches.
   { href: "/dashboard/passport", label: "Passport", prefetch: false, alwaysVisible: false },
 ] as const;
+
+const PARTNER_HREF = buildManualBetaMailtoHref();
 
 interface ProductChromeProps {
   children: React.ReactNode;
@@ -83,8 +88,14 @@ export function ProductChrome({ children }: ProductChromeProps) {
               prefetch={false}
               className="hidden font-hud text-xs uppercase tracking-wider text-muted transition hover:text-white sm:inline"
             >
-              Command Center
+              Account
             </PrefetchSafeLink>
+            <a
+              href={PARTNER_HREF}
+              className="hidden font-hud text-xs uppercase tracking-wider text-gold transition hover:text-white sm:inline focus-ring rounded-sm"
+            >
+              Partner With Us
+            </a>
             <AuthEntryLinks
               returnTo="/football"
               variant="header"
@@ -92,10 +103,10 @@ export function ProductChrome({ children }: ProductChromeProps) {
               className="shrink-0"
             />
             <PrefetchSafeLink
-              href="/demo"
+              href="/experience"
               className="rounded-lg bg-gradient-to-r from-gold to-gold-dark px-4 py-2 font-hud text-[10px] uppercase tracking-wider text-carbon transition hover:shadow-[0_0_24px_rgba(201,169,98,0.45)] focus-ring"
             >
-              Enter demo
+              Enter experience
             </PrefetchSafeLink>
           </nav>
         </div>

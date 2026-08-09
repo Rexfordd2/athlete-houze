@@ -14,6 +14,7 @@ const PUBLIC_ROUTES = [
   { path: "/", name: "homepage" },
   { path: "/football", name: "football lead magnet" },
   { path: "/recruiting-board", name: "recruiting board" },
+  { path: "/experience", name: "session command center" },
   { path: "/investors", name: "investors" },
   { path: "/investor-deck", name: "investor deck" },
   { path: "/sign-in", name: "sign in" },
