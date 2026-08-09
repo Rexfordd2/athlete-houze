@@ -4,8 +4,9 @@ import { isPrivateOnboardingLegalAllowed } from "@/lib/privacy/legal-documents";
 
 /**
  * Public Recruiting Board — browse public-source opportunities, run progressive
- * intake when builds are available, and continue via the manual beta pathway.
- * Canonical authenticated durable board remains `/dashboard/recruiting-board`.
+ * intake against the local catalog matcher (session-only), and continue via the
+ * manual beta pathway. Private athlete saving remains blocked; authenticated
+ * dashboard board remains `/dashboard/recruiting-board`.
  * force-dynamic avoids year-long CDN caches of obsolete HTML.
  */
 export const dynamic = "force-dynamic";

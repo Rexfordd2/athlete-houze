@@ -67,11 +67,18 @@ const isRecruitingBoardClaimSave = createRouteMatcher([
   "/api/ownership/claim-save",
 ]);
 
-/** Public create remains anonymous; claim token issued for later authenticated save. */
+/**
+ * Public create / session-only preview remain anonymous.
+ * `public-preview` MUST be listed here: `/api/recruiting-board/:sessionId`
+ * would otherwise treat "public-preview" as a private session id and Clerk
+ * auth.protect() rewrites signed-out POSTs to a 404 — which is the conversion
+ * defect that surfaces as a failed personalized build.
+ */
 const isPublicRecruitingBuild = createRouteMatcher([
   "/api/recruiting-board/build",
   "/api/recruiting-board/dev-seed",
   "/api/recruiting-board/parse-existing",
+  "/api/recruiting-board/public-preview",
 ]);
 
 /**

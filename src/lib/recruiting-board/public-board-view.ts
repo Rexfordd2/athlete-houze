@@ -42,16 +42,18 @@ export const PUBLIC_BOARD_COPY = {
   subtitle:
     "Browse public-source football opportunities, understand why a path may fit, see what information is still needed, and take a clear next step — without automated outreach.",
   whatItDoes:
-    "The Recruiting Board helps athletes and parents filter college and pathway opportunities from verified public sources, see honest fit notes, and continue into a progressive intake when you want a personalized engine preview.",
+    "The Recruiting Board helps athletes and parents filter college and pathway opportunities from verified public sources, see honest fit notes, and run a short progressive intake for a session-only ranked preview from the same public registry.",
   disclaimer: FOOTBALL_OPPORTUNITY_GRAPH_DISCLAIMER,
   noOutreach:
     "Athlete Houze never emails or texts coaches for you. Draft-only or manual next steps stay under your control.",
   manualBeta:
     "Private beta onboarding is manual and human-reviewed. Request onboarding below when you are ready.",
   savingUnavailable:
-    "Account-linked saving is not available in this beta. This preview lives in your browser session only — it is not stored to an account and will not persist across devices. Copy anything you want to keep.",
+    "Your answers are being used for this session only. Private profile saving is not available during this beta — results are not stored to an account and will not persist across devices. Copy anything you want to keep.",
   buildsUnavailable:
-    "Personalized board building is temporarily unavailable in this beta environment. You can still browse public-source opportunities below and request manual beta onboarding.",
+    "Personalized preview matching is temporarily unavailable in this beta environment. You can still browse public-source opportunities below and request manual beta onboarding.",
+  sessionOnly:
+    "Your answers are being used for this session only. Private profile saving is not available during this beta.",
 } as const;
 
 export const PUBLIC_BOARD_LEVEL_OPTIONS: {

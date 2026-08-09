@@ -61,9 +61,10 @@ describe("public Recruiting Board contracts", () => {
     // The only contact affordance lives in the dedicated manual-onboarding CTA.
     expect(source).not.toMatch(/mailto:|sms:|tel:/i);
     expect(source).toContain("RecruitingIntakeForm");
-    expect(source).toContain("FootballGamePlanResultView");
-    expect(source).toContain("useFootballGamePlan");
     expect(source).toContain("PublicPreviewResultView");
+    expect(source).toContain("onSubmitOverride={submitPublicPreview}");
+    // Engine game-plan path is gated behind privateSavingEnabled only.
+    expect(source).toContain("privateSavingEnabled && legacyPlan");
   });
 
   it("does not promise a durable or account-saved board while saving is gated off", () => {

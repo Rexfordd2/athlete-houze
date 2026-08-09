@@ -1,7 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
 import { FootballGamePlanResultView } from "@/components/football/FootballGamePlanResultView";
 import { useFootballGamePlan } from "@/components/football/useFootballGamePlan";
 import { RecruitingIntakeForm } from "@/components/recruiting-board/RecruitingIntakeForm";
@@ -29,22 +28,11 @@ import {
   type PublicBoardOpportunityCard,
   type PublicBoardVerificationFilter,
 } from "@/lib/recruiting-board/public-board-view";
-import {
-  readAnonymousFootballSessionId,
-  writeAnonymousFootballSessionId,
-} from "@/lib/football-lead-magnet/anonymous-store";
 
 type Phase = "explore" | "intake" | "result";
 
 /** Cards rendered before the "show more" control — the catalog is large. */
 const INITIAL_CARD_COUNT = 24;
-
-function subscribeAnonymousSession(onStoreChange: () => void): () => void {
-  if (typeof window === "undefined") return () => {};
-  const handler = () => onStoreChange();
-  window.addEventListener("storage", handler);
-  return () => window.removeEventListener("storage", handler);
-}
 
 function FilterChipGroup<T extends string>({
   label,
@@ -234,9 +222,16 @@ function PublicOpportunityExplorer({
       {buildsUnavailableMessage ? (
         <GlassPanel className="space-y-2 border border-amber-500/30 p-4">
           <p className="font-hud text-xs uppercase tracking-wider text-amber-200">
-            Personalized build unavailable
+            Personalized preview unavailable
           </p>
           <p className="text-sm text-white/90">{buildsUnavailableMessage}</p>
+          <button
+            type="button"
+            onClick={onStartIntake}
+            className="min-h-11 rounded-sm border border-gold/40 bg-gold/10 px-4 py-2 text-sm text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+          >
+            Retry progressive intake
+          </button>
         </GlassPanel>
       ) : null}
 
@@ -291,8 +286,7 @@ function PublicOpportunityExplorer({
         <GlassPanel className="space-y-3 p-5">
           <p className="text-sm text-muted">
             No public-source opportunities match these filters. Reset filters to
-            see the full catalog, or continue with a personalized intake when
-            builds are available.
+            see the full catalog, or continue with a personalized intake.
           </p>
           <button
             type="button"
@@ -343,7 +337,7 @@ function PublicOpportunityExplorer({
           </GlowButton>
         </div>
         <p className="text-xs text-muted">{PUBLIC_BOARD_COPY.noOutreach}</p>
-        <p className="text-xs text-muted">{PUBLIC_BOARD_COPY.savingUnavailable}</p>
+        <p className="text-xs text-muted">{PUBLIC_BOARD_COPY.sessionOnly}</p>
       </GlassPanel>
 
       <ManualBetaOnboardingCta context="public-board" />
@@ -353,7 +347,7 @@ function PublicOpportunityExplorer({
 
 /**
  * Session-only notice. While private athlete saving is gated off there is no
- * durable board to offer, so this must not promise one.
+ * account-linked board to offer, so this must not promise one.
  */
 function SessionOnlyNotice({ onBackToPublic }: { onBackToPublic?: () => void }) {
   return (
@@ -361,7 +355,8 @@ function SessionOnlyNotice({ onBackToPublic }: { onBackToPublic?: () => void }) 
       <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
         Session-only preview
       </p>
-      <p className="text-sm text-white/90">{PUBLIC_BOARD_COPY.savingUnavailable}</p>
+      <p className="text-sm text-white/90">{PUBLIC_BOARD_COPY.sessionOnly}</p>
+      <p className="text-sm text-muted">{PUBLIC_BOARD_COPY.savingUnavailable}</p>
       <p className="text-sm text-muted">{PUBLIC_BOARD_COPY.noOutreach}</p>
       {onBackToPublic ? (
         <button
@@ -381,100 +376,111 @@ function PublicRecruitingBoardContent({
 }: {
   privateSavingEnabled: boolean;
 }) {
-  const searchParams = useSearchParams();
-  const querySession = searchParams.get("session");
-  const anonSessionId = useSyncExternalStore(
-    subscribeAnonymousSession,
-    readAnonymousFootballSessionId,
-    () => null,
-  );
-  const [forceIntake, setForceIntake] = useState(false);
-  const [forceExplore, setForceExplore] = useState(false);
-  const [builtSessionId, setBuiltSessionId] = useState<string | null>(null);
+  const [phase, setPhase] = useState<Phase>("explore");
   const [publicPreview, setPublicPreview] = useState<PublicPreviewResult | null>(
     null,
   );
   const [buildsUnavailableMessage, setBuildsUnavailableMessage] = useState<
     string | null
   >(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  /**
+   * Optional engine session only when private saving is legally enabled.
+   * Public beta conversion never depends on an external engine session id.
+   */
+  const [legacySessionId, setLegacySessionId] = useState<string | null>(null);
 
-  const sessionId =
-    forceExplore || forceIntake
-      ? null
-      : querySession || builtSessionId || anonSessionId;
-
-  const phase: Phase = forceExplore
-    ? "explore"
-    : forceIntake
-      ? "intake"
-      : publicPreview || sessionId
-        ? "result"
-        : "explore";
-
-  const { data, loading, error } = useFootballGamePlan(
-    phase === "result" && !publicPreview ? sessionId : null,
-  );
-
-  useEffect(() => {
-    if (querySession) {
-      writeAnonymousFootballSessionId(querySession);
-    }
-  }, [querySession]);
+  const { data: legacyPlan, loading: legacyLoading, error: legacyError } =
+    useFootballGamePlan(
+      privateSavingEnabled && phase === "result" && !publicPreview
+        ? legacySessionId
+        : null,
+    );
 
   function startIntake() {
-    setForceExplore(false);
-    setForceIntake(true);
+    setPhase("intake");
     setPublicPreview(null);
     setBuildsUnavailableMessage(null);
+    setPreviewError(null);
+    setPreviewLoading(false);
+    setLegacySessionId(null);
   }
 
   function backToExplore() {
-    setForceIntake(false);
-    setForceExplore(true);
-    setBuiltSessionId(null);
+    setPhase("explore");
     setPublicPreview(null);
+    setPreviewError(null);
+    setPreviewLoading(false);
+    setLegacySessionId(null);
   }
 
-  function handleBuilt(nextSessionId: string) {
-    writeAnonymousFootballSessionId(nextSessionId);
-    setBuiltSessionId(nextSessionId);
-    setForceIntake(false);
-    setForceExplore(false);
+  function resetAll() {
     setBuildsUnavailableMessage(null);
+    backToExplore();
   }
 
   /**
    * Deterministic session-only preview. Nothing is persisted: the result lives in
-   * component state and is discarded when the tab closes.
+   * component state and is discarded when the tab closes. No durable browser
+   * storage and no database write.
    */
   async function submitPublicPreview(payload: unknown) {
-    const res = await fetch("/api/recruiting-board/public-preview", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      const json = (await res.json().catch(() => null)) as { error?: string } | null;
-      throw new Error(
-        json?.error ??
-          "Could not build your preview right now. Browse the public board or request manual beta onboarding.",
-      );
+    setPreviewLoading(true);
+    setPreviewError(null);
+    try {
+      const res = await fetch("/api/recruiting-board/public-preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        throw new Error(
+          json?.error ??
+            "Could not build your preview right now. Browse the public board or request manual beta onboarding.",
+        );
+      }
+      const result = (await res.json()) as PublicPreviewResult;
+      setPublicPreview(result);
+      setPhase("result");
+      setBuildsUnavailableMessage(null);
+      setPreviewError(null);
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Could not build your preview right now.";
+      setPreviewError(message);
+      if (/unavailable|disabled|not configured|503|403|Too many|404/i.test(message)) {
+        setBuildsUnavailableMessage(
+          message.trim() || PUBLIC_BOARD_COPY.buildsUnavailable,
+        );
+        setPhase("explore");
+      }
+      throw err instanceof Error ? err : new Error(message);
+    } finally {
+      setPreviewLoading(false);
     }
-    const result = (await res.json()) as PublicPreviewResult;
-    setPublicPreview(result);
-    setForceIntake(false);
-    setForceExplore(false);
-    setBuildsUnavailableMessage(null);
   }
 
   function handleBuildError(message: string) {
-    if (/unavailable|disabled|not configured|503|403|Too many/i.test(message)) {
+    if (/unavailable|disabled|not configured|503|403|Too many|404/i.test(message)) {
       setBuildsUnavailableMessage(
         message.trim() || PUBLIC_BOARD_COPY.buildsUnavailable,
       );
-      setForceIntake(false);
-      setForceExplore(true);
+      setPhase("explore");
     }
+  }
+
+  /** Only used if private saving is ever legally enabled — not the public beta path. */
+  function handleBuilt(nextSessionId: string) {
+    if (!privateSavingEnabled) return;
+    setLegacySessionId(nextSessionId);
+    setPhase("result");
+    setBuildsUnavailableMessage(null);
   }
 
   return (
@@ -500,6 +506,7 @@ function PublicRecruitingBoardContent({
                 Public recruiting info only. You will see fit notes, missing
                 information, and next actions after this short wizard.
               </p>
+              <p className="text-sm text-muted">{PUBLIC_BOARD_COPY.sessionOnly}</p>
             </div>
             <button
               type="button"
@@ -531,20 +538,25 @@ function PublicRecruitingBoardContent({
                   Your recruiting results
                 </h1>
               </div>
-              <button
-                type="button"
-                onClick={backToExplore}
-                className="min-h-11 rounded-sm border border-white/20 px-4 py-2 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-              >
-                Back to public board
-              </button>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={startIntake}
+                  className="min-h-11 rounded-sm border border-gold/40 bg-gold/10 px-4 py-2 text-sm text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                >
+                  Revise intake answers
+                </button>
+                <button
+                  type="button"
+                  onClick={resetAll}
+                  className="min-h-11 rounded-sm border border-white/20 px-4 py-2 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                >
+                  Reset to public board
+                </button>
+              </div>
             </div>
 
-            {publicPreview ? (
-              <PublicPreviewResultView result={publicPreview} />
-            ) : null}
-
-            {loading && !data && !publicPreview ? (
+            {previewLoading && !publicPreview ? (
               <GlassPanel className="animate-pulse space-y-3 p-6" aria-busy="true">
                 <div className="h-6 w-48 rounded-sm bg-white/10" />
                 <div className="h-4 w-full max-w-md rounded-sm bg-white/5" />
@@ -552,12 +564,12 @@ function PublicRecruitingBoardContent({
               </GlassPanel>
             ) : null}
 
-            {error ? (
+            {previewError && !publicPreview ? (
               <GlassPanel className="space-y-3 border border-red-500/30 p-5">
                 <p className="font-hud text-xs uppercase tracking-wider text-red-200">
                   Could not load preview
                 </p>
-                <p className="text-sm text-white/90">{error}</p>
+                <p className="text-sm text-white/90">{previewError}</p>
                 <div className="flex flex-wrap gap-3">
                   <GlowButton
                     type="button"
@@ -577,12 +589,54 @@ function PublicRecruitingBoardContent({
               </GlassPanel>
             ) : null}
 
-            {data ? (
+            {publicPreview ? (
+              <PublicPreviewResultView
+                result={publicPreview}
+                onReviseIntake={startIntake}
+                onResetToBoard={resetAll}
+              />
+            ) : null}
+
+            {privateSavingEnabled && legacyLoading && !legacyPlan && !publicPreview ? (
+              <GlassPanel className="animate-pulse space-y-3 p-6" aria-busy="true">
+                <div className="h-6 w-48 rounded-sm bg-white/10" />
+                <div className="h-4 w-full max-w-md rounded-sm bg-white/5" />
+                <p className="text-sm text-muted">Loading your recruiting preview…</p>
+              </GlassPanel>
+            ) : null}
+
+            {privateSavingEnabled && legacyError && !publicPreview ? (
+              <GlassPanel className="space-y-3 border border-red-500/30 p-5">
+                <p className="font-hud text-xs uppercase tracking-wider text-red-200">
+                  Could not load preview
+                </p>
+                <p className="text-sm text-white/90">{legacyError}</p>
+                <div className="flex flex-wrap gap-3">
+                  <GlowButton
+                    type="button"
+                    onClick={startIntake}
+                    className="px-4 py-2 text-xs"
+                  >
+                    Retry progressive intake
+                  </GlowButton>
+                  <button
+                    type="button"
+                    onClick={backToExplore}
+                    className="min-h-11 rounded-sm border border-white/20 px-4 py-2 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                  >
+                    Browse public opportunities
+                  </button>
+                </div>
+              </GlassPanel>
+            ) : null}
+
+            {privateSavingEnabled && legacyPlan && !publicPreview ? (
               <FootballGamePlanResultView
-                plan={data}
+                plan={legacyPlan}
                 allowSaveBoard={privateSavingEnabled}
               />
             ) : null}
+
             <SessionOnlyNotice onBackToPublic={backToExplore} />
             <ManualBetaOnboardingCta context="result" />
           </div>

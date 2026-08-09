@@ -237,4 +237,16 @@ describe("Clerk middleware coverage for public football flow", () => {
     expect(source).not.toContain("isPublicFootballLeadMagnet");
     expect(source).not.toContain("isAnonymousPublicSurface");
   });
+
+  it("public-preview API bypasses Clerk protect so signed-out intake can match", () => {
+    // Regression: :sessionId matcher treated "public-preview" as a private id.
+    expect(source).toContain('"/api/recruiting-board/public-preview"');
+    const bypassBody = extractFunctionBody(source, "isClerkCpuBypassSurface");
+    expect(bypassBody).toContain("isPublicRecruitingBuild");
+    const matcherBody = source.slice(
+      source.indexOf("isPublicRecruitingBuild"),
+      source.indexOf("isPublicFootballPage"),
+    );
+    expect(matcherBody).toContain("public-preview");
+  });
 });

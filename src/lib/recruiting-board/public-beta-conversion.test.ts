@@ -167,7 +167,7 @@ describe("deterministic public intake preview", () => {
       expect(target.sourceCheckedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       // Every target must explain fit, unknowns, and the next manual action.
       expect(target.whyItMayFit.length).toBeGreaterThan(20);
-      expect(target.stillUnknown).toMatch(/we do not know/i);
+      expect(target.stillUnknown).toMatch(/Information needed/i);
       expect(target.nextAction.length).toBeGreaterThan(20);
     }
   });
@@ -196,7 +196,8 @@ describe("deterministic public intake preview", () => {
     expect(result.mode).toBe("empty");
     expect(result.targets).toHaveLength(0);
     expect(result.emptyStateMessage).toMatch(/will not invent schools/i);
-    expect(result.emptyStateMessage).toMatch(/manual beta onboarding/i);
+    expect(result.emptyStateMessage).toMatch(/Revise your answers|Widen your level/i);
+    expect(result.emptyRecoveryAction).toMatch(/Revise intake/i);
   });
 
   it("promises no offers, replies, or guaranteed outcomes", () => {
@@ -284,9 +285,10 @@ describe("blocked saving funnel is absent while the gate is closed", () => {
 
   it("board copy states plainly that account-linked saving is unavailable", () => {
     expect(PUBLIC_BOARD_COPY.savingUnavailable).toMatch(
-      /not available in this beta/i,
+      /not available during this beta|not available in this beta/i,
     );
-    expect(PUBLIC_BOARD_COPY.savingUnavailable).toMatch(/browser session only/i);
+    expect(PUBLIC_BOARD_COPY.savingUnavailable).toMatch(/session only/i);
+    expect(PUBLIC_BOARD_COPY.sessionOnly).toMatch(/session only/i);
     expect(PUBLIC_BOARD_COPY.manualBeta).not.toMatch(/durable/i);
   });
 });
