@@ -56,8 +56,14 @@ export function ProductHero() {
                 Enter the experience
               </PrefetchSafeLink>
               <PrefetchSafeLink
-                href="/dashboard/passport"
+                href="/recruiting-board"
                 className="rounded-lg border border-electric/40 bg-electric/10 px-6 py-2.5 font-hud text-xs uppercase tracking-wider text-electric transition hover:bg-electric/20 focus-ring"
+              >
+                Open Recruiting Board
+              </PrefetchSafeLink>
+              <PrefetchSafeLink
+                href="/dashboard/passport"
+                className="rounded-lg border border-white/15 px-6 py-2.5 font-hud text-xs uppercase tracking-wider text-white transition hover:border-gold/40 hover:text-gold focus-ring"
               >
                 View passport
               </PrefetchSafeLink>
@@ -101,7 +107,7 @@ export function ProductLandingPage() {
             One spine. Five workflow surfaces. Always in sync.
           </h2>
           <p className="mt-2 max-w-2xl text-sm text-muted">
-            Athlete Graph powers momentum, autopilot, passport, recruiter map, opportunity graph,
+            Athlete Graph powers momentum, autopilot, passport, recruiting board, opportunity graph,
             public-source contacts, and draft-only outreach — not scattered apps.
           </p>
           <div className="mt-10">

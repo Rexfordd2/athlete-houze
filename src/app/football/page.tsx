@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { FootballLeadMagnetPage } from "@/components/football/FootballLeadMagnetPage";
+import { isPrivateOnboardingLegalAllowed } from "@/lib/privacy/legal-documents";
 
 export const metadata: Metadata = {
   title: "Free Football Recruiting Game Plan | Athlete Houze",
@@ -13,5 +14,9 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function FootballPage() {
-  return <FootballLeadMagnetPage />;
+  return (
+    <FootballLeadMagnetPage
+      privateSavingEnabled={isPrivateOnboardingLegalAllowed()}
+    />
+  );
 }

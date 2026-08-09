@@ -68,7 +68,7 @@ export const SYSTEM_MODULES: SystemModule[] = [
     role: "Recruiting pipeline",
     description:
       "Weekly targets, verified contacts, and draft-only outreach for athletes.",
-    href: "/dashboard/recruiting-board",
+    href: "/recruiting-board",
     layer: "surface",
     availability: "live",
   },

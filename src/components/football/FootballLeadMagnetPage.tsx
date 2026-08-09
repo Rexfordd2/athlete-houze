@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { FootballGamePlanResultView } from "@/components/football/FootballGamePlanResultView";
 import { useFootballGamePlan } from "@/components/football/useFootballGamePlan";
 import { RecruitingIntakeForm } from "@/components/recruiting-board/RecruitingIntakeForm";
+import { ManualBetaOnboardingCta } from "@/components/recruiting-board/public/ManualBetaOnboardingCta";
 import { ProductChrome } from "@/components/athlete-houze/ProductChrome";
 import { CarbonBackground } from "@/components/ui/CarbonBackground";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -26,7 +27,11 @@ function subscribeAnonymousSession(onStoreChange: () => void): () => void {
   return () => window.removeEventListener("storage", handler);
 }
 
-function FootballLeadMagnetContent() {
+function FootballLeadMagnetContent({
+  privateSavingEnabled,
+}: {
+  privateSavingEnabled: boolean;
+}) {
   const searchParams = useSearchParams();
   const reduced = useReducedMotion();
   const querySession = searchParams.get("session");
@@ -172,14 +177,25 @@ function FootballLeadMagnetContent() {
               </GlowButton>
             </GlassPanel>
           ) : null}
-          {data ? <FootballGamePlanResultView plan={data} /> : null}
+          {data ? (
+            <FootballGamePlanResultView
+              plan={data}
+              allowSaveBoard={privateSavingEnabled}
+            />
+          ) : null}
+          <ManualBetaOnboardingCta context="football-result" />
         </div>
       ) : null}
     </ProductChrome>
   );
 }
 
-export function FootballLeadMagnetPage() {
+export function FootballLeadMagnetPage({
+  privateSavingEnabled,
+}: {
+  /** Resolved server-side from the legal-document gate. */
+  privateSavingEnabled: boolean;
+}) {
   return (
     <Suspense
       fallback={
@@ -190,7 +206,7 @@ export function FootballLeadMagnetPage() {
         </ProductChrome>
       }
     >
-      <FootballLeadMagnetContent />
+      <FootballLeadMagnetContent privateSavingEnabled={privateSavingEnabled} />
     </Suspense>
   );
 }

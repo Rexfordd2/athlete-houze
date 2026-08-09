@@ -319,6 +319,7 @@ export function buildImmediateActions(input: {
   gaps: FootballProofSignal[];
   safeTargetCount: number;
   youthPath: boolean;
+  privateSavingEnabled?: boolean;
 }): FootballImmediateAction[] {
   const actions: FootballImmediateAction[] = [];
 
@@ -374,6 +375,14 @@ export function buildImmediateActions(input: {
         "Public proof is the fastest way to move from Build First toward careful contact readiness.",
       effort: "15 minutes",
     });
+  } else if (input.privateSavingEnabled === false) {
+    actions.push({
+      id: "request_manual_onboarding",
+      title: "Request manual beta onboarding",
+      detail:
+        "Saving is unavailable in this beta, so copy what you want to keep and ask an operator to onboard you by hand.",
+      effort: "2 minutes",
+    });
   } else {
     actions.push({
       id: "save_board",
@@ -392,6 +401,7 @@ function improvementHints(input: {
   gaps: FootballProofSignal[];
   safeTargetCount: number;
   pathwayNote: string;
+  privateSavingEnabled: boolean;
 }): string[] {
   const hints: string[] = [];
   if (input.safeTargetCount === 0) {
@@ -411,7 +421,9 @@ function improvementHints(input: {
     hints.push(input.pathwayNote);
   }
   hints.push(
-    "Saving unlocks the full board, weekly next actions, and progressive profile asks — still draft-only, still human-controlled.",
+    input.privateSavingEnabled
+      ? "Saving unlocks the full board, weekly next actions, and progressive profile asks — still draft-only, still human-controlled."
+      : "Account-linked saving is unavailable in this beta, so copy anything you want to keep and request manual onboarding for a human-run board.",
   );
   return hints.slice(0, 5);
 }
@@ -424,6 +436,7 @@ export function buildFootballGamePlan(
   input: BuildFootballGamePlanInput,
 ): FootballGamePlanResult {
   const intake = input.intake ?? null;
+  const privateSavingEnabled = input.privateSavingEnabled !== false;
   const ageBand = deriveAgeBand(
     asString(intake?.currentLevel) || "high_school",
     asString(intake?.gradYear) || "",
@@ -502,6 +515,7 @@ export function buildFootballGamePlan(
     gaps,
     safeTargetCount: safeTargets.length,
     youthPath,
+    privateSavingEnabled,
   });
 
   const emptyStateMessage =
@@ -527,6 +541,7 @@ export function buildFootballGamePlan(
       gaps,
       safeTargetCount: safeTargets.length,
       pathwayNote: asString(input.pathwaySummary?.summary),
+      privateSavingEnabled,
     }),
     strongestProof: strongest,
     proofGaps: gaps,
@@ -537,6 +552,6 @@ export function buildFootballGamePlan(
     emptyStateMessage,
     engineError: mode === "engine_failed" ? asString(input.publicError) || "Engine build failed." : null,
     youthPath,
-    saveUnlocks: [...SAVE_UNLOCKS],
+    saveUnlocks: privateSavingEnabled ? [...SAVE_UNLOCKS] : [],
   };
 }

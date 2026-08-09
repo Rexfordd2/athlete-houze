@@ -14,10 +14,12 @@ import { FOUNDER_TOOLS_LINK } from "./SystemNav";
  * expensive protected RSC prefetches (Command Center / Passport) before claim.
  */
 const PRODUCT_LINKS = [
-  { href: "/football", label: "Football Plan", prefetch: true },
-  { href: "/#growth-loop", label: "Growth Loop", prefetch: true },
-  { href: "/demo", label: "Experience", prefetch: true },
-  { href: "/dashboard/passport", label: "Passport", prefetch: false },
+  // Recruiting Board is the public entry point, so it stays visible at every breakpoint.
+  { href: "/recruiting-board", label: "Recruiting Board", prefetch: true, alwaysVisible: true },
+  { href: "/football", label: "Football Plan", prefetch: true, alwaysVisible: false },
+  { href: "/#growth-loop", label: "Growth Loop", prefetch: true, alwaysVisible: false },
+  { href: "/demo", label: "Experience", prefetch: true, alwaysVisible: false },
+  { href: "/dashboard/passport", label: "Passport", prefetch: false, alwaysVisible: false },
 ] as const;
 
 interface ProductChromeProps {
@@ -68,7 +70,10 @@ export function ProductChrome({ children }: ProductChromeProps) {
                 key={link.href}
                 href={link.href}
                 prefetch={link.prefetch}
-                className="hidden font-hud text-xs uppercase tracking-wider text-muted transition hover:text-gold sm:inline"
+                className={cn(
+                  "font-hud text-xs uppercase tracking-wider text-muted transition hover:text-gold",
+                  link.alwaysVisible ? "inline" : "hidden sm:inline",
+                )}
               >
                 {link.label}
               </PrefetchSafeLink>

@@ -13,6 +13,7 @@ import {
   type FootballOpportunityPreview,
   type OpportunityLevelFilter,
 } from "@/lib/athlete-houze/football-opportunity-graph";
+import { PUBLIC_COLLEGE_OPPORTUNITIES } from "@/lib/athlete-houze/public-college-opportunities";
 
 export type PublicBoardFootballTypeFilter = "all" | "tackle" | "flag" | "both";
 export type PublicBoardLevelFilter = OpportunityLevelFilter | "all";
@@ -46,9 +47,11 @@ export const PUBLIC_BOARD_COPY = {
   noOutreach:
     "Athlete Houze never emails or texts coaches for you. Draft-only or manual next steps stay under your control.",
   manualBeta:
-    "Private beta onboarding is manual. Sign in to continue a durable board when you are ready, or stay on this public preview.",
+    "Private beta onboarding is manual and human-reviewed. Request onboarding below when you are ready.",
+  savingUnavailable:
+    "Account-linked saving is not available in this beta. This preview lives in your browser session only — it is not stored to an account and will not persist across devices. Copy anything you want to keep.",
   buildsUnavailable:
-    "Personalized board building is temporarily unavailable in this beta environment. You can still browse public-source opportunities below and continue with the manual beta pathway.",
+    "Personalized board building is temporarily unavailable in this beta environment. You can still browse public-source opportunities below and request manual beta onboarding.",
 } as const;
 
 export const PUBLIC_BOARD_LEVEL_OPTIONS: {
@@ -93,12 +96,30 @@ export type PublicBoardOpportunityCard = {
   confidenceLabel: string;
   sourceUrl: string | null;
   notes: string;
-  warnings: string;
+  /** Human-readable caution text, or null when there is nothing meaningful to say. */
+  warnings: string | null;
   nextAction: string;
   dataLabel: typeof PUBLIC_BOARD_DATA_LABEL;
+  /** Athlete-readable descriptions of what is still unknown — never field names. */
   unknownFields: string[];
   fitSummary: string;
+  /** Division / governing body, when the registry records one. */
+  divisionLabel: string | null;
+  locationLabel: string | null;
+  lastVerifiedLabel: string | null;
 };
+
+/**
+ * What an athlete would actually need to look up, phrased for a reader.
+ * Internal property names must never reach the UI.
+ */
+const UNKNOWN_FIELD_LABELS = {
+  notes: "Why this program may fit",
+  warnings: "Cautions to check",
+  sourceUrl: "Official public source link",
+  contactPath: "Best contact path",
+  lastVerified: "Source verification date",
+} as const;
 
 function levelLabel(level: OpportunityLevelFilter): string {
   return (
@@ -128,23 +149,32 @@ function presentOrUnknown(value: string): string {
 export function toPublicBoardOpportunityCard(
   row: FootballOpportunityPreview,
 ): PublicBoardOpportunityCard {
+  // "Cautions to check" is only unknown when a row has no notes either — an
+  // opportunity with a clean, verified path legitimately has nothing to warn about.
   const unknownFields: string[] = [];
-  if (!row.notes.trim()) unknownFields.push("notes");
-  if (!row.warnings.trim()) unknownFields.push("warnings");
-  if (!row.sourceUrl.trim()) unknownFields.push("sourceUrl");
-  if (!row.bestContactPathType.trim()) unknownFields.push("contactPath");
-  if (!row.lastVerifiedLabel.trim()) unknownFields.push("lastVerified");
+  if (!row.notes.trim()) unknownFields.push(UNKNOWN_FIELD_LABELS.notes);
+  if (!row.notes.trim() && !row.warnings.trim()) {
+    unknownFields.push(UNKNOWN_FIELD_LABELS.warnings);
+  }
+  if (!row.sourceUrl.trim()) unknownFields.push(UNKNOWN_FIELD_LABELS.sourceUrl);
+  if (!row.bestContactPathType.trim()) {
+    unknownFields.push(UNKNOWN_FIELD_LABELS.contactPath);
+  }
+  if (!row.lastVerifiedLabel.trim()) {
+    unknownFields.push(UNKNOWN_FIELD_LABELS.lastVerified);
+  }
 
   const verificationMeta = VERIFICATION_STATUS_LABELS[row.verificationStatus];
   const fitParts = [
-    presentOrUnknown(row.notes),
-    row.contactType.trim()
-      ? `Contact path: ${row.contactType.trim()}`
-      : null,
+    row.notes.trim() || null,
+    row.contactType.trim() ? `Contact path: ${row.contactType.trim()}` : null,
     row.lastVerifiedLabel.trim()
       ? `Source check: ${row.lastVerifiedLabel.trim()}`
       : null,
   ].filter(Boolean);
+
+  const locationLabel =
+    [row.state?.trim(), row.conference?.trim()].filter(Boolean).join(" · ") || null;
 
   return {
     id: row.id,
@@ -158,13 +188,16 @@ export function toPublicBoardOpportunityCard(
     confidenceLabel: row.confidenceLabel || PUBLIC_BOARD_UNKNOWN_LABEL,
     sourceUrl: row.sourceUrl.trim() || null,
     notes: presentOrUnknown(row.notes),
-    warnings: presentOrUnknown(row.warnings),
+    warnings: row.warnings.trim() || null,
     nextAction: row.recheckNeeded
       ? "Recheck the official public source before any individual outreach."
       : "Open the official public source, then decide if this path belongs on your shortlist.",
     dataLabel: PUBLIC_BOARD_DATA_LABEL,
     unknownFields,
-    fitSummary: fitParts.join(" · "),
+    fitSummary: fitParts.join(" · ") || PUBLIC_BOARD_UNKNOWN_LABEL,
+    divisionLabel: row.divisionLabel?.trim() || null,
+    locationLabel,
+    lastVerifiedLabel: row.lastVerifiedLabel.trim() || null,
   };
 }
 
@@ -204,13 +237,24 @@ export function filterPublicBoardOpportunities(
   });
 }
 
-/** Athlete-ready public-source rows used as the public board catalog. */
+/**
+ * Athlete-ready public-source rows used as the public board catalog:
+ * the hand-maintained pathway rows plus every re-checked college program from
+ * the generated registry projection.
+ */
 export function getPublicBoardCatalog(): FootballOpportunityPreview[] {
-  return ATHLETE_READY_PREVIEW.filter(
-    (row) =>
-      row.verificationStatus !== "do_not_use" &&
-      row.verificationStatus !== "stale",
-  );
+  const seen = new Set<string>();
+  return [...ATHLETE_READY_PREVIEW, ...PUBLIC_COLLEGE_OPPORTUNITIES].filter((row) => {
+    if (
+      row.verificationStatus === "do_not_use" ||
+      row.verificationStatus === "stale"
+    ) {
+      return false;
+    }
+    if (seen.has(row.id)) return false;
+    seen.add(row.id);
+    return true;
+  });
 }
 
 export function buildPublicBoardCards(

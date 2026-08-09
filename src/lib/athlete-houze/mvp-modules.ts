@@ -56,13 +56,13 @@ export const MVP_MODULES: MvpModule[] = [
     routePath: "/dashboard/recruiting-board",
     phase: "mvp",
     description:
-      "Weekly targets, verified contacts, and draft-only outreach. Legacy Recruiter Map redirects here.",
+      "Weekly targets, verified contacts, and draft-only outreach. Legacy bookmarks redirect here.",
   },
   {
     id: "multi-sport",
     name: "Multi-Sport Config",
     phase: "near-term",
-    description: "Sport expansion framework for recruiter map.",
+    description: "Sport expansion framework for the recruiting board.",
   },
   {
     id: "demo-hub",

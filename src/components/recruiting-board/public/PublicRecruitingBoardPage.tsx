@@ -1,20 +1,18 @@
 "use client";
 
-import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { FootballGamePlanResultView } from "@/components/football/FootballGamePlanResultView";
 import { useFootballGamePlan } from "@/components/football/useFootballGamePlan";
 import { RecruitingIntakeForm } from "@/components/recruiting-board/RecruitingIntakeForm";
+import { ManualBetaOnboardingCta } from "@/components/recruiting-board/public/ManualBetaOnboardingCta";
+import { PublicPreviewResultView } from "@/components/recruiting-board/public/PublicPreviewResultView";
 import { ProductChrome } from "@/components/athlete-houze/ProductChrome";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { GlowButton } from "@/components/ui/GlowButton";
 import { cn } from "@/lib/cn";
-import {
-  RECRUITING_BOARD_START_PATH,
-  buildRecruitingBoardAliasTarget,
-} from "@/lib/athlete-houze/athlete-nav";
 import { isSafeHttpUrl } from "@/lib/recruiting-board/safety-gates";
+import type { PublicPreviewResult } from "@/lib/recruiting-board/public-preview-match";
 import {
   PUBLIC_BOARD_COPY,
   PUBLIC_BOARD_DATA_LABEL,
@@ -37,6 +35,9 @@ import {
 } from "@/lib/football-lead-magnet/anonymous-store";
 
 type Phase = "explore" | "intake" | "result";
+
+/** Cards rendered before the "show more" control — the catalog is large. */
+const INITIAL_CARD_COUNT = 24;
 
 function subscribeAnonymousSession(onStoreChange: () => void): () => void {
   if (typeof window === "undefined") return () => {};
@@ -104,6 +105,11 @@ function PublicOpportunityCard({
           <h3 className="mt-1 font-display text-lg text-white">
             {card.organizationName}
           </h3>
+          {card.divisionLabel || card.locationLabel ? (
+            <p className="mt-1 text-xs text-muted">
+              {[card.divisionLabel, card.locationLabel].filter(Boolean).join(" · ")}
+            </p>
+          ) : null}
         </div>
         <span className="rounded-sm border border-white/15 px-2 py-1 text-[10px] uppercase tracking-wider text-white/80">
           {card.verificationLabel}
@@ -139,6 +145,14 @@ function PublicOpportunityCard({
           </dt>
           <dd>{card.confidenceLabel}</dd>
         </div>
+        {card.warnings ? (
+          <div>
+            <dt className="text-xs uppercase tracking-wider text-muted">
+              Before you reach out
+            </dt>
+            <dd>{card.warnings}</dd>
+          </div>
+        ) : null}
         {card.unknownFields.length > 0 ? (
           <div>
             <dt className="text-xs uppercase tracking-wider text-muted">
@@ -181,12 +195,20 @@ function PublicOpportunityExplorer({
   const [filters, setFilters] = useState<PublicBoardFilters>(() =>
     resetPublicBoardFilters(),
   );
+  const [visibleCount, setVisibleCount] = useState(INITIAL_CARD_COUNT);
 
   const cards = useMemo(() => buildPublicBoardCards(filters), [filters]);
   const isDefault = filtersAreDefault(filters);
+  const visibleCards = cards.slice(0, visibleCount);
+
+  function updateFilters(next: (prev: PublicBoardFilters) => PublicBoardFilters) {
+    setFilters(next);
+    setVisibleCount(INITIAL_CARD_COUNT);
+  }
 
   function handleReset() {
     setFilters(resetPublicBoardFilters());
+    setVisibleCount(INITIAL_CARD_COUNT);
   }
 
   return (
@@ -221,8 +243,8 @@ function PublicOpportunityExplorer({
       <GlassPanel className="space-y-4 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-white">
-            Showing {cards.length} {PUBLIC_BOARD_DATA_LABEL.toLowerCase()}{" "}
-            opportunities
+            Showing {visibleCards.length} of {cards.length}{" "}
+            {PUBLIC_BOARD_DATA_LABEL.toLowerCase()} opportunities
           </p>
           <button
             type="button"
@@ -244,7 +266,7 @@ function PublicOpportunityExplorer({
           value={filters.level}
           options={PUBLIC_BOARD_LEVEL_OPTIONS}
           onChange={(level: PublicBoardLevelFilter) =>
-            setFilters((prev) => ({ ...prev, level }))
+            updateFilters((prev) => ({ ...prev, level }))
           }
         />
         <FilterChipGroup
@@ -252,7 +274,7 @@ function PublicOpportunityExplorer({
           value={filters.footballType}
           options={PUBLIC_BOARD_FOOTBALL_TYPE_OPTIONS}
           onChange={(footballType: PublicBoardFootballTypeFilter) =>
-            setFilters((prev) => ({ ...prev, footballType }))
+            updateFilters((prev) => ({ ...prev, footballType }))
           }
         />
         <FilterChipGroup
@@ -260,7 +282,7 @@ function PublicOpportunityExplorer({
           value={filters.verification}
           options={PUBLIC_BOARD_VERIFICATION_OPTIONS}
           onChange={(verification: PublicBoardVerificationFilter) =>
-            setFilters((prev) => ({ ...prev, verification }))
+            updateFilters((prev) => ({ ...prev, verification }))
           }
         />
       </GlassPanel>
@@ -281,11 +303,22 @@ function PublicOpportunityExplorer({
           </button>
         </GlassPanel>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {cards.map((card) => (
-            <PublicOpportunityCard key={card.id} card={card} />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {visibleCards.map((card) => (
+              <PublicOpportunityCard key={card.id} card={card} />
+            ))}
+          </div>
+          {visibleCards.length < cards.length ? (
+            <button
+              type="button"
+              onClick={() => setVisibleCount((n) => n + INITIAL_CARD_COUNT)}
+              className="min-h-11 w-full rounded-sm border border-white/20 px-4 py-2 text-sm text-white hover:border-gold/40 hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+            >
+              Show more opportunities ({cards.length - visibleCards.length} remaining)
+            </button>
+          ) : null}
+        </>
       )}
 
       <GlassPanel className="space-y-4 p-5">
@@ -293,12 +326,12 @@ function PublicOpportunityExplorer({
           Progressive next step
         </p>
         <h2 className="font-display text-xl text-white">
-          Get a personalized engine preview
+          Get a personalized preview
         </h2>
         <p className="max-w-2xl text-sm text-muted">
-          Answer a short progressive intake. When the recruiting engine is
-          available, you will see fit explanations, missing information, and a
-          clear next action — still draft-only, still human-controlled.
+          Answer a short progressive intake and we will match your levels, states,
+          and football type against the same re-checked public registry — with fit
+          notes, what is still unknown, and a clear manual next action.
         </p>
         <div className="flex flex-wrap gap-3">
           <GlowButton
@@ -308,68 +341,46 @@ function PublicOpportunityExplorer({
           >
             Start progressive intake
           </GlowButton>
-          <Link
-            href="/sign-in"
-            className="inline-flex min-h-12 items-center rounded-sm border border-white/20 px-5 py-3 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-          >
-            Sign in for durable board
-          </Link>
         </div>
         <p className="text-xs text-muted">{PUBLIC_BOARD_COPY.noOutreach}</p>
-        <p className="text-xs text-muted">{PUBLIC_BOARD_COPY.manualBeta}</p>
+        <p className="text-xs text-muted">{PUBLIC_BOARD_COPY.savingUnavailable}</p>
       </GlassPanel>
+
+      <ManualBetaOnboardingCta context="public-board" />
     </div>
   );
 }
 
-function ManualBetaPathway({
-  sessionId,
-  onBackToPublic,
-}: {
-  sessionId: string | null;
-  onBackToPublic?: () => void;
-}) {
-  const durableHref = sessionId
-    ? buildRecruitingBoardAliasTarget({ session: sessionId })
-    : RECRUITING_BOARD_START_PATH;
-
+/**
+ * Session-only notice. While private athlete saving is gated off there is no
+ * durable board to offer, so this must not promise one.
+ */
+function SessionOnlyNotice({ onBackToPublic }: { onBackToPublic?: () => void }) {
   return (
-    <GlassPanel className="space-y-3 border border-gold/25 bg-gold/5 p-5">
+    <GlassPanel className="space-y-3 border border-white/15 p-5">
       <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
-        Manual beta pathway
+        Session-only preview
       </p>
-      <p className="text-sm text-white/90">
-        Athlete Houze never contacts coaches for you. Continue with a durable
-        board after sign-in, or keep using this public preview.
-      </p>
-      <div className="flex flex-wrap gap-3">
-        <Link
-          href="/sign-in"
-          className="inline-flex min-h-11 items-center rounded-sm border border-gold/40 bg-gold/10 px-4 py-2 text-sm text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+      <p className="text-sm text-white/90">{PUBLIC_BOARD_COPY.savingUnavailable}</p>
+      <p className="text-sm text-muted">{PUBLIC_BOARD_COPY.noOutreach}</p>
+      {onBackToPublic ? (
+        <button
+          type="button"
+          onClick={onBackToPublic}
+          className="inline-flex min-h-11 items-center rounded-sm border border-white/15 px-4 py-2 text-sm text-muted hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
         >
-          Sign in to continue
-        </Link>
-        <Link
-          href={durableHref}
-          className="inline-flex min-h-11 items-center rounded-sm border border-white/20 px-4 py-2 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-        >
-          Open durable Recruiting Board
-        </Link>
-        {onBackToPublic ? (
-          <button
-            type="button"
-            onClick={onBackToPublic}
-            className="inline-flex min-h-11 items-center rounded-sm border border-white/15 px-4 py-2 text-sm text-muted hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-          >
-            Back to public board
-          </button>
-        ) : null}
-      </div>
+          Back to public board
+        </button>
+      ) : null}
     </GlassPanel>
   );
 }
 
-function PublicRecruitingBoardContent() {
+function PublicRecruitingBoardContent({
+  privateSavingEnabled,
+}: {
+  privateSavingEnabled: boolean;
+}) {
   const searchParams = useSearchParams();
   const querySession = searchParams.get("session");
   const anonSessionId = useSyncExternalStore(
@@ -380,6 +391,9 @@ function PublicRecruitingBoardContent() {
   const [forceIntake, setForceIntake] = useState(false);
   const [forceExplore, setForceExplore] = useState(false);
   const [builtSessionId, setBuiltSessionId] = useState<string | null>(null);
+  const [publicPreview, setPublicPreview] = useState<PublicPreviewResult | null>(
+    null,
+  );
   const [buildsUnavailableMessage, setBuildsUnavailableMessage] = useState<
     string | null
   >(null);
@@ -393,12 +407,12 @@ function PublicRecruitingBoardContent() {
     ? "explore"
     : forceIntake
       ? "intake"
-      : sessionId
+      : publicPreview || sessionId
         ? "result"
         : "explore";
 
   const { data, loading, error } = useFootballGamePlan(
-    phase === "result" ? sessionId : null,
+    phase === "result" && !publicPreview ? sessionId : null,
   );
 
   useEffect(() => {
@@ -410,6 +424,7 @@ function PublicRecruitingBoardContent() {
   function startIntake() {
     setForceExplore(false);
     setForceIntake(true);
+    setPublicPreview(null);
     setBuildsUnavailableMessage(null);
   }
 
@@ -417,11 +432,36 @@ function PublicRecruitingBoardContent() {
     setForceIntake(false);
     setForceExplore(true);
     setBuiltSessionId(null);
+    setPublicPreview(null);
   }
 
   function handleBuilt(nextSessionId: string) {
     writeAnonymousFootballSessionId(nextSessionId);
     setBuiltSessionId(nextSessionId);
+    setForceIntake(false);
+    setForceExplore(false);
+    setBuildsUnavailableMessage(null);
+  }
+
+  /**
+   * Deterministic session-only preview. Nothing is persisted: the result lives in
+   * component state and is discarded when the tab closes.
+   */
+  async function submitPublicPreview(payload: unknown) {
+    const res = await fetch("/api/recruiting-board/public-preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const json = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(
+        json?.error ??
+          "Could not build your preview right now. Browse the public board or request manual beta onboarding.",
+      );
+    }
+    const result = (await res.json()) as PublicPreviewResult;
+    setPublicPreview(result);
     setForceIntake(false);
     setForceExplore(false);
     setBuildsUnavailableMessage(null);
@@ -473,11 +513,10 @@ function PublicRecruitingBoardContent() {
               submitLabel="Build recruiting preview"
               submittingLabel="Building your preview…"
               onBuildError={handleBuildError}
+              onSubmitOverride={submitPublicPreview}
             />
-            <ManualBetaPathway
-              sessionId={null}
-              onBackToPublic={backToExplore}
-            />
+            <SessionOnlyNotice onBackToPublic={backToExplore} />
+            <ManualBetaOnboardingCta context="intake" />
           </div>
         ) : null}
 
@@ -501,7 +540,11 @@ function PublicRecruitingBoardContent() {
               </button>
             </div>
 
-            {loading && !data ? (
+            {publicPreview ? (
+              <PublicPreviewResultView result={publicPreview} />
+            ) : null}
+
+            {loading && !data && !publicPreview ? (
               <GlassPanel className="animate-pulse space-y-3 p-6" aria-busy="true">
                 <div className="h-6 w-48 rounded-sm bg-white/10" />
                 <div className="h-4 w-full max-w-md rounded-sm bg-white/5" />
@@ -534,11 +577,14 @@ function PublicRecruitingBoardContent() {
               </GlassPanel>
             ) : null}
 
-            {data ? <FootballGamePlanResultView plan={data} /> : null}
-            <ManualBetaPathway
-              sessionId={sessionId}
-              onBackToPublic={backToExplore}
-            />
+            {data ? (
+              <FootballGamePlanResultView
+                plan={data}
+                allowSaveBoard={privateSavingEnabled}
+              />
+            ) : null}
+            <SessionOnlyNotice onBackToPublic={backToExplore} />
+            <ManualBetaOnboardingCta context="result" />
           </div>
         ) : null}
       </div>
@@ -546,7 +592,12 @@ function PublicRecruitingBoardContent() {
   );
 }
 
-export function PublicRecruitingBoardPage() {
+export function PublicRecruitingBoardPage({
+  privateSavingEnabled,
+}: {
+  /** Resolved server-side from the legal-document gate — never inferred on the client. */
+  privateSavingEnabled: boolean;
+}) {
   return (
     <Suspense
       fallback={
@@ -557,7 +608,7 @@ export function PublicRecruitingBoardPage() {
         </ProductChrome>
       }
     >
-      <PublicRecruitingBoardContent />
+      <PublicRecruitingBoardContent privateSavingEnabled={privateSavingEnabled} />
     </Suspense>
   );
 }

@@ -19,9 +19,19 @@ const READINESS_STYLES: Record<FootballContactReadiness, string> = {
 
 interface FootballGamePlanResultViewProps {
   plan: FootballGamePlanResult;
+  /**
+   * Resolved server-side from the private-saving / legal-document gate.
+   * When false the save funnel is not rendered at all — no age attestation, no
+   * Privacy/Terms checkboxes, no placeholder document versions, no promise that
+   * an account will preserve this board.
+   */
+  allowSaveBoard?: boolean;
 }
 
-export function FootballGamePlanResultView({ plan }: FootballGamePlanResultViewProps) {
+export function FootballGamePlanResultView({
+  plan,
+  allowSaveBoard = true,
+}: FootballGamePlanResultViewProps) {
   const viewedRef = useRef(false);
   const [firstActionDone, setFirstActionDone] = useState(false);
   const [firstSchoolNoted, setFirstSchoolNoted] = useState(false);
@@ -252,21 +262,34 @@ export function FootballGamePlanResultView({ plan }: FootballGamePlanResultViewP
         </FootballResultSectionBoundary>
       </section>
 
-      <FootballResultSectionBoundary
-        fallback={
-          <GlassPanel className="space-y-2 border border-gold/25 bg-gold/5 p-5">
-            <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
-              Save your board · Private beta
-            </p>
-            <p className="text-sm text-white/90">
-              Save Board is available after sign-in. Your anonymous preview remains on this
-              device — refresh and open your game plan again if this panel failed to load.
-            </p>
-          </GlassPanel>
-        }
-      >
-        <FootballSaveBoardPanel plan={plan} />
-      </FootballResultSectionBoundary>
+      {allowSaveBoard ? (
+        <FootballResultSectionBoundary
+          fallback={
+            <GlassPanel className="space-y-2 border border-gold/25 bg-gold/5 p-5">
+              <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
+                Save your board · Private beta
+              </p>
+              <p className="text-sm text-white/90">
+                Save Board is available after sign-in. Your anonymous preview remains on this
+                device — refresh and open your game plan again if this panel failed to load.
+              </p>
+            </GlassPanel>
+          }
+        >
+          <FootballSaveBoardPanel plan={plan} />
+        </FootballResultSectionBoundary>
+      ) : (
+        <GlassPanel className="space-y-2 border border-white/15 p-5">
+          <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
+            Saving unavailable in this beta
+          </p>
+          <p className="text-sm text-white/90">
+            Account-linked saving is turned off, so this plan is not stored to an
+            account and will not follow you to another device. Copy anything you want
+            to keep, then request manual beta onboarding below.
+          </p>
+        </GlassPanel>
+      )}
 
       <p className="text-xs text-muted">
         Momentum, not magic. This plan organizes readiness and next steps — it does not

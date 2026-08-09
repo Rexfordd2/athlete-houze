@@ -8,7 +8,7 @@ const LIVE_SIGNALS = [
   { module: "Momentum", event: "Training consistency signal +4", accent: "#c9a962" },
   { module: "Autopilot", event: "Next mission unlocked — film review", accent: "#10b981" },
   { module: "Passport", event: "Proof tile refreshed", accent: "#f0d78c" },
-  { module: "Recruiter Map", event: "Target school fit recalculated", accent: "#00b4ff" },
+  { module: "Recruiting Board", event: "Target school fit recalculated", accent: "#00b4ff" },
 ] as const;
 
 export function LiveSignalFeed() {

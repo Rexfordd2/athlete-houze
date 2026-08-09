@@ -81,7 +81,7 @@ describe("public-board-view", () => {
     expect(dirtyCards.length).toBeLessThanOrEqual(defaultCards.length);
   });
 
-  it("renders unknown fields as information needed instead of inventing values", () => {
+  it("renders unknown fields as reader-facing labels instead of internal field names", () => {
     const card = toPublicBoardOpportunityCard({
       ...SAMPLE,
       notes: "",
@@ -92,13 +92,54 @@ describe("public-board-view", () => {
 
     expect(card.dataLabel).toBe(PUBLIC_BOARD_DATA_LABEL);
     expect(card.notes).toBe(PUBLIC_BOARD_UNKNOWN_LABEL);
-    expect(card.warnings).toBe(PUBLIC_BOARD_UNKNOWN_LABEL);
     expect(card.contactPathLabel).toBe(PUBLIC_BOARD_UNKNOWN_LABEL);
     expect(card.sourceUrl).toBeNull();
     expect(card.unknownFields).toEqual(
-      expect.arrayContaining(["notes", "warnings", "sourceUrl", "contactPath"]),
+      expect.arrayContaining([
+        "Why this program may fit",
+        "Cautions to check",
+        "Official public source link",
+        "Best contact path",
+      ]),
     );
+    // Internal property names must never reach the UI.
+    for (const label of card.unknownFields) {
+      expect(label).not.toMatch(/^(notes|warnings|sourceUrl|contactPath|lastVerified)$/);
+    }
     expect(card.fitSummary).not.toMatch(/guaranteed|scholarship offer/i);
+  });
+
+  it("omits the warnings row entirely when there is no meaningful warning", () => {
+    const card = toPublicBoardOpportunityCard({
+      ...SAMPLE,
+      notes: "Official public recruiting page",
+      warnings: "",
+    });
+
+    expect(card.warnings).toBeNull();
+    expect(card.unknownFields).not.toContain("warnings");
+    expect(card.unknownFields).not.toContain("Cautions to check");
+  });
+
+  it("surfaces real warning text verbatim when one exists", () => {
+    const card = toPublicBoardOpportunityCard({
+      ...SAMPLE,
+      warnings: "Confirm the recruiting coordinator before outreach",
+    });
+
+    expect(card.warnings).toBe("Confirm the recruiting coordinator before outreach");
+  });
+
+  it("never renders an internal field name in any catalog card", () => {
+    const cards = buildPublicBoardCards(PUBLIC_BOARD_DEFAULT_FILTERS);
+    for (const card of cards) {
+      for (const label of card.unknownFields) {
+        expect(label).not.toMatch(
+          /^(notes|warnings|sourceUrl|contactPath|lastVerified|bestContactPathType)$/,
+        );
+      }
+      expect(card.warnings === null || card.warnings.trim().length > 0).toBe(true);
+    }
   });
 
   it("labels every catalog card as public source", () => {

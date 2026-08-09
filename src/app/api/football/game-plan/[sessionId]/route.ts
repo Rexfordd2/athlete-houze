@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { buildFootballGamePlan } from "@/lib/football-lead-magnet/build-game-plan";
 import { resolvePublicGamePlanSession } from "@/lib/football-lead-magnet/resolve-public-game-plan-session";
 import { isDevDemoRecruitingSession } from "@/lib/recruiting-board/dev-demo-guard";
+import { isPrivateOnboardingLegalAllowed } from "@/lib/privacy/legal-documents";
 import { recruitingBoardStoreErrorResponse } from "@/lib/recruiting-board/session-store-http";
 import {
   checkRateLimit,
@@ -54,6 +55,9 @@ export async function GET(request: Request, context: RouteContext) {
       return NextResponse.json({ error: "Session not found." }, { status: 404 });
     }
 
+    // Saving promises are stripped at the source when the legal gate is closed.
+    const privateSavingEnabled = isPrivateOnboardingLegalAllowed();
+
     // Dev-demo / fictional seed boards must never power the public lead magnet.
     if (isDevDemoRecruitingSession(session)) {
       return NextResponse.json(
@@ -68,6 +72,7 @@ export async function GET(request: Request, context: RouteContext) {
           intake: session.intake,
           publicError:
             "Demo seed boards are not shown on the public football page. Build a real plan instead.",
+          privateSavingEnabled,
         }),
       );
     }
@@ -85,6 +90,7 @@ export async function GET(request: Request, context: RouteContext) {
       pathwaySummary: pkg?.pathwaySummary,
       intake: session.intake,
       publicError: session.enginePublicError ?? session.error,
+      privateSavingEnabled,
     });
 
     return NextResponse.json(plan);

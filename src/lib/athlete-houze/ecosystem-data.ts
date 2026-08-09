@@ -240,7 +240,7 @@ export const ECOSYSTEM_MODULES: EcosystemModule[] = [
   },
   {
     id: "recruiter-map",
-    name: "Recruiter Map",
+    name: "Recruiting Board",
     description:
       "Public institutional contact intelligence for recruiting research — football first, multi-sport expansion.",
     users: ["Athletes", "Parents", "Coaches", "Operators"],

@@ -156,6 +156,14 @@ interface RecruitingIntakeFormProps {
   onIntakeStarted?: () => void;
   /** Optional hook when the build request fails (public board honest fallback). */
   onBuildError?: (message: string) => void;
+  /**
+   * Replaces the durable-build request with a caller-supplied submit. The public
+   * board uses this for the session-only deterministic preview, which must not
+   * create a session, claim token, or any stored profile.
+   */
+  onSubmitOverride?: (
+    payload: ReturnType<typeof buildRecruitingBoardPayload>,
+  ) => Promise<void>;
 }
 
 export function RecruitingIntakeForm({
@@ -164,6 +172,7 @@ export function RecruitingIntakeForm({
   submittingLabel = "Building your board...",
   onIntakeStarted,
   onBuildError,
+  onSubmitOverride,
 }: RecruitingIntakeFormProps) {
   const [step, setStep] = useState(1);
   const [values, setValues] = useState<RecruitingIntakeWizardState>(
@@ -246,6 +255,20 @@ export function RecruitingIntakeForm({
     setSubmitError(null);
 
     const payload = buildRecruitingBoardPayload(values);
+
+    if (onSubmitOverride) {
+      try {
+        await onSubmitOverride(payload);
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Could not build your preview.";
+        setSubmitError(message);
+        onBuildError?.(message);
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
 
     try {
       const res = await fetch("/api/recruiting-board/build", {

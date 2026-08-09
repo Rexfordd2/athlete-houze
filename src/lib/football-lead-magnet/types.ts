@@ -154,4 +154,10 @@ export interface BuildFootballGamePlanInput {
   } | null;
   publicError?: string | null;
   now?: Date;
+  /**
+   * False when the private-saving / legal-document gate is closed. The projection
+   * then omits every "saving unlocks" promise instead of advertising a feature the
+   * deployment cannot deliver.
+   */
+  privateSavingEnabled?: boolean;
 }

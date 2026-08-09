@@ -11,7 +11,7 @@ export const DEMO_AUTOPILOT_MISSIONS: AutopilotMission[] = [
   {
     id: "m2",
     title: "Review school-fit tier list",
-    description: "Confirm fit tiers on recruiter map mock — human review required.",
+    description: "Confirm fit tiers on the recruiting board mock — human review required.",
     status: "draft",
     draftOnly: true,
   },

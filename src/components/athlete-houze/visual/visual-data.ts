@@ -72,7 +72,7 @@ export const LANDING_FLOW = [
   { id: "unlock", label: "Unlock Opportunity", icon: "star" as const },
 ];
 
-/** Full system loop for hero animations — Athlete action → Recruiter Map */
+/** Full system loop for hero animations — Athlete action → Recruiting Board */
 export const HERO_SYSTEM_LOOP = [
   {
     id: "action",
@@ -111,7 +111,7 @@ export const HERO_SYSTEM_LOOP = [
   },
   {
     id: "recruiter",
-    label: "Recruiter Map",
+    label: "Recruiting Board",
     icon: "map" as const,
     moduleId: "recruiter-map",
     journeyHint: "Target school fit recalculated — outreach draft ready",
@@ -125,7 +125,7 @@ export const DEMO_JOURNEY_LOOP = [
   { id: "score", label: "Score Momentum", journeyHint: "Momentum ring updated — not outcome guarantees" },
   { id: "autopilot", label: "Autopilot Next Step", journeyHint: "Draft action surfaced for human review" },
   { id: "passport", label: "Passport Updated", journeyHint: "Proof tile added to Athlete Passport" },
-  { id: "recruiter", label: "Recruiter Map Action", journeyHint: "Target school follow-up queued — draft only" },
+  { id: "recruiter", label: "Recruiting Board Action", journeyHint: "Target school follow-up queued — draft only" },
 ];
 
 export const SYSTEM_FLOW = [
@@ -134,7 +134,7 @@ export const SYSTEM_FLOW = [
   { id: "momentum", label: "Momentum", moduleId: "momentum-scores" },
   { id: "autopilot", label: "Autopilot", moduleId: "autopilot-plan" },
   { id: "passport", label: "Passport", moduleId: "athlete-passport" },
-  { id: "recruiter", label: "Recruiter Map", moduleId: "recruiter-map" },
+  { id: "recruiter", label: "Recruiting Board", moduleId: "recruiter-map" },
   { id: "outreach", label: "Coach Outreach", moduleId: "coach-outreach-drafts" },
 ];
 

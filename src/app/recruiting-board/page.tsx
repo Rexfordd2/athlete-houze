@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PublicRecruitingBoardPage } from "@/components/recruiting-board/public/PublicRecruitingBoardPage";
+import { isPrivateOnboardingLegalAllowed } from "@/lib/privacy/legal-documents";
 
 /**
  * Public Recruiting Board — browse public-source opportunities, run progressive
@@ -16,5 +17,11 @@ export const metadata: Metadata = {
 };
 
 export default function RecruitingBoardPublicPage() {
-  return <PublicRecruitingBoardPage />;
+  // Resolved on the server so the blocked saving funnel is never sent to the
+  // browser — hiding it with CSS would still ship the consent controls.
+  return (
+    <PublicRecruitingBoardPage
+      privateSavingEnabled={isPrivateOnboardingLegalAllowed()}
+    />
+  );
 }
