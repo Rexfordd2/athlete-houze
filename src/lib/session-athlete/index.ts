@@ -5,5 +5,6 @@ export * from "./momentum";
 export * from "./autopilot";
 export * from "./passport";
 export * from "./parent-view";
+export * from "./portfolio-preview";
 export * from "./build-snapshot";
 export * from "./session-store";

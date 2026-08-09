@@ -655,14 +655,23 @@ function PublicRecruitingBoardContent({
             <GlassPanel className="space-y-2 p-4">
               <p className="text-sm text-muted">
                 Continue in the Connected Experience to review Graph, Passport,
-                Momentum, Autopilot, and Parent View from this same session.
+                Momentum, Autopilot, and Parent View from this same session — or
+                open the session-only NILRoster Portfolio Preview.
               </p>
-              <a
-                href="/experience"
-                className="inline-flex min-h-11 items-center text-sm text-gold underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-              >
-                Open Session Command Center
-              </a>
+              <div className="flex flex-wrap gap-4">
+                <a
+                  href="/experience"
+                  className="inline-flex min-h-11 items-center text-sm text-gold underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                >
+                  Open Session Command Center
+                </a>
+                <a
+                  href="/portfolio-preview"
+                  className="inline-flex min-h-11 items-center text-sm text-white underline-offset-2 hover:text-gold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                >
+                  Open NILRoster Portfolio Preview
+                </a>
+              </div>
             </GlassPanel>
 
             <SessionOnlyNotice onBackToPublic={backToExplore} />

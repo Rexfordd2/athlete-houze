@@ -18,6 +18,8 @@ const PRODUCT_LINKS = [
   // Recruiting Board is the public entry point, so it stays visible at every breakpoint.
   { href: "/recruiting-board", label: "Recruiting Board", prefetch: true, alwaysVisible: true },
   { href: "/experience", label: "Connected Experience", prefetch: true, alwaysVisible: true },
+  // Session-only NILRoster preview — secondary discovery, never the primary CTA.
+  { href: "/portfolio-preview", label: "Portfolio Preview", prefetch: true, alwaysVisible: false },
   { href: "/investor-deck", label: "Investor experience", prefetch: true, alwaysVisible: false },
   { href: "/football", label: "Football Plan", prefetch: true, alwaysVisible: false },
   // Private dashboard destinations stay prefetch={false} so public Save Board

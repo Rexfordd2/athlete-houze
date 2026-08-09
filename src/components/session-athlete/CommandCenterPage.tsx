@@ -347,6 +347,12 @@ function OverviewSurface({
               Open {s.label}
             </button>
           ))}
+          <a
+            href="/portfolio-preview"
+            className="inline-flex min-h-11 items-center rounded-sm border border-white/15 px-3 py-2 text-sm text-white hover:border-gold/40 hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+          >
+            Open NILRoster Portfolio Preview
+          </a>
         </div>
       </GlassPanel>
       <ManualBetaOnboardingCta context="command-center-overview" />
@@ -779,6 +785,12 @@ function ParentSurface({
           >
             Revise intake with athlete
           </GlowButton>
+          <a
+            href="/portfolio-preview"
+            className="inline-flex min-h-11 items-center rounded-sm border border-white/20 px-4 py-2 text-sm text-white hover:border-gold/40 hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+          >
+            Preview NILRoster portfolio (session)
+          </a>
           <button
             type="button"
             onClick={onReset}
