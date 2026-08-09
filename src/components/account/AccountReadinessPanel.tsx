@@ -27,8 +27,8 @@ function StatusRow({
   extra?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-sm border border-white/10 bg-white/[0.02] p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+    <div className="min-w-0 rounded-sm border border-white/10 bg-white/[0.02] p-4">
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-hud text-[11px] uppercase tracking-[0.2em] text-gold">
           {title}
         </h3>
@@ -36,7 +36,7 @@ function StatusRow({
           {label}
         </span>
       </div>
-      <p className="mt-2 text-sm text-muted">{detail}</p>
+      <p className="mt-2 break-words text-sm text-muted">{detail}</p>
       {extra}
     </div>
   );
@@ -60,7 +60,7 @@ export function AccountReadinessPanel({ initialView }: AccountReadinessPanelProp
   }, [decision, initialView.accountController.detail]);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6 overflow-x-hidden break-words">
       <AgeBandChooser
         onResolved={(next) => {
           setAgeBand(next.ageBand);
@@ -68,7 +68,7 @@ export function AccountReadinessPanel({ initialView }: AccountReadinessPanelProp
         }}
       />
 
-      <section className="space-y-3" aria-labelledby="readiness-heading">
+      <section className="min-w-0 space-y-3" aria-labelledby="readiness-heading">
         <h2 id="readiness-heading" className="font-display text-xl text-white">
           Account readiness
         </h2>

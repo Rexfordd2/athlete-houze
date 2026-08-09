@@ -38,7 +38,7 @@ export default function AccountReadinessPage() {
       title="Account readiness"
       subtitle="13+ guardian-controlled product model selected. Private athlete saving is blocked. Counsel approval, migrations, and feature activation are still required."
     >
-      <div className="mx-auto max-w-3xl space-y-6 px-1 pb-16">
+      <div className="mx-auto max-w-3xl min-w-0 space-y-6 overflow-x-hidden px-1 pb-16 break-words">
         <GlassPanel className="space-y-4 p-5 sm:p-6">
           <p className="text-sm text-muted">
             This page shows the dormant guardian-controlled account foundation.
