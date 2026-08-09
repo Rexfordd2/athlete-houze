@@ -7,6 +7,23 @@
 
 This document never contains real participant names, emails, phone numbers, school records, medical information, or other private athlete data.
 
+## Evidence system (operator pack)
+
+For consistent 5–10 session discovery, de-identified logging, hypothesis scoring, and go/no-go gates, use:
+
+**[founding-athlete-pilot/README.md](./founding-athlete-pilot/README.md)**
+
+| Pack file | Purpose |
+|-----------|---------|
+| [session-scorecard.md](./founding-athlete-pilot/session-scorecard.md) | Per-session measurement scales |
+| [facilitator-worksheet.md](./founding-athlete-pilot/facilitator-worksheet.md) | One-session facilitator checklist |
+| [deidentified-session-log.csv](./founding-athlete-pilot/deidentified-session-log.csv) | Aggregate codes only (no PII) |
+| [pilot-synthesis-template.md](./founding-athlete-pilot/pilot-synthesis-template.md) | Cohort synthesis + hypotheses |
+| [decision-gates.md](./founding-athlete-pilot/decision-gates.md) | Gates A–E + testimonial blockers |
+| [outreach-and-follow-up-scripts.md](./founding-athlete-pilot/outreach-and-follow-up-scripts.md) | Invitation and follow-up drafts |
+
+This runbook remains the session procedure source of truth. The evidence pack does not replace it.
+
 ---
 
 ## Pilot objective
