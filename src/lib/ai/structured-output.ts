@@ -4,6 +4,8 @@ import type {
   GenerateStructuredParams,
   StructuredGenerationResult,
 } from "./types";
+import { isNonRetryableWorkersAiError } from "./quota-class";
+import { WorkersAiProviderError } from "./workers-ai-provider";
 
 const LOW_CONFIDENCE_THRESHOLD = 0.75;
 const RETRY_CONFIDENCE_PENALTY = 0.08;
@@ -30,8 +32,8 @@ function tryRepairJson<T>(raw: unknown, schema: z.ZodType<T>): T | null {
 /**
  * Validates provider output against a Zod schema with retries.
  *
- * TODO(Codex): Add schema-aware repair prompts, partial field recovery,
- * and structured logging for validation failures per agent.
+ * Never retries Cloudflare free-allocation / capacity exhaustion —
+ * those must fail closed on the first attempt.
  */
 export async function validateAndRetry<T>(
   provider: AIProvider,
@@ -78,9 +80,19 @@ export async function validateAndRetry<T>(
         modelName: raw.modelName,
         repaired: wasRepaired,
         retryCount,
+        usage: raw.usage,
       };
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));
+      if (
+        (err instanceof WorkersAiProviderError &&
+          (err.code === "quota_exhausted" ||
+            err.code === "binding_missing" ||
+            err.code === "json_mode_failed")) ||
+        isNonRetryableWorkersAiError(err)
+      ) {
+        throw err;
+      }
       retryCount = attempt + 1;
       if (attempt < provider.maxRetries) {
         continue;

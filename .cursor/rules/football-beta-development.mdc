@@ -1,0 +1,34 @@
+---
+description: Football-first beta completion — non-refactoring contract, phase workflow, stop conditions
+alwaysApply: true
+---
+
+# Football-first beta development rules
+
+Full canonical text: `docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md`.
+
+These rules govern additive beta completion. They do **not** replace `AGENTS.md` (Next.js guide), `docs/SAFETY_AND_TRUST_RULES.md`, or football-contact-engine outreach/safety docs — follow all of them together.
+
+## Objective (additive only)
+
+Stable Recruiting Board · College Fit conversion · weekly next-action · durable Athlete Graph · progressive profile enrichment · public football lead magnet · eight-domain Journey · parent/coach/trainer/operator collaboration · evidence-based engagement stages · polished athlete/parent UX · evidence-controlled investor presentation · youth privacy + production hardening · production QA + deployment.
+
+## Non-refactoring contract
+
+**Preserve:** framework, routing, DB provider, ORM/migrations, auth, deployment, design system, recruiting-session workflow, contact-engine integration, engine package contracts, verification gates, draft-only outreach, safety protections, working routes and bookmarked URLs.
+
+**Prohibited** unless a later prompt explicitly authorizes: architecture/auth/ORM/DB/hosting replacement; folder cleanliness reorg; rename/move working modules; rewrite working components; change football-contact-engine ranking/matching or external-engine file/API contracts; new state-management framework; unnecessary deps; unrelated cleanup/debt; weaken/delete tests; silently change API contracts; present fictional data as live; automated email/SMS/recruiting outreach; expose private athlete info publicly.
+
+**Allowed:** narrow bug fixes; additive routes/components/services/repos; backwards-compatible redirects; additive migrations (existing conventions); deterministic helpers; permission filters; feature tests; docs; a11y/mobile fixes; safe empty/error states.
+
+## Mandatory workflow (every phase)
+
+**Before edit:** read relevant code/docs → state current behavior → nearest safe extension point → exact files expected → migration? → public contract change? → run/record current checks → **stop** if work needs architectural replacement.
+
+**During:** smallest coherent additive change; reuse patterns; validate inputs; backwards compatible; handle null/missing/stale/malformed/incomplete; keep private data out of public/recruiter views; add targeted tests.
+
+**After:** typecheck → lint → relevant tests → full suite when practical → production build → required smoke test → list changed files, migrations, contract changes, limitations, rollback → **commit only when the phase passes**.
+
+## Stop and report (do not guess)
+
+Repo differs from prompt assumptions · env vars unavailable · DB unavailable · destructive migration needed · auth must be replaced · tests fail before change · engine contracts would need modification · production data at risk · root cause unproven · security cannot be implemented safely.

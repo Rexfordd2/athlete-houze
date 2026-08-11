@@ -4,7 +4,10 @@ import { athleteGraphSnapshots } from "@/db/schema";
 import type { AutopilotPlanOutput } from "@/lib/autopilot/schemas";
 import { buildAthleteContext } from "./build-athlete-context";
 import { computeMomentumScores } from "./compute-momentum-scores";
+import { parsePlanJson } from "./parse-plan-json";
 import type { AthleteGraphBundle, AthleteGraphContext } from "./types";
+
+export { parsePlanJson } from "./parse-plan-json";
 
 function startOfToday() {
   const d = new Date();
@@ -21,14 +24,6 @@ export interface AthleteGraphView extends AthleteGraphBundle {
     approvalStatus: string;
     humanReviewRequired: boolean;
   }>;
-}
-
-function parsePlanJson(json: Record<string, unknown>): AutopilotPlanOutput | null {
-  if (!json || typeof json !== "object") return null;
-  if ("trainingMission" in json && typeof json.trainingMission === "object") {
-    return json as unknown as AutopilotPlanOutput;
-  }
-  return null;
 }
 
 function isTodayPlan(planDate: Date) {

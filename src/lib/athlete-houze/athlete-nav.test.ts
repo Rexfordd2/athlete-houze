@@ -1,0 +1,207 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  ATHLETE_NAV_FUTURE,
+  ATHLETE_PRODUCT_NAV,
+  DEMO_CONTACT_TOOLS_PATH,
+  RECRUITER_MAP_LEGACY_PATH,
+  RECRUITING_BOARD_ALIAS_PATH,
+  RECRUITING_BOARD_START_PATH,
+  athleteNavHref,
+  buildRecruiterMapRedirectTarget,
+  buildRecruitingBoardAliasTarget,
+} from "./athlete-nav";
+
+const rootDir = process.cwd();
+
+describe("athlete recruiting navigation", () => {
+  it("redirect preserves session and new, drops unsafe params", () => {
+    expect(
+      buildRecruiterMapRedirectTarget({
+        session: "sess-123",
+        new: "1",
+        junk: "drop-me",
+        athleteId: "should-not-forward",
+      }),
+    ).toBe(`${RECRUITING_BOARD_START_PATH}?session=sess-123&new=1`);
+
+    expect(buildRecruiterMapRedirectTarget(new URLSearchParams("session=abc&token=x"))).toBe(
+      `${RECRUITING_BOARD_START_PATH}?session=abc`,
+    );
+
+    expect(buildRecruiterMapRedirectTarget({})).toBe(RECRUITING_BOARD_START_PATH);
+  });
+
+  it("session-aware nav hrefs append session only when present", () => {
+    const board = ATHLETE_PRODUCT_NAV.find((i) => i.id === "recruiting-board")!;
+    const plan = ATHLETE_PRODUCT_NAV.find((i) => i.id === "weekly-plan")!;
+    const overview = ATHLETE_PRODUCT_NAV.find((i) => i.id === "overview")!;
+
+    expect(athleteNavHref(board, "s1")).toContain("session=s1");
+    expect(athleteNavHref(plan, "s1")).toContain("/plan?session=s1");
+    expect(athleteNavHref(overview, "s1")).toBe("/dashboard");
+    expect(athleteNavHref(board, null)).toBe(RECRUITING_BOARD_START_PATH);
+  });
+
+  it("athlete nav uses Recruiting Board only — no Recruiter Map, no duplicates", () => {
+    const labels = ATHLETE_PRODUCT_NAV.map((i) => i.label);
+    const hrefs = ATHLETE_PRODUCT_NAV.map((i) => i.href);
+
+    expect(labels).toContain("Recruiting Board");
+    expect(labels).not.toContain("Recruiter Map");
+    expect(hrefs.some((h) => h.includes("recruiter-map"))).toBe(false);
+    expect(hrefs.filter((h) => h.includes("recruiting-board")).length).toBeLessThanOrEqual(2);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+
+  it("athlete nav excludes founder and operator tools", () => {
+    const serialized = JSON.stringify(ATHLETE_PRODUCT_NAV);
+    expect(serialized).not.toMatch(/demand-crm|founder|pilot-proof|gtm-proof|deployment|Opportunity Profile/i);
+  });
+
+  it("future destinations are not in live athlete nav", () => {
+    const liveIds = new Set(ATHLETE_PRODUCT_NAV.map((i) => i.id));
+    for (const item of ATHLETE_NAV_FUTURE) {
+      expect(liveIds.has(item.id)).toBe(false);
+      expect(item.status).toBe("future");
+    }
+  });
+
+  it("bookmarked Recruiter Map page still exists and redirects", () => {
+    const pagePath = path.join(rootDir, "src/app/dashboard/recruiter-map/page.tsx");
+    expect(existsSync(pagePath)).toBe(true);
+    const source = readFileSync(pagePath, "utf8");
+    expect(source).toContain("buildRecruiterMapRedirectTarget");
+    expect(source).toContain("redirect(");
+    expect(source).not.toContain("RecruiterMapValueExperience");
+  });
+
+  it("AthleteProductNav has mobile scroll, keyboard focus, and aria-label", () => {
+    const navPath = path.join(rootDir, "src/components/athlete-houze/AthleteProductNav.tsx");
+    const source = readFileSync(navPath, "utf8");
+    expect(source).toContain('aria-label="Athlete product navigation"');
+    expect(source).toContain("focus-visible:ring");
+    expect(source).toContain("min-h-11");
+    expect(source).toContain("overflow-x-auto");
+    expect(source).not.toContain("Recruiter Map");
+    expect(source).not.toContain("/dashboard/recruiter-map");
+  });
+
+  it("SystemNav has no Recruiter Map and no duplicate recruiting product name", () => {
+    const navPath = path.join(rootDir, "src/components/athlete-houze/SystemNav.tsx");
+    const source = readFileSync(navPath, "utf8");
+    expect(source).not.toContain("Recruiter Map");
+    expect(source).not.toContain("/dashboard/recruiter-map");
+    expect(source).toContain("Recruiting Board");
+    expect(source.match(/Recruiting Board/g)?.length).toBe(1);
+  });
+
+  it("dashboard layout hides operator/founder tools from athlete chrome", () => {
+    const layoutPath = path.join(rootDir, "src/app/dashboard/layout.tsx");
+    const chromePath = path.join(
+      rootDir,
+      "src/components/athlete-houze/DashboardChrome.tsx",
+    );
+    const layout = readFileSync(layoutPath, "utf8");
+    const chrome = readFileSync(chromePath, "utf8");
+    expect(layout).toContain("DashboardChrome");
+    for (const source of [layout, chrome]) {
+      expect(source).not.toContain("FOUNDER_TOOLS_LINK");
+      expect(source).not.toContain("pilot-proof");
+      expect(source).not.toContain("gtm-proof");
+      expect(source).not.toContain("deployment");
+      expect(source).not.toContain("/dashboard/profile");
+    }
+  });
+
+  it("demo contact-tools page is labeled Demo and is internal", () => {
+    expect(DEMO_CONTACT_TOOLS_PATH).toBe("/demo/contact-tools");
+    const pagePath = path.join(rootDir, "src/app/demo/contact-tools/page.tsx");
+    expect(existsSync(pagePath)).toBe(true);
+    const source = readFileSync(pagePath, "utf8");
+    expect(source).toMatch(/\bDemo\b/);
+    expect(source).toContain("fictional");
+    expect(source).toContain("RecruiterMapValueExperience");
+    expect(source).toContain(RECRUITING_BOARD_START_PATH);
+  });
+
+  it("legacy path constant matches bookmark route", () => {
+    expect(RECRUITER_MAP_LEGACY_PATH).toBe("/dashboard/recruiter-map");
+  });
+
+  it("public recruiting-board is a real page; durable handoff still targets the working board", () => {
+    expect(RECRUITING_BOARD_ALIAS_PATH).toBe("/recruiting-board");
+    expect(
+      buildRecruitingBoardAliasTarget({
+        session: "sess-9",
+        athleteId: "drop",
+      }),
+    ).toBe(`${RECRUITING_BOARD_START_PATH}?session=sess-9`);
+
+    const aliasPage = path.join(rootDir, "src/app/recruiting-board/page.tsx");
+    expect(existsSync(aliasPage)).toBe(true);
+    const source = readFileSync(aliasPage, "utf8");
+    expect(source).toContain("PublicRecruitingBoardPage");
+    expect(source).toContain("force-dynamic");
+    expect(source).not.toContain("redirect(");
+
+    const siteChrome = readFileSync(
+      path.join(rootDir, "src/components/layout/SiteChrome.tsx"),
+      "utf8",
+    );
+    expect(siteChrome).toContain('href="/recruiting-board"');
+    expect(siteChrome).toContain("Recruiting Board");
+    expect(siteChrome).not.toContain("Recruiter Map");
+  });
+
+  it("legacy recruiter-map target resolves to the shared board", () => {
+    expect(buildRecruiterMapRedirectTarget({})).toBe(RECRUITING_BOARD_START_PATH);
+    expect(
+      buildRecruiterMapRedirectTarget({ session: "abc", junk: "x" }),
+    ).toBe(`${RECRUITING_BOARD_START_PATH}?session=abc`);
+  });
+
+  it("athlete nav includes Intelligence and excludes Recruiter Map", () => {
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "intelligence")?.href).toBe(
+      "/dashboard/intelligence",
+    );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "intelligence")?.label).toBe(
+      "Intelligence",
+    );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "intelligence")?.status).toBe(
+      "live_beta",
+    );
+  });
+
+  it("passport remains demo status; recruiting surfaces are live_beta", () => {
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "passport")?.status).toBe("demo");
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "recruiting-board")?.status).toBe(
+      "live_beta",
+    );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "weekly-plan")?.status).toBe("live_beta");
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "progress")?.status).toBe("live_beta");
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "progress")?.href).toBe(
+      "/dashboard/progress",
+    );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "athlete-journey")?.status).toBe(
+      "live_beta",
+    );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "athlete-journey")?.href).toBe(
+      "/dashboard/journey",
+    );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "support-team")?.status).toBe(
+      "live_beta",
+    );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "support-team")?.href).toBe(
+      "/dashboard/support-team",
+    );
+  });
+
+  it("support-team and progress pages exist", () => {
+    expect(existsSync(path.join(rootDir, "src/app/dashboard/support-team/page.tsx"))).toBe(
+      true,
+    );
+    expect(existsSync(path.join(rootDir, "src/app/dashboard/progress/page.tsx"))).toBe(true);
+  });
+});

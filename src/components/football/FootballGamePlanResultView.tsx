@@ -1,0 +1,300 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { FootballSchoolCard } from "@/components/football/FootballSchoolCard";
+import { FootballSaveBoardPanel } from "@/components/football/FootballSaveBoardPanel";
+import { FootballResultSectionBoundary } from "@/components/football/FootballResultSectionBoundary";
+import { ProgressiveProfilePanel } from "@/components/progressive-profile/ProgressiveProfilePanel";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import { GlowButton } from "@/components/ui/GlowButton";
+import { trackFootballEvent } from "@/lib/football-lead-magnet/analytics";
+import type { FootballContactReadiness, FootballGamePlanResult } from "@/lib/football-lead-magnet/types";
+import { cn } from "@/lib/cn";
+
+const READINESS_STYLES: Record<FootballContactReadiness, string> = {
+  "Ready to Contact": "border-emerald-500/35 bg-emerald-500/10 text-emerald-50",
+  "Contact Carefully": "border-amber-500/35 bg-amber-500/10 text-amber-50",
+  "Build First": "border-white/20 bg-white/5 text-white/80",
+};
+
+interface FootballGamePlanResultViewProps {
+  plan: FootballGamePlanResult;
+  /**
+   * Resolved server-side from the private-saving / legal-document gate.
+   * When false the save funnel is not rendered at all — no age attestation, no
+   * Privacy/Terms checkboxes, no placeholder document versions, no promise that
+   * an account will preserve this board.
+   */
+  allowSaveBoard?: boolean;
+}
+
+export function FootballGamePlanResultView({
+  plan,
+  allowSaveBoard = true,
+}: FootballGamePlanResultViewProps) {
+  const viewedRef = useRef(false);
+  const [firstActionDone, setFirstActionDone] = useState(false);
+  const [firstSchoolNoted, setFirstSchoolNoted] = useState(false);
+
+  useEffect(() => {
+    if (viewedRef.current) return;
+    if (plan.mode === "building") return;
+    viewedRef.current = true;
+    trackFootballEvent("result_viewed", {
+      readiness: plan.readiness,
+      stageId: plan.recruitingStage.stageId,
+      mode: plan.mode,
+      previewCount: plan.targetPreview.length,
+      youthPath: plan.youthPath,
+    });
+  }, [plan]);
+
+  return (
+    <div className="space-y-8">
+      <GlassPanel
+        className={cn("space-y-4 border p-5", READINESS_STYLES[plan.readiness])}
+      >
+        <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
+          Your free football recruiting game plan
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="font-display text-2xl text-white md:text-3xl">
+            {plan.readiness}
+          </h2>
+          <span className="rounded-sm border border-white/20 px-2 py-1 text-xs uppercase tracking-wider">
+            {plan.recruitingStage.label}
+          </span>
+        </div>
+        <p className="max-w-3xl text-sm leading-relaxed text-white/90">
+          {plan.recruitingStage.summary}
+        </p>
+        <p className="max-w-3xl text-sm leading-relaxed text-white/85">
+          {plan.readinessExplanation}
+        </p>
+      </GlassPanel>
+
+      {plan.mode === "building" ? (
+        <GlassPanel className="space-y-2 p-5" aria-busy="true">
+          <p className="font-hud text-xs uppercase tracking-wider text-gold">Building</p>
+          <p className="text-white">
+            Building from real engine data — no fictional schools while you wait.
+          </p>
+          <p className="text-sm text-muted">Stage: {plan.stage}</p>
+        </GlassPanel>
+      ) : null}
+
+      {plan.emptyStateMessage ? (
+        <GlassPanel className="space-y-2 border border-white/15 p-5">
+          <p className="font-hud text-xs uppercase tracking-wider text-gold">
+            {plan.mode === "engine_failed" ? "Engine unavailable" : "No safe matches yet"}
+          </p>
+          <p className="text-sm text-white/90">{plan.emptyStateMessage}</p>
+          {plan.engineError ? (
+            <p className="text-sm text-red-300">{plan.engineError}</p>
+          ) : null}
+        </GlassPanel>
+      ) : null}
+
+      <section className="grid gap-4 md:grid-cols-2">
+        <GlassPanel className="space-y-3 p-4">
+          <p className="font-hud text-xs uppercase tracking-wider text-gold">
+            Strongest known proof
+          </p>
+          {plan.strongestProof?.present ? (
+            <>
+              <h3 className="font-display text-lg text-white">
+                {plan.strongestProof.label}
+              </h3>
+              <p className="text-sm text-muted">{plan.strongestProof.note}</p>
+            </>
+          ) : (
+            <p className="text-sm text-muted">
+              No strong public proof on file yet. Add film or a public profile to
+              improve readiness.
+            </p>
+          )}
+        </GlassPanel>
+
+        <GlassPanel className="space-y-3 p-4">
+          <p className="font-hud text-xs uppercase tracking-wider text-gold">Proof gaps</p>
+          {plan.proofGaps.length > 0 ? (
+            <ul className="space-y-2 text-sm text-white/90">
+              {plan.proofGaps.map((gap) => (
+                <li key={gap.id}>
+                  <span className="text-white">{gap.label}</span>
+                  <span className="block text-muted">{gap.note}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted">No major proof gaps flagged right now.</p>
+          )}
+        </GlassPanel>
+      </section>
+
+      <section className="space-y-3">
+        <div>
+          <p className="font-hud text-xs uppercase tracking-wider text-gold">
+            Three immediate actions
+          </p>
+          <h3 className="mt-1 font-display text-xl text-white">Do these next</h3>
+        </div>
+        <ol className="grid gap-3 md:grid-cols-3">
+          {plan.immediateActions.map((action, index) => (
+            <GlassPanel key={action.id} className="space-y-2 p-4">
+              <p className="font-hud text-xs text-gold">
+                {index + 1}. {action.effort}
+              </p>
+              <h4 className="font-display text-lg text-white">{action.title}</h4>
+              <p className="text-sm text-muted">{action.detail}</p>
+              <GlowButton
+                type="button"
+                className="mt-2 px-3 py-2 text-xs"
+                onClick={() => {
+                  if (!firstActionDone) {
+                    setFirstActionDone(true);
+                    trackFootballEvent("first_action_completed", {
+                      readiness: plan.readiness,
+                      moduleId: action.id,
+                    });
+                  }
+                }}
+              >
+                Mark started
+              </GlowButton>
+            </GlassPanel>
+          ))}
+        </ol>
+      </section>
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="font-hud text-xs uppercase tracking-wider text-gold">
+              Limited safe target preview
+            </p>
+            <h3 className="mt-1 font-display text-xl text-white">
+              Up to {plan.previewLimit} real schools
+            </h3>
+            <p className="mt-1 max-w-2xl text-sm text-muted">
+              Real engine data only. No contact lake dump, no bulk outreach list, no
+              private numbers.{" "}
+              {plan.totalSafeTargetsKnown > plan.previewLimit
+                ? `Engine found ${plan.totalSafeTargetsKnown} safe targets — preview shows ${plan.previewLimit}. Save to see the full board.`
+                : null}
+            </p>
+          </div>
+        </div>
+
+        {plan.targetPreview.length > 0 ? (
+          <div className="grid gap-4 lg:grid-cols-3">
+            {plan.targetPreview.map((card, index) => (
+              <div key={card.targetId} className="space-y-2">
+                <FootballSchoolCard card={card} index={index} />
+                {!firstSchoolNoted ? (
+                  <button
+                    type="button"
+                    className="text-xs text-muted underline-offset-2 hover:text-gold hover:underline"
+                    onClick={() => {
+                      setFirstSchoolNoted(true);
+                      trackFootballEvent("first_school_added", {
+                        readiness: plan.readiness,
+                        previewCount: plan.targetPreview.length,
+                      });
+                    }}
+                  >
+                    Add to my shortlist note
+                  </button>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        ) : plan.mode === "preview" ? null : (
+          <p className="text-sm text-muted">
+            Preview appears when real engine targets are available.
+          </p>
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <p className="font-hud text-xs uppercase tracking-wider text-gold">
+          What would improve this result
+        </p>
+        <ul className="space-y-2 text-sm text-white/90">
+          {plan.improvementHints.map((hint) => (
+            <li key={hint}>· {hint}</li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="space-y-2">
+        <p className="font-hud text-xs uppercase tracking-wider text-gold">
+          One optional improvement
+        </p>
+        <FootballResultSectionBoundary
+          fallback={
+            <p className="text-sm text-muted">
+              Optional profile improvements will appear after you save your board.
+            </p>
+          }
+        >
+          <ProgressiveProfilePanel
+            sessionId={plan.sessionId}
+            boardBuiltAt={plan.status === "completed" ? new Date().toISOString() : null}
+            hasShortlist={plan.targetPreview.length > 0}
+            missingFilmProof={plan.proofGaps.some((g) => /film/i.test(g.label))}
+            proofGapNextAction={plan.proofGaps.length > 0}
+            hideCompletionGroups
+            onModuleOpened={(moduleId) => {
+              trackFootballEvent("progressive_module_opened", {
+                moduleId,
+                readiness: plan.readiness,
+                youthPath: plan.youthPath,
+              });
+            }}
+            onModuleCompleted={(moduleId) => {
+              trackFootballEvent("progressive_module_completed", {
+                moduleId,
+                readiness: plan.readiness,
+              });
+            }}
+          />
+        </FootballResultSectionBoundary>
+      </section>
+
+      {allowSaveBoard ? (
+        <FootballResultSectionBoundary
+          fallback={
+            <GlassPanel className="space-y-2 border border-gold/25 bg-gold/5 p-5">
+              <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
+                Save your board · Private beta
+              </p>
+              <p className="text-sm text-white/90">
+                Save Board is available after sign-in. Your anonymous preview remains on this
+                device — refresh and open your game plan again if this panel failed to load.
+              </p>
+            </GlassPanel>
+          }
+        >
+          <FootballSaveBoardPanel plan={plan} />
+        </FootballResultSectionBoundary>
+      ) : (
+        <GlassPanel className="space-y-2 border border-white/15 p-5">
+          <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
+            Saving unavailable in this beta
+          </p>
+          <p className="text-sm text-white/90">
+            Account-linked saving is turned off, so this plan is not stored to an
+            account and will not follow you to another device. Copy anything you want
+            to keep, then request manual beta onboarding below.
+          </p>
+        </GlassPanel>
+      )}
+
+      <p className="text-xs text-muted">
+        Momentum, not magic. This plan organizes readiness and next steps — it does not
+        promise offers, scholarships, or replies.
+      </p>
+    </div>
+  );
+}

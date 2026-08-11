@@ -1,5 +1,5 @@
-import { CampusHome } from "@/components/CampusHome";
+import { MvpLandingPage } from "@/components/athlete-houze/MvpLandingPage";
 
-export default function Home() {
-  return <CampusHome />;
+export default function HomePage() {
+  return <MvpLandingPage />;
 }

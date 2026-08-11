@@ -1,0 +1,1206 @@
+{
+  "generated_at": "2026-07-20T17:35:24Z",
+  "batch_id": "001",
+  "sources": [
+    {
+      "program_id": "prog-ncaa-2",
+      "source_url": "https://acusports.com:443/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-25",
+      "source_url": "https://angelosports.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-13",
+      "source_url": "https://asugoldenrams.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-13028",
+      "source_url": "https://autrojans.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-15",
+      "source_url": "https://gobrits.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-16",
+      "source_url": "https://albrightathletics.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-17",
+      "source_url": "https://alcornsports.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-18",
+      "source_url": "https://gosaxons.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-19",
+      "source_url": "https://alleghenygators.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-21",
+      "source_url": "https://almascots.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-22",
+      "source_url": "https://aicyellowjackets.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-24",
+      "source_url": "https://athletics.amherst.edu/landing/index",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-ncaa-27",
+      "source_url": "https://appstatesports.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-28",
+      "source_url": "https://sundevils.com/sports/mens/football",
+      "source_authority": "official_football_program_page",
+      "contact_readiness": "verified_football_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-09-18"
+    },
+    {
+      "program_id": "prog-ncaa-30",
+      "source_url": "https://astateredwolves.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-30170",
+      "source_url": "https://alfredstateathletics.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-30240",
+      "source_url": "https://auyellowjackets.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-35",
+      "source_url": "https://goashlandeagles.com/sports/football",
+      "source_authority": "official_football_program_page",
+      "contact_readiness": "verified_football_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-09-18"
+    },
+    {
+      "program_id": "prog-ncaa-4",
+      "source_url": "https://adrianbulldogs.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-6",
+      "source_url": "https://aamusports.com/sb_output.aspx?form=3",
+      "source_authority": "official_recruiting_questionnaire",
+      "contact_readiness": "verified_recruiting_questionnaire",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-09-18"
+    },
+    {
+      "program_id": "prog-ncaa-7",
+      "source_url": "https://bamastatesports.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-929",
+      "source_url": "https://asugrizzlies.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-938",
+      "source_url": "https://athletics.alvernia.edu",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-ncaa-939",
+      "source_url": "https://athletics.anderson.edu",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-ncaa-947",
+      "source_url": "https://www.arkansastechsports.com",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-ncaa-102",
+      "source_url": "https://hornetsports.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-107",
+      "source_url": "https://calbears.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-110",
+      "source_url": "https://uclabruins.com/sports/football",
+      "source_authority": "official_football_program_page",
+      "contact_readiness": "verified_football_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-09-18"
+    },
+    {
+      "program_id": "prog-ncaa-626",
+      "source_url": "https://goaztecs.com/sports/football",
+      "source_authority": "official_football_program_page",
+      "contact_readiness": "verified_football_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-09-18"
+    },
+    {
+      "program_id": "prog-ncaa-630",
+      "source_url": "https://sjsuspartans.com/sports/football",
+      "source_authority": "official_football_program_page",
+      "contact_readiness": "verified_football_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-09-18"
+    },
+    {
+      "program_id": "prog-ncaa-657",
+      "source_url": "https://usctrojans.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-674",
+      "source_url": "https://gostanford.com/sports/football",
+      "source_authority": "official_football_program_page",
+      "contact_readiness": "verified_football_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-09-18"
+    },
+    {
+      "program_id": "prog-ncaa-108",
+      "source_url": "https://ucdavisaggies.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-627",
+      "source_url": "https://usdtoreros.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-90",
+      "source_url": "https://gopoly.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-1395",
+      "source_url": "https://tarletonsports.com/sports/football",
+      "source_authority": "official_football_program_page",
+      "contact_readiness": "verified_football_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-09-18"
+    },
+    {
+      "program_id": "prog-ncaa-199",
+      "source_url": "https://lionathletics.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-2743",
+      "source_url": "https://uiwcardinals.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-1222",
+      "source_url": "https://msumustangs.com/sb_output.aspx?form=3",
+      "source_authority": "official_recruiting_questionnaire",
+      "contact_readiness": "verified_recruiting_questionnaire",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-09-18"
+    },
+    {
+      "program_id": "prog-ncaa-1390",
+      "source_url": "https://srlobos.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-30088",
+      "source_url": "https://utpbfalcons.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-696",
+      "source_url": "https://javelinaathletics.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-767",
+      "source_url": "https://gobuffsgo.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-1000",
+      "source_url": "https://cneagles.com",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-ncaa-1001",
+      "source_url": "https://catawbaathletics.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-1009",
+      "source_url": "https://bronchosports.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-1010",
+      "source_url": "https://wildcatsports.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-1012",
+      "source_url": "https://chadroneagles.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-105",
+      "source_url": "https://clusports.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-134",
+      "source_url": "https://www.chapmanathletics.com",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-naia-naia-ca-simpson-ca",
+      "source_url": "https://simpsonu.edu/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-naia-naia-tx-wayland-baptist-tx",
+      "source_url": "https://www.wbu.edu/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-naia-naia-tx-wiley-tx",
+      "source_url": "https://www.wileyc.edu/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-naia-naia-al-faulkner-al",
+      "source_url": "https://www.faulkner.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-naia-naia-arizona-christian",
+      "source_url": "https://azcu.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-naia-naia-arkansas-baptist",
+      "source_url": "https://www.arkansasbaptist.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-naia-naia-ave-maria",
+      "source_url": "https://www.avemaria.edu/campus-life/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-naia-naia-baker",
+      "source_url": "https://www.bakeru.edu/organizations/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-naia-naia-central-methodist",
+      "source_url": "https://www.centralmethodist.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-naia-naia-concordia-neb",
+      "source_url": "https://www.cune.edu/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-naia-naia-cumberland-tenn",
+      "source_url": "https://www.cumberland.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-naia-naia-cumberlands-ky",
+      "source_url": "https://www.ucumberlands.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-naia-naia-eastern-oregon",
+      "source_url": "https://www.eou.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-naia-naia-evangel-mo",
+      "source_url": "https://www.evangel.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-naia-naia-fl-warner-fl",
+      "source_url": "https://warner.edu/wp-content/uploads/2017/07/sports.jpg",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-njcaa-juco-andrew-college",
+      "source_url": "https://www.andrewcollege.edu/athleticsgiving",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-njcaa-juco-butler-community-college-ks",
+      "source_url": "https://www.butlercc.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-njcaa-juco-central-georgia-technical-college",
+      "source_url": "https://www.centralgatech.edu/programs-of-study/business-computer-technologies/sports-and-fitness-management",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-njcaa-juco-central-lakes-college-brainerd",
+      "source_url": "https://www.clcmn.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-njcaa-juco-cisco-college",
+      "source_url": "https://www.cisco.edu/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-njcaa-juco-coahoma-community-college",
+      "source_url": "https://www.coahomacc.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-njcaa-juco-coffeyville-community-college",
+      "source_url": "https://www.coffeyville.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-njcaa-juco-college-of-dupage",
+      "source_url": "https://www.cod.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-njcaa-juco-community-christian-college",
+      "source_url": "https://www.communitychristiancollege.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-njcaa-juco-community-christian-mich",
+      "source_url": "https://www.communitychristiancollege.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-njcaa-juco-copiah-lincoln-community-college",
+      "source_url": "https://www.colin.edu/alumni-foundation/alumni-association/sports-hall-of-fame",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-njcaa-juco-dodge-city-community-college",
+      "source_url": "https://dc3.edu/future-students/degrees-certificates/sports-administration",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-allan-hancock",
+      "source_url": "https://www.hancockcollege.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-american-river",
+      "source_url": "https://arc.losrios.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-antelope-valley",
+      "source_url": "https://www.avc.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-bakersfield",
+      "source_url": "https://www.bakersfieldcollege.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-butte",
+      "source_url": "https://www.butte.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-cabrillo",
+      "source_url": "https://athletics.cabrillo.edu/sports/football",
+      "source_authority": "official_football_program_page",
+      "contact_readiness": "verified_football_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-09-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-cerritos",
+      "source_url": "https://www.cerritos.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-chabot",
+      "source_url": "https://www.chabotcollege.edu/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-chaffey",
+      "source_url": "https://www.chaffey.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-citrus",
+      "source_url": "https://www.citruscollege.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-coalinga",
+      "source_url": "https://coalingacollege.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-compton",
+      "source_url": "https://www.compton.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-contra-costa",
+      "source_url": "https://www.contracosta.edu/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-de-anza",
+      "source_url": "https://www.deanza.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-desert",
+      "source_url": "https://www.collegeofthedesert.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-diablo-valley",
+      "source_url": "https://www.dvc.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-east-los-angeles",
+      "source_url": "https://www.elac.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-el-camino",
+      "source_url": "https://www.elcamino.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-feather-river",
+      "source_url": "https://www.frc.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-foothill",
+      "source_url": "https://foothill.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-fresno-city",
+      "source_url": "https://www.fresnocitycollege.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-fullerton",
+      "source_url": "https://www.fullcoll.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-gavilan",
+      "source_url": "https://www.gavilan.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-glendale",
+      "source_url": "https://www.glendale.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-golden-west",
+      "source_url": "https://www.goldenwestcollege.edu/index.html",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-grossmont",
+      "source_url": "https://www.grossmont.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-hartnell",
+      "source_url": "https://www.hartnell.edu/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-la-harbor",
+      "source_url": "https://www.lahc.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-la-pierce",
+      "source_url": "https://www.piercecollege.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-la-southwest",
+      "source_url": "https://www.lasc.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-la-valley",
+      "source_url": "https://www.lavc.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-laney",
+      "source_url": "https://laney.edu/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-long-beach",
+      "source_url": "https://www.lbcc.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-los-medanos",
+      "source_url": "https://www.losmedanos.edu/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-mendocino",
+      "source_url": "https://www.mendocino.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-merced",
+      "source_url": "https://www.mccd.edu/campus-life/athletics/sports/football",
+      "source_authority": "official_football_program_page",
+      "contact_readiness": "verified_football_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-09-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-modesto",
+      "source_url": "https://www.mjc.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-monterey-peninsula",
+      "source_url": "https://www.mpc.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-moorpark",
+      "source_url": "https://www.moorparkcollege.edu/departments/academic/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-mt-san-antonio",
+      "source_url": "https://www.mtsac.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-mt-san-jacinto",
+      "source_url": "https://www.msjc.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-orange-coast",
+      "source_url": "https://orangecoastcollege.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-palomar",
+      "source_url": "https://www.palomar.edu/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-pasadena-city",
+      "source_url": "https://www.pasadena.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-redwoods",
+      "source_url": "https://www.redwoods.edu/sports",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-reedley",
+      "source_url": "https://www.reedleycollege.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-riverside",
+      "source_url": "https://www.rcc.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-sacramento-city",
+      "source_url": "https://scc.losrios.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-saddleback",
+      "source_url": "https://www.saddleback.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-san-bernardino-valley",
+      "source_url": "https://www.valleycollege.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-san-diego-mesa",
+      "source_url": "https://www.sdmesa.edu/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-san-francisco",
+      "source_url": "https://www.ccsf.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-san-joaquin-delta",
+      "source_url": "https://www.deltacollege.edu/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-san-jose",
+      "source_url": "https://www.sjcc.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-san-mateo",
+      "source_url": "https://www.collegeofsanmateo.edu/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-santa-ana",
+      "source_url": "https://www.sac.edu/sports",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-santa-barbara",
+      "source_url": "https://www.sbcc.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-santa-monica",
+      "source_url": "https://www.smc.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-santa-rosa",
+      "source_url": "https://www.santarosa.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-sequoias",
+      "source_url": "https://www.cos.edu/en-us",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-shasta",
+      "source_url": "https://www.shastacollege.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-sierra",
+      "source_url": "https://athletics.sierracollege.edu/landing/index/sports/football",
+      "source_authority": "official_football_program_page",
+      "contact_readiness": "verified_football_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-09-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-siskiyous",
+      "source_url": "https://www.siskiyous.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-southwestern",
+      "source_url": "https://www.swccd.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-ventura",
+      "source_url": "https://www.venturacollege.edu/departments/athletics",
+      "source_authority": "official_athletics_page",
+      "contact_readiness": "verified_athletics_page",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-victor-valley",
+      "source_url": "https://www.vvc.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-west-la",
+      "source_url": "https://www.wlac.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-west-valley",
+      "source_url": "https://www.westvalley.edu",
+      "source_authority": "official_institution_page",
+      "contact_readiness": "needs_contact_enrichment",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-10-18"
+    },
+    {
+      "program_id": "prog-cccaa-cccaa-ca-yuba",
+      "source_url": "https://yc.yccd.edu/athletics/sports/football/coaches-staff",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-142",
+      "source_url": "https://cmsathletics.org/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-30146",
+      "source_url": "https://athletics.apu.edu/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-341",
+      "source_url": "https://leopardathletics.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    },
+    {
+      "program_id": "prog-ncaa-549",
+      "source_url": "https://sagehens.com/sports/football/coaches",
+      "source_authority": "official_football_staff_directory",
+      "contact_readiness": "verified_staff_directory",
+      "verified_timestamp": "2026-07-20T17:32:00Z",
+      "recheck_date": "2026-08-19"
+    }
+  ]
+}

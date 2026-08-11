@@ -125,20 +125,137 @@ describe("Sprint 11 · external demo QA", () => {
     expect(good.passed).toBe(true);
   });
 
-  it("external-demo-qa requires /investor-package demo data labeling when demo data present", () => {
+  it("external-demo-qa requires /investors safety labeling", () => {
     const unlabeled = analyzeExternalRouteContent(
-      "/investor-package",
+      "/investors",
       200,
       "<html>demo-seeded pilot cohort walkthrough only</html>",
     );
     expect(unlabeled.passed).toBe(false);
 
     const labeled = analyzeExternalRouteContent(
-      "/investor-package",
+      "/investors",
       200,
-      `<html>Demo Walkthrough Data (Not Real Traction) demo-seeded walkthrough only not presented as evidenced customer traction</html>`,
+      `<html>No invented revenue Demo Walkthrough Data (Not Real Traction) not yet proven</html>`,
     );
     expect(labeled.passed).toBe(true);
+  });
+
+  it("external-demo-qa treats legacy /investor-package redirect as safe", () => {
+    const redirected = analyzeExternalRouteContent("/investor-package", 308, "");
+    expect(redirected.passed).toBe(true);
+    expect(redirected.warnings.some((w) => w.includes("/investors"))).toBe(true);
+  });
+
+  it("external-demo-qa includes recruiting board builder routes", () => {
+    const qaSource = readFileSync(
+      path.join(rootDir, "scripts/external-demo-qa.ts"),
+      "utf8",
+    );
+    const moduleSource = readFileSync(
+      path.join(rootDir, "src/lib/proof-package/recruiting-board-external-qa.ts"),
+      "utf8",
+    );
+
+    expect(qaSource).toContain("runRecruitingBoardExternalQa");
+    expect(moduleSource).toContain("/dashboard/recruiting-board");
+    expect(moduleSource).toContain("/dashboard/recruiting-board/board");
+    expect(moduleSource).toContain("/dashboard/recruiting-board/drafts");
+    expect(moduleSource).toContain("/dashboard/recruiting-board/plan");
+    expect(moduleSource).toContain("/api/recruiting-board/dev-seed");
+    expect(moduleSource).toContain("runRecruitingEngineModeSafetyQa");
+    expect(moduleSource).toContain("runLiveRecruitingEngineExternalQa");
+    expect(moduleSource).toContain("LIVE_RECRUITING_ENGINE_QA");
+  });
+
+  it("recruiting board external QA covers engine mode safety and skips live by default", async () => {
+    const {
+      runLiveRecruitingEngineExternalQa,
+      runRecruitingEngineModeSafetyQa,
+    } = await import("@/lib/proof-package/recruiting-board-external-qa");
+
+    const modeResults = runRecruitingEngineModeSafetyQa();
+    expect(modeResults.every((result) => result.passed)).toBe(true);
+    expect(
+      modeResults.some((result) => result.path.includes("external-missing-url")),
+    ).toBe(true);
+    expect(
+      modeResults.some((result) =>
+        result.path.includes("production-local-blocked"),
+      ),
+    ).toBe(true);
+
+    const liveSkipped = await runLiveRecruitingEngineExternalQa({
+      enabled: false,
+    });
+    expect(liveSkipped).toHaveLength(1);
+    expect(liveSkipped[0]?.passed).toBe(true);
+    expect(liveSkipped[0]?.warnings[0]).toMatch(/LIVE_RECRUITING_ENGINE_QA/i);
+
+    const liveMissingCreds = await runLiveRecruitingEngineExternalQa({
+      enabled: true,
+      serviceUrl: null,
+      serviceToken: null,
+    });
+    expect(liveMissingCreds[0]?.passed).toBe(false);
+  });
+
+  it("recruiting board external QA flags banned technical and outreach language", async () => {
+    const {
+      analyzeRecruitingBoardRouteContent,
+      checkRecruitingBoardBannedUiLanguage,
+      checkRecruitingBoardOutreachLinks,
+    } = await import("@/lib/proof-package/recruiting-board-external-qa");
+
+    const safeBody = `<html><body class="overflow-x-hidden">
+      <p>${"You control every message. We never send email or texts for you."}</p>
+      <p>Open each source link in a new tab. Confirm it is the real team or school page before outreach.</p>
+      <p>Drafts are for copy and edit only — not auto-sent.</p>
+      <p>This board shows possible paths. It does not promise offers, scholarships, or replies.</p>
+      <h1>Recruiting Board Builder</h1>
+      <p>Answer a few questions. We build your weekly target board behind the scenes.</p>
+      <nav aria-label="Recruiting board sections"></nav>
+    </body></html>`;
+
+    const safe = analyzeRecruitingBoardRouteContent(
+      "/dashboard/recruiting-board",
+      200,
+      safeBody,
+      { expectEmptyState: true, expectSafetyBanner: true },
+    );
+    expect(safe.passed).toBe(true);
+
+    expect(
+      checkRecruitingBoardBannedUiLanguage(
+        "/dashboard/recruiting-board",
+        "<html>python run.py --build-weekly-package</html>",
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(
+      checkRecruitingBoardOutreachLinks(
+        "/dashboard/recruiting-board/board",
+        '<html><a href="mailto:coach@school.edu">Email</a></html>',
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(
+      analyzeRecruitingBoardRouteContent(
+        "/dashboard/recruiting-board/drafts",
+        200,
+        '<html><body class="overflow-x-hidden"><button>Send email now</button></body></html>',
+      ).blockers.some((blocker) => blocker.includes("outreach")),
+    ).toBe(true);
+  });
+
+  it("recruiting board external QA detects hydration failure markers", async () => {
+    const { checkRecruitingBoardHydrationSignals } = await import(
+      "@/lib/proof-package/recruiting-board-external-qa"
+    );
+    expect(
+      checkRecruitingBoardHydrationSignals(
+        "/dashboard/recruiting-board",
+        "<html>Hydration failed because the server HTML did not match.</html>",
+      ).length,
+    ).toBeGreaterThan(0);
   });
 });
 
@@ -170,13 +287,16 @@ describe("Sprint 11 · headers and robots", () => {
   it("noindex headers configured for /demo", () => {
     const config = readFileSync(path.join(rootDir, "next.config.ts"), "utf8");
     expect(config).toContain('source: "/demo"');
+    expect(config).toContain('source: "/ecosystem-demo"');
     expect(config).toContain("X-Robots-Tag");
     expect(config).toContain("noindex, nofollow");
   });
 
-  it("noindex headers configured for /investor-package", () => {
+  it("noindex headers configured for /investors and legacy /investor-package", () => {
     const config = readFileSync(path.join(rootDir, "next.config.ts"), "utf8");
+    expect(config).toContain('source: "/investors"');
     expect(config).toContain('source: "/investor-package"');
+    expect(config).toContain('destination: "/investors"');
   });
 
   it("noindex headers configured for dashboard routes", () => {
@@ -184,6 +304,8 @@ describe("Sprint 11 · headers and robots", () => {
     expect(config).toContain('source: "/dashboard/:path*"');
     const robots = readFileSync(path.join(rootDir, "src/app/robots.ts"), "utf8");
     expect(robots).toContain("/dashboard/");
+    expect(robots).toContain("/founder/");
+    expect(robots).toContain("/ecosystem-demo");
   });
 
   it("/api/healthz remains accessible and safe", () => {
@@ -389,5 +511,14 @@ describe("Sprint 11 · regression gates", () => {
       "utf8",
     );
     expect(source).toContain("getInvestorProofSummary");
+  });
+
+  it("Sprint 11.1 Ecosystem mockup tests exist", () => {
+    const source = readFileSync(
+      path.join(rootDir, "src/lib/ecosystem/ecosystem.test.ts"),
+      "utf8",
+    );
+    expect(source).toContain("Sprint 11.1");
+    expect(source).toContain("ecosystem-demo");
   });
 });

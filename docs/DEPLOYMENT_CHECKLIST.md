@@ -75,3 +75,17 @@ npm run demo:smoke         # Demo readiness, route map, PII guards
 - Secrets appear in logs, HTML, or API responses
 - Demo reset enabled without explicit approval
 - Blockers remain on deployment dashboard
+
+---
+
+## Recruiting Board Builder (external engine)
+
+For production Cloudflare + external recruiting-engine service, use the dedicated checklist:
+
+→ **`docs/RECRUITING_BOARD_PRODUCTION_DEPLOYMENT.md`**
+
+**Private beta release lock:** **`docs/recruiting-board-private-beta.md`** (private beta ready; public production blocked until durable engine queue).
+
+Minimum production env on the main app: `DATABASE_URL`, `RECRUITING_BOARD_SESSION_STORE=db`, `RECRUITING_ENGINE_MODE=external`, `RECRUITING_ENGINE_SERVICE_URL`, `RECRUITING_ENGINE_SERVICE_TOKEN`, with `ENABLE_DEMO_MUTATIONS=false` (real board builds do not require it) and coach-review flags off unless explicitly approved.
+
+**Private beta:** run **one** recruiting-engine replica (in-memory queue). Durable queue upgrade plan: **`docs/RECRUITING_ENGINE_DURABLE_QUEUE_PLAN.md`**.

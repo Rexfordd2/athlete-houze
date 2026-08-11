@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { db } from "@/db/client";
+import { db, withDbTimeout } from "@/db/client";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { getPassportByShareToken } from "@/lib/passport";
 
@@ -17,7 +17,11 @@ interface SharePageProps {
 
 export default async function PassportSharePage({ params }: SharePageProps) {
   const { token } = await params;
-  const result = await getPassportByShareToken(db, token, { incrementAccess: true });
+  const result = await withDbTimeout(
+    getPassportByShareToken(db, token, { incrementAccess: true }),
+    6_000,
+    "passport share lookup",
+  ).catch(() => ({ found: false as const, passport: null }));
 
   if (!result.found || !result.passport) {
     notFound();

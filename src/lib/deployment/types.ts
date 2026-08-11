@@ -1,6 +1,7 @@
 export type AppEnvironment =
   | "local"
   | "test"
+  | "preview"
   | "preview_readonly"
   | "demo_readonly"
   | "demo_writable"

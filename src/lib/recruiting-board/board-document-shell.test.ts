@@ -1,0 +1,140 @@
+/**
+ * Board document shell CPU / Neon-free regression tests.
+ * Guards Worker Error 1102 on authenticated
+ * `/dashboard/recruiting-board/board?session=…` document GET.
+ */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { isBoardDocumentPath } from "@/components/athlete-houze/DashboardChrome";
+
+function read(rel: string) {
+  return readFileSync(path.join(process.cwd(), rel), "utf8");
+}
+
+function stripComments(source: string) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\/\/.*$/gm, "");
+}
+
+describe("board document shell CPU contract", () => {
+  it("1. board document GET performs zero Neon / ownership / engine work", () => {
+    const page = stripComments(
+      read("src/app/dashboard/recruiting-board/board/page.tsx"),
+    );
+    const client = stripComments(
+      read("src/components/recruiting-board/BoardPageClient.tsx"),
+    );
+    const chrome = stripComments(
+      read("src/components/athlete-houze/DashboardChrome.tsx"),
+    );
+    for (const source of [page, client, chrome]) {
+      expect(source).not.toMatch(/getDb|getWorkerNeonSql|drizzle|from\s+["']@\/db/);
+      expect(source).not.toMatch(
+        /requirePageSessionAccess|getOwnershipStore|requireOwned/,
+      );
+      expect(source).not.toMatch(/sync-external-engine|recruiting-engine/);
+      expect(source).not.toMatch(
+        /loadOwnedBoard|getOwnedBoardFirstPaint|gateOwnedBoard/,
+      );
+    }
+  });
+
+  it("2. document shell renders without board data repositories", () => {
+    const page = stripComments(
+      read("src/app/dashboard/recruiting-board/board/page.tsx"),
+    );
+    expect(page).toContain("BoardPageClient");
+    expect(page).toContain("isRecruitingSessionIdFormat");
+    expect(page).not.toMatch(/RecruitingBoardPage/);
+    const client = read("src/components/recruiting-board/BoardPageClient.tsx");
+    expect(client).toContain('ssr: false');
+    expect(client).toContain("Loading Best 25 Board");
+  });
+
+  it("3. board path uses minimal chrome without AthleteProductNav", () => {
+    const layout = stripComments(read("src/app/dashboard/layout.tsx"));
+    const chrome = read("src/components/athlete-houze/DashboardChrome.tsx");
+    expect(layout).toContain("DashboardChrome");
+    expect(layout).not.toContain("AthleteProductNav");
+    expect(chrome).toContain("MinimalBoardDocumentHeader");
+    expect(chrome).toContain("isBoardDocumentPath");
+    expect(chrome).toMatch(/pathname === ["']\/dashboard\/recruiting-board\/board["']/);
+    // Full header (with product nav) only on non-board dashboard routes.
+    expect(chrome).toContain("DashboardHeader");
+    expect(chrome).toContain("boardDocument");
+  });
+
+  it("4. ownership remains on first-paint API", () => {
+    const route = stripComments(
+      read("src/app/api/recruiting-board/[sessionId]/route.ts"),
+    );
+    expect(route).toContain("getOwnedBoardFirstPaintColdSafe");
+    const page = stripComments(
+      read("src/app/dashboard/recruiting-board/board/page.tsx"),
+    );
+    expect(page).not.toMatch(/requirePageSessionAccess|canReadAthleteResource/);
+  });
+
+  it("5. invalid session format redirects safely without Neon", () => {
+    const page = stripComments(
+      read("src/app/dashboard/recruiting-board/board/page.tsx"),
+    );
+    expect(page).toContain("isRecruitingSessionIdFormat");
+    expect(page).toContain('redirect("/dashboard/setup")');
+  });
+
+  it("6. expensive overview private links disable prefetch", () => {
+    const overview = read(
+      "src/components/athlete-houze/AthleteOverviewHome.tsx",
+    );
+    const prefetchFalse = overview.match(/prefetch=\{false\}/g)?.length ?? 0;
+    expect(prefetchFalse).toBeGreaterThanOrEqual(8);
+    expect(overview).toContain('href="/dashboard/passport"');
+    expect(overview).toContain('href="/dashboard/journey"');
+    expect(overview).toContain('href="/dashboard/support-team"');
+  });
+
+  it("7. athlete + recruiting nav keep prefetch disabled", () => {
+    const athleteNav = read(
+      "src/components/athlete-houze/AthleteProductNav.tsx",
+    );
+    const boardNav = read(
+      "src/components/recruiting-board/RecruitingBoardNav.tsx",
+    );
+    expect(athleteNav.match(/prefetch=\{false\}/g)?.length ?? 0).toBeGreaterThanOrEqual(
+      2,
+    );
+    expect(boardNav.match(/prefetch=\{false\}/g)?.length ?? 0).toBeGreaterThanOrEqual(
+      2,
+    );
+  });
+
+  it("8. board path helper distinguishes document shell", () => {
+    expect(isBoardDocumentPath("/dashboard/recruiting-board/board")).toBe(true);
+    expect(isBoardDocumentPath("/dashboard/recruiting-board")).toBe(false);
+    expect(isBoardDocumentPath("/dashboard")).toBe(false);
+    expect(isBoardDocumentPath(null)).toBe(false);
+  });
+
+  it("9. dashboard chrome footer disables prefetch on board-adjacent layout", () => {
+    const chrome = read("src/components/athlete-houze/DashboardChrome.tsx");
+    expect(chrome.match(/prefetch=\{false\}/g)?.length ?? 0).toBeGreaterThanOrEqual(
+      5,
+    );
+  });
+
+  it("10. document path does not serialize private board props", () => {
+    const page = stripComments(
+      read("src/app/dashboard/recruiting-board/board/page.tsx"),
+    );
+    const client = stripComments(
+      read("src/components/recruiting-board/BoardPageClient.tsx"),
+    );
+    for (const source of [page, client]) {
+      expect(source).not.toMatch(/best25Targets|intakeSnapshot|packageSummary/);
+      expect(source).not.toMatch(/clerkSubject|email|parent_phone/);
+    }
+  });
+});

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { AHMonogram } from "@/components/brand/Logo";
 import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
+import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { GlowButton } from "@/components/ui/GlowButton";
 import { cn } from "@/lib/cn";
 
@@ -79,12 +80,18 @@ export function SiteChrome() {
               {link.label}
             </a>
           ))}
-          <a
+          <PrefetchSafeLink
             href="/dashboard"
             className="font-hud hidden text-xs tracking-widest text-muted uppercase transition-colors hover:text-white md:block"
           >
             Dashboard
-          </a>
+          </PrefetchSafeLink>
+          <PrefetchSafeLink
+            href="/recruiting-board"
+            className="font-hud hidden text-xs tracking-widest text-muted uppercase transition-colors hover:text-white md:block"
+          >
+            Recruiting Board
+          </PrefetchSafeLink>
           <a
             href="/investor-deck"
             className="font-hud hidden text-xs tracking-widest text-muted uppercase transition-colors hover:text-white md:block"
@@ -157,6 +164,13 @@ export function SiteChrome() {
                   {link.label}
                 </a>
               ))}
+              <PrefetchSafeLink
+                href="/recruiting-board"
+                onClick={closeMenu}
+                className="glass-hud font-hud px-4 py-4 text-sm tracking-widest text-white uppercase transition-colors hover:border-gold/40"
+              >
+                Recruiting Board
+              </PrefetchSafeLink>
               <a
                 href="/investor-deck"
                 onClick={closeMenu}

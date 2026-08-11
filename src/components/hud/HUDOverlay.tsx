@@ -63,7 +63,7 @@ export function HUDOverlay() {
       </div>
       <div className="absolute top-24 right-4 text-right md:right-8">
         <div className="glass-hud px-3 py-2 font-hud text-[10px] tracking-[0.25em] text-electric uppercase">
-          Virtual Performance Campus v1.0
+          Legacy campus HUD (unused)
         </div>
       </div>
     </div>

@@ -1,0 +1,247 @@
+{
+  "generated_at": "2026-07-20T21:00:49Z",
+  "batch_id": "003",
+  "batch_size": 150,
+  "universe_active": 889,
+  "recommendation_eligible": 889,
+  "outreach_ready_total": 173,
+  "outreach_ready_baseline": 108,
+  "gross_batch_003_ready_candidates": 65,
+  "batch_003_candidates_rejected_during_validation": 0,
+  "valid_new_batch_003_ready": 65,
+  "prior_ready_demoted_during_batch_003": 0,
+  "newly_outreach_ready_in_batch": 65,
+  "by_readiness": {
+    "verified_athletics_page": 603,
+    "verified_staff_directory": 170,
+    "verified_football_page": 30,
+    "verified_recruiting_questionnaire": 3,
+    "needs_contact_enrichment": 83
+  },
+  "batch_by_tier": [
+    {
+      "tier": "college_fbs",
+      "processed": 5,
+      "athletics_host": 5,
+      "football_page": 4,
+      "questionnaire": 0,
+      "staff_directory": 3,
+      "recruiting_contact": 0,
+      "football_page_only": 1,
+      "athletics_page_only": 1,
+      "needs_enrichment": 0,
+      "manual_review": 0
+    },
+    {
+      "tier": "college_fcs",
+      "processed": 20,
+      "athletics_host": 20,
+      "football_page": 19,
+      "questionnaire": 0,
+      "staff_directory": 18,
+      "recruiting_contact": 0,
+      "football_page_only": 1,
+      "athletics_page_only": 1,
+      "needs_enrichment": 0,
+      "manual_review": 0
+    },
+    {
+      "tier": "college_d2",
+      "processed": 15,
+      "athletics_host": 15,
+      "football_page": 15,
+      "questionnaire": 0,
+      "staff_directory": 15,
+      "recruiting_contact": 0,
+      "football_page_only": 0,
+      "athletics_page_only": 0,
+      "needs_enrichment": 0,
+      "manual_review": 0
+    },
+    {
+      "tier": "college_d3",
+      "processed": 10,
+      "athletics_host": 10,
+      "football_page": 8,
+      "questionnaire": 0,
+      "staff_directory": 8,
+      "recruiting_contact": 0,
+      "football_page_only": 0,
+      "athletics_page_only": 2,
+      "needs_enrichment": 0,
+      "manual_review": 0
+    },
+    {
+      "tier": "naia",
+      "processed": 35,
+      "athletics_host": 27,
+      "football_page": 15,
+      "questionnaire": 0,
+      "staff_directory": 15,
+      "recruiting_contact": 0,
+      "football_page_only": 0,
+      "athletics_page_only": 12,
+      "needs_enrichment": 8,
+      "manual_review": 0
+    },
+    {
+      "tier": "juco",
+      "processed": 30,
+      "athletics_host": 25,
+      "football_page": 13,
+      "questionnaire": 0,
+      "staff_directory": 6,
+      "recruiting_contact": 0,
+      "football_page_only": 7,
+      "athletics_page_only": 12,
+      "needs_enrichment": 5,
+      "manual_review": 0
+    },
+    {
+      "tier": "cccaa",
+      "processed": 35,
+      "athletics_host": 24,
+      "football_page": 7,
+      "questionnaire": 0,
+      "staff_directory": 0,
+      "recruiting_contact": 0,
+      "football_page_only": 7,
+      "athletics_page_only": 17,
+      "needs_enrichment": 11,
+      "manual_review": 0
+    }
+  ],
+  "draft_eligible_in_batch": 65,
+  "invented_contacts": 0,
+  "secondary_only_contacts": 0,
+  "rejection_counts": {
+    "rejected_soft_404": 1023,
+    "rejected_fetch_failed": 216,
+    "rejected_not_football_recruiting_questionnaire": 61,
+    "rejected_off_family_host": 21,
+    "rejected_athletics_homepage_not_staff_directory": 4,
+    "rejected_generic_athletics_fallback": 80
+  },
+  "athletics_hosts_discovered": 126,
+  "reconciliation": {
+    "classification": "A_rejected_new_candidates_not_prior_demotions",
+    "ready_before": 108,
+    "gross_candidates": 65,
+    "rejected_new_candidates": 0,
+    "valid_new_ready": 65,
+    "prior_ready_demoted": 0,
+    "final_ready": 173,
+    "formula": "108 + 65 - 0 = 173",
+    "set_equality_passed": true,
+    "passed": true
+  },
+  "draft_eligible_total": 173,
+  "quality_review": {
+    "questionnaires_reviewed": 0,
+    "direct_contacts_reviewed": 0,
+    "cccaa_upgrades_reviewed": 0,
+    "juco_upgrades_reviewed": 6,
+    "naia_upgrades_reviewed": 15,
+    "live_staff_recheck_sample": 33,
+    "live_staff_recheck_failures": 0,
+    "malformed_ready_urls": 0,
+    "staff_equals_athletics_homepage": 0,
+    "classification": "A_rejected_new_candidates_not_prior_demotions"
+  },
+  "tier_reconciliation": [
+    {
+      "tier": "college_fbs",
+      "ready_before": 18,
+      "gross_candidates": 3,
+      "rejected_new": 0,
+      "prior_demoted": 0,
+      "net_new": 3,
+      "ready_after": 21,
+      "backlog": 117
+    },
+    {
+      "tier": "college_fcs",
+      "ready_before": 22,
+      "gross_candidates": 18,
+      "rejected_new": 0,
+      "prior_demoted": 0,
+      "net_new": 18,
+      "ready_after": 40,
+      "backlog": 88
+    },
+    {
+      "tier": "college_d2",
+      "ready_before": 24,
+      "gross_candidates": 15,
+      "rejected_new": 0,
+      "prior_demoted": 0,
+      "net_new": 15,
+      "ready_after": 39,
+      "backlog": 122
+    },
+    {
+      "tier": "college_d3",
+      "ready_before": 22,
+      "gross_candidates": 8,
+      "rejected_new": 0,
+      "prior_demoted": 0,
+      "net_new": 8,
+      "ready_after": 30,
+      "backlog": 213
+    },
+    {
+      "tier": "naia",
+      "ready_before": 16,
+      "gross_candidates": 15,
+      "rejected_new": 0,
+      "prior_demoted": 0,
+      "net_new": 15,
+      "ready_after": 31,
+      "backlog": 64
+    },
+    {
+      "tier": "juco",
+      "ready_before": 4,
+      "gross_candidates": 6,
+      "rejected_new": 0,
+      "prior_demoted": 0,
+      "net_new": 6,
+      "ready_after": 10,
+      "backlog": 44
+    },
+    {
+      "tier": "cccaa",
+      "ready_before": 2,
+      "gross_candidates": 0,
+      "rejected_new": 0,
+      "prior_demoted": 0,
+      "net_new": 0,
+      "ready_after": 2,
+      "backlog": 68
+    }
+  ],
+  "program_id_sets": {
+    "ready_before_count": 108,
+    "gross_batch_003_candidates_count": 65,
+    "rejected_batch_003_candidates_count": 0,
+    "valid_new_ready_count": 65,
+    "prior_ready_demoted_count": 0,
+    "final_ready_count": 173,
+    "rejected_batch_003_candidates": [],
+    "prior_ready_demoted": []
+  },
+  "platform_distribution": {
+    "generated_at": "2026-07-20T20:49:06Z",
+    "batch_id": "003",
+    "programs_discovered_by_platform": {
+      "unknown": 85,
+      "prestosports": 6,
+      "institution_owned": 13,
+      "sidearm": 22
+    },
+    "verified_ready_by_platform": {
+      "sidearm": 20,
+      "unknown": 45
+    }
+  }
+}

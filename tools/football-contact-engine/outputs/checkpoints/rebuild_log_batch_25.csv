@@ -1,0 +1,135 @@
+﻿batch_number,organization_id,organization_name,candidate_url,candidate_url_type,status,http_status,contacts_found,robots_allowed,message,timestamp
+1,nfl-arizona-cardinals,Coaches,https://www.azcardinals.com/team/coaches-roster/index,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+1,nfl-atlanta-falcons,Coaches,https://www.atlantafalcons.com/team/coaches-roster/,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+1,nfl-baltimore-ravens,Coaches,https://www.baltimoreravens.com/team/coaches-roster/,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+1,nfl-buffalo-bills,Coaches,https://www.buffalobills.com/team/coaches-roster,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+1,nfl-chicago-bears,Coaches,https://www.chicagobears.com/team/coaches/,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+2,nfl-cleveland-browns,Coaches,https://www.clevelandbrowns.com/team/coaches-roster/,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+2,org-jmu,James Madison University,https://jmusports.com/sports/football/roster/coaches,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+2,org-nds,North Dakota State University,https://gobison.com/sports/football/roster/coaches,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+2,org-osu,Ohio State University,https://ohiostatebuckeyes.com/sports/football/roster/coaches,football_staff,ok,,1,false,skip_fetch_path_only,2026-07-09T05:06:42Z
+2,org-psu,Penn State University,https://gopsusports.com/sports/football/roster/coaches,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+3,org-ua,University of Alabama,https://rolltide.com/sports/football/roster/coaches,football_staff,ok,,1,false,skip_fetch_path_only,2026-07-09T05:06:42Z
+3,org-uga,University of Georgia,https://georgiadogs.com/sports/football/roster/coaches,football_staff,ok,,1,false,skip_fetch_path_only,2026-07-09T05:06:42Z
+3,org-um,University of Michigan,https://mgoblue.com/sports/football/roster/coaches,football_staff,ok,,1,false,skip_fetch_path_only,2026-07-09T05:06:42Z
+3,org-nd,University of Notre Dame,https://fightingirish.com/sports/football/roster/coaches,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+3,org-ut,University of Texas,https://texaslonghorns.com/sports/football/roster/coaches,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+4,ayf-here,here.,https://nfhslearn.com/nfhs-for-you/coaches,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+4,nfl-cleveland-browns,ABOUT,https://www.clevelandbrowns.com/contact/,contact_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+4,cccaa-bakersfield-college,Bakersfield College,https://www.bakersfieldcollege.edu/about/a-better-bc/contact.html,contact_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+4,nfl-arizona-cardinals,Contact Us,https://www.azcardinals.com/about-us/contact-us,contact_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+4,nfl-baltimore-ravens,Contact Us,https://www.baltimoreravens.com/contact-us,contact_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+5,naia-grand-view-university,Grand View University,https://www.grandview.edu/contact,contact_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+5,njcaa-snow-college,Snow College,https://snow.edu/academics/bat/business/contact.html,contact_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+5,njcaa-snow-college,Snow College,https://snow.edu/academics/bat/healthprofessions/CNA/contact_us.html,contact_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+5,afa-bafa-hall-of-fame,BAFA Hall of Fame,https://www.britishamericanfootball.org/2020/10/meet-the-prospects-part-1-david-izinyon/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+5,afa-bafa-hall-of-fame,BAFA Hall of Fame,https://www.britishamericanfootball.org/2020/11/meet-the-prospects-2-3/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+6,afa-bafa-hall-of-fame,BAFA Hall of Fame,https://www.britishamericanfootball.org/2020/10/meet-the-prospects-part-3-glen-toonga/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+6,ifaf-british-american-football-association,British American Football Association,https://www.britishamericanfootball.org/2020/10/meet-the-prospects-part-1-david-izinyon/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+6,ifaf-british-american-football-association,British American Football Association,https://www.britishamericanfootball.org/2020/11/meet-the-prospects-2-3/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+6,ifaf-british-american-football-association,British American Football Association,https://www.britishamericanfootball.org/2020/10/meet-the-prospects-part-3-glen-toonga/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+6,njcaa-hutchinson-community-college,Hutchinson Community College,https://www.hutchcc.edu/recruit,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+7,afa-resources,Resources,https://www.britishamericanfootball.org/2020/10/meet-the-prospects-part-1-david-izinyon/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+7,afa-resources,Resources,https://www.britishamericanfootball.org/2020/11/meet-the-prospects-2-3/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+7,afa-resources,Resources,https://www.britishamericanfootball.org/2020/10/meet-the-prospects-part-3-glen-toonga/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+7,afa-strategy,Strategy,https://www.britishamericanfootball.org/2020/10/meet-the-prospects-part-1-david-izinyon/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+7,afa-strategy,Strategy,https://www.britishamericanfootball.org/2020/11/meet-the-prospects-2-3/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+8,afa-strategy,Strategy,https://www.britishamericanfootball.org/2020/10/meet-the-prospects-part-3-glen-toonga/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+8,org-ua,University of Alabama,https://rolltide.com/sports/football/recruits,recruiting_questionnaire,ok,,1,false,skip_fetch_path_only,2026-07-09T05:06:42Z
+8,afa-what-is-bafa,What is BAFA?,https://www.britishamericanfootball.org/2020/10/meet-the-prospects-part-1-david-izinyon/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+8,afa-what-is-bafa,What is BAFA?,https://www.britishamericanfootball.org/2020/11/meet-the-prospects-2-3/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+8,afa-what-is-bafa,What is BAFA?,https://www.britishamericanfootball.org/2020/10/meet-the-prospects-part-3-glen-toonga/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+9,ayf-here,here.,https://nfhslearn.com/courses/tssaa-recruiting-rules,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+9,ayf-here,here.,https://nfhslearn.com/courses/fhsaa-policy-36-recruiting-course,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+9,naia-about,ABOUT,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+9,naia-about,ABOUT,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+9,naia-blog,BLOG,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+10,naia-blog,BLOG,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+10,cccaa-bakersfield-college,Bakersfield College,https://www.bakersfieldcollege.edu/about/campus-map.html,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+10,naia-become-a-member,Become a Member,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+10,naia-become-a-member,Become a Member,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+10,org-buffalo-bills,Buffalo Bills,https://www.buffalobills.com/community/tryouts,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+11,naia-coed,COED,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+11,naia-coed,COED,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+11,ifaf-confederacao-brasileira-de-futebol-ameri,Confederacao Brasileira de Futebol Americano,https://www.cbfa.com.br/da-industria-ao-campo-o-papel-das-molas-na-agricultura/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+11,naia-current-students,Current Students,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+11,naia-current-students,Current Students,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+12,naia-explore-naia,EXPLORE  NAIA,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+12,naia-explore-naia,EXPLORE  NAIA,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+12,naia-financial-aid,Financial Aid,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+12,naia-financial-aid,Financial Aid,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+12,njcaa-garden-city-community-college,Garden City Community College,https://www.gcccks.edu/about_gccc/campus_hours.aspx,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+13,njcaa-garden-city-community-college,Garden City Community College,https://www.gcccks.edu/about_gccc/campus_map.aspx,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+13,njcaa-garden-city-community-college,Garden City Community College,https://www.gcccks.edu/about_gccc/campus_safety_security.aspx,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+13,njcaa-garden-city-community-college,Garden City Community College,https://www.gcccks.edu/about_gccc/accreditation/assessment_docs/2021_gccc_non-acad_departmental_review_-_campus_police.pdf,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+13,njcaa-garden-city-community-college,Garden City Community College,https://www.gcccks.edu/about_gccc/accreditation/assessment_docs/campus_health_2022-2023_02292024.pdf,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+13,njcaa-garden-city-community-college,Garden City Community College,https://www.gcccks.edu/about_gccc/hr_portal/images/campus.png,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+14,naia-get-in-the-game,Get in the Game,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+14,naia-get-in-the-game,Get in the Game,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+14,naia-grand-view-university,Grand View University,https://www.grandview.edu/about/campus-map-directions/library,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+14,naia-grand-view-university,Grand View University,https://www.grandview.edu/student-life/campus,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+14,naia-grand-view-university,Grand View University,https://www.grandview.edu/student-life/campus/academic-clubs,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+15,naia-grand-view-university,Grand View University,https://www.grandview.edu/student-life/campus/campus-clubs,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+15,naia-grand-view-university,Grand View University,https://www.grandview.edu/student-life/campus/student-leadership,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+15,naia-grand-view-university,Grand View University,https://www.grandview.edu/student-life/campus/campus-ministry,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+15,naia-grand-view-university,Grand View University,https://www.grandview.edu/student-life/campus/multicultural,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+15,naia-grand-view-university,Grand View University,https://www.grandview.edu/student-life/services/campus-safety-security,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+16,naia-grand-view-university,Grand View University,https://www.grandview.edu/about/campus-map-directions,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+16,naia-high-school-students,High School Students,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+16,naia-high-school-students,High School Students,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+16,njcaa-hutchinson-community-college,Hutchinson Community College,https://www.hutchcc.edu/campus-safety-and-compliance,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+16,njcaa-hutchinson-community-college,Hutchinson Community College,https://www.hutchcc.edu/campus-store,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+17,njcaa-hutchinson-community-college,Hutchinson Community College,https://www.hutchcc.edu/bootcamp,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+17,naia-international-students,International Students,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+17,naia-international-students,International Students,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+17,naia-join-naia,Join NAIA,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+17,naia-join-naia,Join NAIA,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+18,naia-media-center,MEDIA CENTER,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+18,naia-media-center,MEDIA CENTER,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+18,naia-nil,NIL,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+18,naia-nil,NIL,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+18,naia-new-developing-athletics-programs,New & Developing Athletics Programs,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+19,naia-new-developing-athletics-programs,New & Developing Athletics Programs,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+19,naia-partners,PARTNERS,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+19,naia-partners,PARTNERS,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+19,nfl-carolina-panthers,PHOTOS: Bryce Young hosts youth football campPanthers teammates and coaches joined QB Bryce Young for a free football ca,https://www.panthers.com/photos/photos-bryce-young-hosts-youth-football-camp,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+19,naia-parents,Parents,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+20,naia-parents,Parents,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+20,naia-prospective-students,Prospective Students,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+20,naia-prospective-students,Prospective Students,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+20,aaf-pr-sentiert-von-wordpress,Präsentiert von WordPress,https://de.wordpress.org/2026/01/call-for-organiser-wordcamp-mannheim-03-04-07-2026/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+20,aaf-pr-sentiert-von-wordpress,Präsentiert von WordPress,https://de.wordpress.org/education/campus-connect/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+21,naia-return-on-athletics,Return on Athletics®,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+21,naia-return-on-athletics,Return on Athletics®,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+21,naia-sports,SPORTS,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+21,naia-sports,SPORTS,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+21,njcaa-snow-college,Snow College,https://snow.edu/academics/bat/business/Campus%20Cupcakes%20Crystal%20Call.pdf,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+22,nfl-cincinnati-bengals,TRAINING CAMP,https://www.bengals.com/team/training-camp/index,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+22,naia-the-right-way-to-play,The Right Way to Play®,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+22,naia-the-right-way-to-play,The Right Way to Play®,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+22,naia-transfer-students,Transfer Students,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+22,naia-transfer-students,Transfer Students,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+23,naia-view-all-conferences,View All Conferences,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+23,naia-view-all-conferences,View All Conferences,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+23,naia-view-all-schools,View All Schools,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+23,naia-view-all-schools,View All Schools,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+23,naia-watch-live,WATCH LIVE,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+24,naia-watch-live,WATCH LIVE,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+24,naia-what-is-the-naia,What is the NAIA?,https://www.naia.org/news/womenss-flag-football/warner-fla-womens-flag-caps-perfect-campaign-over-keiser-fla-13-6/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+24,naia-what-is-the-naia,What is the NAIA?,https://www.naia.org/news/mens-volleyball/missouri-valley-sweeps-campbellsville-ky-to-advance-to-semifinal/,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+24,nfl-cleveland-browns,"news
+        
+
+          Browns' 2026 rookie class kicks off Browns Youth Football Camps
+        
+
+          Jun 16, 202",https://www.clevelandbrowns.com/news/browns-2026-rookie-class-kicks-off-browns-youth-football-camps,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+24,nfl-buffalo-bills,"news
+        
+
+          Buffalo Bills make 5 roster moves as 2026 minicamp ends",https://www.buffalobills.com/news/buffalo-bills-make-5-roster-moves-as-2026-minicamp-ends,camps_tryout,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+25,cccaa-bakersfield-college,Bakersfield College,https://www.bakersfieldcollege.edu/about/administration/president/team/administrative-organization-chart.html,team_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+25,cccaa-bakersfield-college,Bakersfield College,https://www.bakersfieldcollege.edu/about/administration/president/team/finance-and-administrative-services-organization-chart.html,team_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+25,cccaa-bakersfield-college,Bakersfield College,https://www.bakersfieldcollege.edu/about/administration/president/team/index.html,team_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+25,org-buffalo-bills,Buffalo Bills,https://www.buffalobills.com/team/football-operations,team_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+25,nfl-buffalo-bills,Depth Chart,https://www.buffalobills.com/team/depth-chart,team_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z

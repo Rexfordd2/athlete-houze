@@ -1,13 +1,57 @@
-import { db } from "@/db/client";
+import Link from "next/link";
+import { db, withDbTimeout } from "@/db/client";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { getProfileData } from "@/lib/athlete-graph/queries";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
+import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProfilePage() {
-  const data = await getProfileData(db, DEMO_ATHLETE_ID);
-  const { athlete, profile, brand, social, targets, opportunities, campaigns, deliverables, gamespeedScores } = data;
+  const access = await requirePageAthleteAccess({ resource: "progressive_profile" });
+  if (access.athleteId === DEMO_ATHLETE_ID) {
+    redirect("/dashboard/setup");
+  }
+
+  const data = await withDbTimeout(
+    getProfileData(db, access.athleteId),
+    6_000,
+    "profile data",
+  ).catch(() => null);
+
+  if (!data) {
+    return (
+      <div className="space-y-4 overflow-x-hidden" role="status">
+        <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
+          Profile
+        </p>
+        <h2 className="font-display text-3xl text-white">Profile unavailable</h2>
+        <p className="max-w-xl text-sm text-muted">
+          Athlete profile data could not load right now. Your Recruiting Board and
+          Journey stay available while we reconnect.
+        </p>
+        <Link
+          href="/dashboard"
+          className="inline-flex text-sm text-electric underline-offset-4 hover:underline"
+        >
+          Back to Overview
+        </Link>
+      </div>
+    );
+  }
+
+  const {
+    athlete,
+    profile,
+    brand,
+    social,
+    targets,
+    opportunities,
+    campaigns,
+    deliverables,
+    gamespeedScores,
+  } = data;
 
   return (
     <div className="space-y-8">
@@ -53,46 +97,50 @@ export default async function ProfilePage() {
         </GlassPanel>
       </div>
 
-      <GlassPanel>
-        <p className="font-hud text-xs uppercase tracking-wider text-gold">
-          Sponsor Fit Categories
-        </p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {opportunities.map((o) => (
-            <div
-              key={o.categoryName}
-              className="rounded-sm border border-white/10 p-4"
-            >
-              <div className="flex items-center justify-between">
-                <p className="font-medium text-white">{o.categoryName}</p>
-                <p className="font-hud text-gold">{Math.round(o.readinessScore)}</p>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <GlassPanel>
+          <p className="font-hud text-xs uppercase tracking-wider text-gold">
+            Sponsor Fit Categories
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {opportunities.map((o) => (
+              <div
+                key={o.categoryName}
+                className="rounded-sm border border-white/10 p-4"
+              >
+                <div className="flex items-center justify-between">
+                  <p className="font-medium text-white">{o.categoryName}</p>
+                  <p className="font-hud text-gold">{Math.round(o.readinessScore)}</p>
+                </div>
+                <p className="mt-1 text-xs text-muted">{o.unlockCondition}</p>
+                <p className="mt-1 text-xs uppercase text-electric">{o.status}</p>
               </div>
-              <p className="mt-1 text-xs text-muted">{o.unlockCondition}</p>
-              <p className="mt-1 text-xs uppercase text-electric">{o.status}</p>
-            </div>
-          ))}
-        </div>
-      </GlassPanel>
+            ))}
+          </div>
+        </GlassPanel>
 
-      <GlassPanel>
-        <p className="font-hud text-xs uppercase tracking-wider text-gold">
-          Recruiting Targets
-        </p>
-        <ul className="mt-4 space-y-3">
-          {targets.map((t) => (
-            <li
-              key={t.schoolName}
-              className="flex items-center justify-between border-b border-white/5 pb-2"
-            >
-              <div>
-                <p className="text-white">{t.schoolName}</p>
-                <p className="text-xs text-muted">{t.priority} · {t.status}</p>
-              </div>
-              <p className="font-hud text-gold">{Math.round(t.fitScore)}</p>
-            </li>
-          ))}
-        </ul>
-      </GlassPanel>
+        <GlassPanel>
+          <p className="font-hud text-xs uppercase tracking-wider text-gold">
+            Recruiting Targets
+          </p>
+          <ul className="mt-4 space-y-3">
+            {targets.map((t) => (
+              <li
+                key={t.schoolName}
+                className="flex items-center justify-between border-b border-white/5 pb-2"
+              >
+                <div>
+                  <p className="text-white">{t.schoolName}</p>
+                  <p className="text-xs text-muted">
+                    {t.priority} · {t.status}
+                  </p>
+                </div>
+                <p className="font-hud text-gold">{Math.round(t.fitScore)}</p>
+              </li>
+            ))}
+          </ul>
+        </GlassPanel>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <GlassPanel>
@@ -118,8 +166,7 @@ export default async function ProfilePage() {
             <ul className="mt-3 space-y-2">
               {deliverables.map((d) => (
                 <li key={d.id} className="text-sm text-white/90">
-                  {d.title} —{" "}
-                  <span className="text-muted">{d.status}</span>
+                  {d.title} — <span className="text-muted">{d.status}</span>
                 </li>
               ))}
             </ul>

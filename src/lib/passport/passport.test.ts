@@ -392,7 +392,7 @@ describe("publishAthletePassport", () => {
 });
 
 describe("dashboard passport pages read-only", () => {
-  it("dashboard page does not call generateAthletePassport", () => {
+  it("dashboard passport page is static mock without DB mutations", () => {
     const dashboard = readFileSync(
       path.join(process.cwd(), "src/app/dashboard/page.tsx"),
       "utf8",
@@ -403,19 +403,32 @@ describe("dashboard passport pages read-only", () => {
     );
     expect(dashboard).not.toContain("generateAthletePassport");
     expect(passportPage).not.toContain("generateAthletePassport");
-    expect(passportPage).toContain("getAthletePassport");
+    expect(passportPage).toContain("PassportValueExperience");
+    expect(passportPage).not.toMatch(/@\/db/);
   });
 });
 
 describe("passport API routes are thin", () => {
-  it("generate route delegates to service", () => {
+  it("generate route delegates to service and enforces ownership", () => {
     const route = readFileSync(
       path.join(process.cwd(), "src/app/api/passport/generate/route.ts"),
       "utf8",
     );
+    // Auth + ownership guards required on the private generate surface.
     expect(route).toContain("assertDemoMutationAllowed");
+    expect(route).toContain("requireApiAthleteWrite");
+    expect(route).toContain("resolvePrimaryOwnedAthleteId");
+    expect(route).toContain("ownershipErrorResponse");
+    expect(route).toContain('requireApiAthleteWrite(athleteId, "passport_config")');
+    // Business logic stays in the passport service — route only orchestrates.
     expect(route).toContain("generateAthletePassport");
-    expect(route.split("\n").length).toBeLessThan(60);
+    expect(route).not.toContain("DEMO_ATHLETE_ID");
+    expect(route).not.toMatch(/\bdb\.(select|insert|update|delete)\b/);
+    expect(route).not.toContain("createPassportProofCards");
+    expect(route).not.toContain("readinessScore");
+    expect(route).not.toContain("athletePassports");
+    // Bound growth to auth orchestration only (not arbitrary domain logic).
+    expect(route.split("\n").length).toBeLessThan(75);
   });
 });
 
@@ -710,6 +723,39 @@ describe("production mutation guard", () => {
     vi.stubEnv("ENABLE_DEMO_MUTATIONS", "");
     const { assertDemoMutationAllowed } = await import("@/lib/dev/mvp-guards");
     expect(() => assertDemoMutationAllowed()).toThrow("Demo mutations are disabled");
+  });
+});
+
+describe("revokePassportShareLink", () => {
+  it("marks active links revoked", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("ENABLE_DEMO_MUTATIONS", "true");
+    const update = vi.fn().mockReturnValue({
+      set: vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue(undefined),
+      }),
+    });
+    const select = vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue([
+            {
+              id: "link-1",
+              athleteId: "athlete-1",
+              status: "active",
+              metadata: {},
+            },
+          ]),
+        }),
+      }),
+    });
+    const { revokePassportShareLink } = await import("./revoke-passport-share-link");
+    const result = await revokePassportShareLink(
+      { select, update } as never,
+      { athleteId: "athlete-1", shareLinkId: "link-1" },
+    );
+    expect(result.status).toBe("revoked");
+    expect(update).toHaveBeenCalled();
   });
 });
 

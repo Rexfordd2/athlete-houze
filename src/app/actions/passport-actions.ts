@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { athletePassports } from "@/db/schema";
+import { athletePassports, passportShareLinks } from "@/db/schema";
 import {
+  assertAthleteIdAllowed,
   assertDemoMutationAllowed,
   redactProductionError,
 } from "@/lib/dev/mvp-guards";
@@ -18,11 +19,14 @@ import {
   rejectPassport,
   publishAthletePassport,
   createPassportShareLink,
+  revokePassportShareLink,
 } from "@/lib/passport";
+import { checkRateLimit } from "@/lib/security/rate-limit";
 
 export async function generatePassportDraftAction(athleteId = DEMO_ATHLETE_ID) {
   try {
     assertDemoMutationAllowed();
+    assertAthleteIdAllowed(athleteId);
     const result = await generateAthletePassport(db, { athleteId });
     revalidatePath("/dashboard");
     revalidatePath("/dashboard/passport");
@@ -155,12 +159,20 @@ export async function createPassportShareLinkAction(
 ) {
   try {
     assertDemoMutationAllowed();
+    const limited = checkRateLimit("passport:share-create", {
+      limit: 20,
+      windowMs: 60_000,
+    });
+    if (!limited.ok) {
+      return { success: false as const, error: "Too many requests" };
+    }
     const [passport] = await db
       .select()
       .from(athletePassports)
       .where(eq(athletePassports.id, passportId))
       .limit(1);
     if (!passport) throw new Error("Passport not found");
+    assertAthleteIdAllowed(passport.athleteId);
     const result = await createPassportShareLink(db, {
       athleteId: passport.athleteId,
       passportId,
@@ -173,6 +185,38 @@ export async function createPassportShareLinkAction(
     return {
       success: false as const,
       error: redactProductionError(err, "Create share link failed"),
+    };
+  }
+}
+
+export async function revokePassportShareLinkAction(shareLinkId: string) {
+  try {
+    assertDemoMutationAllowed();
+    const limited = checkRateLimit("passport:share-revoke", {
+      limit: 30,
+      windowMs: 60_000,
+    });
+    if (!limited.ok) {
+      return { success: false as const, error: "Too many requests" };
+    }
+    const [link] = await db
+      .select()
+      .from(passportShareLinks)
+      .where(eq(passportShareLinks.id, shareLinkId))
+      .limit(1);
+    if (!link) throw new Error("Share link not found");
+    assertAthleteIdAllowed(link.athleteId);
+    const result = await revokePassportShareLink(db, {
+      athleteId: link.athleteId,
+      shareLinkId,
+    });
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/passport");
+    return { success: true as const, ...result };
+  } catch (err) {
+    return {
+      success: false as const,
+      error: redactProductionError(err, "Revoke share link failed"),
     };
   }
 }

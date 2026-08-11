@@ -92,6 +92,62 @@
       "when": 1782925598566,
       "tag": "0012_sprint8_1_demo_readiness_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1782925598567,
+      "tag": "0013_recruiting_board_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1782925598568,
+      "tag": "0014_recruiting_board_external_engine",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1784000000015,
+      "tag": "0015_athlete_graph_progressive",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1784000000016,
+      "tag": "0016_support_team_collaboration",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1784000000017,
+      "tag": "0017_privacy_consent_and_dsar",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1784000000018,
+      "tag": "0018_authenticated_athlete_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1784000000019,
+      "tag": "0019_recruiting_message_studio",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1784000000020,
+      "tag": "0020_intelligence_spine",
+      "breakpoints": true
     }
   ]
 }

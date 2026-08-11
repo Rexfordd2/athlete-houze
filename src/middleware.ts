@@ -1,0 +1,203 @@
+/**
+ * Edge request interception for OpenNext Cloudflare.
+ *
+ * Next.js 16 renamed middleware → proxy (Node), but @opennextjs/cloudflare
+ * currently supports Edge `middleware.ts` only — not Node `proxy.ts`.
+ * Keep this file as `middleware.ts` until OpenNext supports proxy.
+ *
+ * Auth boundary: private football-beta athlete surfaces require Clerk session.
+ * Resource ownership is enforced in route handlers / server components.
+ * Public marketing, `/football`, investors, sign-in/up, and health stay public.
+ * Explicit `/dashboard/demo` remains soft-gated (operator), not Clerk-owned athlete data.
+ *
+ * CPU note: high-frequency anonymous polls (`/api/football/*`, public recruiting
+ * build) skip Clerk middleware entirely. The `/football` page still runs through
+ * `clerkMiddleware()` for anonymous intake. Authenticated Save Board claim posts
+ * to `/api/ownership/claim-save` (Clerk context, ownership-only) to avoid
+ * the heavy football Server Action module graph that previously caused Worker 503s.
+ */
+import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { NextResponse } from "next/server";
+import type { NextFetchEvent, NextRequest } from "next/server";
+
+const APEX_HOST = "athletehouze.com";
+const WWW_HOST = `www.${APEX_HOST}`;
+const BETA_HOST = "beta.athletehouze.com";
+const BETA_ROBOTS_TAG = "noindex, nofollow, noarchive";
+
+const isPrivateAthleteSurface = createRouteMatcher([
+  "/dashboard/auth-check(.*)",
+  "/dashboard",
+  "/dashboard/setup(.*)",
+  "/dashboard/recruiting-board(.*)",
+  "/dashboard/journey(.*)",
+  "/dashboard/profile(.*)",
+  "/dashboard/progress(.*)",
+  "/dashboard/support-team(.*)",
+  "/dashboard/passport(.*)",
+  "/dashboard/intelligence(.*)",
+  // Session-scoped board APIs only — do not match static siblings like
+  // /claim-save, /build, /resume (those use UUID session segments).
+  "/api/recruiting-board/:sessionId/build-status(.*)",
+  "/api/recruiting-board/:sessionId/coach-review(.*)",
+  "/api/recruiting-board/:sessionId/messages(.*)",
+  "/api/recruiting-board/:sessionId/retry(.*)",
+  "/api/recruiting-board/:sessionId/target-status(.*)",
+  "/api/recruiting-board/:sessionId/tracker(.*)",
+  "/api/recruiting-board/:sessionId/verify(.*)",
+  "/api/recruiting-board/:sessionId",
+  "/api/recruiting-board/resume(.*)",
+  "/api/passport/generate(.*)",
+  "/api/passport/proof-cards(.*)",
+  "/api/passport/publish(.*)",
+  "/api/passport/share-link(.*)",
+  "/api/athletes/(.*)/intelligence(.*)",
+  "/api/orchestration/run(.*)",
+  "/api/agents/(.*)",
+  "/api/autopilot-actions/(.*)",
+  "/api/ai/(.*)",
+]);
+
+/**
+ * Authenticated Save Board claim — needs Clerk session context without
+ * auth.protect() (handler returns JSON 401). Must not match the sessionId
+ * private matcher above.
+ */
+const isRecruitingBoardClaimSave = createRouteMatcher([
+  "/api/ownership/claim-save",
+]);
+
+/**
+ * Public create / session-only preview remain anonymous.
+ * `public-preview` MUST be listed here: `/api/recruiting-board/:sessionId`
+ * would otherwise treat "public-preview" as a private session id and Clerk
+ * auth.protect() rewrites signed-out POSTs to a 404 — which is the conversion
+ * defect that surfaces as a failed personalized build.
+ */
+const isPublicRecruitingBuild = createRouteMatcher([
+  "/api/recruiting-board/build",
+  "/api/recruiting-board/dev-seed",
+  "/api/recruiting-board/parse-existing",
+  "/api/recruiting-board/public-preview",
+]);
+
+/**
+ * Public football page + server actions — Clerk runs; authentication not required
+ * until Save Board.
+ */
+const isPublicFootballPage = createRouteMatcher([
+  "/football",
+  "/football/(.*)",
+]);
+
+/** High-frequency anonymous game-plan polls — stay off Clerk middleware CPU path. */
+const isPublicFootballApi = createRouteMatcher(["/api/football/(.*)"]);
+
+function requestHostname(request: NextRequest): string {
+  return request.headers.get("host")?.split(":")[0]?.toLowerCase() ?? "";
+}
+
+function isBetaHostname(host: string): boolean {
+  return host === BETA_HOST;
+}
+
+/** Invite-only beta host: never present as the public production index. */
+function withBetaRobotsTag(
+  request: NextRequest,
+  response: NextResponse,
+): NextResponse {
+  if (isBetaHostname(requestHostname(request))) {
+    response.headers.set("X-Robots-Tag", BETA_ROBOTS_TAG);
+  }
+  return response;
+}
+
+function nextWithBetaRobots(request: NextRequest): NextResponse {
+  return withBetaRobotsTag(request, NextResponse.next());
+}
+
+function wwwApexRedirect(request: NextRequest): NextResponse | null {
+  const host = requestHostname(request);
+  if (host !== WWW_HOST) return null;
+  const url = request.nextUrl.clone();
+  url.protocol = "https:";
+  url.host = APEX_HOST;
+  return NextResponse.redirect(url, 301);
+}
+
+function isClerkConfigured(): boolean {
+  // Both keys are required to enter the Clerk edge path. A publishable key
+  // alone throws Missing secretKey and breaks public surfaces / a11y preview.
+  return Boolean(
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() &&
+      process.env.CLERK_SECRET_KEY?.trim(),
+  );
+}
+
+/** Surfaces that bypass Clerk entirely to preserve Worker CPU on anonymous polls. */
+function isClerkCpuBypassSurface(request: NextRequest): boolean {
+  return isPublicRecruitingBuild(request) || isPublicFootballApi(request);
+}
+
+const clerkEdgeMiddleware = clerkMiddleware(async (auth, request) => {
+  const redirect = wwwApexRedirect(request);
+  if (redirect) return withBetaRobotsTag(request, redirect);
+
+  // Public football page: establish Clerk context for server actions; no protect().
+  if (isPublicFootballPage(request)) {
+    return nextWithBetaRobots(request);
+  }
+
+  // Save Board claim API: Clerk context without protect(); handler enforces auth.
+  if (isRecruitingBoardClaimSave(request)) {
+    return nextWithBetaRobots(request);
+  }
+
+  // Defense in depth — CPU bypass surfaces should not reach here.
+  if (isClerkCpuBypassSurface(request)) {
+    return nextWithBetaRobots(request);
+  }
+
+  if (isPrivateAthleteSurface(request)) {
+    await auth.protect();
+  }
+
+  return nextWithBetaRobots(request);
+});
+
+function legacyMiddleware(request: NextRequest): NextResponse {
+  const redirect = wwwApexRedirect(request);
+  if (redirect) return withBetaRobotsTag(request, redirect);
+  return nextWithBetaRobots(request);
+}
+
+/**
+ * When Clerk public config is absent (ordinary production builds without
+ * preview env), keep www→apex behavior only. Preview builds load keys via
+ * `.env.preview.local`.
+ */
+export default function middleware(request: NextRequest, event: NextFetchEvent) {
+  const redirect = wwwApexRedirect(request);
+  if (redirect) return withBetaRobotsTag(request, redirect);
+
+  if (!isClerkConfigured()) {
+    return legacyMiddleware(request);
+  }
+
+  if (isClerkCpuBypassSurface(request)) {
+    return nextWithBetaRobots(request);
+  }
+
+  return clerkEdgeMiddleware(request, event);
+}
+
+export const config = {
+  matcher: [
+    /*
+     * Match app routes and APIs, but skip static assets.
+     * `/api/football` short-circuits before Clerk for CPU; `/football` runs Clerk.
+     */
+    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    "/(api|trpc)(.*)",
+  ],
+};

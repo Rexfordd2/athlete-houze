@@ -1,0 +1,36 @@
+﻿batch_number,organization_id,organization_name,candidate_url,candidate_url_type,status,http_status,contacts_found,robots_allowed,message,timestamp
+1,nfl-arizona-cardinals,Coaches,https://www.azcardinals.com/team/coaches-roster/index,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+1,nfl-atlanta-falcons,Coaches,https://www.atlantafalcons.com/team/coaches-roster/,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+1,nfl-baltimore-ravens,Coaches,https://www.baltimoreravens.com/team/coaches-roster/,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+1,nfl-buffalo-bills,Coaches,https://www.buffalobills.com/team/coaches-roster,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+1,nfl-chicago-bears,Coaches,https://www.chicagobears.com/team/coaches/,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+2,nfl-cleveland-browns,Coaches,https://www.clevelandbrowns.com/team/coaches-roster/,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+2,org-jmu,James Madison University,https://jmusports.com/sports/football/roster/coaches,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+2,org-nds,North Dakota State University,https://gobison.com/sports/football/roster/coaches,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+2,org-osu,Ohio State University,https://ohiostatebuckeyes.com/sports/football/roster/coaches,football_staff,ok,,1,false,skip_fetch_path_only,2026-07-09T05:06:42Z
+2,org-psu,Penn State University,https://gopsusports.com/sports/football/roster/coaches,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+3,org-ua,University of Alabama,https://rolltide.com/sports/football/roster/coaches,football_staff,ok,,1,false,skip_fetch_path_only,2026-07-09T05:06:42Z
+3,org-uga,University of Georgia,https://georgiadogs.com/sports/football/roster/coaches,football_staff,ok,,1,false,skip_fetch_path_only,2026-07-09T05:06:42Z
+3,org-um,University of Michigan,https://mgoblue.com/sports/football/roster/coaches,football_staff,ok,,1,false,skip_fetch_path_only,2026-07-09T05:06:42Z
+3,org-nd,University of Notre Dame,https://fightingirish.com/sports/football/roster/coaches,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+3,org-ut,University of Texas,https://texaslonghorns.com/sports/football/roster/coaches,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+4,ayf-here,here.,https://nfhslearn.com/nfhs-for-you/coaches,football_staff,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+4,nfl-cleveland-browns,ABOUT,https://www.clevelandbrowns.com/contact/,contact_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+4,cccaa-bakersfield-college,Bakersfield College,https://www.bakersfieldcollege.edu/about/a-better-bc/contact.html,contact_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+4,nfl-arizona-cardinals,Contact Us,https://www.azcardinals.com/about-us/contact-us,contact_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+4,nfl-baltimore-ravens,Contact Us,https://www.baltimoreravens.com/contact-us,contact_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+5,naia-grand-view-university,Grand View University,https://www.grandview.edu/contact,contact_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+5,njcaa-snow-college,Snow College,https://snow.edu/academics/bat/business/contact.html,contact_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+5,njcaa-snow-college,Snow College,https://snow.edu/academics/bat/healthprofessions/CNA/contact_us.html,contact_page,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+5,afa-bafa-hall-of-fame,BAFA Hall of Fame,https://www.britishamericanfootball.org/2020/10/meet-the-prospects-part-1-david-izinyon/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+5,afa-bafa-hall-of-fame,BAFA Hall of Fame,https://www.britishamericanfootball.org/2020/11/meet-the-prospects-2-3/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+6,afa-bafa-hall-of-fame,BAFA Hall of Fame,https://www.britishamericanfootball.org/2020/10/meet-the-prospects-part-3-glen-toonga/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+6,ifaf-british-american-football-association,British American Football Association,https://www.britishamericanfootball.org/2020/10/meet-the-prospects-part-1-david-izinyon/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+6,ifaf-british-american-football-association,British American Football Association,https://www.britishamericanfootball.org/2020/11/meet-the-prospects-2-3/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+6,ifaf-british-american-football-association,British American Football Association,https://www.britishamericanfootball.org/2020/10/meet-the-prospects-part-3-glen-toonga/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+6,njcaa-hutchinson-community-college,Hutchinson Community College,https://www.hutchcc.edu/recruit,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+7,afa-resources,Resources,https://www.britishamericanfootball.org/2020/10/meet-the-prospects-part-1-david-izinyon/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+7,afa-resources,Resources,https://www.britishamericanfootball.org/2020/11/meet-the-prospects-2-3/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+7,afa-resources,Resources,https://www.britishamericanfootball.org/2020/10/meet-the-prospects-part-3-glen-toonga/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+7,afa-strategy,Strategy,https://www.britishamericanfootball.org/2020/10/meet-the-prospects-part-1-david-izinyon/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z
+7,afa-strategy,Strategy,https://www.britishamericanfootball.org/2020/11/meet-the-prospects-2-3/,recruiting_questionnaire,ok,,1,true,skip_fetch_path_only,2026-07-09T05:06:42Z

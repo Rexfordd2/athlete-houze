@@ -3,10 +3,16 @@ import { db } from "@/db/client";
 import { DemoDashboardView } from "@/components/demo/DemoDashboard";
 import { getDemoDashboard } from "@/lib/demo";
 import { getDeploymentReadiness } from "@/lib/deployment";
+import { requireOperatorUiPage } from "@/lib/dev/require-operator-ui";
 
 export const dynamic = "force-dynamic";
 
-export default async function DemoPage() {
+export default async function DemoPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ token?: string }>;
+}) {
+  await requireOperatorUiPage(await searchParams);
   const deployment = getDeploymentReadiness();
   const dashboard = await getDemoDashboard(db, {});
 

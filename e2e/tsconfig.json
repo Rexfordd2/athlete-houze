@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM"],
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "types": ["node", "@playwright/test"]
+  },
+  "include": [
+    "./helpers/fresh-authenticated-context.ts",
+    "./helpers/clerk-auth-ui.ts",
+    "./helpers/ownership-probe.ts",
+    "./helpers/adult-football-intake.ts",
+    "./helpers/precise-cloudflare-cpu.ts",
+    "./clerk.global.setup.ts"
+  ]
+}

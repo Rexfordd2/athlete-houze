@@ -1,15 +1,31 @@
 import { containsUnsafePii, hasUnsafeGuaranteeLanguage } from "@/lib/demo/types";
+import { containsBannedClaim } from "@/lib/athlete-houze/safety";
 import { containsSecretLeak, redactStringForLogs } from "@/lib/deployment";
 import type { ExternalRouteCheckResult } from "./types";
+import {
+  checkLegacyRecruiterMapSurface,
+  findPublicSurfaceLeaks,
+} from "./public-surface-safety";
 
 export const EXTERNAL_DEMO_ROUTES = [
+  { path: "/", label: "MVP landing" },
   { path: "/api/healthz", label: "Health check" },
+  { path: "/football", label: "Football recruiting game plan" },
   { path: "/demo", label: "Public demo" },
-  { path: "/investor-package", label: "Investor package" },
+  { path: "/demo/walkthrough", label: "Demo walkthrough guide" },
+  { path: "/demo/contact-tools", label: "Demo contact tools" },
+  { path: "/ecosystem-demo", label: "Ecosystem vision" },
+  { path: "/investors", label: "Investor presentation" },
+  { path: "/investor-package", label: "Investor package (legacy redirect)" },
+  { path: "/dashboard/passport", label: "Athlete Passport" },
+  { path: "/dashboard/recruiter-map", label: "Legacy Recruiter Map redirect" },
+  { path: "/recruiting-board", label: "Public Recruiting Board" },
+  { path: "/dashboard/recruiting-board", label: "Recruiting Board Builder" },
+  { path: "/dashboard/intelligence", label: "Intelligence hub" },
+  { path: "/investor-deck", label: "Investor Deck" },
   { path: "/dashboard", label: "Command center" },
   { path: "/dashboard/demo", label: "Demo readiness" },
   { path: "/dashboard/deployment", label: "Deployment readiness" },
-  { path: "/dashboard/passport", label: "Athlete Passport" },
   { path: "/dashboard/pilot-proof", label: "Pilot Proof" },
   { path: "/dashboard/gtm-proof", label: "GTM Proof" },
 ] as const;
@@ -42,7 +58,7 @@ function checkCommonSafety(path: string, body: string): { blockers: string[]; wa
   if (containsUnsafePii(body)) {
     blockers.push(`${path}: response contains raw contact info or PII`);
   }
-  if (hasUnsafeGuaranteeLanguage(body)) {
+  if (hasUnsafeGuaranteeLanguage(body) || containsBannedClaim(body)) {
     blockers.push(`${path}: response contains banned guarantee language`);
   }
 
@@ -60,36 +76,30 @@ function checkDemoPage(body: string): string[] {
   return blockers;
 }
 
-function extractWhatIsBuiltSection(body: string): string {
-  const start = body.indexOf("What Is Built");
-  if (start === -1) return "";
-  const boundaries = [
-    body.indexOf("Demo Walkthrough Data", start),
-    body.indexOf("What Is Stubbed", start),
-    body.indexOf("What Must Be Proven", start),
-  ].filter((index) => index > start);
-  const end =
-    boundaries.length > 0 ? Math.min(...boundaries) : start + 2500;
-  return body.slice(start, end);
+function checkInvestorPresentation(body: string, path: string): string[] {
+  const blockers: string[] = [];
+  if (
+    !body.includes("No invented revenue") &&
+    !body.includes("Demo Walkthrough Data (Not Real Traction)")
+  ) {
+    blockers.push(`${path}: missing investor safety banner`);
+  }
+  if (!body.includes("not yet proven") && !body.includes("Not Real Traction")) {
+    blockers.push(`${path}: missing not-yet-proven traction labeling`);
+  }
+  return blockers;
 }
 
-function checkInvestorPackage(body: string): string[] {
+function checkContactToolsDemo(body: string): string[] {
   const blockers: string[] = [];
-  const mentionsDemoData =
-    /demo-seeded|walkthrough only|not real traction|demo walkthrough/i.test(body);
-
-  if (mentionsDemoData) {
-    if (!body.includes("Demo Walkthrough Data (Not Real Traction)")) {
-      blockers.push("/investor-package: demo data not labeled as not real traction");
-    }
-    if (!body.includes("not presented as evidenced customer traction")) {
-      blockers.push("/investor-package: missing demo traction disclaimer");
-    }
+  if (!/\bDemo\b/i.test(body)) {
+    blockers.push("/demo/contact-tools: missing Demo label");
   }
-
-  const builtSection = extractWhatIsBuiltSection(body);
-  if (/demo-seeded|walkthrough only|not real traction/i.test(builtSection)) {
-    blockers.push("/investor-package: may promote demo data as real proof in What Is Built");
+  if (!body.includes("human-reviewed") && !body.includes("human review")) {
+    blockers.push("/demo/contact-tools: missing human-review safety copy");
+  }
+  if (/\b\d{3}[-.\s]?\d{3}[-.\s]?\d{4}\b/.test(body)) {
+    blockers.push("/demo/contact-tools: response contains phone number pattern");
   }
   return blockers;
 }
@@ -101,11 +111,18 @@ function checkHealthz(body: string): string[] {
     if (typeof payload.ok !== "boolean") {
       blockers.push("/api/healthz: missing ok boolean");
     }
-    if (typeof payload.appEnv !== "string") {
-      blockers.push("/api/healthz: missing appEnv");
+    if (typeof payload.appMode !== "string" && typeof payload.appEnv !== "string") {
+      blockers.push("/api/healthz: missing appMode or appEnv");
     }
     if (containsSecretLeak(payload)) {
       blockers.push("/api/healthz: JSON contains secret-like values");
+    }
+    const serialized = JSON.stringify(payload);
+    if (/DATABASE_URL/i.test(serialized)) {
+      blockers.push("/api/healthz: exposes DATABASE_URL");
+    }
+    if (/"athleteGraph"/i.test(serialized) || /"nodes"\s*:/.test(serialized)) {
+      blockers.push("/api/healthz: exposes raw Athlete Graph JSON");
     }
   } catch {
     blockers.push("/api/healthz: response is not valid JSON");
@@ -125,22 +142,51 @@ export function analyzeExternalRouteContent(
     blockers.push(`${path}: unexpected status ${status}`);
   }
 
+  // Legacy Recruiter Map must redirect even when status is in the redirect set.
+  blockers.push(...checkLegacyRecruiterMapSurface(path, status, body));
+
   if (status === 200) {
     const common = checkCommonSafety(path, body);
     blockers.push(...common.blockers);
     warnings.push(...common.warnings);
+    blockers.push(...findPublicSurfaceLeaks(path, body));
 
     if (path === "/demo") {
       blockers.push(...checkDemoPage(body));
     }
-    if (path === "/investor-package") {
-      blockers.push(...checkInvestorPackage(body));
+    if (path === "/investors" || path === "/investor-package") {
+      blockers.push(...checkInvestorPresentation(body, path));
+    }
+    if (path === "/demo/contact-tools") {
+      blockers.push(...checkContactToolsDemo(body));
     }
     if (path === "/api/healthz") {
       blockers.push(...checkHealthz(body));
     }
+    if (path === "/football") {
+      if (/Fictional sample schools/i.test(body)) {
+        blockers.push(
+          `${path}: football lead magnet must not show fictional sample schools`,
+        );
+      }
+    }
   } else if (SAFE_REDIRECT_STATUSES.has(status)) {
     warnings.push(`${path}: returned redirect status ${status} (documented safe redirect)`);
+    if (path === "/dashboard/recruiter-map") {
+      warnings.push(
+        `${path}: legacy Recruiter Map path redirects to Recruiting Board (documented)`,
+      );
+    }
+    if (path === "/recruiting-board") {
+      warnings.push(
+        `${path}: public Recruiting Board returned a redirect (durable board handoff)`,
+      );
+    }
+    if (path === "/investor-package") {
+      warnings.push(
+        `${path}: legacy investor package path redirects to /investors (documented)`,
+      );
+    }
   }
 
   return {

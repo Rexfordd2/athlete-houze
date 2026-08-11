@@ -3,11 +3,17 @@ import type { AppEnvironment, SafeRuntimeConfig } from "./types";
 const VALID_APP_ENVS: readonly AppEnvironment[] = [
   "local",
   "test",
+  "preview",
   "preview_readonly",
   "demo_readonly",
   "demo_writable",
   "production",
 ];
+
+/** Football-beta remote preview and local preview_readonly share safe defaults. */
+export function isPreviewLikeAppEnv(appEnv: AppEnvironment): boolean {
+  return appEnv === "preview" || appEnv === "preview_readonly";
+}
 
 function normalizeAppEnv(raw: string | undefined): AppEnvironment {
   if (raw && VALID_APP_ENVS.includes(raw as AppEnvironment)) {
@@ -57,7 +63,10 @@ export function isDemoMutationsEnabledForDeployment(): boolean {
   if (appEnv === "local" || appEnv === "test") {
     return true;
   }
-  if (appEnv === "preview_readonly" || appEnv === "demo_readonly") {
+  if (
+    isPreviewLikeAppEnv(appEnv) ||
+    appEnv === "demo_readonly"
+  ) {
     return false;
   }
   if (appEnv === "demo_writable") {
@@ -89,7 +98,10 @@ export function getDeploymentRuntimeConfig(): SafeRuntimeConfig {
   return {
     appEnv,
     nodeEnv: process.env.NODE_ENV ?? "development",
-    demoMode: isDemoModePublic() || appEnv.startsWith("demo_") || appEnv === "preview_readonly",
+    demoMode:
+      isDemoModePublic() ||
+      appEnv.startsWith("demo_") ||
+      isPreviewLikeAppEnv(appEnv),
     demoMutationsEnabled: isDemoMutationsEnabledForDeployment(),
     demoResetEnabled: isDemoResetEnabledForDeployment(),
     dbConfigured: isDbConfigured(),

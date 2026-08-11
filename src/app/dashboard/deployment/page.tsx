@@ -3,10 +3,16 @@ import {
   getDeploymentReadiness,
   getDeploymentRuntimeConfig,
 } from "@/lib/deployment";
+import { requireOperatorUiPage } from "@/lib/dev/require-operator-ui";
 
 export const dynamic = "force-dynamic";
 
-export default async function DeploymentPage() {
+export default async function DeploymentPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ token?: string }>;
+}) {
+  await requireOperatorUiPage(await searchParams);
   const readiness = getDeploymentReadiness();
   const runtime = getDeploymentRuntimeConfig();
 

@@ -1,5 +1,6 @@
 import type { DemoAudience, DemoScriptSection } from "./types";
 import { hasUnsafeGuaranteeLanguage } from "./types";
+import { containsBannedClaim } from "@/lib/athlete-houze/safety";
 
 const SCRIPTS: Record<DemoAudience, DemoScriptSection> = {
   parent: {
@@ -109,7 +110,7 @@ export function validateDemoScriptsHaveNoGuarantees(): string[] {
   const violations: string[] = [];
   for (const [audience, script] of Object.entries(SCRIPTS)) {
     const text = [script.opening, ...script.keyPoints, script.closing].join(" ");
-    if (hasUnsafeGuaranteeLanguage(text)) {
+    if (hasUnsafeGuaranteeLanguage(text) || containsBannedClaim(text)) {
       violations.push(audience);
     }
   }

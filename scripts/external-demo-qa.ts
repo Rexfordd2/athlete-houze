@@ -4,11 +4,16 @@ import dotenv from "dotenv";
 
 dotenv.config({ path: ".env.local" });
 
+if (process.argv.includes("--live")) {
+  process.env.LIVE_RECRUITING_ENGINE_QA = "true";
+}
+
 import { redactStringForLogs } from "@/lib/deployment";
 import {
   EXTERNAL_DEMO_ROUTES,
   fetchAndCheckExternalRoute,
   runPublicProofSafetyCheck,
+  runRecruitingBoardExternalQa,
 } from "@/lib/proof-package";
 
 function normalizeSiteUrl(raw: string | undefined): string | null {
@@ -30,7 +35,8 @@ async function main() {
     console.error(
       "✗ SITE_URL is not configured. Set SITE_URL to the public demo URL before running external QA.",
     );
-    console.error("  Example: SITE_URL=https://demo.example.com npm run external:qa");
+    console.error("  Example: SITE_URL=https://athletehouze.com npm run external:qa");
+    console.error("  PowerShell: $env:SITE_URL=\"https://athletehouze.com\"; npm run external:qa");
     process.exit(1);
   }
 
@@ -53,25 +59,46 @@ async function main() {
     }
   }
 
-  for (const route of EXTERNAL_DEMO_ROUTES) {
-    const result = await fetchAndCheckExternalRoute(siteUrl, route.path);
-
+  function reportRouteResult(label: string, result: Awaited<ReturnType<typeof fetchAndCheckExternalRoute>>) {
     if (result.passed) {
       const statusLabel = result.status ?? "n/a";
-      console.log(`✓ ${route.label} (${route.path}) — ${statusLabel}`);
+      console.log(`✓ ${label} (${result.path}) — ${statusLabel}`);
       if (result.warnings.length > 0) {
         for (const warning of result.warnings) {
           console.warn(`  ⚠ ${redactStringForLogs(warning)}`);
         }
       }
-    } else {
-      console.error(`✗ ${route.label} (${route.path})`);
-      for (const blocker of result.blockers) {
-        console.error(`  ✗ ${redactStringForLogs(blocker)}`);
-        allBlockers.push(blocker);
-      }
-      failed++;
+      return;
     }
+
+    console.error(`✗ ${label} (${result.path})`);
+    for (const blocker of result.blockers) {
+      console.error(`  ✗ ${redactStringForLogs(blocker)}`);
+      allBlockers.push(blocker);
+    }
+    failed++;
+  }
+
+  for (const route of EXTERNAL_DEMO_ROUTES) {
+    reportRouteResult(route.label, await fetchAndCheckExternalRoute(siteUrl, route.path));
+  }
+
+  console.log("\nRecruiting Board Builder QA...\n");
+  const recruitingResults = await runRecruitingBoardExternalQa(siteUrl);
+  for (const result of recruitingResults) {
+    const label =
+      result.path === "/api/recruiting-board/dev-seed"
+        ? "Recruiting board dev seed"
+        : result.path.startsWith("/dashboard/recruiting-board/review/")
+          ? "Recruiting board coach review"
+          : result.path.startsWith("/api/recruiting-board/")
+            ? "Recruiting board session API"
+            : result.path.startsWith("engine-mode:")
+              ? "Recruiting engine mode safety"
+              : result.path.startsWith("live-recruiting-engine")
+                ? "Live recruiting engine"
+                : "Recruiting board route";
+    reportRouteResult(label, result);
   }
 
   console.log(`\nExternal demo QA complete. Failures: ${failed}`);

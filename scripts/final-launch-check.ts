@@ -11,12 +11,33 @@ interface GateResult {
   detail?: string;
 }
 
-function run(command: string, args: string[]): GateResult {
+/** Ops/local vars that contaminate Vitest store/engine defaults when inherited. */
+const TEST_ISOLATION_KEYS = [
+  "RECRUITING_BOARD_SESSION_STORE",
+  "RECRUITING_BOARD_STORAGE",
+  "RECRUITING_ENGINE_MODE",
+  "RECRUITING_ENGINE_SERVICE_URL",
+  "RECRUITING_ENGINE_SERVICE_TOKEN",
+  "DATABASE_URL",
+] as const;
+
+function run(
+  command: string,
+  args: string[],
+  options?: { isolateTests?: boolean },
+): GateResult {
   console.log(`\n> ${command} ${args.join(" ")}`);
+  const env = { ...process.env };
+  if (options?.isolateTests) {
+    for (const key of TEST_ISOLATION_KEYS) {
+      delete env[key];
+    }
+    env.NODE_ENV = "test";
+  }
   const result = spawnSync(command, args, {
     stdio: "inherit",
     shell: process.platform === "win32",
-    env: process.env,
+    env,
   });
   if (result.status !== 0) {
     return {
@@ -33,17 +54,22 @@ function main() {
 
   const results: GateResult[] = [];
 
-  const gates: Array<{ script: string; args: string[] }> = [
-    { script: "npm", args: ["run", "typecheck"] },
-    { script: "npm", args: ["run", "lint"] },
-    { script: "npm", args: ["run", "test"] },
-    { script: "npm", args: ["run", "build"] },
-    { script: "npm", args: ["run", "demo:smoke"] },
+  // predeploy:check already runs typecheck → lint → isolated test → build.
+  // Do not re-run those gates here; nested duplicates amplify Windows FS flakes
+  // and double wall-clock time without adding coverage.
+  const gates: Array<{
+    script: string;
+    args: string[];
+    isolateTests?: boolean;
+  }> = [
     { script: "npm", args: ["run", "predeploy:check"] },
+    { script: "npm", args: ["run", "demo:smoke"] },
   ];
 
   for (const gate of gates) {
-    results.push(run(gate.script, gate.args));
+    results.push(
+      run(gate.script, gate.args, { isolateTests: gate.isolateTests }),
+    );
     const last = results[results.length - 1];
     if (last.status === "fail") {
       printSummary(results);
@@ -57,10 +83,13 @@ function main() {
     results.push({
       name: "external:qa",
       status: "skip",
-      detail: "SITE_URL not configured — external QA skipped until public URL is set",
+      detail:
+        "SITE_URL not configured — external QA skipped until public URL is set",
     });
     console.log("\n> Skipping external:qa — SITE_URL not configured");
-    console.log("  Set SITE_URL to run public URL verification against the deployed demo.");
+    console.log(
+      "  Set SITE_URL to run public URL verification against the deployed demo.",
+    );
   }
 
   printSummary(results);

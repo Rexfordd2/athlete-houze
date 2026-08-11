@@ -6,6 +6,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { accountStatusEnum } from "./ownership-enums";
 
 export const userRoleEnum = pgEnum("user_role", [
   "athlete",
@@ -18,6 +19,14 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   fullName: text("full_name").notNull(),
   role: userRoleEnum("role").notNull().default("athlete"),
+  /**
+   * Clerk provider subject — server-only. Never serialize to clients.
+   * Legacy demo users may remain null.
+   */
+  clerkSubject: text("clerk_subject").unique(),
+  accountStatus: accountStatusEnum("account_status")
+    .notNull()
+    .default("active"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),

@@ -1,0 +1,8 @@
+﻿athlete_id,day,action,organization_name,contact_path,verification_status,notes
+athlete-demo-001,1,Confirm film and profile links are public and current,James Madison University,unknown,verified_current,Draft-only · human-reviewed outreach
+athlete-demo-001,2,Pick top 5 targets by verification status,University of Texas,staff_directory,fallback_only,Draft-only · human-reviewed outreach
+athlete-demo-001,3,Open each official source URL and verify contact name/title,Buffalo Bills,player_personnel,verified_current,Draft-only · human-reviewed outreach
+athlete-demo-001,4,Personalize draft outreach for target 1–2,University of Alabama,staff_directory,fallback_only,Draft-only · human-reviewed outreach
+athlete-demo-001,5,Send manually (copy-only) if parent/coach approves,Ohio State University,staff_directory,fallback_only,Draft-only · human-reviewed outreach
+athlete-demo-001,6,Log follow-up dates; no bulk sends,University of Georgia,staff_directory,fallback_only,Draft-only · human-reviewed outreach
+athlete-demo-001,7,Recheck any needs_recheck contacts before next batch,University of Michigan,staff_directory,fallback_only,Draft-only · human-reviewed outreach

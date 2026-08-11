@@ -17,6 +17,8 @@ Investor-grade marketing site deployed via **OpenNext Cloudflare** to Cloudflare
 
 ## Live deployment (current)
 
+**For public demos, share only the workers.dev URL** until apex DNS is fixed. `athletehouze.com` is not serving this app today.
+
 | Item | Value |
 |------|-------|
 | **Target production URL** | https://athletehouze.com |
@@ -37,14 +39,11 @@ NEXT_PUBLIC_SITE_URL=https://athletehouze.com
 
 Baked into OpenNext output at build time. Metadata, canonical URLs, and Open Graph image URLs resolve to `https://athletehouze.com`.
 
-### Production route verification (workers.dev — verified 2026-06-23)
+### Production route verification (workers.dev — testing only)
 
-| URL | Status | Notes |
-|-----|--------|-------|
-| `https://athlete-houze.athlete-houze.workers.dev/` | **200** | Homepage — correct Athlete Houze site |
-| `https://athlete-houze.athlete-houze.workers.dev/investor-deck` | **200** | 15-slide viewer |
-| `https://athlete-houze.athlete-houze.workers.dev/opengraph-image` | **307 → 200** | Redirects to brand PNG |
-| `/assets/investor-deck/01.png`–`15.png` | **200** | All 15 deck slides |
+**Workers.dev is for pre-production QA only.** Canonical production URL: `https://athletehouze.com` (blocked until DNS checklist passes).
+
+RC-4C customer-facing routes are checked by `npm run external:qa` (see [Production customer-facing routes](#production-customer-facing-routes-rc-4c)). Last manual spot-check: 2026-06-23 — `/`, `/investor-deck`, `/opengraph-image` on workers.dev.
 
 ### Custom domain verification (blocked — 2026-06-23)
 
@@ -55,7 +54,74 @@ Baked into OpenNext output at build time. Metadata, canonical URLs, and Open Gra
 | `https://athletehouze.com/investor-deck` | **522** | Not routed to Worker |
 | `https://athletehouze.com/opengraph-image` | **522** | Not routed to Worker |
 
-**Do not share `athletehouze.com` publicly until the checklist below passes.**
+**Do not share `https://athletehouze.com` publicly until external QA passes on the custom domain.** Use workers.dev for demos until then.
+
+---
+
+## Custom domain production checklist (RC-4C)
+
+Complete in order. Do **not** announce `athletehouze.com` as live until every step passes.
+
+1. [ ] **Deploy latest RC-4C build** — `npm run build:sites` then `npm run deploy:sites`
+2. [ ] **Verify Workers/preview URL** — `https://athlete-houze.athlete-houze.workers.dev` (testing only; not branded)
+3. [ ] **Add `athletehouze.com` custom domain** — Workers & Pages → `athlete-houze` → Domains & Routes
+4. [ ] **Add `www.athletehouze.com`** — same panel; optional **301 redirect** to apex via Redirect Rule
+5. [ ] **Preserve email DNS** — keep MX, SPF, DKIM, DMARC, and verification TXT records
+6. [ ] **Remove only conflicting website routing records** — apex A/AAAA (and parking CNAMEs); do not touch email records
+7. [ ] **Confirm `/api/healthz`** — returns safe JSON (`ok`, no secrets)
+8. [ ] **Run external QA** (see [SITE_URL for QA](#site_url-for-external-qa) below)
+9. [ ] **Run launch check** — `npm run launch:check`
+10. [ ] **Update `SITE-HANDOFF.md`** — record pass/fail, date, and version ID after external QA passes
+
+### Production customer-facing routes (RC-4C)
+
+Must return **200** (or documented safe redirect) on the production host:
+
+| Route | MVP surface |
+|-------|-------------|
+| `/` | Landing |
+| `/demo` | Public demo hub |
+| `/demo/walkthrough` | Demo walkthrough |
+| `/dashboard` | Command center |
+| `/dashboard/passport` | Athlete Passport |
+| `/dashboard/recruiter-map` | Recruiter Map / Opportunity Graph |
+| `/ecosystem-demo` | Ecosystem vision |
+| `/investor-package` | Investor package |
+| `/api/healthz` | Health check |
+
+`/dashboard/demand-crm` is **not** customer-facing (founder/internal only at `/founder/demand-crm`).
+
+Verified locally by `npm run external:qa` when `SITE_URL` is set.
+
+---
+
+## SITE_URL for external QA
+
+`SITE_URL` is the **public HTTPS origin** used by `npm run external:qa` and optionally `npm run launch:check`. It is separate from `NEXT_PUBLIC_SITE_URL` (build-time metadata).
+
+**Bash:**
+
+```bash
+SITE_URL=https://athletehouze.com npm run external:qa
+SITE_URL=https://athletehouze.com npm run launch:check
+```
+
+**PowerShell:**
+
+```powershell
+$env:SITE_URL="https://athletehouze.com"
+npm run external:qa
+npm run launch:check
+```
+
+Run against **workers.dev** first if the custom domain is not bound yet:
+
+```powershell
+$env:SITE_URL="https://athlete-houze.athlete-houze.workers.dev"
+npm run external:qa
+```
+
+After DNS binding, re-run with `SITE_URL=https://athletehouze.com`. `launch:check` skips `external:qa` when `SITE_URL` is unset.
 
 ---
 

@@ -1,0 +1,2 @@
+﻿athlete_id,best_25_count,additional_75_count,fallback_count,nearby_count,remote_count,international_count,flag_alternatives,tackle_alternatives,college_alternatives,proof_gaps,summary
+probe,25,75,50,2,72,11,6,33,11,"Game or training film link, Athlete profile or resume link","100 targets: 25 best + 75 expanded · tiers used: national_fit, pathway_alternative, fallback_research"

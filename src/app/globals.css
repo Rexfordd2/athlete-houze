@@ -196,3 +196,32 @@ body {
     @apply outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-carbon;
   }
 }
+
+/* Browser print for Support Team Review — CSS only (no PDF generation). */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .support-team-review-print,
+  .support-team-review-print * {
+    visibility: visible;
+  }
+
+  .support-team-review-print {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  a[href]::after {
+    content: none !important;
+  }
+}

@@ -1,65 +1,107 @@
+import OpenAI from "openai";
 import type { AIProvider, GenerateStructuredParams, RawProviderResult } from "./types";
+import { zodToOpenAiJsonSchema } from "./json-schema";
 
 const DEFAULT_MODEL = "gpt-4o-mini";
+const DEFAULT_TIMEOUT_MS = 20_000;
+const DEFAULT_MAX_RETRIES = 2;
 
 function getModel(): string {
   return process.env.OPENAI_MODEL?.trim() || DEFAULT_MODEL;
 }
 
+function getTimeoutMs(): number {
+  const raw = Number(process.env.OPENAI_TIMEOUT_MS ?? DEFAULT_TIMEOUT_MS);
+  return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_TIMEOUT_MS;
+}
+
+function getMaxRetries(): number {
+  const raw = Number(process.env.OPENAI_MAX_RETRIES ?? DEFAULT_MAX_RETRIES);
+  return Number.isFinite(raw) && raw >= 0 ? Math.min(3, Math.floor(raw)) : DEFAULT_MAX_RETRIES;
+}
+
+function extractOutputText(response: OpenAI.Responses.Response): string {
+  if (typeof response.output_text === "string" && response.output_text.trim()) {
+    return response.output_text;
+  }
+
+  const chunks: string[] = [];
+  for (const item of response.output ?? []) {
+    if (item.type !== "message") continue;
+    for (const part of item.content ?? []) {
+      if (part.type === "output_text" && typeof part.text === "string") {
+        chunks.push(part.text);
+      }
+    }
+  }
+  return chunks.join("\n").trim();
+}
+
 /**
- * OpenAI provider scaffold — uses fetch, no npm dependency required.
- *
- * TODO(Codex): Migrate to OpenAI structured outputs / JSON schema mode,
- * add streaming with partial validation, token/cost observability,
- * and retry with exponential backoff on rate limits.
+ * OpenAI provider — Responses API + strict JSON Schema Structured Outputs.
+ * Server-side only. store: false. Bounded timeout and retries.
  */
 export function createOpenAIProvider(apiKey: string): AIProvider {
   const modelName = getModel();
+  const timeout = getTimeoutMs();
+  const maxRetries = getMaxRetries();
+
+  const client = new OpenAI({
+    apiKey,
+    timeout,
+    maxRetries,
+  });
 
   return {
     providerName: "openai",
     supportsStructuredOutput: true,
-    maxRetries: 3,
+    maxRetries,
 
     async generateStructured<T>(
       params: GenerateStructuredParams<T>,
     ): Promise<RawProviderResult<T>> {
       const systemPrompt = [
         "You are an AI agent for Athlete Houze. Respond with valid JSON only.",
-        "Match the expected output shape implied by the user prompt.",
+        "Match the JSON schema exactly. Do not invent athlete or school facts.",
         params.contextSummary ? `Athlete context: ${params.contextSummary}` : "",
       ]
         .filter(Boolean)
         .join("\n");
 
-      const response = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
+      const jsonSchema = zodToOpenAiJsonSchema(params.schema);
+
+      const started = Date.now();
+      const response = await client.responses.create({
+        model: modelName,
+        store: false,
+        temperature: 0.4,
+        input: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: params.prompt },
+        ],
+        text: {
+          format: {
+            type: "json_schema",
+            name: "athlete_houze_structured",
+            strict: true,
+            schema: jsonSchema,
+          },
         },
-        body: JSON.stringify({
-          model: modelName,
-          temperature: 0.4,
-          response_format: { type: "json_object" },
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: params.prompt },
-          ],
-        }),
       });
 
-      if (!response.ok) {
-        const errText = await response.text();
-        throw new Error(`OpenAI API error (${response.status}): ${errText}`);
+      if (response.error) {
+        throw new Error(
+          `OpenAI Responses error: ${response.error.message ?? "unknown error"}`,
+        );
       }
 
-      const data = (await response.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
-      };
-      const content = data.choices?.[0]?.message?.content;
+      if (response.status === "incomplete" || response.status === "failed") {
+        throw new Error(`OpenAI Responses incomplete status: ${response.status}`);
+      }
+
+      const content = extractOutputText(response);
       if (!content) {
-        throw new Error("OpenAI returned empty completion");
+        throw new Error("OpenAI returned empty structured output");
       }
 
       let parsed: T;
@@ -69,11 +111,21 @@ export function createOpenAIProvider(apiKey: string): AIProvider {
         throw new Error("OpenAI returned non-JSON content");
       }
 
+      const usage = response.usage
+        ? {
+            inputTokens: response.usage.input_tokens,
+            outputTokens: response.usage.output_tokens,
+            totalTokens: response.usage.total_tokens,
+            latencyMs: Date.now() - started,
+          }
+        : { latencyMs: Date.now() - started };
+
       return {
         output: parsed,
-        confidenceScore: 0.78,
-        modelName,
-        reasoning: "Generated via OpenAI chat completions (JSON mode)",
+        confidenceScore: 0.82,
+        modelName: response.model || modelName,
+        reasoning: "Generated via OpenAI Responses API (strict Structured Outputs)",
+        usage,
       };
     },
   };

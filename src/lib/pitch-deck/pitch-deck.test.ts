@@ -8,6 +8,7 @@ import {
   getInvestorProofSummaryStatic,
   getPublicDemoSummary,
   PITCH_DECK_SLIDES,
+  PUBLIC_SAFE_CLOSING_LINE,
 } from "@/lib/pitch-deck";
 import type { getGtmProofDashboard } from "@/lib/gtm-proof/get-gtm-proof-dashboard";
 import type { getPilotProofDashboard } from "@/lib/pilot-proof/get-pilot-proof-dashboard";
@@ -68,9 +69,9 @@ const BANNED_DOC_PATTERNS = [
 
 const SPRINT_10_DOCS = [
   "FOUNDER_DEMO_SCRIPT.md",
-  "INVESTOR_PACKAGE.md",
+  "MVP_PHASE_PRD.md",
   "BUYER_ONE_PAGER.md",
-  "SAFETY_CLAIMS.md",
+  "SAFETY_AND_TRUST_RULES.md",
   "UPDATED_PITCH_DECK_ALIGNMENT.md",
 ];
 
@@ -873,47 +874,35 @@ describe("Sprint 10 · /demo page positioning", () => {
   it("includes AI Growth Staff positioning", () => {
     const source = readFileSync(path.join(appDir, "demo/page.tsx"), "utf8");
     const component = readFileSync(
-      path.join(process.cwd(), "src/components/pitch-deck/PublicDemoPage.tsx"),
+      path.join(process.cwd(), "src/components/athlete-houze/DemoHubPage.tsx"),
       "utf8",
     );
-    expect(source).toContain("PublicDemoPage");
-    expect(component).toContain("AI Growth Staff");
-    expect(component).toContain("getPublicDemoSummary");
+    expect(source).toContain("DemoHubPage");
+    expect(component).toContain("MVP Simulation");
+    expect(component).toContain("Works now");
   });
 
   it('includes "Momentum, not magic" trust promise', () => {
-    const component = readFileSync(
-      path.join(process.cwd(), "src/components/pitch-deck/PublicDemoPage.tsx"),
-      "utf8",
-    );
-    expect(component).toContain("summary.trustLine");
     expect(getPublicDemoSummary().trustLine).toBe("Momentum, not magic.");
   });
 });
 
-describe("Sprint 10 · /investor-package deck narrative", () => {
-  it("follows deck order sections", () => {
-    const component = readFileSync(
-      path.join(process.cwd(), "src/components/pitch-deck/InvestorPackagePage.tsx"),
-      "utf8",
-    );
-    expect(component).toContain('id: "problem"');
-    expect(component).toContain('id: "family-pain"');
-    expect(component).toContain('id: "moat"');
-    expect(component).toContain("Athlete Graph");
-    const page = readFileSync(
-      path.join(appDir, "investor-package/page.tsx"),
-      "utf8",
-    );
-    expect(page).toContain("getInvestorProofSummary");
+describe("Sprint 10 · /investors evidence-controlled narrative", () => {
+  it("investor presentation page is evidence-controlled", () => {
+    const page = readFileSync(path.join(appDir, "investors/page.tsx"), "utf8");
+    expect(page).toContain("InvestorPresentation");
+    expect(page).toContain("No invented revenue");
+    expect(page).toContain("not yet proven");
   });
 
-  it("page loads summary from getInvestorProofSummary with db", () => {
+  it("legacy /investor-package redirects to /investors", () => {
     const source = readFileSync(
       path.join(appDir, "investor-package/page.tsx"),
       "utf8",
     );
-    expect(source).toContain("getInvestorProofSummary");
+    expect(source).toContain('redirect("/investors")');
+    expect(source).not.toContain("getInvestorProofSummary");
+    expect(source).not.toMatch(/@\/db/);
     expect(source).not.toMatch(/1000\+/);
     expect(source).not.toContain("guaranteed recruiting");
   });
@@ -951,11 +940,16 @@ describe("Sprint 10 · docs pitch deck alignment", () => {
   for (const file of SPRINT_10_DOCS) {
     it(`${file} does not use banned guarantee language affirmatively`, () => {
       const content = readFileSync(path.join(docsDir, file), "utf8");
-      if (file === "SAFETY_CLAIMS.md") {
-        expect(content).toMatch(/## Allowed Terms/);
-        expect(content).toMatch(/## Banned Claims/);
+      if (file === "SAFETY_AND_TRUST_RULES.md") {
+        expect(content).toMatch(/## Public-safe claims/);
+        expect(content).toMatch(/## Banned claims/);
         expect(content).toContain("momentum");
         expect(content).toContain("growth sprint");
+        return;
+      }
+      if (file === "MVP_PHASE_PRD.md") {
+        expect(content).toMatch(/### Banned claims/);
+        expect(content).toContain("Momentum, not magic");
         return;
       }
       const violation = docHasAffirmativeBannedLanguage(content);
@@ -963,17 +957,17 @@ describe("Sprint 10 · docs pitch deck alignment", () => {
     });
   }
 
-  it("SAFETY_CLAIMS lists banned deck terms explicitly", () => {
-    const content = readFileSync(path.join(docsDir, "SAFETY_CLAIMS.md"), "utf8");
-    expect(content).toContain("Guaranteed recruiting result");
+  it("SAFETY_AND_TRUST_RULES lists banned deck terms explicitly", () => {
+    const content = readFileSync(path.join(docsDir, "SAFETY_AND_TRUST_RULES.md"), "utf8");
+    expect(content).toContain("Guaranteed scholarship");
     expect(content).toContain("NCAA approved");
     expect(content.toLowerCase()).toContain("prevents injury");
   });
 });
 
 describe("Sprint 10 · docs allowed terms", () => {
-  it("SAFETY_CLAIMS lists allowed deck-safe terms", () => {
-    const content = readFileSync(path.join(docsDir, "SAFETY_CLAIMS.md"), "utf8");
+  it("SAFETY_AND_TRUST_RULES lists allowed deck-safe terms", () => {
+    const content = readFileSync(path.join(docsDir, "SAFETY_AND_TRUST_RULES.md"), "utf8");
     expect(content).toContain("momentum");
     expect(content).toContain("opportunity-readiness");
     expect(content).toContain("growth sprint");
@@ -981,13 +975,13 @@ describe("Sprint 10 · docs allowed terms", () => {
 });
 
 describe("Sprint 10 · public-safe closing rewrite", () => {
-  it('uses "Recruiting-Ready" not "Get Recruited" on public demo', () => {
-    const component = readFileSync(
-      path.join(process.cwd(), "src/components/pitch-deck/PublicDemoPage.tsx"),
+  it('uses "Recruiting-Ready" not "Get Recruited" on public pages', () => {
+    const landing = readFileSync(
+      path.join(process.cwd(), "src/components/athlete-houze/MvpLandingPage.tsx"),
       "utf8",
     );
-    expect(component).toContain("PUBLIC_SAFE_CLOSING_LINE");
-    expect(component).not.toMatch(/\bGet Recruited\b/i);
+    expect(landing).not.toMatch(/\bGet Recruited\b/i);
+    expect(PUBLIC_SAFE_CLOSING_LINE).toContain("Recruiting-Ready");
   });
 
   it("investor deck slide 20 uses public-safe title", async () => {
@@ -1024,10 +1018,9 @@ describe("Sprint 10 · required deliverables exist", () => {
 
 describe("Sprint 10 · public copy safety", () => {
   const publicSources = [
-    "src/components/pitch-deck/PublicDemoPage.tsx",
-    "src/components/hero/CinematicHero.tsx",
-    "src/components/layout/AnnouncementBar.tsx",
-    "src/components/investor/InvestorSection.tsx",
+    "src/components/athlete-houze/DemoHubPage.tsx",
+    "src/components/athlete-houze/MvpLandingPage.tsx",
+    "src/components/athlete-houze/AthleteHouzeInvestorPage.tsx",
     "src/app/demo/page.tsx",
   ];
 
@@ -1047,18 +1040,14 @@ describe("Sprint 10 · public copy safety", () => {
     });
   }
 
-  it("getPublicDemoSummary required phrases are present on /demo", () => {
-    const summary = getPublicDemoSummary();
+  it("demo hub includes MVP positioning", () => {
     const demoPage = readFileSync(
-      path.join(process.cwd(), "src/components/pitch-deck/PublicDemoPage.tsx"),
+      path.join(process.cwd(), "src/components/athlete-houze/DemoHubPage.tsx"),
       "utf8",
     );
-    expect(demoPage).toContain("AI Growth Staff for the Modern Athlete");
-    expect(demoPage).toContain("{summary.headline}");
-    expect(demoPage).toContain("The athlete trains. Athlete Houze runs the growth engine.");
-    expect(demoPage).toContain("getPublicDemoSummary");
-    expect(summary.proofLine).toContain("Effort becomes proof");
-    expect(summary.trustLine).toBe("Momentum, not magic.");
+    expect(demoPage).toContain("MVP Simulation");
+    expect(demoPage).toContain("Works now");
+    expect(getPublicDemoSummary().trustLine).toBe("Momentum, not magic.");
   });
 });
 

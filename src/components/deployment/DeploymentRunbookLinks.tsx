@@ -22,8 +22,8 @@ const RUNBOOKS = [
     description: "Revert deploys and disable demo mutations safely.",
   },
   {
-    title: "Safety Claims",
-    path: "docs/SAFETY_CLAIMS.md",
+    title: "Safety and Trust Rules",
+    path: "docs/SAFETY_AND_TRUST_RULES.md",
     description: "Banned claims and safe language guardrails.",
   },
 ] as const;

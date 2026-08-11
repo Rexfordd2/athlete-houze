@@ -13,12 +13,36 @@
 # testing
 /coverage
 
+# local generated QA captures (reproducible via npm scripts / smoke runs)
+.qa-*
+.gate-*.log
+test-results/
+
 # next.js
 /.next/
 /out/
 
 # production
 /build
+
+# recruiting board session JSON (migrate to DB later)
+.data/
+
+# recruiting engine service local job workspaces
+services/recruiting-engine/.work/
+services/recruiting-engine/.work-test/
+services/recruiting-engine/.local-data/
+# Athlete intake rows are real submissions - never track or package them.
+# Only the synthetic template_*.csv fixtures stay in the repository.
+tools/football-contact-engine/data/athletes/*.csv
+!tools/football-contact-engine/data/athletes/template_*.csv
+
+# football-contact-engine local generated artifacts (reproducible via engine runs)
+tools/football-contact-engine/outputs/
+tools/football-contact-engine/**/__pycache__/
+# Large PrestoSports HTML schedule mirrors — regenerate via --build-program-registry
+tools/football-contact-engine/data/program_registry/snapshots/*.html
+*.py[cod]
 
 # misc
 .DS_Store
@@ -34,6 +58,8 @@ yarn-error.log*
 .env*
 !.env.example
 !.env.demo.example
+!.env.preview.example
+!services/recruiting-engine/.env.example
 
 # vercel
 .vercel
@@ -41,7 +67,13 @@ yarn-error.log*
 # cloudflare / opennext
 .open-next/
 .wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+services/recruiting-engine/node_modules/

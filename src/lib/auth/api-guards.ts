@@ -1,0 +1,69 @@
+import "server-only";
+
+import { NextResponse } from "next/server";
+import {
+  OwnershipAuthorizationError,
+  requireOwnedSessionAccess,
+  getOwnershipStore,
+  requireAthleteReadAccess,
+  requireAthleteWriteAccess,
+} from "@/lib/auth";
+import { AuthenticationRequiredError, unauthorizedJsonResponse } from "@/lib/auth/identity";
+import { AccountDisabledError } from "@/lib/auth/internal-user";
+import { isSchemaNotReadyError } from "@/lib/db/schema-readiness";
+
+/** Existence-hiding denial for private APIs. */
+export function notFoundJsonResponse(): NextResponse {
+  return NextResponse.json({ error: "Not found" }, { status: 404 });
+}
+
+/** Required migrations are missing — retryable, and never accompanied by data. */
+export function schemaNotReadyJsonResponse(): NextResponse {
+  return NextResponse.json(
+    { error: "Service unavailable", code: "SCHEMA_NOT_READY" },
+    { status: 503, headers: { "Retry-After": "300" } },
+  );
+}
+
+export function ownershipErrorResponse(err: unknown): NextResponse {
+  if (
+    err instanceof AuthenticationRequiredError ||
+    (err instanceof Error && err.name === "AuthenticationRequiredError")
+  ) {
+    return unauthorizedJsonResponse();
+  }
+  if (isSchemaNotReadyError(err)) {
+    return schemaNotReadyJsonResponse();
+  }
+  if (
+    err instanceof AccountDisabledError ||
+    err instanceof OwnershipAuthorizationError ||
+    (err instanceof Error &&
+      (err.name === "AccountDisabledError" ||
+        err.name === "OwnershipAuthorizationError"))
+  ) {
+    return notFoundJsonResponse();
+  }
+  return NextResponse.json({ error: "Not found" }, { status: 404 });
+}
+
+export async function requireApiOwnedSession(
+  sessionId: string,
+  mode: "read" | "write" = "read",
+) {
+  return requireOwnedSessionAccess(getOwnershipStore(), sessionId, mode);
+}
+
+export async function requireApiAthleteRead(
+  athleteId: string,
+  resource = "recruiting_board",
+) {
+  return requireAthleteReadAccess(getOwnershipStore(), athleteId, resource);
+}
+
+export async function requireApiAthleteWrite(
+  athleteId: string,
+  resource = "recruiting_board",
+) {
+  return requireAthleteWriteAccess(getOwnershipStore(), athleteId, resource);
+}
