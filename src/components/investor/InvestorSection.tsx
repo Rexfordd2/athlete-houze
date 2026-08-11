@@ -1,5 +1,4 @@
 import { LogoBadge } from "@/components/brand/Logo";
-import { InvestorForm } from "@/components/investor/InvestorForm";
 import { CarbonBackground } from "@/components/ui/CarbonBackground";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { GlowButton } from "@/components/ui/GlowButton";
@@ -60,8 +59,9 @@ export function InvestorSection() {
                 20-slide deck
               </a>
             </p>
-            <div className="mt-6">
-              <InvestorForm />
+            <div className="mt-6 flex flex-wrap gap-3">
+              <GlowButton href="/investors">Open Investor Package</GlowButton>
+              <GlowButton href="/investor-deck" variant="ghost">View Deck</GlowButton>
             </div>
           </GlassPanel>
         </div>
