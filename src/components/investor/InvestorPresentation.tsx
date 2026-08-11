@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { InvestorForm } from "@/components/investor/InvestorForm";
 import { AHMonogram } from "@/components/brand/Logo";
 import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { GlowButton } from "@/components/ui/GlowButton";
@@ -173,13 +172,23 @@ function SectionBody({
 
       {section.cta ? (
         <div className="rounded-sm border border-gold/20 bg-[#4D6BFF]/5 p-5 md:p-8">
-          <h3 className="font-display text-xl text-white">Request investor access</h3>
+          <h3 className="font-display text-xl text-white">Review investor access</h3>
           <p className="mt-2 text-sm text-muted">
-            Approved contact path — same investor lead form used on campus. No invented traction
-            required.
+            Browse the evidence-controlled package and deck directly. Public investor pages do not collect personal details.
           </p>
-          <div className="mt-6">
-            <InvestorForm />
+          <div className="mt-6 flex flex-wrap gap-3">
+            <PrefetchSafeLink
+              href="/investor-deck"
+              className="focus-ring rounded-sm border border-gold/30 bg-gold/5 px-3 py-2 font-hud text-xs uppercase tracking-wide text-gold-light hover:border-gold/50 hover:bg-gold/10"
+            >
+              View 20-slide deck →
+            </PrefetchSafeLink>
+            <PrefetchSafeLink
+              href="/investor-package"
+              className="focus-ring rounded-sm border border-white/15 px-3 py-2 font-hud text-xs uppercase tracking-wide text-white hover:border-gold/40 hover:text-gold"
+            >
+              Open investor package →
+            </PrefetchSafeLink>
           </div>
         </div>
       ) : null}
