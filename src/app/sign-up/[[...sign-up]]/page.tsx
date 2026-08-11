@@ -5,7 +5,7 @@ import { SignUpPanel } from "@/components/auth/SignUpPanel";
 
 export const metadata: Metadata = {
   title: "Sign up | Athlete Houze",
-  description: "Create an Athlete Houze football beta preview account.",
+  description: "Create an Athlete Houze private beta account.",
   robots: { index: false, follow: false },
 };
 
@@ -20,9 +20,17 @@ export default function SignUpPage() {
       <h1 className="mb-2 font-hud text-2xl tracking-wide text-white">
         Create account
       </h1>
-      <p className="mb-6 max-w-md text-center text-sm text-muted">
-        Create your Athlete Houze account to save your recruiting board and open
-        your private athlete dashboard.
+      <p className="mb-3 max-w-md text-center text-sm text-muted">
+        Join the Athlete Houze private beta. Account access opens the beta workspace;
+        durable athlete profile saving and sharing remain gated until required
+        acknowledgements are available.
+      </p>
+      <p className="mb-6 max-w-md text-center text-xs leading-relaxed text-muted">
+        You must be 13 or older. Athletes ages 13–17 need a parent or legal guardian.
+        By creating an account, you agree to the{" "}
+        <Link href="/terms" className="text-electric hover:underline">Terms</Link>
+        {" "}and acknowledge the{" "}
+        <Link href="/privacy" className="text-electric hover:underline">Privacy notice</Link>.
       </p>
       <Suspense fallback={<div className="min-h-[20rem] w-full max-w-md" />}>
         <SignUpPanel />
