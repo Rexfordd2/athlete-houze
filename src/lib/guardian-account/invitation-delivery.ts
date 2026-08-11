@@ -55,9 +55,7 @@ export function createDisabledInvitationDelivery(input?: {
       }
       // Even if the invite flag were true, no Resend provider is configured in
       // this foundation — fail closed rather than silently mocking delivery.
-      const resendKey =
-        ("RESEND_API_KEY" in env ? env.RESEND_API_KEY : process.env.RESEND_API_KEY)?.trim() ??
-        "";
+      const resendKey = env.RESEND_API_KEY?.trim() ?? "";
       if (!resendKey) {
         return {
           ok: false,

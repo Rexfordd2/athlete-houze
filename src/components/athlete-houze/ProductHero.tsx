@@ -78,7 +78,7 @@ export function ProductHero() {
                 href={PARTNER_HREF}
                 className="rounded-lg border border-white/15 px-6 py-2.5 font-hud text-xs uppercase tracking-wider text-white transition hover:border-gold/40 hover:text-gold focus-ring"
               >
-                Partner With Us
+                Create Beta Account
               </a>
             </div>
 
