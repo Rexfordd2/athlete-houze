@@ -96,7 +96,7 @@ export function ProductChrome({ children }: ProductChromeProps) {
               href={PARTNER_HREF}
               className="hidden font-hud text-xs uppercase tracking-wider text-gold transition hover:text-white sm:inline focus-ring rounded-sm"
             >
-              Partner With Us
+              Create Beta Account
             </a>
             <AuthEntryLinks
               returnTo="/football"
