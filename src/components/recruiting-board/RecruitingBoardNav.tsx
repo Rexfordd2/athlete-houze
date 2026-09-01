@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/dashboard/recruiting-board/board", label: "Best 25 Board", sessionAware: true },
   { href: "/dashboard/recruiting-board/drafts", label: "Message Studio", sessionAware: true },
   { href: "/dashboard/recruiting-board/plan", label: "Weekly Plan", sessionAware: true },
+  { href: "/dashboard/recruiting-fitmap", label: "Recruiting FitMap", sessionAware: true },
   { href: "/dashboard/intelligence", label: "Intelligence", sessionAware: false },
 ] as const;
 
@@ -43,7 +44,12 @@ export function RecruitingBoardNav() {
         const active =
           link.href === "/dashboard/intelligence"
             ? pathname.startsWith("/dashboard/intelligence")
-            : pathname === link.href;
+            : link.href === "/dashboard/recruiting-fitmap"
+              ? pathname === "/dashboard/fitmap" ||
+                pathname.startsWith("/dashboard/fitmap/") ||
+                pathname === "/dashboard/recruiting-fitmap" ||
+                pathname.startsWith("/dashboard/recruiting-fitmap/")
+              : pathname === link.href;
         return (
           <Link
             key={link.href}

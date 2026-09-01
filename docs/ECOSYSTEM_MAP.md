@@ -32,7 +32,7 @@ Train → Analyze → Prescribe → Capture → Create → Distribute → Recrui
 | Capture | Proof cards, assessments, snapshots | Vanta, Passport |
 | Create | Content, story, media | Iron Grid, Secrets to Athleticism AI |
 | Distribute | Outreach drafts, visibility | Command Center (draft-only in MVP) |
-| Recruit/Fit | School-fit, recruiter intelligence | Recruiter Map, FitMap, NILRoster |
+| Recruit/Fit | School-fit, recruiter intelligence | Recruiting Board, Recruiting FitMap (guided / beta), NILRoster |
 | Campaign/Sponsor Readiness | Sponsor-fit, deal documentation | Pilot Proof, NIL Base |
 | Rewards/Opportunities | Credits, alumni, wallet | Houze Wallet, Alumni Impact |
 | Improve | Momentum feedback into next cycle | Momentum Scores, Athlete Graph |
@@ -51,7 +51,8 @@ Train → Analyze → Prescribe → Capture → Create → Distribute → Recrui
 | Autopilot Plan | Today's missions and agent recommendations | `/dashboard` |
 | Athlete Passport | Readiness, proof cards, share links | `/dashboard/passport`, `/passport/share/[token]` |
 | Athlete Opportunity Profile | Identity, brand, fit signals | `/dashboard/profile` |
-| Football Recruiter Map | Recruiting pipeline, fit tiers, outreach drafts | `/dashboard/recruiter-map` |
+| Football Recruiter Map | Recruiting pipeline, fit tiers, outreach drafts | `/dashboard/recruiter-map` → `/dashboard/recruiting-board` |
+| Recruiting FitMap | Guided / beta school-fit planning aid from the current board. Not a live prediction workflow. | `/dashboard/recruiting-fitmap` |
 | Football Opportunity Graph | Source-linked pathway database — college, HS, youth/flag, adult/rec, semi-pro, pro/dev, international | `/dashboard/recruiter-map` (mock) |
 | Recruiter Contact Engine | Public-source contacts and opportunity routing | `/dashboard/recruiter-map` (mock) |
 | Coach Outreach Drafts | Draft-only individual outreach — human-reviewed | `/dashboard/recruiter-map` (mock) |

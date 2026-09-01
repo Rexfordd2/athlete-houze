@@ -7,6 +7,7 @@ import {
   getOwnershipStore,
   requireAthleteReadAccess,
   requireAthleteWriteAccess,
+  requireAuthenticatedOperator,
 } from "@/lib/auth";
 import { AuthenticationRequiredError, unauthorizedJsonResponse } from "@/lib/auth/identity";
 import { AccountDisabledError } from "@/lib/auth/internal-user";
@@ -66,4 +67,17 @@ export async function requireApiAthleteWrite(
   resource = "recruiting_board",
 ) {
   return requireAthleteWriteAccess(getOwnershipStore(), athleteId, resource);
+}
+
+/** Operator/founder APIs — Clerk identity plus the existing operator soft gate. */
+export async function requireApiOperator(request: Request) {
+  const url = new URL(request.url);
+  const token = url.searchParams.get("token");
+  const headerToken =
+    request.headers.get("x-operator-token") ??
+    request.headers.get("x-athlete-houze-operator-token");
+  return requireAuthenticatedOperator(getOwnershipStore(), {
+    token,
+    headerToken,
+  });
 }

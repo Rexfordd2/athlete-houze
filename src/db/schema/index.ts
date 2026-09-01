@@ -23,3 +23,4 @@ export * from "./privacy";
 export * from "./ownership-enums";
 export * from "./ownership";
 export * from "./intelligence-spine";
+export * from "./fitmap";

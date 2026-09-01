@@ -3,7 +3,7 @@
  * application build.
  *
  * Production currently sits at migration `0014` while the application expects
- * `0015`-`0020`. The planned rollout configures Clerk before the migrations are
+ * `0015`-`0024`. The planned rollout configures Clerk before the migrations are
  * applied, so protected surfaces will briefly query tables and columns that do
  * not exist yet. Those failures must resolve to a controlled "not ready" state
  * rather than an uncontrolled 500 on every request.

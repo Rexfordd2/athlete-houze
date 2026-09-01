@@ -5,6 +5,7 @@ import {
   ATHLETE_NAV_FUTURE,
   ATHLETE_PRODUCT_NAV,
   DEMO_CONTACT_TOOLS_PATH,
+  FITMAP_PATH,
   RECRUITER_MAP_LEGACY_PATH,
   RECRUITING_BOARD_ALIAS_PATH,
   RECRUITING_BOARD_START_PATH,
@@ -36,12 +37,17 @@ describe("athlete recruiting navigation", () => {
   it("session-aware nav hrefs append session only when present", () => {
     const board = ATHLETE_PRODUCT_NAV.find((i) => i.id === "recruiting-board")!;
     const plan = ATHLETE_PRODUCT_NAV.find((i) => i.id === "weekly-plan")!;
+    const fitmap = ATHLETE_PRODUCT_NAV.find((i) => i.id === "fitmap")!;
     const overview = ATHLETE_PRODUCT_NAV.find((i) => i.id === "overview")!;
 
     expect(athleteNavHref(board, "s1")).toContain("session=s1");
     expect(athleteNavHref(plan, "s1")).toContain("/plan?session=s1");
+    expect(athleteNavHref(fitmap, "s1")).toContain(
+      "/dashboard/recruiting-fitmap?session=s1",
+    );
     expect(athleteNavHref(overview, "s1")).toBe("/dashboard");
     expect(athleteNavHref(board, null)).toBe(RECRUITING_BOARD_START_PATH);
+    expect(athleteNavHref(fitmap, null)).toBe(FITMAP_PATH);
   });
 
   it("athlete nav uses Recruiting Board only — no Recruiter Map, no duplicates", () => {
@@ -196,12 +202,23 @@ describe("athlete recruiting navigation", () => {
     expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "support-team")?.href).toBe(
       "/dashboard/support-team",
     );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "fitmap")?.label).toBe("Recruiting FitMap");
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "fitmap")?.status).toBe("live_beta");
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "fitmap")?.href).toBe(FITMAP_PATH);
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "fitmap")?.sessionAware).toBe(true);
   });
 
-  it("support-team and progress pages exist", () => {
+  it("support-team, progress, and fitmap pages exist", () => {
     expect(existsSync(path.join(rootDir, "src/app/dashboard/support-team/page.tsx"))).toBe(
       true,
     );
     expect(existsSync(path.join(rootDir, "src/app/dashboard/progress/page.tsx"))).toBe(true);
+    expect(existsSync(path.join(rootDir, "src/app/dashboard/fitmap/page.tsx"))).toBe(true);
+    expect(
+      existsSync(path.join(rootDir, "src/app/dashboard/recruiting-fitmap/page.tsx")),
+    ).toBe(true);
+    expect(ATHLETE_PRODUCT_NAV.map((item) => item.href)).not.toContain(
+      "/dashboard/fitmap-research",
+    );
   });
 });

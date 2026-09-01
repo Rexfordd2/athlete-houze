@@ -94,6 +94,23 @@ function buildActionDrafts(
       approvalStatus: categoryNeedsReview("recruiting", planReview) ? "needs_review" : "draft",
     },
     {
+      actionKey: ACTION_KEYS.fitmap,
+      category: "recruiting",
+      title: plan.fitMapAction?.title ?? "Open Recruiting FitMap",
+      description:
+        plan.fitMapAction?.whyItMatters ??
+        "Review the next school-fit planning step on Recruiting FitMap.",
+      whyItMatters:
+        plan.fitMapAction?.whyItMatters ??
+        "Recruiting FitMap next actions stay on the current board. Autopilot does not contact coaches.",
+      instructions: `Open ${plan.fitMapAction?.destinationRoute ?? "/dashboard/recruiting-fitmap"}. Review the planning step. Do not send email or SMS from Autopilot.`,
+      expectedOutcome: "Recruiting FitMap next planning step reviewed — no automatic contact",
+      dueDate: endOfToday(),
+      priority: "medium",
+      humanReviewRequired: false,
+      approvalStatus: "draft",
+    },
+    {
       actionKey: ACTION_KEYS.opportunity,
       category: "opportunity",
       title: plan.opportunityMission.nextStep,

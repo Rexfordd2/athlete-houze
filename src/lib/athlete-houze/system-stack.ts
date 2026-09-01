@@ -73,6 +73,16 @@ export const SYSTEM_MODULES: SystemModule[] = [
     availability: "live",
   },
   {
+    id: "fitmap",
+    name: "Recruiting FitMap",
+    role: "School-fit planning",
+    description:
+      "Private-beta college-fit shortlist and comparison from the current Recruiting Board. Planning aid — not offer predictions. Guided until persistence and ownership checks pass.",
+    href: "/dashboard/recruiting-fitmap",
+    layer: "surface",
+    availability: "mock",
+  },
+  {
     id: "football-opportunity-graph",
     name: "Football Opportunity Graph",
     role: "Places to keep playing",

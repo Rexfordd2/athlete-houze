@@ -14,14 +14,15 @@ describe("athlete-houze static data", () => {
     expect(ECOSYSTEM_MODULES).toHaveLength(14);
   });
 
-  it("defines ten canonical system modules", () => {
-    expect(SYSTEM_MODULES).toHaveLength(10);
+  it("defines eleven canonical system modules", () => {
+    expect(SYSTEM_MODULES).toHaveLength(11);
     expect(SYSTEM_MODULES.map((m) => m.name)).toEqual([
       "Athlete Graph",
       "Momentum Scores",
       "Autopilot Plan",
       "Athlete Passport",
       "Recruiting Board",
+      "Recruiting FitMap",
       "Football Opportunity Graph",
       "Recruiter Contact Engine",
       "Coach Outreach Drafts",

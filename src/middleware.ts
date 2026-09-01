@@ -30,6 +30,9 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/dashboard",
   "/dashboard/setup(.*)",
   "/dashboard/recruiting-board(.*)",
+  "/dashboard/fitmap",
+  "/dashboard/fitmap/",
+  "/dashboard/recruiting-fitmap(.*)",
   "/dashboard/journey(.*)",
   "/dashboard/profile(.*)",
   "/dashboard/progress(.*)",
@@ -40,6 +43,8 @@ const isPrivateAthleteSurface = createRouteMatcher([
   // /claim-save, /build, /resume (those use UUID session segments).
   "/api/recruiting-board/:sessionId/build-status(.*)",
   "/api/recruiting-board/:sessionId/coach-review(.*)",
+  "/api/recruiting-board/:sessionId/fitmap(.*)",
+  "/api/recruiting-board/:sessionId/fitmap/evaluations(.*)",
   "/api/recruiting-board/:sessionId/messages(.*)",
   "/api/recruiting-board/:sessionId/retry(.*)",
   "/api/recruiting-board/:sessionId/target-status(.*)",
@@ -67,6 +72,11 @@ const isRecruitingBoardClaimSave = createRouteMatcher([
   "/api/ownership/claim-save",
 ]);
 
+/** Operator FitMap research APIs — Clerk context without athlete-session protect(). */
+const isFitMapResearchOperatorApi = createRouteMatcher([
+  "/api/fitmap/research(.*)",
+]);
+
 /**
  * Public create / session-only preview remain anonymous.
  * `public-preview` MUST be listed here: `/api/recruiting-board/:sessionId`
@@ -92,6 +102,9 @@ const isPublicFootballPage = createRouteMatcher([
 
 /** High-frequency anonymous game-plan polls — stay off Clerk middleware CPU path. */
 const isPublicFootballApi = createRouteMatcher(["/api/football/(.*)"]);
+
+/** Same-origin sign-in destination for unauthenticated dashboard HTML probes. */
+const DASHBOARD_UNAUTHENTICATED_ENTRY = "/sign-in";
 
 function requestHostname(request: NextRequest): string {
   return request.headers.get("host")?.split(":")[0]?.toLowerCase() ?? "";
@@ -153,13 +166,31 @@ const clerkEdgeMiddleware = clerkMiddleware(async (auth, request) => {
     return nextWithBetaRobots(request);
   }
 
+  if (isFitMapResearchOperatorApi(request)) {
+    return nextWithBetaRobots(request);
+  }
+
   // Defense in depth — CPU bypass surfaces should not reach here.
   if (isClerkCpuBypassSurface(request)) {
     return nextWithBetaRobots(request);
   }
 
   if (isPrivateAthleteSurface(request)) {
-    await auth.protect();
+    const pathname = request.nextUrl.pathname;
+    // Dashboard HTML surfaces must redirect even for HEAD/curl probes that omit
+    // Accept: text/html. Clerk's default protect() treats those as non-page and
+    // rewrites to 404; APIs keep that not-found behavior.
+    if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
+      const returnPath = `${pathname}${request.nextUrl.search}`;
+      await auth.protect({
+        unauthenticatedUrl: new URL(
+          `${DASHBOARD_UNAUTHENTICATED_ENTRY}?redirect=${encodeURIComponent(returnPath)}`,
+          request.url,
+        ).href,
+      });
+    } else {
+      await auth.protect();
+    }
   }
 
   return nextWithBetaRobots(request);

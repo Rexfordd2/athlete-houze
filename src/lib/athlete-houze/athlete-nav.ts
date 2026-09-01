@@ -5,6 +5,12 @@ export const RECRUITING_BOARD_START_PATH = "/dashboard/recruiting-board";
 export const RECRUITING_BOARD_ALIAS_PATH = "/recruiting-board";
 export const RECRUITER_MAP_LEGACY_PATH = "/dashboard/recruiter-map";
 export const DEMO_CONTACT_TOOLS_PATH = "/demo/contact-tools";
+/** Legacy FitMap bookmark — redirects to the production Recruiting FitMap. */
+export const FITMAP_LEGACY_PATH = "/dashboard/fitmap";
+/** Production Recruiting FitMap inside the Athlete Houze dashboard shell. */
+export const RECRUITING_FITMAP_PATH = "/dashboard/recruiting-fitmap";
+/** Derived college-fit view over the current Recruiting Board session. */
+export const FITMAP_PATH = RECRUITING_FITMAP_PATH;
 
 export interface AthleteNavItem {
   id: string;
@@ -34,6 +40,13 @@ export const ATHLETE_PRODUCT_NAV: readonly AthleteNavItem[] = [
     id: "weekly-plan",
     label: "Weekly Plan",
     href: "/dashboard/recruiting-board/plan",
+    status: "live_beta",
+    sessionAware: true,
+  },
+  {
+    id: "fitmap",
+    label: "Recruiting FitMap",
+    href: FITMAP_PATH,
     status: "live_beta",
     sessionAware: true,
   },
@@ -116,6 +129,38 @@ export function buildRecruitingBoardAliasTarget(
   searchParams: URLSearchParams | Record<string, string | string[] | undefined | null>,
 ): string {
   return buildRecruiterMapRedirectTarget(searchParams);
+}
+
+function firstQueryValue(
+  searchParams: URLSearchParams | Record<string, string | string[] | undefined | null>,
+  key: string,
+): string {
+  if (searchParams instanceof URLSearchParams) {
+    return searchParams.get(key)?.trim() ?? "";
+  }
+  const raw = searchParams[key];
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/**
+ * Build destination for legacy `/dashboard/fitmap` bookmarks.
+ * Preserves safe session context and an optional program/target id.
+ */
+export function buildFitMapAliasTarget(
+  searchParams: URLSearchParams | Record<string, string | string[] | undefined | null>,
+): string {
+  const params = pickSafeBoardQuery(searchParams);
+  const program =
+    firstQueryValue(searchParams, "program") ||
+    firstQueryValue(searchParams, "target") ||
+    firstQueryValue(searchParams, "programId");
+  const qs = params.toString();
+  if (program) {
+    const path = `${RECRUITING_FITMAP_PATH}/programs/${encodeURIComponent(program)}`;
+    return qs ? `${path}?${qs}` : path;
+  }
+  return qs ? `${RECRUITING_FITMAP_PATH}?${qs}` : RECRUITING_FITMAP_PATH;
 }
 
 /** Session-aware href for athlete product nav links. */

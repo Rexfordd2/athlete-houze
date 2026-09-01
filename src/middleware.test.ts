@@ -163,9 +163,13 @@ describe("Clerk middleware coverage for public football flow", () => {
   it("keeps /sign-in and /sign-up on the Clerk middleware path without protect", () => {
     expect(defaultMiddlewareBody).not.toContain("/sign-in");
     expect(defaultMiddlewareBody).not.toContain("/sign-up");
-    expect(clerkCallbackBody).not.toMatch(
-      /if \(isPrivateAthleteSurface\(request\)\)[\s\S]*\/sign-in/,
+    const privateMatcher = source.slice(
+      source.indexOf("const isPrivateAthleteSurface"),
+      source.indexOf("const isRecruitingBoardClaimSave"),
     );
+    expect(privateMatcher).not.toContain("/sign-in");
+    expect(privateMatcher).not.toContain("/sign-up");
+    expect(clerkCallbackBody).toContain("DASHBOARD_UNAUTHENTICATED_ENTRY");
     const signIn = readFileSync(
       path.join(repoRoot, "src/app/sign-in/[[...sign-in]]/page.tsx"),
       "utf8",
@@ -185,10 +189,14 @@ describe("Clerk middleware coverage for public football flow", () => {
 
   it("protects private dashboard routes", () => {
     expect(source).toContain("/dashboard/recruiting-board");
+    expect(source).toContain("/dashboard/fitmap");
+    expect(source).toContain("/dashboard/recruiting-fitmap");
     expect(source).toContain("/dashboard/auth-check");
-    expect(clerkCallbackBody).toMatch(
-      /if \(isPrivateAthleteSurface\(request\)\) \{\s*await auth\.protect\(\);/,
-    );
+    expect(clerkCallbackBody).toContain("isPrivateAthleteSurface(request)");
+    expect(clerkCallbackBody).toContain('pathname.startsWith("/dashboard/")');
+    expect(clerkCallbackBody).toContain("unauthenticatedUrl");
+    expect(clerkCallbackBody).toContain("await auth.protect()");
+    expect(clerkCallbackBody).not.toMatch(/\bawait auth\(\)/);
   });
 
   it("excludes static assets from matcher", () => {

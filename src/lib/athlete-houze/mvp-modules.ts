@@ -59,6 +59,14 @@ export const MVP_MODULES: MvpModule[] = [
       "Weekly targets, verified contacts, and draft-only outreach. Legacy bookmarks redirect here.",
   },
   {
+    id: "fitmap",
+    name: "Recruiting FitMap",
+    routePath: "/dashboard/recruiting-fitmap",
+    phase: "mvp",
+    description:
+      "Derived college-fit shortlist and comparison from the current board. Planning aid only.",
+  },
+  {
     id: "multi-sport",
     name: "Multi-Sport Config",
     phase: "near-term",

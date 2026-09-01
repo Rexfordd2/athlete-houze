@@ -7,7 +7,7 @@ import {
 } from "./schema-readiness";
 
 /**
- * Production sits at migration 0014 while the build expects 0015-0020, and the
+ * Production sits at migration 0014 while the build expects 0015-0024, and the
  * planned rollout configures Clerk before migrating. Requests in that window
  * must fail closed, never partially succeed.
  */
