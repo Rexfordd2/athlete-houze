@@ -2,11 +2,10 @@
  * Detects queries that failed because the database schema is behind the
  * application build.
  *
- * Production currently sits at migration `0014` while the application expects
- * `0015`-`0024`. The planned rollout configures Clerk before the migrations are
- * applied, so protected surfaces will briefly query tables and columns that do
- * not exist yet. Those failures must resolve to a controlled "not ready" state
- * rather than an uncontrolled 500 on every request.
+ * Expected schema head comes from the drizzle journal
+ * (`getExpectedMigrationHead`), not a hard-coded production journal number.
+ * Missing tables or columns still fail closed as SchemaNotReadyError instead
+ * of leaking partial data or an uncontrolled 500.
  *
  * Fail-closed: an unreadable schema never yields data.
  */
