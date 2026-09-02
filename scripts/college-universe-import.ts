@@ -8,13 +8,11 @@
 import Module from "node:module";
 import dotenv from "dotenv";
 
-const originalLoad = (Module as unknown as { _load: (...args: unknown[]) => unknown })._load;
-(Module as unknown as { _load: (...args: unknown[]) => unknown })._load = function (
-  request: string,
-  ...rest: unknown[]
-) {
-  if (request === "server-only") return {};
-  return originalLoad.call(this, request, ...rest);
+const moduleLoad = Module as unknown as { _load: (...args: unknown[]) => unknown };
+const originalLoad = moduleLoad._load;
+moduleLoad._load = function (...args: unknown[]) {
+  if (args[0] === "server-only") return {};
+  return originalLoad.apply(this, args);
 };
 import {
   createScorecardPageFetcher,
