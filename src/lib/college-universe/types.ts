@@ -3,6 +3,7 @@ export const COLLEGE_UNIVERSE_COUNTRY_DEFAULT = "US";
 export const COLLEGE_UNIVERSE_PROVIDERS = [
   "ipeds",
   "college_scorecard",
+  "eada",
   "dapip",
   "federal_student_aid",
   "ncaa",
@@ -60,7 +61,46 @@ export const EXCEPTION_KINDS = [
   "provider_conflicts_reviewed_correction",
   "branch_campus_unresolved",
   "missing_official_identifier",
+  "source_row_rejected",
+  "opeid_shared_across_campuses",
+  "governing_body_source_blocked",
+  "unresolved_legacy_football",
 ] as const;
+
+export const SOURCE_ROLES = [
+  "official_bulk",
+  "official_directory",
+  "official_institution",
+  "reviewed_correction",
+  "legacy_compatibility",
+  "test_fixture",
+] as const;
+
+export type SourceRole = (typeof SOURCE_ROLES)[number];
+
+export const COLLEGE_UNIVERSE_IMPORTER_VERSION = "college-universe-bulk-2026-09-02";
+
+export type CoverageManifestRecord = {
+  id: string;
+  provider: CollegeUniverseProvider | "eada" | string;
+  datasetName: string;
+  releaseVersion: string;
+  sourceUrl: string;
+  sourceRole: SourceRole;
+  checksum: string | null;
+  importedRowCount: number;
+  canonicalMatches: number;
+  createdRecords: number;
+  updatedRecords: number;
+  unchangedRecords: number;
+  rejectedRecords: number;
+  unresolvedRecords: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+  importerVersion: string;
+  status: string;
+  summary: Record<string, unknown>;
+};
 
 export type ReconciliationExceptionKind = (typeof EXCEPTION_KINDS)[number];
 

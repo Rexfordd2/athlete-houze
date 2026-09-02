@@ -25,7 +25,9 @@ import {
   REVIEWED_SAMPLE_NON_FOOTBALL_SPORTS,
   REVIEWED_SAMPLE_PROGRAMS,
 } from "./fixtures/reviewed-official-sample";
+import { COLLEGE_UNIVERSE_IMPORTER_VERSION } from "./types";
 import { PUBLIC_COLLEGE_CATALOG } from "@/lib/athlete-houze/public-college-catalog.generated";
+import { catalogLevelToProgram } from "./legacy-catalog-map";
 
 export type PageFetcher<T> = (pageToken: string | null) => Promise<ProviderPage<T>>;
 
@@ -482,53 +484,26 @@ export async function ingestReviewedOfficialSample(
     }
   }
 
-  return [institutionSummary, programSummary];
-}
+  if (!options?.dryRun) {
+    await store.upsertCoverageManifest({
+      provider: "reviewed_official_sample",
+      datasetName: "reviewed-official-sample",
+      releaseVersion: REVIEWED_OFFICIAL_SAMPLE_VERSION,
+      sourceUrl: REVIEWED_OFFICIAL_SAMPLE_SOURCES.ipeds,
+      sourceRole: "reviewed_correction",
+      importerVersion: COLLEGE_UNIVERSE_IMPORTER_VERSION,
+      status: "completed",
+      importedRowCount: REVIEWED_SAMPLE_INSTITUTIONS.length,
+      canonicalMatches: REVIEWED_SAMPLE_INSTITUTIONS.length,
+      createdRecords: institutionSummary.institutionsCreated,
+      updatedRecords: institutionSummary.institutionsUpdated,
+      rejectedRecords: 0,
+      unresolvedRecords: 0,
+      summary: { role: "reviewed_correction", notCoverageAuthority: true },
+    });
+  }
 
-function catalogLevelToProgram(entry: {
-  organizationName: string;
-  canonicalLevel: string;
-  divisionLabel: string;
-  conference: string;
-  state: string;
-  sourceUrl: string;
-  sourceCheckedAt: string;
-  bestContactPathType: string;
-}): AthleticProgramDraft {
-  const map: Record<
-    string,
-    { body: AthleticProgramDraft["governingBody"]; division: string; subdivision: string | null }
-  > = {
-    college_fbs: { body: "ncaa", division: "I", subdivision: "FBS" },
-    college_fcs: { body: "ncaa", division: "I", subdivision: "FCS" },
-    college_d2: { body: "ncaa", division: "II", subdivision: null },
-    college_d3: { body: "ncaa", division: "III", subdivision: null },
-    naia: { body: "naia", division: "NAIA", subdivision: null },
-    juco: { body: "njcaa", division: "NJCAA", subdivision: null },
-    cccaa: { body: "cccaa", division: "CCCAA", subdivision: null },
-  };
-  const mapped = map[entry.canonicalLevel] ?? {
-    body: "unknown" as const,
-    division: "Unknown",
-    subdivision: null,
-  };
-  return {
-    officialName: entry.organizationName,
-    state: entry.state,
-    sport: "football",
-    governingBody: mapped.body,
-    division: mapped.division,
-    subdivision: mapped.subdivision,
-    conference: entry.conference,
-    programStatus: "active",
-    officialAthleticsUrl: entry.sourceUrl,
-    recruitingQuestionnaireUrl:
-      entry.bestContactPathType === "recruiting_questionnaire" ? entry.sourceUrl : null,
-    staffPageUrl: entry.bestContactPathType === "staff_directory" ? entry.sourceUrl : null,
-    sportPageUrl: entry.bestContactPathType === "program_page" ? entry.sourceUrl : null,
-    verificationStatus: "verified",
-    lastVerifiedAt: entry.sourceCheckedAt,
-  };
+  return [institutionSummary, programSummary];
 }
 
 export async function ingestLegacyPublicRegistry(

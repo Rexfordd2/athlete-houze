@@ -61,6 +61,16 @@ export type PublicInstitutionCard = {
   distanceMiles: number | null;
 };
 
+export const DEFAULT_COLLEGE_SEARCH_PAGE_SIZE = 25;
+export const MAX_COLLEGE_SEARCH_PAGE_SIZE = 50;
+
+export type CollegeSearchPage = {
+  results: PublicInstitutionCard[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
 export type PublicInstitutionDetail = PublicInstitutionCard & {
   zipCode: string | null;
   officialWebsite: string | null;
@@ -142,13 +152,137 @@ function matchesQuery(
   return hay.includes(q);
 }
 
-export async function searchColleges(
+function institutionMatchesFilters(
+  institution: CollegeInstitutionRecord,
+  instPrograms: CollegeAthleticProgramRecord[],
+  instAliases: string[],
+  filters: CollegeSearchFilters,
+): { ok: boolean; distanceMiles: number | null; status: PublicInstitutionCard["footballStatus"] } {
+  const status = footballStatusFor(instPrograms);
+  const football = instPrograms.find((row) => row.sport === "football");
+  if (filters.query && !matchesQuery(institution, instAliases, filters.query)) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  if (filters.city && (institution.city ?? "").toLowerCase() !== filters.city.toLowerCase()) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  if (filters.state && institution.state !== filters.state.toUpperCase()) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  if (filters.institutionType && institution.institutionType !== filters.institutionType) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  if (filters.ownershipControl && institution.ownershipControl !== filters.ownershipControl) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  if (
+    filters.degreeLevel &&
+    !institution.degreeLevels.includes(filters.degreeLevel) &&
+    institution.predominantDegree !== filters.degreeLevel
+  ) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  if (filters.campusEnvironment && institution.campusEnvironment !== filters.campusEnvironment) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  if (filters.intendedMajor && !institution.intendedMajors.includes(filters.intendedMajor)) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  if (filters.minPopulation != null && (institution.studentPopulation ?? 0) < filters.minPopulation) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  if (filters.maxPopulation != null && (institution.studentPopulation ?? Infinity) > filters.maxPopulation) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  if (filters.maxNetPrice != null && (institution.avgNetPrice ?? Infinity) > filters.maxNetPrice) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  if (filters.sport && !instPrograms.some((row) => row.sport === filters.sport)) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  if (filters.governingBody && football?.governingBody !== filters.governingBody) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  if (filters.division && football?.division !== filters.division) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  if (filters.conference && football?.conference !== filters.conference) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  if (filters.footballStatus && filters.footballStatus !== "any" && status !== filters.footballStatus) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  let distanceMiles: number | null = null;
+  if (
+    filters.originLat != null &&
+    filters.originLon != null &&
+    institution.latitude != null &&
+    institution.longitude != null
+  ) {
+    distanceMiles = haversineMiles(
+      filters.originLat,
+      filters.originLon,
+      institution.latitude,
+      institution.longitude,
+    );
+    if (filters.maxDistanceMiles != null && distanceMiles > filters.maxDistanceMiles) {
+      return { ok: false, distanceMiles, status };
+    }
+  }
+  return { ok: true, distanceMiles, status };
+}
+
+function toCard(
+  institution: CollegeInstitutionRecord,
+  instPrograms: CollegeAthleticProgramRecord[],
+  status: PublicInstitutionCard["footballStatus"],
+  distanceMiles: number | null,
+): PublicInstitutionCard {
+  const football = instPrograms.find((row) => row.sport === "football");
+  return {
+    publicKey: institution.publicKey,
+    officialName: institution.officialName,
+    city: institution.city,
+    state: institution.state,
+    country: institution.country,
+    institutionType: institution.institutionType,
+    ownershipControl: institution.ownershipControl,
+    predominantDegree: institution.predominantDegree,
+    studentPopulation: institution.studentPopulation,
+    campusEnvironment: institution.campusEnvironment,
+    avgNetPrice: institution.avgNetPrice,
+    footballStatus: status,
+    footballCopy: footballCopy(status),
+    governingBody: football?.governingBody ?? null,
+    division: football?.division ?? null,
+    conference: football?.conference ?? null,
+    distanceMiles,
+  };
+}
+
+export function clampCollegeSearchPage(page?: number, pageSize?: number): {
+  page: number;
+  pageSize: number;
+} {
+  const safePage = Number.isFinite(page) && (page ?? 0) > 0 ? Math.floor(page!) : 1;
+  const requested = Number.isFinite(pageSize) && (pageSize ?? 0) > 0 ? Math.floor(pageSize!) : DEFAULT_COLLEGE_SEARCH_PAGE_SIZE;
+  return {
+    page: safePage,
+    pageSize: Math.min(MAX_COLLEGE_SEARCH_PAGE_SIZE, requested),
+  };
+}
+
+export async function searchCollegesPage(
   store: CollegeUniverseStore,
   filters: CollegeSearchFilters = {},
-): Promise<PublicInstitutionCard[]> {
-  const institutions = await store.listInstitutions();
-  const programs = await store.listPrograms({ publishedOnly: true });
-  const aliases = await store.listAliases();
+  paging: { page?: number; pageSize?: number } = {},
+): Promise<CollegeSearchPage> {
+  const { page, pageSize } = clampCollegeSearchPage(paging.page, paging.pageSize);
+  const [institutions, programs, aliases] = await Promise.all([
+    store.listInstitutions(),
+    store.listPrograms({ publishedOnly: true }),
+    store.listAliases(),
+  ]);
   const programsByInst = new Map<string, CollegeAthleticProgramRecord[]>();
   for (const program of programs) {
     const list = programsByInst.get(program.institutionId) ?? [];
@@ -161,98 +295,48 @@ export async function searchColleges(
     list.push(alias.alias);
     aliasesByInst.set(alias.institutionId, list);
   }
-
   const cards: PublicInstitutionCard[] = [];
   for (const institution of institutions) {
     if (!institution.isPublished) continue;
     const instPrograms = programsByInst.get(institution.id) ?? [];
     const instAliases = aliasesByInst.get(institution.id) ?? [];
-    const status = footballStatusFor(instPrograms);
-    const football = instPrograms.find((row) => row.sport === "football");
-    if (filters.query && !matchesQuery(institution, instAliases, filters.query)) continue;
-    if (filters.city && (institution.city ?? "").toLowerCase() !== filters.city.toLowerCase()) {
-      continue;
-    }
-    if (filters.state && institution.state !== filters.state.toUpperCase()) continue;
-    if (filters.institutionType && institution.institutionType !== filters.institutionType) {
-      continue;
-    }
-    if (filters.ownershipControl && institution.ownershipControl !== filters.ownershipControl) {
-      continue;
-    }
-    if (
-      filters.degreeLevel &&
-      !institution.degreeLevels.includes(filters.degreeLevel) &&
-      institution.predominantDegree !== filters.degreeLevel
-    ) {
-      continue;
-    }
-    if (filters.campusEnvironment && institution.campusEnvironment !== filters.campusEnvironment) {
-      continue;
-    }
-    if (filters.intendedMajor && !institution.intendedMajors.includes(filters.intendedMajor)) {
-      continue;
-    }
-    if (filters.minPopulation != null && (institution.studentPopulation ?? 0) < filters.minPopulation) {
-      continue;
-    }
-    if (filters.maxPopulation != null && (institution.studentPopulation ?? Infinity) > filters.maxPopulation) {
-      continue;
-    }
-    if (filters.maxNetPrice != null && (institution.avgNetPrice ?? Infinity) > filters.maxNetPrice) {
-      continue;
-    }
-    if (filters.sport) {
-      const hasSport = instPrograms.some((row) => row.sport === filters.sport);
-      if (!hasSport) continue;
-    }
-    if (filters.governingBody && football?.governingBody !== filters.governingBody) continue;
-    if (filters.division && football?.division !== filters.division) continue;
-    if (filters.conference && football?.conference !== filters.conference) continue;
-    if (filters.footballStatus && filters.footballStatus !== "any" && status !== filters.footballStatus) {
-      continue;
-    }
-
-    let distanceMiles: number | null = null;
-    if (
-      filters.originLat != null &&
-      filters.originLon != null &&
-      institution.latitude != null &&
-      institution.longitude != null
-    ) {
-      distanceMiles = haversineMiles(
-        filters.originLat,
-        filters.originLon,
-        institution.latitude,
-        institution.longitude,
-      );
-      if (filters.maxDistanceMiles != null && distanceMiles > filters.maxDistanceMiles) {
-        continue;
-      }
-    }
-
-    cards.push({
-      publicKey: institution.publicKey,
-      officialName: institution.officialName,
-      city: institution.city,
-      state: institution.state,
-      country: institution.country,
-      institutionType: institution.institutionType,
-      ownershipControl: institution.ownershipControl,
-      predominantDegree: institution.predominantDegree,
-      studentPopulation: institution.studentPopulation,
-      campusEnvironment: institution.campusEnvironment,
-      avgNetPrice: institution.avgNetPrice,
-      footballStatus: status,
-      footballCopy: footballCopy(status),
-      governingBody: football?.governingBody ?? null,
-      division: football?.division ?? null,
-      conference: football?.conference ?? null,
-      distanceMiles,
-    });
+    const match = institutionMatchesFilters(institution, instPrograms, instAliases, filters);
+    if (!match.ok) continue;
+    cards.push(toCard(institution, instPrograms, match.status, match.distanceMiles));
   }
+  cards.sort((a, b) => a.officialName.localeCompare(b.officialName));
+  const start = (page - 1) * pageSize;
+  return {
+    results: cards.slice(start, start + pageSize),
+    total: cards.length,
+    page,
+    pageSize,
+  };
+}
 
-  return cards.sort((a, b) => a.officialName.localeCompare(b.officialName));
+export async function searchColleges(
+  store: CollegeUniverseStore,
+  filters: CollegeSearchFilters = {},
+): Promise<PublicInstitutionCard[]> {
+  const page = await searchCollegesPage(store, filters, {
+    page: 1,
+    pageSize: MAX_COLLEGE_SEARCH_PAGE_SIZE,
+  });
+  if (page.total <= page.pageSize) return page.results;
+  const all = await searchCollegesPage(store, filters, {
+    page: 1,
+    pageSize: MAX_COLLEGE_SEARCH_PAGE_SIZE,
+  });
+  const collected = [...all.results];
+  const pages = Math.ceil(page.total / MAX_COLLEGE_SEARCH_PAGE_SIZE);
+  for (let next = 2; next <= pages; next += 1) {
+    const more = await searchCollegesPage(store, filters, {
+      page: next,
+      pageSize: MAX_COLLEGE_SEARCH_PAGE_SIZE,
+    });
+    collected.push(...more.results);
+  }
+  return collected;
 }
 
 export async function getPublicInstitutionDetail(
@@ -266,11 +350,10 @@ export async function getPublicInstitutionDetail(
     store.listAliases(institution.id),
     store.listCampuses(institution.id),
   ]);
-  const cards = await searchColleges(store, { state: institution.state ?? undefined });
-  const matched = cards.find((row) => row.publicKey === institution.publicKey);
-  if (!matched) return null;
+  const match = institutionMatchesFilters(institution, programs, aliases.map((row) => row.alias), {});
+  const card = toCard(institution, programs, match.status, match.distanceMiles);
   return {
-    ...matched,
+    ...card,
     zipCode: institution.zipCode,
     officialWebsite: institution.officialWebsite,
     admissionsUrl: institution.admissionsUrl,

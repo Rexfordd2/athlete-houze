@@ -40,6 +40,8 @@ export function CollegeCoverageClient() {
       <GlassPanel>
         <h3 className="font-display text-lg text-white">Institution counts</h3>
         <ul className="mt-3 space-y-1 text-sm text-muted">
+          <li>Institution universe ready: {report.institutionUniverseReady ? "yes" : "no"}</li>
+          <li>Football universe ready: {report.footballUniverseReady ? "yes" : "no"}</li>
           <li>Canonical institutions: {report.canonicalInstitutionTotal}</li>
           <li>IPEDS identifiers present: {report.institutionsBySource.ipeds}</li>
           <li>Scorecard identifiers present: {report.institutionsBySource.collegeScorecard}</li>

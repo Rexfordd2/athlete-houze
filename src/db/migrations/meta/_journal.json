@@ -183,6 +183,13 @@
       "when": 1784000000025,
       "tag": "0025_college_universe",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1784000000026,
+      "tag": "0026_college_universe_coverage",
+      "breakpoints": true
     }
   ]
 }

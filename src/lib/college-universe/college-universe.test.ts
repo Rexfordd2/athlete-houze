@@ -312,8 +312,10 @@ describe("Top 25 candidate generation from college universe", () => {
     const store = createMemoryCollegeUniverseStore();
     await ingestReviewedOfficialSample(store);
     const resolved = await resolveCollegeCandidateCatalog(store);
-    expect(resolved.source).toBe("college_universe");
-    expect(resolved.adapterActive).toBe(false);
+    expect(resolved.source).toBe("union");
+    expect(resolved.adapterActive).toBe(true);
+    expect(resolved.catalog.length).toBeGreaterThan(PUBLIC_COLLEGE_OPPORTUNITIES.length - 5);
+    expect(resolved.legacyRetainedCount).toBeGreaterThan(0);
     const { preview, cards } = buildUniverseTop25(
       { desiredLevels: ["college_fbs", "college_fcs"], statesRegions: ["AL"] },
       resolved.catalog,
@@ -379,6 +381,10 @@ describe("coverage report", () => {
     expect(report.footballProgramsByGoverningBody.ncaa).toBeGreaterThan(0);
     expect(report.institutionsByState.PR).toBeGreaterThan(0);
     expect(report.institutionsByState.GU).toBeGreaterThan(0);
+    expect(report.institutionUniverseReady).toBe(false);
+    expect(report.footballUniverseReady).toBe(false);
+    expect(report.reconciliationReady).toBe(false);
+    expect(report.institutionsBySource.reviewedOfficialSample).toBeGreaterThan(0);
   });
 });
 

@@ -66,9 +66,7 @@ export const collegeUniverseInstitutions = pgTable(
     uniqueIndex("college_universe_institutions_scorecard_uidx")
       .on(table.scorecardId)
       .where(sql`${table.scorecardId} IS NOT NULL`),
-    uniqueIndex("college_universe_institutions_opeid_uidx")
-      .on(table.opeid)
-      .where(sql`${table.opeid} IS NOT NULL`),
+    index("college_universe_institutions_opeid_idx").on(table.opeid),
     index("college_universe_institutions_name_idx").on(table.normalizedName),
     index("college_universe_institutions_state_idx").on(table.state),
     index("college_universe_institutions_status_idx").on(table.institutionStatus),
@@ -200,6 +198,10 @@ export const collegeUniverseAthleticPrograms = pgTable(
     ),
     index("college_universe_programs_sport_idx").on(table.sport, table.programStatus),
     index("college_universe_programs_body_idx").on(table.governingBody),
+    index("college_universe_programs_division_idx").on(table.division),
+    index("college_universe_programs_conference_idx").on(table.conference),
+    index("college_universe_programs_status_idx").on(table.programStatus),
+    index("college_universe_programs_verified_idx").on(table.lastVerifiedAt),
   ],
 );
 
@@ -366,5 +368,41 @@ export const collegeUniverseVerificationRequests = pgTable(
   (table) => [
     index("college_universe_verification_requests_owner_idx").on(table.ownerSubject),
     index("college_universe_verification_requests_status_idx").on(table.status),
+  ],
+);
+
+export const collegeUniverseCoverageManifests = pgTable(
+  "college_universe_coverage_manifests",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    provider: text("provider").notNull(),
+    datasetName: text("dataset_name").notNull(),
+    releaseVersion: text("release_version").notNull(),
+    sourceUrl: text("source_url").notNull(),
+    sourceRole: text("source_role").notNull(),
+    checksum: text("checksum"),
+    importedRowCount: integer("imported_row_count").notNull().default(0),
+    canonicalMatches: integer("canonical_matches").notNull().default(0),
+    createdRecords: integer("created_records").notNull().default(0),
+    updatedRecords: integer("updated_records").notNull().default(0),
+    unchangedRecords: integer("unchanged_records").notNull().default(0),
+    rejectedRecords: integer("rejected_records").notNull().default(0),
+    unresolvedRecords: integer("unresolved_records").notNull().default(0),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    importerVersion: text("importer_version").notNull(),
+    status: text("status").notNull().default("queued"),
+    summaryJson: jsonb("summary_json").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("college_universe_coverage_manifests_provider_dataset_uidx").on(
+      table.provider,
+      table.datasetName,
+      table.releaseVersion,
+    ),
+    index("college_universe_coverage_manifests_role_idx").on(table.sourceRole),
+    index("college_universe_coverage_manifests_status_idx").on(table.status),
   ],
 );

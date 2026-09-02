@@ -6,6 +6,7 @@ import {
   collegeUniverseAliases,
   collegeUniverseAthleticPrograms,
   collegeUniverseCampuses,
+  collegeUniverseCoverageManifests,
   collegeUniverseImportJobs,
   collegeUniverseImportSnapshots,
   collegeUniverseInstitutions,
@@ -36,9 +37,11 @@ import type {
   CollegeResearchSaveRecord,
   CollegeSourceFactRecord,
   CollegeVerificationRequestRecord,
+  CoverageManifestRecord,
   GoverningBody,
   InstitutionStatus,
   ProgramStatus,
+  SourceRole,
 } from "./types";
 
 function toIso(value: Date | string | null | undefined): string | null {
@@ -1095,6 +1098,145 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
           createdAt: toIso(row.createdAt) ?? "",
         } satisfies CollegeVerificationRequestRecord;
       }, "collegeUniverse.requestVerification");
+    },
+    async listCoverageManifests() {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const rows = await db.select().from(collegeUniverseCoverageManifests);
+        return rows.map((row) => ({
+          id: row.id,
+          provider: row.provider,
+          datasetName: row.datasetName,
+          releaseVersion: row.releaseVersion,
+          sourceUrl: row.sourceUrl,
+          sourceRole: row.sourceRole as SourceRole,
+          checksum: row.checksum,
+          importedRowCount: row.importedRowCount,
+          canonicalMatches: row.canonicalMatches,
+          createdRecords: row.createdRecords,
+          updatedRecords: row.updatedRecords,
+          unchangedRecords: row.unchangedRecords,
+          rejectedRecords: row.rejectedRecords,
+          unresolvedRecords: row.unresolvedRecords,
+          startedAt: toIso(row.startedAt),
+          finishedAt: toIso(row.finishedAt),
+          importerVersion: row.importerVersion,
+          status: row.status,
+          summary: row.summaryJson ?? {},
+        }) satisfies CoverageManifestRecord);
+      }, "collegeUniverse.listCoverageManifests");
+    },
+    async upsertCoverageManifest(input) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [existing] = await db
+          .select()
+          .from(collegeUniverseCoverageManifests)
+          .where(
+            and(
+              eq(collegeUniverseCoverageManifests.provider, input.provider),
+              eq(collegeUniverseCoverageManifests.datasetName, input.datasetName),
+              eq(collegeUniverseCoverageManifests.releaseVersion, input.releaseVersion),
+            ),
+          )
+          .limit(1);
+        const now = new Date();
+        if (existing) {
+          const [row] = await db
+            .update(collegeUniverseCoverageManifests)
+            .set({
+              sourceUrl: input.sourceUrl,
+              sourceRole: input.sourceRole,
+              checksum: input.checksum ?? existing.checksum,
+              importedRowCount: input.importedRowCount ?? existing.importedRowCount,
+              canonicalMatches: input.canonicalMatches ?? existing.canonicalMatches,
+              createdRecords: input.createdRecords ?? existing.createdRecords,
+              updatedRecords: input.updatedRecords ?? existing.updatedRecords,
+              unchangedRecords: input.unchangedRecords ?? existing.unchangedRecords,
+              rejectedRecords: input.rejectedRecords ?? existing.rejectedRecords,
+              unresolvedRecords: input.unresolvedRecords ?? existing.unresolvedRecords,
+              startedAt: parseDate(input.startedAt) ?? existing.startedAt,
+              finishedAt: parseDate(input.finishedAt) ?? existing.finishedAt,
+              importerVersion: input.importerVersion,
+              status: input.status,
+              summaryJson: input.summary ?? existing.summaryJson,
+              updatedAt: now,
+            })
+            .where(eq(collegeUniverseCoverageManifests.id, existing.id))
+            .returning();
+          return {
+            record: {
+              id: row.id,
+              provider: row.provider,
+              datasetName: row.datasetName,
+              releaseVersion: row.releaseVersion,
+              sourceUrl: row.sourceUrl,
+              sourceRole: row.sourceRole as SourceRole,
+              checksum: row.checksum,
+              importedRowCount: row.importedRowCount,
+              canonicalMatches: row.canonicalMatches,
+              createdRecords: row.createdRecords,
+              updatedRecords: row.updatedRecords,
+              unchangedRecords: row.unchangedRecords,
+              rejectedRecords: row.rejectedRecords,
+              unresolvedRecords: row.unresolvedRecords,
+              startedAt: toIso(row.startedAt),
+              finishedAt: toIso(row.finishedAt),
+              importerVersion: row.importerVersion,
+              status: row.status,
+              summary: row.summaryJson ?? {},
+            },
+            created: false,
+          };
+        }
+        const [row] = await db
+          .insert(collegeUniverseCoverageManifests)
+          .values({
+            provider: input.provider,
+            datasetName: input.datasetName,
+            releaseVersion: input.releaseVersion,
+            sourceUrl: input.sourceUrl,
+            sourceRole: input.sourceRole,
+            checksum: input.checksum ?? null,
+            importedRowCount: input.importedRowCount ?? 0,
+            canonicalMatches: input.canonicalMatches ?? 0,
+            createdRecords: input.createdRecords ?? 0,
+            updatedRecords: input.updatedRecords ?? 0,
+            unchangedRecords: input.unchangedRecords ?? 0,
+            rejectedRecords: input.rejectedRecords ?? 0,
+            unresolvedRecords: input.unresolvedRecords ?? 0,
+            startedAt: parseDate(input.startedAt),
+            finishedAt: parseDate(input.finishedAt),
+            importerVersion: input.importerVersion,
+            status: input.status,
+            summaryJson: input.summary ?? {},
+          })
+          .returning();
+        return {
+          record: {
+            id: row.id,
+            provider: row.provider,
+            datasetName: row.datasetName,
+            releaseVersion: row.releaseVersion,
+            sourceUrl: row.sourceUrl,
+            sourceRole: row.sourceRole as SourceRole,
+            checksum: row.checksum,
+            importedRowCount: row.importedRowCount,
+            canonicalMatches: row.canonicalMatches,
+            createdRecords: row.createdRecords,
+            updatedRecords: row.updatedRecords,
+            unchangedRecords: row.unchangedRecords,
+            rejectedRecords: row.rejectedRecords,
+            unresolvedRecords: row.unresolvedRecords,
+            startedAt: toIso(row.startedAt),
+            finishedAt: toIso(row.finishedAt),
+            importerVersion: row.importerVersion,
+            status: row.status,
+            summary: row.summaryJson ?? {},
+          },
+          created: true,
+        };
+      }, "collegeUniverse.upsertCoverageManifest");
     },
   };
 }

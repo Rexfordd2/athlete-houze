@@ -1,11 +1,18 @@
 import type { CollegeUniverseStore } from "./store.types";
-import type { CollegeAthleticProgramRecord, CollegeInstitutionRecord } from "./types";
+import type { CollegeAthleticProgramRecord, CoverageManifestRecord } from "./types";
+import { SOURCE_ROLE_BY_PROVIDER } from "./official-sources";
+import { assertCandidatePoolDidNotCollapse, unionCandidatePool } from "./candidate-pool";
+import { PUBLIC_COLLEGE_OPPORTUNITIES } from "@/lib/athlete-houze/public-college-opportunities";
 
 export type CollegeCoverageReport = {
   sourceVersions: {
     reviewedOfficialSample: string | null;
     legacyPublicRegistry: string | null;
+    collegeScorecardBulk: string | null;
+    ipedsDirectory: string | null;
+    eada: string | null;
   };
+  sourceRoles: Record<string, string>;
   institutionsBySource: {
     ipeds: number;
     collegeScorecard: number;
@@ -14,6 +21,8 @@ export type CollegeCoverageReport = {
   canonicalInstitutionTotal: number;
   matchedInstitutions: number;
   unmatchedInstitutions: number;
+  duplicateUnitids: number;
+  duplicateOpeidGroups: number;
   duplicateCandidates: number;
   accreditedInstitutions: number;
   activeInstitutions: number;
@@ -25,6 +34,8 @@ export type CollegeCoverageReport = {
   footballProgramsByGoverningBody: Record<string, number>;
   footballProgramsByDivision: Record<string, number>;
   footballProgramsByState: Record<string, number>;
+  normalizedFootballPrograms: number;
+  transitionalLegacyProgramsRetained: number;
   programsMissingOfficialUrls: number;
   programsMissingStaffUrls: number;
   programsMissingRosterUrls: number;
@@ -39,7 +50,11 @@ export type CollegeCoverageReport = {
     footballReturning: number;
     footballTransitioning: number;
   };
+  manifests: Array<Pick<CoverageManifestRecord, "provider" | "datasetName" | "releaseVersion" | "sourceRole" | "status" | "importedRowCount" | "checksum">>;
   reconciliationReady: boolean;
+  institutionUniverseReady: boolean;
+  footballUniverseReady: boolean;
+  readinessBlockers: string[];
 };
 
 function bump(map: Record<string, number>, key: string | null | undefined): void {
@@ -47,14 +62,77 @@ function bump(map: Record<string, number>, key: string | null | undefined): void
   map[next] = (map[next] ?? 0) + 1;
 }
 
+function sampleCannotAuthorize(manifests: CoverageManifestRecord[]): boolean {
+  const official = manifests.filter(
+    (row) =>
+      (row.sourceRole === "official_bulk" || row.sourceRole === "official_directory") &&
+      (row.provider === "college_scorecard" || row.provider === "ipeds") &&
+      row.status === "completed",
+  );
+  return official.length === 0;
+}
+
+export function evaluateReadiness(input: {
+  manifests: CoverageManifestRecord[];
+  canonicalInstitutionTotal: number;
+  duplicateUnitids: number;
+  sourceRowsAccounted: boolean;
+  footballAttachedOrQueued: boolean;
+  associationBodiesResolved: boolean;
+  candidatePoolCollapsed: boolean;
+  footballDuplicates: number;
+  sampleOnly: boolean;
+}): { institutionUniverseReady: boolean; footballUniverseReady: boolean; blockers: string[] } {
+  const blockers: string[] = [];
+  if (input.sampleOnly) {
+    blockers.push("reviewed sample is not coverage authority");
+  }
+  if (input.duplicateUnitids > 0) {
+    blockers.push("duplicate canonical UNITIDs");
+  }
+  if (!input.sourceRowsAccounted) {
+    blockers.push("federal source rows are not fully accounted");
+  }
+  if (input.canonicalInstitutionTotal < 1000) {
+    blockers.push("canonical institution table is not a complete official release");
+  }
+  const institutionUniverseReady =
+    !input.sampleOnly &&
+    input.duplicateUnitids === 0 &&
+    input.sourceRowsAccounted &&
+    input.canonicalInstitutionTotal >= 1000;
+
+  if (!input.associationBodiesResolved) {
+    blockers.push("governing-body sources are blocked or incomplete");
+  }
+  if (!input.footballAttachedOrQueued) {
+    blockers.push("discovered football programs are not all attached or queued");
+  }
+  if (input.candidatePoolCollapsed) {
+    blockers.push("transitional candidate pool collapsed");
+  }
+  if (input.footballDuplicates > 0) {
+    blockers.push("duplicate football programs");
+  }
+  const footballUniverseReady =
+    institutionUniverseReady &&
+    input.associationBodiesResolved &&
+    input.footballAttachedOrQueued &&
+    !input.candidatePoolCollapsed &&
+    input.footballDuplicates === 0;
+
+  return { institutionUniverseReady, footballUniverseReady, blockers };
+}
+
 export async function buildCollegeCoverageReport(
   store: CollegeUniverseStore,
 ): Promise<CollegeCoverageReport> {
-  const [institutions, programs, facts, exceptions] = await Promise.all([
+  const [institutions, programs, facts, exceptions, manifests] = await Promise.all([
     store.listInstitutions(),
     store.listPrograms(),
     store.listFacts(),
     store.listExceptions("open"),
+    store.listCoverageManifests(),
   ]);
 
   const programsByInst = new Map<string, CollegeAthleticProgramRecord[]>();
@@ -90,10 +168,18 @@ export async function buildCollegeCoverageReport(
   };
 
   const instById = new Map(institutions.map((row) => [row.id, row]));
+  const unitidCounts = new Map<string, number>();
+  const opeidCounts = new Map<string, number>();
 
   for (const institution of institutions) {
     bump(institutionsByState, institution.state);
     bump(institutionsByType, institution.institutionType);
+    if (institution.ipedsUnitid) {
+      unitidCounts.set(institution.ipedsUnitid, (unitidCounts.get(institution.ipedsUnitid) ?? 0) + 1);
+    }
+    if (institution.opeid) {
+      opeidCounts.set(institution.opeid, (opeidCounts.get(institution.opeid) ?? 0) + 1);
+    }
     if (institution.accreditationStatus && institution.accreditationStatus !== "closed") {
       accredited += 1;
     }
@@ -146,24 +232,137 @@ export async function buildCollegeCoverageReport(
     if (program.verificationStatus === "stale") stale += 1;
   }
 
-  const hasIpeds = facts.some((fact) => fact.provider === "ipeds");
-  const hasScorecard = facts.some((fact) => fact.provider === "college_scorecard");
   const hasSample = facts.some((fact) => fact.provider === "reviewed_official_sample");
-  const unmatched = exceptions.filter((row) => row.exceptionKind === "unmatched_athletics_program").length;
+  const unmatched = exceptions.filter(
+    (row) =>
+      row.exceptionKind === "unmatched_athletics_program" ||
+      row.exceptionKind === "unresolved_legacy_football",
+  ).length;
   const duplicates = exceptions.filter(
     (row) => row.exceptionKind === "duplicate_institution_candidate",
   ).length;
+  const duplicateUnitids = [...unitidCounts.values()].filter((count) => count > 1).length;
+  const duplicateOpeidGroups = [...opeidCounts.values()].filter((count) => count > 1).length;
 
   const football = programs.filter((row) => row.sport === "football");
-  const footballComplete = football.every(
-    (row) =>
-      row.institutionId &&
-      row.governingBody &&
-      (row.division || row.division === "Unknown") &&
-      row.programStatus &&
-      (row.officialAthleticsUrl || row.sportPageUrl) &&
-      row.lastVerifiedAt,
+  const footballKeys = football.map(
+    (row) => `${row.institutionId}|${row.sport}|${row.genderCategory}|${row.designation}`,
   );
+  const footballDuplicates = footballKeys.length - new Set(footballKeys).size;
+
+  let candidatePoolCollapsed = false;
+  try {
+    const eligible = football.filter((row) => row.programStatus === "active").length;
+    const union = unionCandidatePool({
+      eligibleNormalized: football
+        .filter((row) => row.programStatus === "active")
+        .map((row) => ({
+          id: row.publicKey,
+          organizationName: instById.get(row.institutionId)?.officialName ?? row.publicKey,
+          opportunityLevel: "college",
+          footballType: "tackle",
+          contactType: "Official athletics page",
+          bestContactPathType: "program_page",
+          sourceUrl: row.officialAthleticsUrl ?? "https://nces.ed.gov/ipeds/use-the-data",
+          sourceOfficial: true,
+          confidence: 80,
+          confidenceLabel: "high",
+          contactAllowed: true,
+          verificationStatus: "verified_current",
+          contactPriority: "primary",
+          lastVerifiedAt: row.lastVerifiedAt ?? "",
+          lastVerifiedLabel: "verified",
+          recheckNeeded: false,
+          notes: "",
+          warnings: "",
+          divisionLabel: "Unknown",
+          state: instById.get(row.institutionId)?.state ?? undefined,
+          conference: row.conference ?? undefined,
+        })),
+      legacy: PUBLIC_COLLEGE_OPPORTUNITIES,
+    });
+    assertCandidatePoolDidNotCollapse(union);
+    void eligible;
+  } catch {
+    candidatePoolCollapsed = true;
+  }
+
+  const officialScorecard = manifests.find(
+    (row) => row.provider === "college_scorecard" && row.status === "completed",
+  );
+  const officialIpeds = manifests.find(
+    (row) => row.provider === "ipeds" && row.status === "completed",
+  );
+  const officialEada = manifests.find(
+    (row) => row.provider === "eada" && row.status === "completed",
+  );
+  const sampleOnly = sampleCannotAuthorize(manifests) && hasSample;
+  const sourceRowsAccounted = Boolean(
+    (officialScorecard || officialIpeds) &&
+      (officialScorecard?.importedRowCount ?? officialIpeds?.importedRowCount ?? 0) > 0 &&
+      (officialScorecard?.rejectedRecords ?? 0) +
+        (officialScorecard?.canonicalMatches ?? officialIpeds?.canonicalMatches ?? 0) >=
+        (officialScorecard?.importedRowCount ?? officialIpeds?.importedRowCount ?? 0),
+  );
+  const associationBodiesResolved = ["ncaa", "naia", "njcaa", "cccaa"].every((body) =>
+    manifests.some(
+      (row) =>
+        row.provider === body && (row.status === "completed" || row.status === "blocked"),
+    ),
+  );
+  const footballAttachedOrQueued =
+    exceptions.filter((row) => row.exceptionKind === "unmatched_athletics_program").every(
+      (row) => row.status === "open" || row.status === "resolved",
+    );
+
+  const readiness = evaluateReadiness({
+    manifests,
+    canonicalInstitutionTotal: institutions.length,
+    duplicateUnitids,
+    sourceRowsAccounted,
+    footballAttachedOrQueued,
+    associationBodiesResolved,
+    candidatePoolCollapsed,
+    footballDuplicates,
+    sampleOnly,
+  });
+
+  const union = unionCandidatePool({
+    eligibleNormalized: football
+      .filter((row) => row.isPublished && row.programStatus !== "inactive")
+      .map((row) => ({
+        id: row.publicKey,
+        organizationName: instById.get(row.institutionId)?.officialName ?? row.publicKey,
+        opportunityLevel: "college",
+        footballType: "tackle",
+        contactType: "Official athletics page",
+        bestContactPathType: "program_page",
+        sourceUrl: row.officialAthleticsUrl ?? "https://nces.ed.gov/ipeds/use-the-data",
+        sourceOfficial: true,
+        confidence: 80,
+        confidenceLabel: "high",
+        contactAllowed: true,
+        verificationStatus: "verified_current",
+        contactPriority: "primary",
+        lastVerifiedAt: row.lastVerifiedAt ?? "",
+        lastVerifiedLabel: "verified",
+        recheckNeeded: false,
+        notes: "",
+        warnings: "",
+        divisionLabel: "Unknown",
+        state: instById.get(row.institutionId)?.state ?? undefined,
+        conference: row.conference ?? undefined,
+      })),
+    legacy: PUBLIC_COLLEGE_OPPORTUNITIES,
+  });
+
+  const sourceRoles: Record<string, string> = {};
+  for (const [provider, role] of Object.entries(SOURCE_ROLE_BY_PROVIDER)) {
+    sourceRoles[provider] = role;
+  }
+  for (const manifest of manifests) {
+    sourceRoles[manifest.provider] = manifest.sourceRole;
+  }
 
   return {
     sourceVersions: {
@@ -171,19 +370,21 @@ export async function buildCollegeCoverageReport(
       legacyPublicRegistry: facts.some((fact) => fact.provider === "legacy_public_registry")
         ? "public-college-catalog-2026-08-09"
         : null,
+      collegeScorecardBulk: officialScorecard?.releaseVersion ?? null,
+      ipedsDirectory: officialIpeds?.releaseVersion ?? null,
+      eada: officialEada?.releaseVersion ?? null,
     },
+    sourceRoles,
     institutionsBySource: {
-      ipeds: hasIpeds
-        ? institutions.filter((row) => row.ipedsUnitid).length
-        : institutions.filter((row) => row.ipedsUnitid).length,
-      collegeScorecard: hasScorecard
-        ? institutions.filter((row) => row.scorecardId).length
-        : institutions.filter((row) => row.scorecardId).length,
-      reviewedOfficialSample: hasSample ? institutions.length : 0,
+      ipeds: institutions.filter((row) => row.ipedsUnitid).length,
+      collegeScorecard: institutions.filter((row) => row.scorecardId).length,
+      reviewedOfficialSample: sampleOnly ? institutions.length : 0,
     },
     canonicalInstitutionTotal: institutions.length,
-    matchedInstitutions: institutions.length - unmatched,
+    matchedInstitutions: institutions.length,
     unmatchedInstitutions: unmatched,
+    duplicateUnitids,
+    duplicateOpeidGroups,
     duplicateCandidates: duplicates,
     accreditedInstitutions: accredited,
     activeInstitutions: active,
@@ -195,21 +396,32 @@ export async function buildCollegeCoverageReport(
     footballProgramsByGoverningBody,
     footballProgramsByDivision,
     footballProgramsByState,
+    normalizedFootballPrograms: football.length,
+    transitionalLegacyProgramsRetained: union.legacyRetainedCount,
     programsMissingOfficialUrls: missingOfficial,
     programsMissingStaffUrls: missingStaff,
     programsMissingRosterUrls: missingRoster,
     programsWithStaleVerification: stale,
     unresolvedExceptions: exceptions.length,
     classifications,
-    reconciliationReady:
-      duplicates === 0 &&
-      footballComplete &&
-      exceptions.every((row) => row.status === "open" || row.status === "resolved"),
+    manifests: manifests.map((row) => ({
+      provider: row.provider,
+      datasetName: row.datasetName,
+      releaseVersion: row.releaseVersion,
+      sourceRole: row.sourceRole,
+      status: row.status,
+      importedRowCount: row.importedRowCount,
+      checksum: row.checksum,
+    })),
+    reconciliationReady: false,
+    institutionUniverseReady: readiness.institutionUniverseReady,
+    footballUniverseReady: readiness.footballUniverseReady,
+    readinessBlockers: readiness.blockers,
   };
 }
 
 export function institutionStatesRepresented(
-  institutions: readonly CollegeInstitutionRecord[],
+  institutions: readonly { state: string | null }[],
 ): string[] {
   return [...new Set(institutions.map((row) => row.state).filter(Boolean))] as string[];
 }

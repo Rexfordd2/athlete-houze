@@ -6,6 +6,12 @@ import {
   type PublicPreviewResult,
   type PublicPreviewTarget,
 } from "@/lib/recruiting-board/public-preview-match";
+import {
+  assertCandidatePoolDidNotCollapse,
+  resolveCandidatePoolMode,
+  unionCandidatePool,
+  type UnionCandidatePoolResult,
+} from "./candidate-pool";
 import type { CollegeUniverseStore } from "./store.types";
 import type { CollegeAthleticProgramRecord, CollegeInstitutionRecord } from "./types";
 
@@ -30,11 +36,7 @@ export type CollegeUniverseMatchCard = PublicPreviewTarget & {
   nextVerificationAction: string;
 };
 
-export type CandidatePoolResolution = {
-  catalog: FootballOpportunityPreview[];
-  source: "college_universe" | "legacy_public_registry";
-  adapterActive: boolean;
-};
+export type CandidatePoolResolution = UnionCandidatePoolResult;
 
 function divisionLabelFor(program: CollegeAthleticProgramRecord): string {
   if (program.governingBody === "ncaa" && program.subdivision === "FBS") {
@@ -134,39 +136,63 @@ export function athleticProgramToOpportunity(
 
 export async function resolveCollegeCandidateCatalog(
   store: CollegeUniverseStore | null,
-  options?: { includeHistorical?: boolean },
+  options?: { includeHistorical?: boolean; mode?: ReturnType<typeof resolveCandidatePoolMode> },
 ): Promise<CandidatePoolResolution> {
-  if (!store) {
-    return {
-      catalog: PUBLIC_COLLEGE_OPPORTUNITIES,
-      source: "legacy_public_registry",
-      adapterActive: true,
-    };
+  const mode = options?.mode ?? resolveCandidatePoolMode();
+  if (!store || mode === "legacy") {
+    const result = unionCandidatePool({
+      eligibleNormalized: [],
+      legacy: PUBLIC_COLLEGE_OPPORTUNITIES,
+      mode: "legacy",
+    });
+    assertCandidatePoolDidNotCollapse(result);
+    return result;
   }
+
   const [institutions, programs] = await Promise.all([
     store.listInstitutions(),
     store.listPrograms({ sport: "football", publishedOnly: true }),
   ]);
   const instById = new Map(institutions.map((row) => [row.id, row]));
-  const seen = new Set<string>();
-  const catalog: FootballOpportunityPreview[] = [];
+  const eligibleNormalized: FootballOpportunityPreview[] = [];
+  const verifiedInactiveIdentities: Array<{
+    name: string;
+    state?: string | null;
+    sourceUrl?: string | null;
+  }> = [];
+  const seenProgram = new Set<string>();
+
   for (const program of programs) {
     const institution = instById.get(program.institutionId);
     if (!institution) continue;
-    if (!isEligibleTop25Program(program, institution, options)) continue;
-    const key = `${institution.publicKey}|${program.sport}|${program.genderCategory}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    catalog.push(athleticProgramToOpportunity(program, institution));
-  }
-  if (catalog.length === 0) {
-    return {
-      catalog: PUBLIC_COLLEGE_OPPORTUNITIES,
-      source: "legacy_public_registry",
-      adapterActive: true,
+    const identity = {
+      name: institution.officialName,
+      state: institution.state,
+      sourceUrl: program.officialAthleticsUrl ?? program.sportPageUrl ?? null,
     };
+    const programKey = `${institution.publicKey}|${program.sport}|${program.genderCategory}`;
+    if (seenProgram.has(programKey)) continue;
+    seenProgram.add(programKey);
+    if (isEligibleTop25Program(program, institution, options)) {
+      eligibleNormalized.push(athleticProgramToOpportunity(program, institution));
+      continue;
+    }
+    if (
+      (program.programStatus === "inactive" || program.programStatus === "discontinued") &&
+      program.verificationStatus === "verified"
+    ) {
+      verifiedInactiveIdentities.push(identity);
+    }
   }
-  return { catalog, source: "college_universe", adapterActive: false };
+
+  const result = unionCandidatePool({
+    eligibleNormalized,
+    verifiedInactiveIdentities,
+    legacy: PUBLIC_COLLEGE_OPPORTUNITIES,
+    mode,
+  });
+  assertCandidatePoolDidNotCollapse(result);
+  return result;
 }
 
 function unevaluableInputs(intake: PublicPreviewIntake): string[] {

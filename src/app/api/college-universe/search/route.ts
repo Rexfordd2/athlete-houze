@@ -3,7 +3,10 @@ import { ownershipErrorResponse } from "@/lib/auth/api-guards";
 import { AuthenticationRequiredError, requireAuthenticatedIdentity } from "@/lib/auth/identity";
 import { isSchemaNotReadyError } from "@/lib/db/schema-readiness";
 import { getCollegeUniverseStore } from "@/lib/college-universe/get-store";
-import { publicPayloadHasInternalIds, searchColleges } from "@/lib/college-universe/search";
+import {
+  publicPayloadHasInternalIds,
+  searchCollegesPage,
+} from "@/lib/college-universe/search";
 import type { CollegeSearchFilters } from "@/lib/college-universe/search";
 
 export const dynamic = "force-dynamic";
@@ -44,8 +47,17 @@ export async function GET(request: Request) {
       originLon: readNumber(url.searchParams.get("lon")),
       maxDistanceMiles: readNumber(url.searchParams.get("maxDistanceMiles")),
     };
-    const results = await searchColleges(getCollegeUniverseStore(), filters);
-    const payload = { results, count: results.length };
+    const page = await searchCollegesPage(getCollegeUniverseStore(), filters, {
+      page: readNumber(url.searchParams.get("page")) ?? 1,
+      pageSize: readNumber(url.searchParams.get("pageSize")) ?? 25,
+    });
+    const payload = {
+      results: page.results,
+      count: page.results.length,
+      total: page.total,
+      page: page.page,
+      pageSize: page.pageSize,
+    };
     if (publicPayloadHasInternalIds(payload)) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }

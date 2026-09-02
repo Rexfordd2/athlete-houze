@@ -18,6 +18,7 @@ import type {
   CollegeResearchSaveRecord,
   CollegeSourceFactRecord,
   CollegeVerificationRequestRecord,
+  CoverageManifestRecord,
   InstitutionStatus,
 } from "./types";
 
@@ -35,6 +36,7 @@ type MemoryDb = {
   snapshots: Map<string, { jobId: string; pageToken: string; payload: unknown }>;
   research: Map<string, CollegeResearchSaveRecord>;
   verifications: Map<string, CollegeVerificationRequestRecord>;
+  manifests: Map<string, CoverageManifestRecord>;
 };
 
 function createDb(): MemoryDb {
@@ -52,6 +54,7 @@ function createDb(): MemoryDb {
     snapshots: new Map(),
     research: new Map(),
     verifications: new Map(),
+    manifests: new Map(),
   };
 }
 
@@ -485,6 +488,37 @@ export function createMemoryCollegeUniverseStore(): CollegeUniverseStore {
       };
       db.verifications.set(record.id, record);
       return clone(record);
+    },
+    async listCoverageManifests() {
+      return [...db.manifests.values()].map(clone);
+    },
+    async upsertCoverageManifest(input) {
+      const key = `${input.provider}|${input.datasetName}|${input.releaseVersion}`;
+      const existing = db.manifests.get(key);
+      const now = new Date().toISOString();
+      const record: CoverageManifestRecord = {
+        id: existing?.id ?? randomUUID(),
+        provider: input.provider,
+        datasetName: input.datasetName,
+        releaseVersion: input.releaseVersion,
+        sourceUrl: input.sourceUrl,
+        sourceRole: input.sourceRole,
+        checksum: input.checksum ?? existing?.checksum ?? null,
+        importedRowCount: input.importedRowCount ?? existing?.importedRowCount ?? 0,
+        canonicalMatches: input.canonicalMatches ?? existing?.canonicalMatches ?? 0,
+        createdRecords: input.createdRecords ?? existing?.createdRecords ?? 0,
+        updatedRecords: input.updatedRecords ?? existing?.updatedRecords ?? 0,
+        unchangedRecords: input.unchangedRecords ?? existing?.unchangedRecords ?? 0,
+        rejectedRecords: input.rejectedRecords ?? existing?.rejectedRecords ?? 0,
+        unresolvedRecords: input.unresolvedRecords ?? existing?.unresolvedRecords ?? 0,
+        startedAt: input.startedAt ?? existing?.startedAt ?? now,
+        finishedAt: input.finishedAt ?? existing?.finishedAt ?? null,
+        importerVersion: input.importerVersion,
+        status: input.status,
+        summary: input.summary ?? existing?.summary ?? {},
+      };
+      db.manifests.set(key, record);
+      return { record: clone(record), created: !existing };
     },
   };
 }

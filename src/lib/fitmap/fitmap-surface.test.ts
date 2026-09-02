@@ -89,6 +89,7 @@ describe("FitMap surface contracts", () => {
     expect(journal).toContain("0023_recruiting_fitmap_research");
     expect(journal).toContain("0024_recruiting_fitmap_family");
     expect(journal).toContain("0025_college_universe");
+    expect(journal).toContain("0026_college_universe_coverage");
   });
 
   it("adds versioned FitMap foundation tables without a fit_score or letter grade", () => {

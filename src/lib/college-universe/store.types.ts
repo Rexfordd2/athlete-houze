@@ -12,8 +12,10 @@ import type {
   CollegeSourceFactRecord,
   CollegeUniverseProvider,
   CollegeVerificationRequestRecord,
+  CoverageManifestRecord,
   InstitutionDraft,
   ReconciliationExceptionKind,
+  SourceRole,
 } from "./types";
 
 export type UpsertInstitutionInput = InstitutionDraft & {
@@ -152,4 +154,25 @@ export type CollegeUniverseStore = {
     institutionPublicKey: string;
     detail?: string;
   }): Promise<CollegeVerificationRequestRecord>;
+  listCoverageManifests(): Promise<CoverageManifestRecord[]>;
+  upsertCoverageManifest(input: {
+    provider: string;
+    datasetName: string;
+    releaseVersion: string;
+    sourceUrl: string;
+    sourceRole: SourceRole;
+    checksum?: string | null;
+    importedRowCount?: number;
+    canonicalMatches?: number;
+    createdRecords?: number;
+    updatedRecords?: number;
+    unchangedRecords?: number;
+    rejectedRecords?: number;
+    unresolvedRecords?: number;
+    startedAt?: string | null;
+    finishedAt?: string | null;
+    importerVersion: string;
+    status: string;
+    summary?: Record<string, unknown>;
+  }): Promise<{ record: CoverageManifestRecord; created: boolean }>;
 };
