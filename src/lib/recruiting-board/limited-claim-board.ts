@@ -10,6 +10,7 @@ import {
   buildTargetId,
   computeTargetReviewFlags,
 } from "./safety-gates";
+import { claimLimitedMissingProof } from "./proof-readiness";
 import type {
   ParsedWeeklyPackage,
   RecruitingBoardSession,
@@ -125,7 +126,7 @@ export function buildLimitedClaimBoardPackage(
       best25Targets,
       additional75Targets: [],
       outreachDrafts: [],
-      missingProof: [],
+      missingProof: claimLimitedMissingProof(intake),
       pathwaySummary: null,
       targetExpansionReportMd: "",
       readmeWeeklyUseMd: LIMITED_CLAIM_BOARD_NOTE,

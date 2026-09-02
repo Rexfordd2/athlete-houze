@@ -1,4 +1,5 @@
 import { containsBannedClaim, redactUnsafeDemoText } from "@/lib/athlete-houze/safety";
+import { operatorSourceModeForBuild } from "./source-mode";
 import { isOwnedAthleteUuid } from "@/lib/auth/owned-athlete-id";
 import { toClientBuildFailure } from "./build-failure";
 import type {
@@ -252,6 +253,7 @@ export function gatePackageForClient(
     internalErrorCode?: string | null;
     occurredAt?: string | null;
     athleteId?: string | null;
+    engineUsed?: boolean;
   },
 ): ClientRecruitingPackage {
   const safePackage = sanitizePackageForClient(pkg);
@@ -297,6 +299,12 @@ export function gatePackageForClient(
       ? "owned"
       : "claim_limited";
   }
+  response.sourceMode = operatorSourceModeForBuild({
+    ownedAthlete: response.boardKind === "owned",
+    engineUsed: extras?.engineUsed === true,
+    status,
+    targetCount: best25.length,
+  });
 
   if (isRecruitingBoardInternalDiagnosticsEnabled() && pkg) {
     response.diagnostics = {

@@ -263,7 +263,7 @@ export function BrowseAllCollegesClient() {
                 })
               }
             />
-            Include trade, certificate, and less-than-two-year schools
+            Include trade, certificate, adult-education, graduate-only, and closed or merged institutions
           </label>
         </form>
         {message ? <p className="text-sm text-electric">{message}</p> : null}
@@ -315,6 +315,10 @@ export function BrowseAllCollegesClient() {
                       {row.ownershipControl ? ` · ${row.ownershipControl.replaceAll("_", " ")}` : ""}
                     </p>
                     <p className="mt-1 text-sm text-amber-200">{programLabel}</p>
+                    <p className="mt-2 text-xs text-muted">
+                      Research saves and the football shortlist stay on this account. They are not
+                      automatically part of the generated Best 25.
+                    </p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       <button
                         type="button"

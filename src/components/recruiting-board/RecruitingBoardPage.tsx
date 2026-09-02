@@ -50,6 +50,7 @@ import {
   subscribeToOpenedSourceIds,
 } from "@/lib/recruiting-board/opened-sources-client";
 import { cn } from "@/lib/cn";
+import { userFacingSourceCopy } from "@/lib/recruiting-board/source-mode";
 
 function BoardControls({
   verificationFilter,
@@ -281,8 +282,9 @@ function BoardContent() {
         targets: data?.package?.best25Targets,
         verifications: data?.verifications,
         targetStatuses: data?.targetStatuses,
+        sourceMode: data?.sourceMode,
       }),
-    [data?.package?.best25Targets, data?.verifications, data?.targetStatuses],
+    [data?.package?.best25Targets, data?.verifications, data?.targetStatuses, data?.sourceMode],
   );
 
   const showPrimaryAction = Boolean(!sessionId || data || error);
@@ -417,6 +419,9 @@ function BoardContent() {
         <h1 className="font-display text-2xl text-white md:text-3xl">Best 25 Board</h1>
         <p className="max-w-3xl text-sm text-muted">
           Your Best 25 board is a starting point. Work through it one school at a time.
+          {data.sourceMode
+            ? ` Source: ${userFacingSourceCopy(data.sourceMode)}. Board order is stored on this session.`
+            : ""}
         </p>
       </header>
 

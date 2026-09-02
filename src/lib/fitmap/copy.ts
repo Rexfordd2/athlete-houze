@@ -36,7 +36,7 @@ export const FITMAP_DECISION_INTRO =
   "Mark schools to keep, compare, drop, or review. These are your planning labels on this board — not new scores and not predictions.";
 
 export const FITMAP_DECISION_DISCLAIMER =
-  "Keep, compare, and drop are your notes. They do not change engine ranking and do not predict offers, scholarships, or coach interest.";
+  "Keep, compare, and drop are your notes. They do not change board order and do not predict offers, scholarships, or coach interest.";
 
 export const FITMAP_DECISION_NOTE_HINT =
   "Optional note for you and your family. Do not include private phone numbers, emails, or addresses.";

@@ -184,12 +184,28 @@ export interface FitMapBoardTargetInput {
   sourceUrl?: string | null;
   sourceVerification?: string | null;
   lastVerifiedDate?: string | null;
+  stale?: boolean;
 }
 
 export interface EvaluateFitMapInput {
   preferences: FitMapPreferenceInput;
   program?: FitMapProgramInput | null;
-  school?: { city?: string | null; state?: string | null } | null;
+  school?: {
+    city?: string | null;
+    state?: string | null;
+    institutionType?: string | null;
+    ownershipControl?: string | null;
+    predominantDegree?: string | null;
+    studentPopulation?: number | null;
+    campusEnvironment?: string | null;
+    avgNetPrice?: number | null;
+    completionRate?: number | null;
+    retentionRate?: number | null;
+    intendedMajors?: string[] | null;
+    admissionsUrl?: string | null;
+    ipedsUnitid?: string | null;
+    lastVerifiedAt?: string | null;
+  } | null;
   seasons?: FitMapSeasonInput[];
   staff?: FitMapStaffInput[];
   systemEvidence?: FitMapSystemEvidenceInput[];

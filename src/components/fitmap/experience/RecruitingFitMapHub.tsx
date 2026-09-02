@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { buildFitMapHubView } from "@/lib/fitmap/experience/build-hub";
-import { withFitMapSession } from "@/lib/fitmap/experience/paths";
 import {
   FITMAP_EMPTY_BOARD_COPY,
   FITMAP_FAILED_BOARD_COPY,
@@ -59,6 +58,7 @@ export function RecruitingFitMapHub() {
         familyWorkspaces: exp.families,
         nextActionInput: {
           sessionId: exp.sessionId,
+          status: exp.data?.status,
           package: exp.data?.package ?? null,
           verifications: exp.data?.verifications,
           targetStatuses: exp.data?.targetStatuses,
@@ -121,6 +121,12 @@ export function RecruitingFitMapHub() {
               Next best action
             </p>
             <h2 className="font-display text-2xl text-white">{hub.nextAction.title}</h2>
+            {exp.view.kind === "ready" ? (
+              <p className="text-sm text-white">
+                {exp.view.boardTargetCount} program{exp.view.boardTargetCount === 1 ? "" : "s"} on
+                this board.
+              </p>
+            ) : null}
             <p className="text-sm text-muted">{hub.nextAction.whyItMatters}</p>
             <Link
               href={hub.nextAction.destinationRoute}
@@ -163,13 +169,10 @@ export function RecruitingFitMapHub() {
             <GlassPanel className="lg:col-span-2">
               <h2 className="font-display text-lg text-white">Open a program</h2>
               <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {exp.view.shortlist.map((item) => (
+                {hub.programLinks.map((item) => (
                   <li key={item.targetId}>
                     <Link
-                      href={withFitMapSession(
-                        `/dashboard/recruiting-fitmap/programs/${encodeURIComponent(item.targetId)}`,
-                        exp.sessionId,
-                      )}
+                      href={item.href}
                       prefetch={false}
                       className="block min-h-11 rounded-sm border border-white/10 px-3 py-2 text-sm text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/60"
                     >

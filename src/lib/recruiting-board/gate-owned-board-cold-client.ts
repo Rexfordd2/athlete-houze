@@ -11,6 +11,7 @@ import type {
   TargetStatusMap,
 } from "./types";
 import { resolveOwnedBoardReadiness } from "./owned-board-readiness";
+import { operatorSourceModeForBuild } from "./source-mode";
 import { createDefaultWeeklyTracker } from "./weekly-tracker";
 
 const PRIVATE_FIELD_KEYS = new Set([
@@ -147,6 +148,12 @@ export function gateOwnedBoardColdClient(
       ? "owned"
       : "claim_limited";
   }
+  response.sourceMode = operatorSourceModeForBuild({
+    ownedAthlete: response.boardKind === "owned",
+    engineUsed: false,
+    status: readiness.clientStatus,
+    targetCount: best25.length,
+  });
 
   return response;
 }

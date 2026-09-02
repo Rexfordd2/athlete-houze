@@ -122,6 +122,23 @@ export function scopeRecruitingBoardRowId(sessionId: string, localId: string): s
   return `${prefix}${localId}`;
 }
 
+/** Strip a same-session `${sessionId}:` prefix. Leave other-session ids intact. */
+export function unscopeRecruitingBoardRowId(
+  sessionId: string | null | undefined,
+  id: string,
+): string {
+  const trimmed = id.trim();
+  const session = sessionId?.trim() ?? "";
+  if (!session) return trimmed;
+  const prefix = `${session}:`;
+  if (trimmed.startsWith(prefix)) return trimmed.slice(prefix.length);
+  const lowerPrefix = `${session.toLowerCase()}:`;
+  if (trimmed.toLowerCase().startsWith(lowerPrefix)) {
+    return trimmed.slice(session.length + 1);
+  }
+  return trimmed;
+}
+
 export function recruitingTargetToRow(
   sessionId: string,
   target: RecruitingTarget,

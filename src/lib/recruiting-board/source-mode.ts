@@ -35,3 +35,48 @@ export function userFacingSourceCopy(mode: OperatorSourceMode): string {
       return PUBLIC_MATCHER_USER_LABEL;
   }
 }
+
+export function isPublicMatcherMode(mode: OperatorSourceMode | null | undefined): boolean {
+  return mode !== "external_engine";
+}
+
+export function sourceVerificationLabel(
+  mode: OperatorSourceMode,
+  status: string,
+): string {
+  const normalized = status.trim().replace(/_/g, " ");
+  if (mode === "external_engine") {
+    if (status === "verified_current") return "Stored source record: verified current";
+    if (normalized) return `Stored source record: ${normalized}`;
+    return "Stored source record";
+  }
+  if (status === "verified_current") {
+    return "Public registry verification: current (not athlete or family confirmation)";
+  }
+  if (status === "needs_recheck" || status === "stale") {
+    return "Public registry verification: needs recheck";
+  }
+  if (status === "fallback_only") {
+    return "Public registry verification: fallback-only path";
+  }
+  if (normalized) return `Public registry verification: ${normalized}`;
+  return "Public registry verification: not confirmed";
+}
+
+export function boardOrderLabel(mode: OperatorSourceMode): string {
+  return mode === "external_engine" ? "Stored board order" : "Board order";
+}
+
+export function sourceRecordEvidenceLine(
+  mode: OperatorSourceMode,
+  status: string,
+): string {
+  if (mode === "external_engine") {
+    return status === "verified_current"
+      ? "Stored source record marked verified current."
+      : "Stored source record is on this board.";
+  }
+  return status === "verified_current"
+    ? "Public-source matcher stored a current public-registry verification. That is not athlete or family confirmation."
+    : "Public-source matcher stored this program from the public registry.";
+}

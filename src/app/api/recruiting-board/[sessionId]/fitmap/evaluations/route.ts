@@ -7,6 +7,7 @@ import { FITMAP_EVAL_DISCLAIMER } from "@/lib/fitmap/copy";
 import { evaluateFitMapForBoard } from "@/lib/fitmap/engine/evaluate-for-board";
 import { getFitMapSnapshotStore } from "@/lib/fitmap/get-snapshot-store";
 import { persistFitMapSnapshots } from "@/lib/fitmap/persist-snapshots";
+import { getCollegeUniverseStore } from "@/lib/college-universe/get-store";
 import { getRecruitingSessionStore } from "@/lib/recruiting-board/get-session-store";
 import {
   InvalidRecruitingSessionIdError,
@@ -49,12 +50,62 @@ export async function GET(request: Request, context: RouteContext) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
+    const targets = session.package?.best25Targets ?? [];
+    const schoolsByOrganizationId: Record<
+      string,
+      {
+        city?: string | null;
+        state?: string | null;
+        institutionType?: string | null;
+        ownershipControl?: string | null;
+        predominantDegree?: string | null;
+        studentPopulation?: number | null;
+        campusEnvironment?: string | null;
+        avgNetPrice?: number | null;
+        completionRate?: number | null;
+        retentionRate?: number | null;
+        intendedMajors?: string[] | null;
+        admissionsUrl?: string | null;
+        ipedsUnitid?: string | null;
+        lastVerifiedAt?: string | null;
+      }
+    > = {};
+    try {
+      const store = getCollegeUniverseStore();
+      const keys = [...new Set(targets.map((row) => row.organizationId).filter(Boolean))];
+      for (const key of keys) {
+        const institution =
+          (await store.getInstitutionByPublicKey(key)) ??
+          (await store.getInstitutionById(key).catch(() => null));
+        if (!institution) continue;
+        schoolsByOrganizationId[key] = {
+          city: institution.city,
+          state: institution.state,
+          institutionType: institution.institutionType,
+          ownershipControl: institution.ownershipControl,
+          predominantDegree: institution.predominantDegree,
+          studentPopulation: institution.studentPopulation,
+          campusEnvironment: institution.campusEnvironment,
+          avgNetPrice: institution.avgNetPrice,
+          completionRate: institution.completionRate,
+          retentionRate: institution.retentionRate,
+          intendedMajors: institution.intendedMajors,
+          admissionsUrl: institution.admissionsUrl,
+          ipedsUnitid: institution.ipedsUnitid,
+          lastVerifiedAt: institution.lastVerifiedAt,
+        };
+      }
+    } catch {
+      // College-universe lookup is additive. Missing facts stay unknown.
+    }
+
     const evaluations = evaluateFitMapForBoard({
       sessionId,
-      targets: session.package?.best25Targets ?? [],
+      targets,
       intake: session.intake,
       verifications: session.verifications,
       targetStatuses: session.targetStatuses,
+      schoolsByOrganizationId,
     });
 
     const persisted = await persistFitMapSnapshots({

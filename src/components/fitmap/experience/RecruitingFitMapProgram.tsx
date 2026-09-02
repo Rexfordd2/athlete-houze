@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { FITMAP_FACTOR_STATUS_LABELS } from "@/lib/fitmap/copy";
 import { buildProgramProfileView } from "@/lib/fitmap/experience/build-program-profile";
 import { isFitMapProgramSection } from "@/lib/fitmap/experience/paths";
+import { fitMapProgramHref, resolveBoardProgram } from "@/lib/fitmap/experience/program-route";
+import { buildTargetProvenance } from "@/lib/fitmap/experience/provenance";
 import { recordFitMapSafeEventClient } from "@/lib/fitmap/experience/record-event-client";
 import { cn } from "@/lib/cn";
 import { FamilyDecisionPanel } from "./FamilyDecisionPanel";
@@ -19,25 +21,43 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
   const sectionRaw = searchParams.get("section");
   const section = isFitMapProgramSection(sectionRaw) ? sectionRaw : "overview";
 
-  const target = exp.data?.package?.best25Targets.find((row) => row.id === programId);
+  const target = resolveBoardProgram({
+    programId,
+    sessionId: exp.sessionId,
+    targets: exp.data?.package?.best25Targets,
+  });
+  const resolvedProgramId = target?.id ?? programId;
   const shortlistItem =
     exp.view.kind === "ready"
-      ? exp.view.shortlist.find((row) => row.targetId === programId)
+      ? exp.view.shortlist.find(
+          (row) => row.targetId === resolvedProgramId || row.targetId === programId,
+        )
       : undefined;
-  const snapshot = exp.evaluations.find((row) => row.targetId === programId) ?? null;
-  const decision = exp.decisions.find((row) => row.targetId === programId) ?? null;
-  const profile = useMemo(
-    () =>
-      target
-        ? buildProgramProfileView({
-            target,
-            shortlistItem,
-            snapshot,
-            decision,
-          })
-        : null,
-    [target, shortlistItem, snapshot, decision],
-  );
+  const snapshot =
+    exp.evaluations.find((row) => row.targetId === resolvedProgramId) ??
+    exp.evaluations.find((row) => row.targetId === programId) ??
+    null;
+  const decision =
+    exp.decisions.find((row) => row.targetId === resolvedProgramId) ??
+    exp.decisions.find((row) => row.targetId === programId) ??
+    null;
+  const provenance = target
+    ? buildTargetProvenance({
+        target,
+        verifications: exp.data?.verifications,
+        sourceMode:
+          exp.data?.sourceMode ??
+          (exp.data?.boardKind === "claim_limited" ? "public_matcher" : "public_matcher"),
+      })
+    : null;
+  const profile = target
+    ? buildProgramProfileView({
+        target,
+        shortlistItem,
+        snapshot,
+        decision,
+      })
+    : null;
 
   useEffect(() => {
     if (target && exp.sessionId) {
@@ -74,7 +94,7 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
           </header>
           <nav aria-label="Program profile sections" className="flex flex-wrap gap-2">
             {profile.sections.map((item) => {
-              const href = `${windowPath(programId, exp.sessionId, item.id)}`;
+              const href = fitMapProgramHref(resolvedProgramId, exp.sessionId, item.id);
               return (
                 <Link
                   key={item.id}
@@ -97,6 +117,41 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
             <GlassPanel className="space-y-3">
               <h3 className="font-display text-lg text-white">Overview</h3>
               <p className="text-sm text-muted">{profile.sections[0]?.summary}</p>
+              {provenance ? (
+                <dl className="grid grid-cols-1 gap-2 text-xs text-muted sm:grid-cols-2">
+                  <div>
+                    <dt className="uppercase tracking-wider">Source provider</dt>
+                    <dd className="text-white">{provenance.sourceProvider.replaceAll("_", " ")}</dd>
+                  </div>
+                  <div>
+                    <dt className="uppercase tracking-wider">Retrieved</dt>
+                    <dd className="text-white">{provenance.retrievedDate}</dd>
+                  </div>
+                  <div>
+                    <dt className="uppercase tracking-wider">Verified date</dt>
+                    <dd className="text-white">{provenance.verifiedDate}</dd>
+                  </div>
+                  <div>
+                    <dt className="uppercase tracking-wider">Source URL</dt>
+                    <dd className="text-white">{provenance.sourceUrl ?? "Not recorded"}</dd>
+                  </div>
+                  <div>
+                    <dt className="uppercase tracking-wider">Applicable season</dt>
+                    <dd className="text-white">{provenance.applicableSeason}</dd>
+                  </div>
+                  <div>
+                    <dt className="uppercase tracking-wider">Stale / recheck date</dt>
+                    <dd className="text-white">{provenance.staleRecheckDate}</dd>
+                  </div>
+                  <div>
+                    <dt className="uppercase tracking-wider">Last verified</dt>
+                    <dd className="text-white">{provenance.lastVerifiedDisplay}</dd>
+                  </div>
+                </dl>
+              ) : null}
+              <p className="text-xs text-muted">
+                {provenance?.sourceVerification ?? profile.sourceVerification}
+              </p>
               {profile.sourceUrl ? (
                 <a
                   href={profile.sourceUrl}
@@ -158,7 +213,7 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
           {section === "family" && exp.sessionId ? (
             <FamilyDecisionPanel
               sessionId={exp.sessionId}
-              targetId={programId}
+              targetId={resolvedProgramId}
               organizationName={profile.organizationName}
             />
           ) : null}
@@ -185,11 +240,4 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
       )}
     </RecruitingFitMapShell>
   );
-}
-
-function windowPath(programId: string, sessionId: string | null, section: string): string {
-  const params = new URLSearchParams();
-  if (sessionId) params.set("session", sessionId);
-  params.set("section", section);
-  return `/dashboard/recruiting-fitmap/programs/${encodeURIComponent(programId)}?${params.toString()}`;
 }

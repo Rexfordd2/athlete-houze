@@ -3,6 +3,7 @@ import {
   RECRUITING_BOARD_START_PATH,
   RECRUITING_FITMAP_PATH,
 } from "@/lib/athlete-houze/athlete-nav";
+import { fitMapProgramHref } from "./program-route";
 
 export const FITMAP_COMPARE_PATH = `${RECRUITING_FITMAP_PATH}/compare`;
 export const FITMAP_SHORTLIST_PATH = `${RECRUITING_FITMAP_PATH}/shortlist`;
@@ -40,8 +41,7 @@ export function isFitMapProgramSection(value: unknown): value is FitMapProgramSe
 }
 
 export function fitMapProgramPath(programId: string, sessionId?: string | null): string {
-  const base = `${RECRUITING_FITMAP_PATH}/programs/${encodeURIComponent(programId)}`;
-  return sessionId ? `${base}?session=${encodeURIComponent(sessionId)}` : base;
+  return fitMapProgramHref(programId, sessionId);
 }
 
 export function withFitMapSession(path: string, sessionId?: string | null): string {
@@ -73,7 +73,7 @@ export const FITMAP_RELATED_LINKS = [
     id: "recruiting-board",
     label: "Recruiting Board",
     href: RECRUITING_BOARD_START_PATH,
-    detail: "Source of Recruiting FitMap targets. Recruiting FitMap does not duplicate or re-rank the engine list.",
+    detail: "Source of Recruiting FitMap targets. Recruiting FitMap does not duplicate or re-rank board order.",
   },
   {
     id: "opportunity-graph",

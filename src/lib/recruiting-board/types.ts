@@ -333,6 +333,8 @@ export interface ClientRecruitingPackage {
   failure?: import("./build-failure").ClientBuildFailure;
   /** Claim-authorized boards are limited public-registry packages. */
   boardKind?: "owned" | "claim_limited";
+  /** Safe source mode for operator diagnostics and user-facing copy. */
+  sourceMode?: "public_matcher" | "external_engine" | "completed_empty" | "failed";
 }
 
 export interface SessionResumeSummary {

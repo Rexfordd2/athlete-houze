@@ -309,7 +309,7 @@ function assessSourceVerification(
   if (asTrimmed(target.verificationStatus) === "verified_current") {
     return cell(
       "Possible",
-      "Engine status is verified current; you have not confirmed the live page yet.",
+      "Public registry verification is current; you have not confirmed the live page yet.",
     );
   }
   if (isStaleTarget(target) || asTrimmed(target.verificationStatus) === "needs_recheck") {

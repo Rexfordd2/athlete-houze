@@ -64,6 +64,8 @@ function makeSummary(
       updatedAt: new Date().toISOString(),
     },
     optionalDegraded: false,
+    sourceType: "local_engine",
+    athleteId: "athlete-1",
     ...overrides,
   };
 }

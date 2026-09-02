@@ -7,7 +7,7 @@ import type { ClientBuildFailure } from "./build-failure";
 import { buildCollegeFitShortlist } from "./college-fit-shortlist";
 import { countTop5VerificationProgress } from "./next-recruiting-action";
 import { buildProofChecklist } from "./proof-checklist";
-import { isSafeHttpUrl } from "./safety-gates";
+import { assessProofLinkReadiness } from "./proof-readiness";
 import { isDoNotUseTarget } from "./target-board";
 import type {
   AthleteFacingWeeklyPackage,
@@ -36,7 +36,8 @@ export type RecruitingPrimaryActionKey =
   | "draft_requires_personalization"
   | "first_outreach_ready"
   | "follow_up_due"
-  | "continue_outreach_wave";
+  | "continue_outreach_wave"
+  | "review_top_programs";
 
 export interface RecruitingPrimaryAction {
   actionKey: RecruitingPrimaryActionKey;
@@ -119,11 +120,6 @@ function routeFor(
 
 function asTrimmed(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
-}
-
-function hasUsablePublicLink(value: unknown): boolean {
-  const link = asTrimmed(value);
-  return link.length > 0 && isSafeHttpUrl(link);
 }
 
 /** Required public intake fields for a usable athlete recruiting profile. */
@@ -488,18 +484,9 @@ export function buildReadyToActChecklist(
       })
     : [];
 
-  const filmMet = input.intake
-    ? hasUsablePublicLink(input.intake.filmLinkOptional)
-    : Boolean(
-        pkg?.missingProof &&
-          !pkg.missingProof.some((item) => /film/i.test(item.proofItem)),
-      );
-  const profileMet = input.intake
-    ? hasUsablePublicLink(input.intake.profileLinkOptional)
-    : Boolean(
-        pkg?.missingProof &&
-          !pkg.missingProof.some((item) => /profile|resume/i.test(item.proofItem)),
-      );
+  const proof = assessProofLinkReadiness({ intake: input.intake ?? null });
+  const filmMet = proof.filmLinkWorks;
+  const profileMet = proof.profileLinkWorks;
 
   return [
     {

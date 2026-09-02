@@ -47,6 +47,7 @@ export function CollegeCoverageClient() {
           <li>Authenticated workflow ready: {report.authenticatedWorkflowReady ? "yes" : "no"}</li>
           <li>Reconciliation ready: {report.reconciliationReady ? "yes" : "no"}</li>
           <li>Canonical institutions: {report.canonicalInstitutionTotal}</li>
+          <li>Recruiting-relevant default Browse: {report.recruitingRelevantTotal}</li>
           <li>IPEDS identifiers present: {report.institutionsBySource.ipeds}</li>
           <li>Scorecard identifiers present: {report.institutionsBySource.collegeScorecard}</li>
           <li>Active: {report.activeInstitutions}</li>

@@ -61,6 +61,8 @@ export type OwnedBoardSummary = {
   /** Default empty tracker on board; populated for plan surface. */
   weeklyTracker: WeeklyRecruitingTracker;
   optionalDegraded: boolean;
+  sourceType: string | null;
+  athleteId: string | null;
 };
 
 type SlimSessionRow = {
@@ -509,6 +511,8 @@ export async function loadOwnedBoardSummary(
     outreachDrafts,
     weeklyTracker,
     optionalDegraded,
+    sourceType: session.sourceType,
+    athleteId: best25Targets[0]?.athleteId ?? null,
   };
 }
 
@@ -559,6 +563,10 @@ export function gateBoardSummaryForClient(
     summary.targetStatuses,
     summary.isDevDemo,
     summary.draftCount,
+    {
+      athleteId: summary.athleteId,
+      engineUsed: summary.sourceType === "external_engine",
+    },
   );
 
   if (readiness.state) {

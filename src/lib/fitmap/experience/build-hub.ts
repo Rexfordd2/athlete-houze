@@ -1,8 +1,5 @@
-import {
-  decideRecruitingNextAction,
-  type DecideRecruitingNextActionInput,
-  type RecruitingPrimaryAction,
-} from "@/lib/recruiting-board/decide-recruiting-next-action";
+import { decideFitMapHomeAction } from "@/lib/fitmap/experience/fitmap-home-action";
+import type { DecideRecruitingNextActionInput, RecruitingPrimaryAction } from "@/lib/recruiting-board/decide-recruiting-next-action";
 import { isStaleTarget } from "@/lib/recruiting-board/target-board";
 import type {
   MissingProofItem,
@@ -29,6 +26,7 @@ export interface FitMapHubMilestone {
 
 export interface FitMapHubView {
   nextAction: RecruitingPrimaryAction;
+  programLinks: Array<{ targetId: string; organizationName: string; href: string }>;
   shortlistChanges: Array<{
     targetId: string;
     organizationName: string;
@@ -53,9 +51,13 @@ export function buildFitMapHubView(input: {
   now?: Date;
 }): FitMapHubView {
   const sessionId = input.sessionId;
-  const nextAction = decideRecruitingNextAction(
-    input.nextActionInput ?? { sessionId },
-  );
+  const targetCount = (input.targets ?? []).length;
+  const nextAction = decideFitMapHomeAction({
+    sessionId,
+    status: input.nextActionInput?.status ?? (targetCount > 0 ? "completed" : null),
+    targetCount,
+    nextActionInput: input.nextActionInput ?? { sessionId },
+  });
 
   const shortlistChanges = (input.decisions ?? []).map((row) => ({
     targetId: row.targetId,
@@ -149,6 +151,11 @@ export function buildFitMapHubView(input: {
 
   return {
     nextAction,
+    programLinks: (input.targets ?? []).map((target) => ({
+      targetId: target.id,
+      organizationName: target.organizationName,
+      href: fitMapProgramPath(target.id, sessionId),
+    })),
     shortlistChanges,
     staffAlerts,
     staleAlerts,

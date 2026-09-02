@@ -14,6 +14,10 @@ export function evaluateFitMapForBoard(input: {
   intake?: RecruitingIntakeInput | null;
   verifications?: UrlVerification[] | null;
   targetStatuses?: TargetStatusMap | null;
+  schoolsByOrganizationId?: Record<
+    string,
+    NonNullable<import("./types").EvaluateFitMapInput["school"]>
+  > | null;
   now?: Date;
 }): FitMapEvaluationSnapshot[] {
   const view = buildFitMapView({
@@ -21,6 +25,8 @@ export function evaluateFitMapForBoard(input: {
     targets: input.targets,
     verifications: input.verifications,
     targetStatuses: input.targetStatuses,
+    sourceMode: "public_matcher",
+    athleteGpa: input.intake?.academicGpaOptional,
   });
   if (view.kind !== "ready") return [];
 
@@ -40,6 +46,7 @@ export function evaluateFitMapForBoard(input: {
             sourceUrl: null,
             sourceVerification: item.sourceVerification,
             lastVerifiedDate: item.lastVerifiedDate,
+            stale: false,
           },
           program: {
             sport: "football",
@@ -52,6 +59,9 @@ export function evaluateFitMapForBoard(input: {
       athleteProof,
       program: mapped.program,
       boardTarget: mapped.boardTarget,
+      school: target?.organizationId
+        ? input.schoolsByOrganizationId?.[target.organizationId] ?? null
+        : null,
       now: input.now,
     });
   });

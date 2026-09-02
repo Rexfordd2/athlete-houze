@@ -9,6 +9,7 @@ import {
 } from "./official-football-totals";
 import { SOURCE_ROLE_BY_PROVIDER } from "./official-sources";
 import { PUBLIC_COLLEGE_OPPORTUNITIES } from "@/lib/athlete-houze/public-college-opportunities";
+import { countRecruitingRelevantInstitutions } from "./recruiting-relevant";
 
 export type CollegeCoverageReport = {
   sourceVersions: {
@@ -25,6 +26,7 @@ export type CollegeCoverageReport = {
     reviewedOfficialSample: number;
   };
   canonicalInstitutionTotal: number;
+  recruitingRelevantTotal: number;
   matchedInstitutions: number;
   unmatchedInstitutions: number;
   duplicateUnitids: number;
@@ -402,6 +404,7 @@ export async function buildCollegeCoverageReport(
       reviewedOfficialSample: sampleOnly ? institutions.length : 0,
     },
     canonicalInstitutionTotal: institutions.length,
+    recruitingRelevantTotal: countRecruitingRelevantInstitutions(institutions, programsByInst),
     matchedInstitutions: institutions.length,
     unmatchedInstitutions: unmatched,
     duplicateUnitids,

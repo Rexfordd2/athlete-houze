@@ -77,6 +77,7 @@ export function useFitMapExperience() {
         verifications: data?.verifications,
         targetStatuses: data?.targetStatuses,
         boardStatus: data?.status,
+        sourceMode: data?.sourceMode,
       }),
     [sessionId, data],
   );

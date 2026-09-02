@@ -342,26 +342,55 @@ function evaluateAcademic(input: EvaluateFitMapInput): FitMapFactorResult {
   const used = [...academic, ...majors, gpa ? `GPA snapshot ${gpa}` : ""]
     .filter(Boolean)
     .join(", ");
+  const schoolMajors = input.school?.intendedMajors?.filter(Boolean) ?? [];
+  const admissionsUrl = asTrimmed(input.school?.admissionsUrl);
+  const storedSchoolFacts = [
+    schoolMajors.length ? `Stored majors: ${schoolMajors.join(", ")}` : "",
+    admissionsUrl ? "Admissions page is stored." : "School admissions evidence is missing.",
+    "Eligibility expectations are not stored as official evidence.",
+  ].filter(Boolean);
   return unknownFactor("academic_alignment", {
-    explanation:
-      "This program profile does not store majors, admissions, or eligibility facts. Having an IPEDS identifier is not an academic match.",
+    explanation: [
+      gpa
+        ? `Athlete GPA band on this session: ${gpa}.`
+        : "Athlete GPA band is not stored on this session.",
+      ...storedSchoolFacts,
+      "FitMap does not estimate admissions probability.",
+    ].join(" "),
     athletePreferenceUsed: used || "Academic preferences not listed",
     sourceIds: uniqueStrings([
       ...sourceId("preference_set", input.preferences.id),
       ...sourceId("program", input.program?.id),
       ...(input.program?.ipedsIdentifier ? [`ipeds:${input.program.ipedsIdentifier}`] : []),
+      ...(input.school?.ipedsUnitid ? [`ipeds:${input.school.ipedsUnitid}`] : []),
     ]),
-    lastVerifiedDate: latestVerifiedDate([input.program?.lastVerifiedAt]),
+    lastVerifiedDate: latestVerifiedDate([input.program?.lastVerifiedAt, input.school?.lastVerifiedAt]),
     missingInformation: [
-      "Official major or academic-program confirmation",
-      "Current admissions or eligibility expectations",
-    ],
+      admissionsUrl ? "" : "Official admissions confirmation",
+      "Current eligibility expectations",
+    ].filter(Boolean),
     nextVerificationAction: "Verify majors and academic requirements on the official school site.",
   });
 }
 
 function evaluateAffordability(input: EvaluateFitMapInput): FitMapFactorResult {
   const costMax = input.preferences.costMax;
+  const net = input.school?.avgNetPrice;
+  if (typeof net === "number" && Number.isFinite(net)) {
+    return factorResult("affordability", "mixed", {
+      explanation: `Published average net price is stored as $${Math.round(net).toLocaleString("en-US")}. This is not a scholarship or aid prediction.`,
+      athletePreferenceUsed:
+        costMax != null ? `Cost boundary ${costMax}` : "Cost boundary not listed",
+      sourceIds: uniqueStrings([
+        ...sourceId("preference_set", input.preferences.id),
+        ...(input.school?.ipedsUnitid ? [`ipeds:${input.school.ipedsUnitid}`] : []),
+      ]),
+      lastVerifiedDate: latestVerifiedDate([input.school?.lastVerifiedAt]),
+      confidence: "low",
+      missingInformation: ["Current aid packaging for this athlete"],
+      nextVerificationAction: "Confirm current net price and aid on the official school site.",
+    });
+  }
   return unknownFactor("affordability", {
     explanation:
       "No verified cost, aid, or net-price facts are stored on this program. A cost preference without program cost stays unknown.",
@@ -377,7 +406,30 @@ function evaluateCampusLifestyle(input: EvaluateFitMapInput): FitMapFactorResult
   const wanted = [input.preferences.campusSize, input.preferences.cityType, input.preferences.climate]
     .map(asTrimmed)
     .filter(Boolean);
-  const city = asTrimmed(input.school?.city) || asTrimmed(input.program?.schoolCity);
+  const city = asTrimmed(input.school?.city);
+  const state = asTrimmed(input.school?.state);
+  const locale = asTrimmed(input.school?.campusEnvironment);
+  const enrollment = input.school?.studentPopulation;
+  const stored = [
+    city && state ? `${city}, ${state}` : city || state,
+    locale ? `IPEDS locale ${locale}` : "",
+    typeof enrollment === "number" ? `Undergraduate enrollment ${enrollment.toLocaleString("en-US")}` : "",
+  ].filter(Boolean);
+  if (stored.length > 0) {
+    return factorResult("campus_lifestyle", "mixed", {
+      explanation: `Stored campus facts: ${stored.join("; ")}. Lifestyle quality is not scored.`,
+      athletePreferenceUsed: wanted.join(", ") || "Campus or lifestyle preference not listed",
+      sourceIds: uniqueStrings([
+        ...sourceId("preference_set", input.preferences.id),
+        ...sourceId("school", input.program?.schoolId),
+        ...(input.school?.ipedsUnitid ? [`ipeds:${input.school.ipedsUnitid}`] : []),
+      ]),
+      lastVerifiedDate: latestVerifiedDate([input.school?.lastVerifiedAt]),
+      confidence: "low",
+      missingInformation: ["Visit-verified lifestyle fit"],
+      nextVerificationAction: "Confirm campus feel during an official visit.",
+    });
+  }
   return unknownFactor("campus_lifestyle", {
     explanation:
       "Campus size, city type, and climate are not stored as verified program facts. A city name is not enough.",
@@ -385,7 +437,6 @@ function evaluateCampusLifestyle(input: EvaluateFitMapInput): FitMapFactorResult
     sourceIds: uniqueStrings([
       ...sourceId("preference_set", input.preferences.id),
       ...sourceId("school", input.program?.schoolId),
-      ...(city ? [`school_city:${city}`] : []),
     ]),
     missingInformation: ["Verified campus size, city type, or climate"],
     nextVerificationAction: "Record campus and city facts from official school pages.",
@@ -520,15 +571,23 @@ function evaluateEvidenceQuality(input: EvaluateFitMapInput): FitMapFactorResult
     ...evidence.map((row) => row.lastVerifiedAt),
     ...seasons.map((row) => row.lastVerifiedAt),
   ]);
+  const status = asTrimmed(input.boardTarget?.sourceVerification || program?.verificationStatus);
+  const staleStatus =
+    input.boardTarget?.stale === true ||
+    status === "needs_recheck" ||
+    status === "stale" ||
+    status === "fallback_only";
+  const datedCurrent = Boolean(lastVerified) && !staleStatus;
 
-  if (verifiedCount === 0) {
+  if (verifiedCount === 0 || !datedCurrent) {
     return unknownFactor("evidence_quality", {
-      explanation:
-        "No verified official URLs, staff tenure, scheme notes, or season facts are stored. Missing evidence stays unknown.",
+      explanation: staleStatus
+        ? "Stored program evidence is stale or needs recheck, so evidence quality is not aligned."
+        : "No dated current verification is stored. Missing verification dates stay unknown — not verified current.",
       athletePreferenceUsed: "Evidence quality does not use a preference",
       sourceIds: sources,
       lastVerifiedDate: lastVerified,
-      missingInformation: ["Verified official source or reviewed research row"],
+      missingInformation: ["Dated current official-source verification"],
       nextVerificationAction: "Open official athletics, roster, or staff pages and record verification dates.",
     });
   }
@@ -717,6 +776,7 @@ export function boardTargetToEngineInput(target: {
   bestContactUrl?: string;
   verificationStatus?: string;
   recheckAfter?: string;
+  reviewFlags?: string[];
 }): {
   boardTarget: {
     targetId: string;
@@ -726,6 +786,7 @@ export function boardTargetToEngineInput(target: {
     sourceUrl: string | null;
     sourceVerification: string | null;
     lastVerifiedDate: string | null;
+    stale: boolean;
   };
   program: FitMapProgramInput;
 } {
@@ -740,6 +801,7 @@ export function boardTargetToEngineInput(target: {
       sourceUrl: safeUrl,
       sourceVerification: asTrimmed(target.verificationStatus) || null,
       lastVerifiedDate: asTrimmed(target.recheckAfter) || null,
+      stale: Array.isArray(target.reviewFlags) && target.reviewFlags.includes("stale"),
     },
     program: {
       organizationId: target.organizationId ?? null,

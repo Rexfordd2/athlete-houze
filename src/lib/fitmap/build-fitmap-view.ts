@@ -2,6 +2,7 @@ import { buildCollegeFitShortlist } from "@/lib/recruiting-board/college-fit-sho
 import { listComparableTargets } from "@/lib/recruiting-board/school-comparison";
 import { isRecruitingSessionIdFormat } from "@/lib/recruiting-board/session-id";
 import { hasUsableSourceUrl } from "@/lib/recruiting-board/target-board";
+import type { OperatorSourceMode } from "@/lib/recruiting-board/source-mode";
 import type {
   RecruitingTarget,
   TargetStatusMap,
@@ -45,6 +46,8 @@ export interface BuildFitMapViewInput {
   verifications?: UrlVerification[] | null;
   targetStatuses?: TargetStatusMap | null;
   boardStatus?: string | null;
+  sourceMode?: OperatorSourceMode | null;
+  athleteGpa?: string | null;
 }
 
 function asTargetList(targets: RecruitingTarget[] | null | undefined): RecruitingTarget[] {
@@ -97,6 +100,8 @@ export function buildFitMapView(input: BuildFitMapViewInput): FitMapView {
     targets,
     verifications: input.verifications,
     targetStatuses: input.targetStatuses,
+    sourceMode: input.sourceMode,
+    athleteGpa: input.athleteGpa,
   });
   const comparableTargets = listComparableTargets(targets, input.targetStatuses);
 

@@ -48,7 +48,7 @@ function baseInput(overrides: Partial<EvaluateFitMapInput> = {}): EvaluateFitMap
       verificationStatus: "verified",
       lastVerifiedAt: "2026-08-01",
     },
-    school: { state: "TX", city: "Waco" },
+    school: undefined,
     boardTarget: {
       targetId: "org-1-1",
       organizationName: "North Plateau University",

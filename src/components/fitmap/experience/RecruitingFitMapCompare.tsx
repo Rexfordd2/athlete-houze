@@ -5,6 +5,11 @@ import { GlassPanel } from "@/components/ui/GlassPanel";
 import { FITMAP_DIMENSION_LABELS, FITMAP_FACTOR_STATUS_LABELS } from "@/lib/fitmap/copy";
 import { FITMAP_DIMENSIONS } from "@/lib/fitmap/engine";
 import { buildFitMapCompareView, FITMAP_COMPARE_MAX } from "@/lib/fitmap/experience/build-compare";
+import {
+  collectCompareCandidates,
+  compareBadgeLabel,
+  seedCompareSelection,
+} from "@/lib/fitmap/experience/compare-candidates";
 import { recordFitMapSafeEventClient } from "@/lib/fitmap/experience/record-event-client";
 import { toggleComparisonSelection } from "@/lib/recruiting-board/school-comparison";
 import {
@@ -19,9 +24,9 @@ import { useFitMapExperience } from "./useFitMapExperience";
 
 export function RecruitingFitMapCompare() {
   const exp = useFitMapExperience();
-  const [saved, setSaved] = useState<Array<{ institutionPublicKey: string; officialName?: string }>>(
-    [],
-  );
+  const [saved, setSaved] = useState<
+    Array<{ institutionPublicKey: string; officialName?: string; listKind: string }>
+  >([]);
   useEffect(() => {
     fetch("/api/college-universe/research-saves", { cache: "no-store" })
       .then(async (response) => {
@@ -30,13 +35,7 @@ export function RecruitingFitMapCompare() {
           saves: Array<{ institutionPublicKey: string; officialName?: string; listKind: string }>;
         }>;
       })
-      .then((body) =>
-        setSaved(
-          (body.saves ?? []).filter(
-            (row) => row.listKind === "shortlist" || row.listKind === "research",
-          ),
-        ),
-      )
+      .then((body) => setSaved(body.saves ?? []))
       .catch(() => setSaved([]));
   }, []);
   const targets = useMemo(
@@ -44,11 +43,47 @@ export function RecruitingFitMapCompare() {
     [exp.data?.package?.best25Targets],
   );
   const sessionId = exp.sessionId ?? "";
-  const selected = useSyncExternalStore(
+  const candidates = useMemo(
+    () =>
+      collectCompareCandidates({
+        boardPrograms: targets.map((target) => ({
+          targetId: target.id,
+          organizationId: target.organizationId,
+          organizationName: target.organizationName,
+        })),
+        footballSaves: saved.filter((row) => row.listKind === "shortlist"),
+        researchSaves: saved.filter((row) => row.listKind === "research"),
+        sessionId,
+      }),
+    [targets, saved, sessionId],
+  );
+  const storedSelected = useSyncExternalStore(
     (onChange) => subscribeToComparisonSelection(sessionId, onChange),
     () => getComparisonSelectionSnapshot(sessionId, targets),
     getComparisonSelectionServerSnapshot,
   );
+  const compareLabeledIds = useMemo(
+    () =>
+      exp.decisions.filter((row) => row.decision === "compare").map((row) => row.targetId),
+    [exp.decisions],
+  );
+  const selected = seedCompareSelection({
+    existingIds: storedSelected,
+    compareLabeledIds,
+    candidates,
+    max: FITMAP_COMPARE_MAX,
+  });
+  useEffect(() => {
+    if (!sessionId || storedSelected.length > 0 || compareLabeledIds.length === 0) return;
+    const seeded = seedCompareSelection({
+      existingIds: [],
+      compareLabeledIds,
+      candidates,
+      max: FITMAP_COMPARE_MAX,
+    });
+    if (seeded.length === 0) return;
+    setComparisonSelectionIds(sessionId, seeded, targets);
+  }, [sessionId, storedSelected.length, compareLabeledIds, candidates, targets]);
   const compare = useMemo(
     () =>
       buildFitMapCompareView(
@@ -64,24 +99,6 @@ export function RecruitingFitMapCompare() {
     [exp.evaluations, selected, targets],
   );
 
-  const selectable = [
-    ...(exp.view.kind === "ready" ? exp.view.shortlist : []),
-    ...saved
-      .filter(
-        (row) =>
-          exp.view.kind !== "ready" ||
-          !exp.view.shortlist.some(
-            (item) =>
-              item.targetId === row.institutionPublicKey ||
-              item.organizationName === row.officialName,
-          ),
-      )
-      .map((row) => ({
-        targetId: row.institutionPublicKey,
-        organizationName: row.officialName ?? row.institutionPublicKey,
-      })),
-  ];
-
   return (
     <RecruitingFitMapShell sessionId={exp.sessionId}>
       <p className="text-sm text-muted">
@@ -91,7 +108,7 @@ export function RecruitingFitMapCompare() {
       <GlassPanel className="space-y-2">
         <h2 className="font-display text-lg text-white">Choose programs</h2>
         <ul className="space-y-2">
-          {selectable.map((item) => {
+          {candidates.map((item) => {
             const checked = selected.includes(item.targetId);
             return (
               <li key={item.targetId}>
@@ -111,7 +128,17 @@ export function RecruitingFitMapCompare() {
                       }
                     }}
                   />
-                  {item.organizationName}
+                  <span>
+                    {item.organizationName}
+                    {item.badges.map((badge) => (
+                      <span
+                        key={badge}
+                        className="ml-2 text-[10px] uppercase tracking-wider text-electric"
+                      >
+                        {compareBadgeLabel(badge)}
+                      </span>
+                    ))}
+                  </span>
                 </label>
               </li>
             );

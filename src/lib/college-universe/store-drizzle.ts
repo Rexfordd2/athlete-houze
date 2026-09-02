@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, eq, exists, ilike, notExists, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, exists, ilike, inArray, notExists, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import {
   collegeUniverseAliases,
@@ -17,6 +17,7 @@ import {
   collegeUniverseSourceFacts,
   collegeUniverseVerificationRequests,
 } from "@/db/schema/college-universe";
+import { TRADE_OR_ADULT_NAME_RE } from "./recruiting-relevant";
 import { withSchemaReadiness } from "@/lib/db/schema-readiness";
 import {
   institutionPublicKey,
@@ -151,8 +152,43 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
           conditions.push(eq(collegeUniverseInstitutions.institutionType, filters.institutionType));
         }
         if (!filters.includeNonDegreeGranting) {
+          conditions.push(eq(collegeUniverseInstitutions.institutionStatus, "current"));
           conditions.push(
-            sql`(${collegeUniverseInstitutions.institutionType} is null or ${collegeUniverseInstitutions.institutionType} not in ('less_than_two_year', 'certificate'))`,
+            sql`${collegeUniverseInstitutions.officialName} !~* ${TRADE_OR_ADULT_NAME_RE.source}`,
+          );
+          const athleticsExist = exists(
+            db
+              .select({ id: collegeUniverseAthleticPrograms.id })
+              .from(collegeUniverseAthleticPrograms)
+              .where(
+                and(
+                  eq(
+                    collegeUniverseAthleticPrograms.institutionId,
+                    collegeUniverseInstitutions.id,
+                  ),
+                  inArray(collegeUniverseAthleticPrograms.governingBody, [
+                    "ncaa",
+                    "naia",
+                    "njcaa",
+                    "cccaa",
+                  ]),
+                ),
+              ),
+          );
+          // Keep this SQL aligned with isRecruitingRelevantInstitution.
+          conditions.push(
+            sql`(
+              ${athleticsExist}
+              or (
+                ${collegeUniverseInstitutions.institutionType} in ('two_year', 'four_year')
+                and (${collegeUniverseInstitutions.predominantDegree} is null or ${collegeUniverseInstitutions.predominantDegree} <> '1')
+                and not (
+                  ${collegeUniverseInstitutions.institutionType} = 'four_year'
+                  and ${collegeUniverseInstitutions.predominantDegree} = '4'
+                  and (${collegeUniverseInstitutions.studentPopulation} is null or ${collegeUniverseInstitutions.studentPopulation} = 0)
+                )
+              )
+            )`,
           );
         }
         const query = filters.query?.trim();

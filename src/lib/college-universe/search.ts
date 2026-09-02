@@ -2,6 +2,7 @@ import type { CollegeUniverseStore } from "./store.types";
 import type { CollegeAthleticProgramRecord, CollegeInstitutionRecord } from "./types";
 import { NO_VERIFIED_FOOTBALL_COPY } from "./types";
 import { dedupeCampuses } from "./campus-dedupe";
+import { isRecruitingRelevantInstitution, institutionHasCollegiateAthletics } from "./recruiting-relevant";
 
 export type CollegeSearchFilters = {
   query?: string;
@@ -192,11 +193,14 @@ function institutionMatchesFilters(
   if (filters.intendedMajor && !institution.intendedMajors.includes(filters.intendedMajor)) {
     return { ok: false, distanceMiles: null, status };
   }
-  if (!filters.includeNonDegreeGranting) {
-    const type = institution.institutionType ?? "";
-    if (type === "less_than_two_year" || type === "certificate") {
-      return { ok: false, distanceMiles: null, status };
-    }
+  const hasCollegiateAthletics = institutionHasCollegiateAthletics(instPrograms);
+  if (
+    !isRecruitingRelevantInstitution(institution, {
+      includeNonDegreeGranting: filters.includeNonDegreeGranting,
+      hasCollegiateAthletics,
+    })
+  ) {
+    return { ok: false, distanceMiles: null, status };
   }
   if (filters.minPopulation != null && (institution.studentPopulation ?? 0) < filters.minPopulation) {
     return { ok: false, distanceMiles: null, status };

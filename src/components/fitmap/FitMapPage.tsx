@@ -114,6 +114,7 @@ function FitMapContent() {
         verifications: data?.verifications,
         targetStatuses: data?.targetStatuses,
         boardStatus: data?.status,
+        sourceMode: data?.sourceMode,
       }),
     [invalidSession, rawSession, sessionId, data],
   );
@@ -190,7 +191,7 @@ function FitMapContent() {
     <div className="space-y-8">
       <p className="text-sm text-muted">
         {view.boardTargetCount} board target{view.boardTargetCount === 1 ? "" : "s"} in this
-        session. FitMap does not re-rank the engine list.
+        session. FitMap does not re-rank board order.
       </p>
       <CollegeFitShortlist items={view.shortlist} />
       <FitMapDecisionList key={sessionId} sessionId={sessionId} items={view.shortlist} />
