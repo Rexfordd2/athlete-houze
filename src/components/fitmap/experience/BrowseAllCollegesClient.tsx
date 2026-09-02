@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { FITMAP_COLLEGES_PATH, withFitMapSession } from "@/lib/fitmap/experience/paths";
-import { NO_VERIFIED_FOOTBALL_COPY } from "@/lib/college-universe/types";
+import { formatProgramLabel } from "@/lib/college-universe/division-label";
 import { useFitMapExperience } from "./useFitMapExperience";
 import { RecruitingFitMapShell } from "./RecruitingFitMapShell";
 
@@ -19,23 +20,46 @@ type Card = {
   footballCopy: string | null;
   governingBody: string | null;
   division: string | null;
+  subdivision?: string | null;
   conference: string | null;
 };
 
+function readParam(params: URLSearchParams, key: string, fallback = ""): string {
+  return params.get(key) ?? fallback;
+}
+
 export function BrowseAllCollegesClient() {
   const exp = useFitMapExperience();
-  const [query, setQuery] = useState("");
-  const [state, setState] = useState("");
-  const [ownership, setOwnership] = useState("");
-  const [footballStatus, setFootballStatus] = useState("any");
-  const [governingBody, setGoverningBody] = useState("");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const query = readParam(searchParams, "q");
+  const state = readParam(searchParams, "state");
+  const ownership = readParam(searchParams, "ownership");
+  const footballStatus = readParam(searchParams, "footballStatus", "any");
+  const governingBody = readParam(searchParams, "governingBody");
+  const includeNonDegree = searchParams.get("includeNonDegree") === "1";
+  const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
   const [results, setResults] = useState<Card[]>([]);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [savedKeys, setSavedKeys] = useState<Record<string, "research" | "shortlist">>({});
   const pageSize = 25;
+
+  const replaceFilters = useCallback(
+    (patch: Record<string, string | number | boolean | null>) => {
+      const next = new URLSearchParams(searchParams.toString());
+      for (const [key, value] of Object.entries(patch)) {
+        if (value === null || value === "" || value === false) next.delete(key);
+        else next.set(key, String(value));
+      }
+      if (exp.sessionId) next.set("session", exp.sessionId);
+      router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+    },
+    [exp.sessionId, pathname, router, searchParams],
+  );
 
   const searchUrl = useMemo(() => {
     const params = new URLSearchParams();
@@ -44,10 +68,11 @@ export function BrowseAllCollegesClient() {
     if (ownership) params.set("ownership", ownership);
     if (footballStatus) params.set("footballStatus", footballStatus);
     if (governingBody) params.set("governingBody", governingBody);
+    if (includeNonDegree) params.set("includeNonDegree", "1");
     params.set("page", String(page));
     params.set("pageSize", String(pageSize));
     return `/api/college-universe/search?${params.toString()}`;
-  }, [query, state, ownership, footballStatus, governingBody, page]);
+  }, [query, state, ownership, footballStatus, governingBody, includeNonDegree, page]);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,37 +87,72 @@ export function BrowseAllCollegesClient() {
           setResults(body.results);
           setTotal(body.total ?? body.results.length);
           setError(null);
+          setLoadedUrl(searchUrl);
         }
       })
       .catch((err: unknown) => {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "College search is unavailable.");
           setResults([]);
+          setLoadedUrl(searchUrl);
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
   }, [searchUrl]);
+  const loading = loadedUrl !== searchUrl;
+
+  useEffect(() => {
+    fetch("/api/college-universe/research-saves", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) return { saves: [] };
+        return response.json() as Promise<{
+          saves: Array<{ institutionPublicKey: string; listKind: string }>;
+        }>;
+      })
+      .then((body) => {
+        const next: Record<string, "research" | "shortlist"> = {};
+        for (const row of body.saves ?? []) {
+          next[`${row.listKind}:${row.institutionPublicKey}`] =
+            row.listKind === "shortlist" ? "shortlist" : "research";
+        }
+        setSavedKeys(next);
+      })
+      .catch(() => undefined);
+  }, []);
 
   async function saveResearch(publicKey: string, listKind: "research" | "shortlist") {
     setMessage(null);
+    const already = Boolean(savedKeys[`${listKind}:${publicKey}`]);
     const response = await fetch("/api/college-universe/research-saves", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ institutionPublicKey: publicKey, listKind }),
+      body: JSON.stringify({ institutionPublicKey: publicKey, listKind, remove: already }),
     });
     if (!response.ok) {
-      setMessage("Could not save that school to your research list.");
+      setMessage(
+        already
+          ? "Could not remove that saved school."
+          : "Could not save that school. Nothing was marked saved.",
+      );
       return;
     }
+    setSavedKeys((current) => {
+      const next = { ...current };
+      const key = `${listKind}:${publicKey}`;
+      if (already) delete next[key];
+      else next[key] = listKind;
+      return next;
+    });
     setMessage(
-      listKind === "shortlist"
-        ? "Saved to your recruiting shortlist research list."
-        : "Saved for general research. This does not add it to Top 25 automatically.",
+      already
+        ? listKind === "shortlist"
+          ? "Removed from your football shortlist."
+          : "Removed from research saves."
+        : listKind === "shortlist"
+          ? "Saved to your football shortlist. This is separate from Top 25 membership."
+          : "Saved for general research. This does not add it to Top 25 automatically.",
     );
   }
 
@@ -122,8 +182,8 @@ export function BrowseAllCollegesClient() {
         <h1 className="font-display text-2xl text-white">Research any college</h1>
         <p className="text-sm text-muted">
           Search the stored institution universe by name, alias, city, or state. Schools stay
-          visible even when they are not in your Top 25. A missing football program is stated
-          plainly — the college is not hidden.
+          visible even when they are not in your Top 25. Trade and certificate schools are hidden
+          by default and remain searchable when included.
         </p>
         <form
           className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
@@ -134,10 +194,7 @@ export function BrowseAllCollegesClient() {
             <input
               className="mt-1 min-h-11 w-full rounded-sm border border-white/10 bg-black/20 px-3 text-white"
               value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setPage(1);
-              }}
+              onChange={(event) => replaceFilters({ q: event.target.value, page: 1 })}
             />
           </label>
           <label className="text-sm text-muted">
@@ -145,10 +202,7 @@ export function BrowseAllCollegesClient() {
             <input
               className="mt-1 min-h-11 w-full rounded-sm border border-white/10 bg-black/20 px-3 text-white"
               value={state}
-              onChange={(event) => {
-                setState(event.target.value);
-                setPage(1);
-              }}
+              onChange={(event) => replaceFilters({ state: event.target.value, page: 1 })}
             />
           </label>
           <label className="text-sm text-muted">
@@ -156,10 +210,7 @@ export function BrowseAllCollegesClient() {
             <select
               className="mt-1 min-h-11 w-full rounded-sm border border-white/10 bg-black/20 px-3 text-white"
               value={ownership}
-              onChange={(event) => {
-                setOwnership(event.target.value);
-                setPage(1);
-              }}
+              onChange={(event) => replaceFilters({ ownership: event.target.value, page: 1 })}
             >
               <option value="">Any</option>
               <option value="public">Public</option>
@@ -172,10 +223,9 @@ export function BrowseAllCollegesClient() {
             <select
               className="mt-1 min-h-11 w-full rounded-sm border border-white/10 bg-black/20 px-3 text-white"
               value={footballStatus}
-              onChange={(event) => {
-                setFootballStatus(event.target.value);
-                setPage(1);
-              }}
+              onChange={(event) =>
+                replaceFilters({ footballStatus: event.target.value, page: 1 })
+              }
             >
               <option value="any">Any</option>
               <option value="verified_active">Verified active</option>
@@ -191,10 +241,9 @@ export function BrowseAllCollegesClient() {
             <select
               className="mt-1 min-h-11 w-full rounded-sm border border-white/10 bg-black/20 px-3 text-white"
               value={governingBody}
-              onChange={(event) => {
-                setGoverningBody(event.target.value);
-                setPage(1);
-              }}
+              onChange={(event) =>
+                replaceFilters({ governingBody: event.target.value, page: 1 })
+              }
             >
               <option value="">Any</option>
               <option value="ncaa">NCAA</option>
@@ -202,6 +251,19 @@ export function BrowseAllCollegesClient() {
               <option value="njcaa">NJCAA</option>
               <option value="cccaa">3C2A / CCCAA</option>
             </select>
+          </label>
+          <label className="flex items-center gap-2 text-sm text-muted">
+            <input
+              type="checkbox"
+              checked={includeNonDegree}
+              onChange={(event) =>
+                replaceFilters({
+                  includeNonDegree: event.target.checked ? "1" : null,
+                  page: 1,
+                })
+              }
+            />
+            Include trade, certificate, and less-than-two-year schools
           </label>
         </form>
         {message ? <p className="text-sm text-electric">{message}</p> : null}
@@ -220,81 +282,89 @@ export function BrowseAllCollegesClient() {
           </p>
         ) : (
           <div className="space-y-3">
-          <p className="text-sm text-muted">
-            Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of {total}
-          </p>
-          <ul className="space-y-3">
-            {results.map((row) => (
-              <li key={row.publicKey} className="rounded-sm border border-white/10 px-3 py-3">
-                <Link
-                  href={withFitMapSession(
-                    `${FITMAP_COLLEGES_PATH}/${encodeURIComponent(row.publicKey)}`,
-                    exp.sessionId,
-                  )}
-                  prefetch={false}
-                  className="block min-h-11 text-white underline-offset-2 hover:underline"
-                >
-                  {row.officialName}
-                </Link>
-                <p className="text-xs text-muted">
-                  {[row.city, row.state].filter(Boolean).join(", ")}
-                  {row.institutionType ? ` · ${row.institutionType.replaceAll("_", " ")}` : ""}
-                  {row.ownershipControl ? ` · ${row.ownershipControl.replaceAll("_", " ")}` : ""}
-                </p>
-                <p className="mt-1 text-sm text-amber-200">
-                  {row.footballCopy ??
-                    `${row.governingBody ?? "Unknown body"} ${row.division ?? ""} ${row.conference ?? ""}`.trim()}
-                </p>
-                {!row.footballCopy ? null : (
-                  <p className="sr-only">{NO_VERIFIED_FOOTBALL_COPY}</p>
-                )}
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className="min-h-11 rounded-sm bg-white/5 px-3 text-xs uppercase tracking-wider text-white"
-                    onClick={() => void saveResearch(row.publicKey, "research")}
-                  >
-                    Save for research
-                  </button>
-                  {row.footballStatus === "verified_active" ? (
-                    <button
-                      type="button"
-                      className="min-h-11 rounded-sm bg-electric/20 px-3 text-xs uppercase tracking-wider text-electric"
-                      onClick={() => void saveResearch(row.publicKey, "shortlist")}
+            <p className="text-sm text-muted">
+              Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of {total}
+            </p>
+            <ul className="space-y-3">
+              {results.map((row) => {
+                const researchSaved = Boolean(savedKeys[`research:${row.publicKey}`]);
+                const shortlistSaved = Boolean(savedKeys[`shortlist:${row.publicKey}`]);
+                const programLabel = row.footballCopy
+                  ? row.footballCopy
+                  : formatProgramLabel({
+                      governingBody: row.governingBody,
+                      division: row.division,
+                      subdivision: row.subdivision ?? null,
+                      conference: row.conference,
+                    });
+                return (
+                  <li key={row.publicKey} className="rounded-sm border border-white/10 px-3 py-3">
+                    <Link
+                      href={withFitMapSession(
+                        `${FITMAP_COLLEGES_PATH}/${encodeURIComponent(row.publicKey)}`,
+                        exp.sessionId,
+                      )}
+                      prefetch={false}
+                      className="block min-h-11 text-white underline-offset-2 hover:underline"
                     >
-                      Add verified football program
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="min-h-11 rounded-sm bg-white/5 px-3 text-xs uppercase tracking-wider text-white"
-                      onClick={() => void requestVerification(row.publicKey)}
-                    >
-                      Request verification
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="min-h-11 rounded-sm bg-white/5 px-3 text-xs uppercase tracking-wider text-white disabled:opacity-40"
-              disabled={page <= 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-            >
-              Previous page
-            </button>
-            <button
-              type="button"
-              className="min-h-11 rounded-sm bg-white/5 px-3 text-xs uppercase tracking-wider text-white disabled:opacity-40"
-              disabled={page * pageSize >= total}
-              onClick={() => setPage((current) => current + 1)}
-            >
-              Next page
-            </button>
-          </div>
+                      {row.officialName}
+                    </Link>
+                    <p className="text-xs text-muted">
+                      {[row.city, row.state].filter(Boolean).join(", ")}
+                      {row.institutionType ? ` · ${row.institutionType.replaceAll("_", " ")}` : ""}
+                      {row.ownershipControl ? ` · ${row.ownershipControl.replaceAll("_", " ")}` : ""}
+                    </p>
+                    <p className="mt-1 text-sm text-amber-200">{programLabel}</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="min-h-11 rounded-sm bg-white/5 px-3 text-xs uppercase tracking-wider text-white"
+                        onClick={() => void saveResearch(row.publicKey, "research")}
+                      >
+                        {researchSaved ? "Saved for research" : "Save for research"}
+                      </button>
+                      {row.footballStatus === "verified_active" ? (
+                        <button
+                          type="button"
+                          className="min-h-11 rounded-sm bg-electric/20 px-3 text-xs uppercase tracking-wider text-electric"
+                          onClick={() => void saveResearch(row.publicKey, "shortlist")}
+                        >
+                          {shortlistSaved
+                            ? "On football shortlist"
+                            : "Add verified football program"}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="min-h-11 rounded-sm bg-white/5 px-3 text-xs uppercase tracking-wider text-white"
+                          onClick={() => void requestVerification(row.publicKey)}
+                        >
+                          Request verification
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="min-h-11 rounded-sm bg-white/5 px-3 text-xs uppercase tracking-wider text-white disabled:opacity-40"
+                disabled={page <= 1}
+                onClick={() => replaceFilters({ page: page - 1 })}
+              >
+                Previous page
+              </button>
+              <button
+                type="button"
+                className="min-h-11 rounded-sm bg-white/5 px-3 text-xs uppercase tracking-wider text-white disabled:opacity-40"
+                disabled={page * pageSize >= total}
+                onClick={() => replaceFilters({ page: page + 1 })}
+              >
+                Next page
+              </button>
+            </div>
           </div>
         )}
       </GlassPanel>

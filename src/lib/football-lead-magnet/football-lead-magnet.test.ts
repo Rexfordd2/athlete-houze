@@ -155,6 +155,7 @@ describe("football lead magnet game plan", () => {
       },
     });
     expect(plan.targetPreview).toHaveLength(FOOTBALL_PUBLIC_PREVIEW_LIMIT);
+    expect(plan.inspectableTargets).toHaveLength(10);
     expect(plan.totalSafeTargetsKnown).toBe(10);
   });
 

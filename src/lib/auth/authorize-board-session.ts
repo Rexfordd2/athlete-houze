@@ -12,13 +12,15 @@ import {
   assertNotDemoAthleteOwnership,
 } from "./internal-user";
 import { hashClaimToken } from "./ownership-memory-store";
-import { getOwnershipStore } from "./ownership-store";
+import { getCurrentInternalUser } from "./internal-user";
+import { findAuthenticatedOwnerUserId } from "./authenticated-session-owner";
 import { isOwnedAthleteUuid } from "./owned-athlete-id";
+import { getOwnershipStore } from "./ownership-store";
 
 export type AuthorizedBoardSession = {
   userId: string;
   athleteId: string;
-  via: "ownership" | "claim";
+  via: "ownership" | "claim" | "authenticated_owner";
 };
 
 function isOwnershipDenial(error: unknown): boolean {
@@ -124,6 +126,19 @@ export async function authorizeRecruitingBoardSession(
         throw new OwnershipAuthorizationError();
       }
       throw claimError;
+    }
+  }
+
+  const user = await getCurrentInternalUser(store);
+  if (user) {
+    const ownerId = await findAuthenticatedOwnerUserId(sessionId);
+    if (ownerId && ownerId === user.id) {
+      const linked = await store.findRecruitingSessionAthleteId(sessionId);
+      return {
+        userId: user.id,
+        athleteId: linked ?? sessionId,
+        via: "authenticated_owner",
+      };
     }
   }
 

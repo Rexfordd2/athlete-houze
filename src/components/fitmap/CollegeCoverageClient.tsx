@@ -41,7 +41,11 @@ export function CollegeCoverageClient() {
         <h3 className="font-display text-lg text-white">Institution counts</h3>
         <ul className="mt-3 space-y-1 text-sm text-muted">
           <li>Institution universe ready: {report.institutionUniverseReady ? "yes" : "no"}</li>
+          <li>Athletics coverage ready: {report.athleticsCoverageReady ? "yes" : "no"}</li>
+          <li>Football universe status: {report.footballUniverseStatus}</li>
           <li>Football universe ready: {report.footballUniverseReady ? "yes" : "no"}</li>
+          <li>Authenticated workflow ready: {report.authenticatedWorkflowReady ? "yes" : "no"}</li>
+          <li>Reconciliation ready: {report.reconciliationReady ? "yes" : "no"}</li>
           <li>Canonical institutions: {report.canonicalInstitutionTotal}</li>
           <li>IPEDS identifiers present: {report.institutionsBySource.ipeds}</li>
           <li>Scorecard identifiers present: {report.institutionsBySource.collegeScorecard}</li>
@@ -50,6 +54,16 @@ export function CollegeCoverageClient() {
           <li>Accredited context: {report.accreditedInstitutions}</li>
           <li>Duplicate candidates: {report.duplicateCandidates}</li>
           <li>Unresolved exceptions: {report.unresolvedExceptions}</li>
+        </ul>
+      </GlassPanel>
+      <GlassPanel>
+        <h3 className="font-display text-lg text-white">Versioned football source totals</h3>
+        <ul className="mt-3 space-y-2 text-sm text-muted">
+          {report.officialExpectedTotals.map((row) => (
+            <li key={`${row.provider}-${row.releaseVersion}`}>
+              {row.provider.toUpperCase()}: {row.expectedCount ?? "not published as bulk"} · {row.status} · retrieved {row.retrievedAt.slice(0, 10)}
+            </li>
+          ))}
         </ul>
       </GlassPanel>
       <GlassPanel>

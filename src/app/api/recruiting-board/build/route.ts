@@ -29,6 +29,7 @@ import {
 } from "@/lib/security/rate-limit";
 import {
   createAnonymousAthleteClaim,
+  getCurrentInternalUser,
   getOwnershipStore,
   resolveAuthenticatedBoardOwner,
 } from "@/lib/auth";
@@ -90,6 +91,7 @@ export async function POST(request: Request) {
     }
 
     const owner = await resolveAuthenticatedBoardOwner();
+    const signedInUser = await getCurrentInternalUser(getOwnershipStore());
     const athleteId = owner?.athleteId ?? buildAthleteIdFromIntake();
     const intake = toRecruitingIntakeInput(body, athleteId);
     if (!owner) {
@@ -111,6 +113,7 @@ export async function POST(request: Request) {
     const session = await withDbTimeout(
       createSession(intake, {
         sourceType: sourceTypeForEngineMode(engineMode),
+        authenticatedOwnerUserId: owner?.userId ?? signedInUser?.id ?? null,
       }),
       8_000,
       "create recruiting board session",
@@ -137,7 +140,7 @@ export async function POST(request: Request) {
       ).catch(() => null)) ?? session;
 
     let claimToken: string | undefined;
-    if (!owner) {
+    if (!owner && !signedInUser) {
       try {
         const claim = await withDbTimeout(
           createAnonymousAthleteClaim(getOwnershipStore(), {
@@ -149,7 +152,6 @@ export async function POST(request: Request) {
         );
         claimToken = claim.claimToken;
       } catch {
-        // Claim issuance failure must not invent schools; fail closed on save later.
         claimToken = undefined;
       }
     }

@@ -160,7 +160,7 @@ describe("board document new-tab session-query CPU contract", () => {
     );
     expect(page).toContain("params.session");
     expect(page).toContain("isRecruitingSessionIdFormat");
-    expect(page).toContain('redirect("/dashboard/setup")');
+    expect(page).toContain('redirect("/dashboard/recruiting-board")');
     // Document GET must not pay Neon ownership — API enforces once.
     expect(page).not.toMatch(/getOwnershipStore|getOrCreateAuthenticatedUser|requirePageSessionAccess/);
     expect(route).toContain("getOwnedBoardFirstPaintColdSafe");

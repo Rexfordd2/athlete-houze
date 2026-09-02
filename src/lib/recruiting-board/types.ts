@@ -277,6 +277,8 @@ export interface RecruitingBoardSession {
   enginePublicError?: string | null;
   /** Server-only diagnostic code — never sent to athlete clients. */
   engineInternalErrorCode?: string | null;
+  /** Signed-in owner of a public-only board when athlete_self does not exist. */
+  authenticatedOwnerUserId?: string | null;
 }
 
 export interface ClientRecruitingPackage {

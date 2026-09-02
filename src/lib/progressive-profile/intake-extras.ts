@@ -38,6 +38,28 @@ export const GPA_BAND_OPTIONS: { value: string; label: string }[] = [
   { value: "3.5_plus", label: "3.5+" },
 ];
 
+export function gpaBandLabel(value: string | null | undefined): string | null {
+  if (!value) return null;
+  return GPA_BAND_OPTIONS.find((option) => option.value === value)?.label ?? value;
+}
+
+export function resolveGpaReviewDisplay(input: {
+  academicGpaOptional?: string | null;
+  gpaBand?: string | null;
+  gpaSeasonSkipped?: boolean;
+}): string {
+  if (input.gpaSeasonSkipped) return "Skipped";
+  const typed = input.academicGpaOptional?.trim();
+  if (typed) return typed;
+  const band = gpaBandLabel(input.gpaBand ?? null);
+  if (band) return band;
+  return "Not added";
+}
+
+export function persistGpaBandValue(bandValue: string): string {
+  return gpaBandLabel(bandValue) ?? bandValue;
+}
+
 export const PRIMARY_GOAL_OPTIONS = [
   "Build a clear school shortlist",
   "Get film ready for coaches",
@@ -65,7 +87,10 @@ export function toProgressiveExtrasPayload(
     statesRegions: wizard.statesRegions,
     footballType: wizard.footballType,
     radiusMiles: Number.isFinite(radius) ? radius : null,
-    academicGpaOptional: wizard.academicGpaOptional || "",
+    academicGpaOptional:
+      wizard.academicGpaOptional ||
+      persistGpaBandValue(form.gpaSeasonSkipped ? "" : form.gpaBand ?? "") ||
+      "",
     filmLinkOptional: wizard.filmLinkOptional || "",
     profileLinkOptional: wizard.profileLinkOptional || "",
     urgency: wizard.urgency,

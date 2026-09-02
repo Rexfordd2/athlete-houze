@@ -77,7 +77,7 @@ export function FootballGamePlanResultView({
         <GlassPanel className="space-y-2 p-5" aria-busy="true">
           <p className="font-hud text-xs uppercase tracking-wider text-gold">Building</p>
           <p className="text-white">
-            Building from real engine data — no fictional schools while you wait.
+            Building from the public-source matcher — no fictional schools while you wait.
           </p>
           <p className="text-sm text-muted">Stage: {plan.stage}</p>
         </GlassPanel>
@@ -171,24 +171,24 @@ export function FootballGamePlanResultView({
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className="font-hud text-xs uppercase tracking-wider text-gold">
-              Limited safe target preview
+              Public-source matcher board
             </p>
             <h3 className="mt-1 font-display text-xl text-white">
-              Up to {plan.previewLimit} real schools
+              {plan.inspectableTargets?.length || plan.targetPreview.length} inspectable programs
             </h3>
             <p className="mt-1 max-w-2xl text-sm text-muted">
-              Real engine data only. No contact lake dump, no bulk outreach list, no
+              Public-source matcher only. No contact lake dump, no bulk outreach list, no
               private numbers.{" "}
-              {plan.totalSafeTargetsKnown > plan.previewLimit
-                ? `Engine found ${plan.totalSafeTargetsKnown} safe targets — preview shows ${plan.previewLimit}. Save to see the full board.`
+              {plan.totalSafeTargetsKnown > (plan.inspectableTargets?.length || plan.targetPreview.length)
+                ? `Matcher found ${plan.totalSafeTargetsKnown} qualifying programs.`
                 : null}
             </p>
           </div>
         </div>
 
-        {plan.targetPreview.length > 0 ? (
+        {(plan.inspectableTargets ?? plan.targetPreview).length > 0 ? (
           <div className="grid gap-4 lg:grid-cols-3">
-            {plan.targetPreview.map((card, index) => (
+            {(plan.inspectableTargets ?? plan.targetPreview).map((card, index) => (
               <div key={card.targetId} className="space-y-2">
                 <FootballSchoolCard card={card} index={index} />
                 {!firstSchoolNoted ? (

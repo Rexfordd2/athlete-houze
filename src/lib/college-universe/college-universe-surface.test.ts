@@ -23,12 +23,17 @@ describe("college universe surface contracts", () => {
     expect(sql).toMatch(/Do not run on production without review/);
     expect(sql).not.toContain("DROP TABLE");
     expect(getMigrationJournalTags()).toContain("0025_college_universe");
-    expect(getExpectedMigrationHead()).toBe("0026_college_universe_coverage");
+    expect(getExpectedMigrationHead()).toBe("0027_fitmap_workflow_correction");
     const coverageSql = read("src/db/migrations/0026_college_universe_coverage.sql");
     expect(coverageSql).toContain("college_universe_coverage_manifests");
     expect(coverageSql).toContain("DROP INDEX IF EXISTS \"college_universe_institutions_opeid_uidx\"");
     expect(coverageSql).not.toContain("DROP TABLE");
     expect(getMigrationJournalTags()).toContain("0026_college_universe_coverage");
+    const correctionSql = read("src/db/migrations/0027_fitmap_workflow_correction.sql");
+    expect(correctionSql).toContain("authenticated_owner_user_id");
+    expect(correctionSql).toContain("college_universe_source_totals");
+    expect(correctionSql).not.toContain("DROP TABLE");
+    expect(getMigrationJournalTags()).toContain("0027_fitmap_workflow_correction");
   });
 
   it("ships Browse All Colleges inside the FitMap shell", () => {
@@ -58,6 +63,7 @@ describe("college universe surface contracts", () => {
 
     const search = read("src/app/api/college-universe/search/route.ts");
     expect(search).toContain("requireAuthenticatedIdentity");
+    expect(search).toContain("searchCollegesPage");
     expect(search).not.toContain("clerkSubject");
 
     const coveragePage = read("src/app/dashboard/college-coverage/page.tsx");

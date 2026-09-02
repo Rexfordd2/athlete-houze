@@ -1,6 +1,7 @@
 import type { CollegeUniverseStore } from "./store.types";
 import type { CollegeAthleticProgramRecord, CollegeInstitutionRecord } from "./types";
 import { NO_VERIFIED_FOOTBALL_COPY } from "./types";
+import { dedupeCampuses } from "./campus-dedupe";
 
 export type CollegeSearchFilters = {
   query?: string;
@@ -15,6 +16,7 @@ export type CollegeSearchFilters = {
   sport?: string;
   intendedMajor?: string;
   campusEnvironment?: string;
+  includeNonDegreeGranting?: boolean;
   footballStatus?:
     | "any"
     | "verified_active"
@@ -57,6 +59,7 @@ export type PublicInstitutionCard = {
   footballCopy: string | null;
   governingBody: string | null;
   division: string | null;
+  subdivision: string | null;
   conference: string | null;
   distanceMiles: number | null;
 };
@@ -87,6 +90,7 @@ export type PublicInstitutionDetail = PublicInstitutionCard & {
     sport: string;
     governingBody: string;
     division: string | null;
+    subdivision?: string | null;
     conference: string | null;
     programStatus: string;
     lastVerifiedAt: string | null;
@@ -188,6 +192,12 @@ function institutionMatchesFilters(
   if (filters.intendedMajor && !institution.intendedMajors.includes(filters.intendedMajor)) {
     return { ok: false, distanceMiles: null, status };
   }
+  if (!filters.includeNonDegreeGranting) {
+    const type = institution.institutionType ?? "";
+    if (type === "less_than_two_year" || type === "certificate") {
+      return { ok: false, distanceMiles: null, status };
+    }
+  }
   if (filters.minPopulation != null && (institution.studentPopulation ?? 0) < filters.minPopulation) {
     return { ok: false, distanceMiles: null, status };
   }
@@ -255,6 +265,7 @@ function toCard(
     footballCopy: footballCopy(status),
     governingBody: football?.governingBody ?? null,
     division: football?.division ?? null,
+    subdivision: football?.subdivision ?? null,
     conference: football?.conference ?? null,
     distanceMiles,
   };
@@ -278,6 +289,27 @@ export async function searchCollegesPage(
   paging: { page?: number; pageSize?: number } = {},
 ): Promise<CollegeSearchPage> {
   const { page, pageSize } = clampCollegeSearchPage(paging.page, paging.pageSize);
+  if (store.searchInstitutionsPage) {
+    const { ids, total } = await store.searchInstitutionsPage(filters, { page, pageSize });
+    const cards: PublicInstitutionCard[] = [];
+    for (const id of ids) {
+      const institution = await store.getInstitutionById(id);
+      if (!institution || !institution.isPublished) continue;
+      const [instPrograms, instAliases] = await Promise.all([
+        store.listPrograms({ institutionId: institution.id, publishedOnly: true }),
+        store.listAliases(institution.id),
+      ]);
+      const match = institutionMatchesFilters(
+        institution,
+        instPrograms,
+        instAliases.map((row) => row.alias),
+        filters,
+      );
+      if (!match.ok) continue;
+      cards.push(toCard(institution, instPrograms, match.status, match.distanceMiles));
+    }
+    return { results: cards, total, page, pageSize };
+  }
   const [institutions, programs, aliases] = await Promise.all([
     store.listInstitutions(),
     store.listPrograms({ publishedOnly: true }),
@@ -363,17 +395,21 @@ export async function getPublicInstitutionDetail(
     accreditationStatus: institution.accreditationStatus,
     intendedMajors: institution.intendedMajors,
     aliases: aliases.map((row) => row.alias),
-    campuses: campuses.map((row) => ({
-      campusName: row.campusName,
-      campusKind: row.campusKind,
-      city: row.city,
-      state: row.state,
-    })),
+    campuses: dedupeCampuses(
+      campuses.map((row) => ({
+        campusName: row.campusName,
+        campusKind: row.campusKind,
+        city: row.city,
+        state: row.state,
+      })),
+      institution.officialName,
+    ),
     programs: programs.map((row) => ({
       publicKey: row.publicKey,
       sport: row.sport,
       governingBody: row.governingBody,
       division: row.division,
+      subdivision: row.subdivision,
       conference: row.conference,
       programStatus: row.programStatus,
       lastVerifiedAt: row.lastVerifiedAt,

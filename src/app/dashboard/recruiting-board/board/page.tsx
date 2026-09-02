@@ -16,6 +16,8 @@ export const dynamic = "force-dynamic";
  * Ownership authorization and the bounded Best 25 projection run once on the
  * board first-paint API after hydrate — never Neon, engine sync, drafts, plan,
  * Journey, or Passport on this document GET.
+ *
+ * Missing session query recovers on `/dashboard/recruiting-board`, not setup.
  */
 export default async function RecruitingBoardTargetsPage({
   searchParams,
@@ -24,8 +26,8 @@ export default async function RecruitingBoardTargetsPage({
 }) {
   const params = await searchParams;
   const sessionId = params.session?.trim();
-  if (!isRecruitingSessionIdFormat(sessionId)) {
-    redirect("/dashboard/setup");
+  if (isRecruitingSessionIdFormat(sessionId)) {
+    return <BoardPageClient />;
   }
-  return <BoardPageClient />;
+  redirect("/dashboard/recruiting-board");
 }

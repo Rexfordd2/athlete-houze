@@ -1,7 +1,13 @@
 import type { CollegeUniverseStore } from "./store.types";
 import type { CollegeAthleticProgramRecord, CoverageManifestRecord } from "./types";
-import { SOURCE_ROLE_BY_PROVIDER } from "./official-sources";
+import { evaluateCollegeReadiness, type FootballUniverseStatus } from "./readiness";
 import { assertCandidatePoolDidNotCollapse, unionCandidatePool } from "./candidate-pool";
+import {
+  OFFICIAL_FOOTBALL_TOTALS,
+  assertOfficialCoverageDidNotCollapse,
+  officialCoverageExpectation,
+} from "./official-football-totals";
+import { SOURCE_ROLE_BY_PROVIDER } from "./official-sources";
 import { PUBLIC_COLLEGE_OPPORTUNITIES } from "@/lib/athlete-houze/public-college-opportunities";
 
 export type CollegeCoverageReport = {
@@ -53,7 +59,11 @@ export type CollegeCoverageReport = {
   manifests: Array<Pick<CoverageManifestRecord, "provider" | "datasetName" | "releaseVersion" | "sourceRole" | "status" | "importedRowCount" | "checksum">>;
   reconciliationReady: boolean;
   institutionUniverseReady: boolean;
+  athleticsCoverageReady: boolean;
+  authenticatedWorkflowReady: boolean;
+  footballUniverseStatus: FootballUniverseStatus;
   footballUniverseReady: boolean;
+  officialExpectedTotals: typeof OFFICIAL_FOOTBALL_TOTALS;
   readinessBlockers: string[];
 };
 
@@ -82,46 +92,33 @@ export function evaluateReadiness(input: {
   candidatePoolCollapsed: boolean;
   footballDuplicates: number;
   sampleOnly: boolean;
-}): { institutionUniverseReady: boolean; footballUniverseReady: boolean; blockers: string[] } {
-  const blockers: string[] = [];
-  if (input.sampleOnly) {
-    blockers.push("reviewed sample is not coverage authority");
+  unresolvedProgramExceptions?: number;
+  authenticatedWorkflowReady?: boolean;
+}): {
+  institutionUniverseReady: boolean;
+  athleticsCoverageReady: boolean;
+  reconciliationReady: boolean;
+  authenticatedWorkflowReady: boolean;
+  footballUniverseStatus: FootballUniverseStatus;
+  footballUniverseReady: boolean;
+  blockers: string[];
+} {
+  const readiness = evaluateCollegeReadiness({
+    manifests: input.manifests,
+    canonicalInstitutionTotal: input.canonicalInstitutionTotal,
+    duplicateUnitids: input.duplicateUnitids,
+    sourceRowsAccounted: input.sourceRowsAccounted,
+    footballAttachedOrQueued: input.footballAttachedOrQueued,
+    candidatePoolCollapsed: input.candidatePoolCollapsed,
+    footballDuplicates: input.footballDuplicates,
+    sampleOnly: input.sampleOnly,
+    unresolvedProgramExceptions: input.unresolvedProgramExceptions ?? 0,
+    authenticatedWorkflowReady: input.authenticatedWorkflowReady,
+  });
+  if (!input.associationBodiesResolved && readiness.footballUniverseStatus !== "blocked") {
+    readiness.blockers.push("governing-body sources are incomplete");
   }
-  if (input.duplicateUnitids > 0) {
-    blockers.push("duplicate canonical UNITIDs");
-  }
-  if (!input.sourceRowsAccounted) {
-    blockers.push("federal source rows are not fully accounted");
-  }
-  if (input.canonicalInstitutionTotal < 1000) {
-    blockers.push("canonical institution table is not a complete official release");
-  }
-  const institutionUniverseReady =
-    !input.sampleOnly &&
-    input.duplicateUnitids === 0 &&
-    input.sourceRowsAccounted &&
-    input.canonicalInstitutionTotal >= 1000;
-
-  if (!input.associationBodiesResolved) {
-    blockers.push("governing-body sources are blocked or incomplete");
-  }
-  if (!input.footballAttachedOrQueued) {
-    blockers.push("discovered football programs are not all attached or queued");
-  }
-  if (input.candidatePoolCollapsed) {
-    blockers.push("transitional candidate pool collapsed");
-  }
-  if (input.footballDuplicates > 0) {
-    blockers.push("duplicate football programs");
-  }
-  const footballUniverseReady =
-    institutionUniverseReady &&
-    input.associationBodiesResolved &&
-    input.footballAttachedOrQueued &&
-    !input.candidatePoolCollapsed &&
-    input.footballDuplicates === 0;
-
-  return { institutionUniverseReady, footballUniverseReady, blockers };
+  return readiness;
 }
 
 export async function buildCollegeCoverageReport(
@@ -282,6 +279,19 @@ export async function buildCollegeCoverageReport(
       legacy: PUBLIC_COLLEGE_OPPORTUNITIES,
     });
     assertCandidatePoolDidNotCollapse(union);
+    if (institutions.length >= 1000) {
+      const expectation = officialCoverageExpectation();
+      assertOfficialCoverageDidNotCollapse({
+        candidatePoolSize: union.catalog.length,
+        expectedWhenKnown: expectation.expectedWhenKnown,
+        explainedExceptionCount: exceptions.filter(
+          (row) =>
+            row.exceptionKind === "unresolved_legacy_football" ||
+            row.exceptionKind === "unmatched_athletics_program" ||
+            row.exceptionKind === "governing_body_source_blocked",
+        ).length,
+      });
+    }
     void eligible;
   } catch {
     candidatePoolCollapsed = true;
@@ -311,9 +321,18 @@ export async function buildCollegeCoverageReport(
     ),
   );
   const footballAttachedOrQueued =
-    exceptions.filter((row) => row.exceptionKind === "unmatched_athletics_program").every(
-      (row) => row.status === "open" || row.status === "resolved",
-    );
+    exceptions.filter((row) =>
+      row.exceptionKind === "unmatched_athletics_program" ||
+      row.exceptionKind === "unresolved_legacy_football",
+    ).every((row) => row.status === "open" || row.status === "resolved");
+
+  const unresolvedProgramExceptions = exceptions.filter(
+    (row) =>
+      (row.exceptionKind === "unmatched_athletics_program" ||
+        row.exceptionKind === "unresolved_legacy_football" ||
+        row.exceptionKind === "governing_body_source_blocked") &&
+      row.status === "open",
+  ).length;
 
   const readiness = evaluateReadiness({
     manifests,
@@ -325,6 +344,8 @@ export async function buildCollegeCoverageReport(
     candidatePoolCollapsed,
     footballDuplicates,
     sampleOnly,
+    unresolvedProgramExceptions,
+    authenticatedWorkflowReady: false,
   });
 
   const union = unionCandidatePool({
@@ -413,9 +434,13 @@ export async function buildCollegeCoverageReport(
       importedRowCount: row.importedRowCount,
       checksum: row.checksum,
     })),
-    reconciliationReady: false,
+    reconciliationReady: readiness.reconciliationReady,
     institutionUniverseReady: readiness.institutionUniverseReady,
+    athleticsCoverageReady: readiness.athleticsCoverageReady,
+    authenticatedWorkflowReady: readiness.authenticatedWorkflowReady,
+    footballUniverseStatus: readiness.footballUniverseStatus,
     footballUniverseReady: readiness.footballUniverseReady,
+    officialExpectedTotals: OFFICIAL_FOOTBALL_TOTALS,
     readinessBlockers: readiness.blockers,
   };
 }

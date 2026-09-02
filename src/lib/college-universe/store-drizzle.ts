@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, asc, count, eq, exists, ilike, notExists, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import {
   collegeUniverseAliases,
@@ -133,6 +133,98 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
         const rows = await db.select().from(collegeUniverseInstitutions);
         return rows.map(institutionToRecord);
       }, "collegeUniverse.listInstitutions");
+    },
+    async searchInstitutionsPage(filters, paging) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const conditions = [eq(collegeUniverseInstitutions.isPublished, true)];
+        if (filters.state?.trim()) {
+          conditions.push(eq(collegeUniverseInstitutions.state, filters.state.trim().toUpperCase()));
+        }
+        if (filters.city?.trim()) {
+          conditions.push(eq(collegeUniverseInstitutions.city, filters.city.trim()));
+        }
+        if (filters.ownershipControl) {
+          conditions.push(eq(collegeUniverseInstitutions.ownershipControl, filters.ownershipControl));
+        }
+        if (filters.institutionType) {
+          conditions.push(eq(collegeUniverseInstitutions.institutionType, filters.institutionType));
+        }
+        if (!filters.includeNonDegreeGranting) {
+          conditions.push(
+            sql`(${collegeUniverseInstitutions.institutionType} is null or ${collegeUniverseInstitutions.institutionType} not in ('less_than_two_year', 'certificate'))`,
+          );
+        }
+        const query = filters.query?.trim();
+        if (query) {
+          const like = `%${query}%`;
+          const aliasMatch = exists(
+            db
+              .select({ id: collegeUniverseAliases.id })
+              .from(collegeUniverseAliases)
+              .where(
+                and(
+                  eq(collegeUniverseAliases.institutionId, collegeUniverseInstitutions.id),
+                  or(
+                    ilike(collegeUniverseAliases.alias, like),
+                    ilike(collegeUniverseAliases.normalizedAlias, like),
+                  ),
+                ),
+              ),
+          );
+          conditions.push(
+            or(
+              ilike(collegeUniverseInstitutions.officialName, like),
+              ilike(collegeUniverseInstitutions.normalizedName, like),
+              ilike(collegeUniverseInstitutions.city, like),
+              aliasMatch,
+            )!,
+          );
+        }
+        if (filters.governingBody || filters.division || filters.sport || (filters.footballStatus && filters.footballStatus !== "any")) {
+          const programConds = [eq(collegeUniverseAthleticPrograms.institutionId, collegeUniverseInstitutions.id)];
+          if (filters.sport) programConds.push(eq(collegeUniverseAthleticPrograms.sport, filters.sport));
+          else programConds.push(eq(collegeUniverseAthleticPrograms.sport, "football"));
+          if (filters.governingBody) {
+            programConds.push(eq(collegeUniverseAthleticPrograms.governingBody, filters.governingBody));
+          }
+          if (filters.division) {
+            programConds.push(eq(collegeUniverseAthleticPrograms.division, filters.division));
+          }
+          if (filters.footballStatus === "verified_active") {
+            programConds.push(eq(collegeUniverseAthleticPrograms.programStatus, "active"));
+            programConds.push(eq(collegeUniverseAthleticPrograms.verificationStatus, "verified"));
+          } else if (filters.footballStatus === "returning") {
+            programConds.push(eq(collegeUniverseAthleticPrograms.programStatus, "returning"));
+          } else if (filters.footballStatus === "inactive") {
+            programConds.push(eq(collegeUniverseAthleticPrograms.programStatus, "inactive"));
+          } else if (filters.footballStatus === "provisional") {
+            programConds.push(eq(collegeUniverseAthleticPrograms.programStatus, "provisional"));
+          }
+          const programSubquery = db
+            .select({ id: collegeUniverseAthleticPrograms.id })
+            .from(collegeUniverseAthleticPrograms)
+            .where(and(...programConds));
+          if (filters.footballStatus === "none") {
+            conditions.push(notExists(programSubquery));
+          } else {
+            conditions.push(exists(programSubquery));
+          }
+        }
+        const where = and(...conditions);
+        const [totalRow] = await db
+          .select({ value: count() })
+          .from(collegeUniverseInstitutions)
+          .where(where);
+        const rows = await db
+          .select({ id: collegeUniverseInstitutions.id })
+          .from(collegeUniverseInstitutions)
+          .where(where)
+          .orderBy(asc(collegeUniverseInstitutions.officialName))
+          .limit(paging.pageSize)
+          .offset((paging.page - 1) * paging.pageSize);
+        return { ids: rows.map((row) => row.id), total: Number(totalRow?.value ?? 0) };
+      }, "collegeUniverse.searchInstitutionsPage");
     },
     async getInstitutionByPublicKey(publicKey) {
       return withSchemaReadiness(async () => {
@@ -1061,6 +1153,23 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
           created: true,
         };
       }, "collegeUniverse.saveResearch");
+    },
+    async deleteResearch(input) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const listKind = input.listKind ?? "research";
+        const deleted = await db
+          .delete(collegeUniverseResearchSaves)
+          .where(
+            and(
+              eq(collegeUniverseResearchSaves.ownerSubject, input.ownerSubject),
+              eq(collegeUniverseResearchSaves.institutionPublicKey, input.institutionPublicKey),
+              eq(collegeUniverseResearchSaves.listKind, listKind),
+            ),
+          )
+          .returning({ id: collegeUniverseResearchSaves.id });
+        return deleted.length > 0;
+      }, "collegeUniverse.deleteResearch");
     },
     async listResearch(ownerSubject) {
       return withSchemaReadiness(async () => {

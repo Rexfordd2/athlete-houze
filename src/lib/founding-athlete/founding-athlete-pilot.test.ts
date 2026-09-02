@@ -8,10 +8,8 @@ import path from "node:path";
 import { PUBLIC_COLLEGE_OPPORTUNITIES } from "@/lib/athlete-houze/public-college-opportunities";
 import { readGuardianAccountFlags } from "@/lib/guardian-account/feature-flags";
 import { isPrivateOnboardingLegalAllowed } from "@/lib/privacy/legal-documents";
-import {
-  MANUAL_BETA_CONTACT_EMAIL,
-  buildManualBetaMailtoHref,
-} from "@/lib/recruiting-board/manual-beta-onboarding";
+import { buildManualBetaMailtoHref } from "@/lib/recruiting-board/manual-beta-onboarding";
+import { buildAuthEntryHref } from "@/lib/auth/safe-redirect";
 import { PUBLIC_PREVIEW_TARGET_LIMIT } from "@/lib/recruiting-board/public-preview-match";
 import {
   DOCUMENTED_INTAKE_FIXTURE,
@@ -25,6 +23,7 @@ import {
 } from "@/lib/session-athlete";
 
 import {
+  FOUNDING_PILOT_CONTACT_EMAIL,
   FOUNDING_PILOT_FORBIDDEN_KEYS,
   FOUNDING_PILOT_PUBLIC_LABEL,
   FOUNDING_PILOT_ROUTE,
@@ -256,12 +255,13 @@ describe("Founding Athlete Pilot funnel", () => {
     expect(page).not.toMatch(/Vanta is connected|GameSpeed is live|NIL Base connected/i);
   });
 
-  it("17. existing contact destination is reused", () => {
+  it("17. founding pilot keeps the monitored operator inbox; public beta uses account entry", () => {
     const href = buildFoundingPilotMailtoHref();
-    expect(href.startsWith(`mailto:${MANUAL_BETA_CONTACT_EMAIL}`)).toBe(true);
-    expect(resolveFoundingPilotContactEmail()).toBe(MANUAL_BETA_CONTACT_EMAIL);
+    expect(href.startsWith(`mailto:${FOUNDING_PILOT_CONTACT_EMAIL}`)).toBe(true);
+    expect(resolveFoundingPilotContactEmail()).toBe(FOUNDING_PILOT_CONTACT_EMAIL);
     const partner = buildManualBetaMailtoHref();
-    expect(partner.startsWith(`mailto:${MANUAL_BETA_CONTACT_EMAIL}`)).toBe(true);
+    expect(partner).toBe(buildAuthEntryHref("sign-up", "/football"));
+    expect(partner).not.toMatch(/^mailto:/i);
     expect(decodeURIComponent(href)).toContain(FOUNDING_PILOT_SUBJECT);
     expect(decodeURIComponent(href)).not.toMatch(
       /athlete name|date of birth|graduation year|position:|school:/i,
@@ -291,13 +291,16 @@ describe("Founding Athlete Pilot funnel", () => {
     expect(FOUNDING_PILOT_SECONDARY_CTA_LABEL).toBe("Try the Session Experience First");
   });
 
-  it("20. recruiting fixture remains 80 scored / 25 displayed", () => {
+  it("20. recruiting fixture hard-filters selected states instead of padding nationally", () => {
     const snap = buildSessionSnapshot(DOCUMENTED_INTAKE_FIXTURE, {
       calculatedAt: "2026-08-09T00:00:00.000Z",
     });
     expect(PUBLIC_COLLEGE_OPPORTUNITIES.length).toBe(170);
-    expect(snap.matching?.totalMatches).toBe(80);
-    expect(snap.matching?.targets.length).toBe(25);
+    expect(snap.matching?.totalMatches).toBeGreaterThan(0);
+    expect(snap.matching?.targets.length).toBe(
+      Math.min(PUBLIC_PREVIEW_TARGET_LIMIT, snap.matching?.totalMatches ?? 0),
+    );
+    expect(snap.matching?.targets.every((row) => row.matchedOnState)).toBe(true);
     expect(snap.matching?.targets.length).toBeLessThanOrEqual(
       PUBLIC_PREVIEW_TARGET_LIMIT,
     );
@@ -348,11 +351,11 @@ describe("Founding Athlete Pilot funnel", () => {
     expect(legacyMap).toMatch(/redirect|recruiting-board/i);
   });
 
-  it("25. homepage primary business CTA remains Partner With Us", () => {
+  it("25. homepage primary business CTA remains Create Beta Account", () => {
     const chrome = read("src/components/athlete-houze/ProductChrome.tsx");
     const hero = read("src/components/athlete-houze/ProductHero.tsx");
-    expect(chrome).toContain("Partner With Us");
-    expect(hero).toContain("Partner With Us");
+    expect(chrome).toContain("Create Beta Account");
+    expect(hero).toContain("Create Beta Account");
     // Founding pilot is footer discovery, not a new primary nav CTA.
     expect(chrome).toContain('href="/founding-athlete"');
     const productLinksBlock = chrome.slice(
@@ -386,7 +389,7 @@ describe("Founding Athlete Pilot funnel", () => {
     const sessionTests = read("src/lib/session-athlete/session-athlete.test.ts");
     expect(portfolioTests).not.toMatch(/\.skip\(|xit\(|xdescribe\(/);
     expect(sessionTests).not.toMatch(/\.skip\(|xit\(|xdescribe\(/);
-    expect(sessionTests).toContain("80 scored matches and 25 displayed");
+    expect(sessionTests).toContain("hard-filters TX D2/FCS matches and displays at most 25");
   });
 
   it("29. no migration or production database write occurs", () => {

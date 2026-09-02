@@ -132,7 +132,7 @@ export function diagnoseRecruitingStage(
       stageId: "shortlist_ready",
       label: "Targets available — proof still thin",
       summary:
-        "Engine data produced a limited school preview. Adding public film or a public profile will improve readiness before you contact anyone.",
+        "The public-source matcher produced a limited school preview. Adding public film or a public profile will improve readiness before you contact anyone.",
     };
   }
 
@@ -478,10 +478,11 @@ export function buildFootballGamePlan(
     mode = "empty";
   }
 
-  const previewTargets = safeTargets.slice(0, FOOTBALL_PUBLIC_PREVIEW_LIMIT);
-  const cards = previewTargets.map((t) =>
+  const inspectableCards = safeTargets.map((t) =>
     toPublicSchoolCard(t, verificationByTarget.get(t.id) ?? null),
   );
+  const previewTargets = inspectableCards.slice(0, FOOTBALL_PUBLIC_PREVIEW_LIMIT);
+  const cards = previewTargets;
 
   const { strongest, gaps } = buildProofSignals(intake, input.missingProof);
   const hasCarefulTargets = cards.some(
@@ -520,9 +521,9 @@ export function buildFootballGamePlan(
 
   const emptyStateMessage =
     mode === "empty"
-      ? "No safe school matches are available from real engine data for these filters yet. We will not invent schools. Save your board to keep working, refine filters, or try again when coverage expands."
+      ? "No safe school matches are available from the public-source matcher for these filters yet. We will not invent schools. Save your board to keep working, refine filters, or try again when coverage expands."
       : mode === "engine_failed"
-        ? "The recruiting engine could not finish this build. Your intake is preserved in this session — try again later or save to resume on the Recruiting Board."
+        ? "The recruiting board could not finish this build. Your intake is preserved in this session — try again later or save to resume on the Recruiting Board."
         : null;
 
   return {
@@ -534,7 +535,7 @@ export function buildFootballGamePlan(
     readiness: mode === "building" ? "Build First" : finalReadiness,
     readinessExplanation:
       mode === "building"
-        ? "Your game plan is still building from real engine data. Results appear when the build completes — we will not show fictional schools while waiting."
+        ? "Your game plan is still building from the public-source matcher. Results appear when the build completes — we will not show fictional schools while waiting."
         : finalExplanation,
     improvementHints: improvementHints({
       readiness: finalReadiness,
@@ -547,6 +548,7 @@ export function buildFootballGamePlan(
     proofGaps: gaps,
     immediateActions,
     targetPreview: mode === "preview" ? cards : [],
+    inspectableTargets: mode === "preview" ? inspectableCards : [],
     previewLimit: FOOTBALL_PUBLIC_PREVIEW_LIMIT,
     totalSafeTargetsKnown: safeTargets.length,
     emptyStateMessage,

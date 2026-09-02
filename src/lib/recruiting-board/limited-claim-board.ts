@@ -18,7 +18,7 @@ import type {
 } from "./types";
 
 export const LIMITED_CLAIM_BOARD_NOTE =
-  "Limited claim-authorized board from the public college registry. No private athlete record was created.";
+  "Limited claim-authorized public-source matcher board. No private athlete record was created. Research saves and shortlist stay on this signed-in account; Passport and Autopilot stay locked until legal setup is complete.";
 
 const SUPPORTED_LEVELS = new Set<string>(PUBLIC_PREVIEW_SUPPORTED_LEVELS);
 

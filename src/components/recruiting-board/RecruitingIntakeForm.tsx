@@ -37,7 +37,9 @@ import {
   DEFAULT_PROGRESSIVE_INTAKE_EXTRAS,
   FILM_STATUS_OPTIONS,
   GPA_BAND_OPTIONS,
+  persistGpaBandValue,
   PRIMARY_GOAL_OPTIONS,
+  resolveGpaReviewDisplay,
   toProgressiveExtrasPayload,
   type ProgressiveIntakeExtrasForm,
 } from "@/lib/progressive-profile/intake-extras";
@@ -698,7 +700,7 @@ export function RecruitingIntakeForm({
                     onClick={() => {
                       updateExtra("gpaSeasonSkipped", false);
                       updateExtra("gpaBand", option.value);
-                      updateField("academicGpaOptional", "");
+                      updateField("academicGpaOptional", persistGpaBandValue(option.value));
                     }}
                   >
                     {option.label}
@@ -706,10 +708,11 @@ export function RecruitingIntakeForm({
                 ))}
                 <PresetChip
                   active={extras.gpaSeasonSkipped}
-                  onClick={() => {
-                    updateExtra("gpaSeasonSkipped", true);
-                    updateExtra("gpaBand", null);
-                  }}
+                    onClick={() => {
+                      updateExtra("gpaSeasonSkipped", true);
+                      updateExtra("gpaBand", null);
+                      updateField("academicGpaOptional", "");
+                    }}
                 >
                   Skip for now
                 </PresetChip>
@@ -865,7 +868,11 @@ export function RecruitingIntakeForm({
               />
               <SummaryRow
                 label="GPA"
-                value={(values.academicGpaOptional ?? "").trim() || "Not added"}
+                value={resolveGpaReviewDisplay({
+                  academicGpaOptional: values.academicGpaOptional,
+                  gpaBand: extras.gpaBand,
+                  gpaSeasonSkipped: extras.gpaSeasonSkipped,
+                })}
               />
             </SummarySection>
 

@@ -40,6 +40,7 @@ export async function GET(request: Request) {
       intendedMajor: url.searchParams.get("major") ?? undefined,
       campusEnvironment: url.searchParams.get("campusEnvironment") ?? undefined,
       footballStatus: (url.searchParams.get("footballStatus") as CollegeSearchFilters["footballStatus"]) ?? "any",
+      includeNonDegreeGranting: url.searchParams.get("includeNonDegree") === "1",
       minPopulation: readNumber(url.searchParams.get("minPopulation")),
       maxPopulation: readNumber(url.searchParams.get("maxPopulation")),
       maxNetPrice: readNumber(url.searchParams.get("maxNetPrice")),

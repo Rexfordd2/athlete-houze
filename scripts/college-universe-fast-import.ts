@@ -167,6 +167,14 @@ async function writeManifest(
 async function main() {
   const url = process.env.DATABASE_URL?.trim();
   if (!url) throw new Error("DATABASE_URL missing");
+  if (process.argv.includes("--report-only")) {
+    const { createDrizzleCollegeUniverseStore } = await import(
+      "../src/lib/college-universe/store-drizzle"
+    );
+    const report = await buildCollegeCoverageReport(createDrizzleCollegeUniverseStore());
+    console.log(JSON.stringify(report));
+    return;
+  }
   const sql = postgres(url, { max: 2, ssl: "require", connect_timeout: 30 });
   const now = new Date();
   try {

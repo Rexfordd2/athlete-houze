@@ -68,9 +68,13 @@ export const recruitingBoardSessions = pgTable(
     nextPollAfter: timestamp("next_poll_after", { withTimezone: true }),
     enginePublicError: text("engine_public_error"),
     engineInternalErrorCode: text("engine_internal_error_code"),
+    authenticatedOwnerUserId: uuid("authenticated_owner_user_id"),
   },
   (table) => [
     index("recruiting_board_sessions_athlete_id_idx").on(table.athleteId),
+    index("recruiting_board_sessions_authenticated_owner_idx").on(
+      table.authenticatedOwnerUserId,
+    ),
     index("recruiting_board_sessions_status_idx").on(table.status),
     index("recruiting_board_sessions_created_at_idx").on(table.createdAt),
     index("recruiting_board_sessions_updated_at_idx").on(table.updatedAt),

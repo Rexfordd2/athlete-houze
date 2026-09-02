@@ -554,13 +554,16 @@ describe("guardian-controlled account foundation", () => {
     expect(getSessionSnapshot().intake).toBeNull();
   });
 
-  it("22. Recruiting Board still returns the accepted 80/25 fixture", () => {
+  it("22. Recruiting Board still returns the accepted TX hard-filter fixture", () => {
     const snap = buildSessionSnapshot(DOCUMENTED_INTAKE_FIXTURE, {
       calculatedAt: "2026-08-08T00:00:00.000Z",
     });
     expect(PUBLIC_COLLEGE_OPPORTUNITIES.length).toBe(170);
-    expect(snap.matching?.totalMatches).toBe(80);
-    expect(snap.matching?.targets.length).toBe(25);
+    expect(snap.matching?.totalMatches).toBeGreaterThan(0);
+    expect(snap.matching?.targets.length).toBe(
+      Math.min(PUBLIC_PREVIEW_TARGET_LIMIT, snap.matching?.totalMatches ?? 0),
+    );
+    expect(snap.matching?.targets.every((row) => row.matchedOnState)).toBe(true);
     expect(snap.matching?.targets.length).toBeLessThanOrEqual(
       PUBLIC_PREVIEW_TARGET_LIMIT,
     );

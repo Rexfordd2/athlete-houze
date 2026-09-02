@@ -406,3 +406,30 @@ export const collegeUniverseCoverageManifests = pgTable(
     index("college_universe_coverage_manifests_status_idx").on(table.status),
   ],
 );
+
+export const collegeUniverseSourceTotals = pgTable(
+  "college_universe_source_totals",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    provider: text("provider").notNull(),
+    datasetName: text("dataset_name").notNull(),
+    releaseVersion: text("release_version").notNull(),
+    sourceUrl: text("source_url").notNull(),
+    metric: text("metric").notNull(),
+    expectedCount: integer("expected_count"),
+    importedCount: integer("imported_count").notNull().default(0),
+    retrievedAt: timestamp("retrieved_at", { withTimezone: true }),
+    status: text("status").notNull().default("blocked"),
+    notes: text("notes").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("college_universe_source_totals_provider_metric_uidx").on(
+      table.provider,
+      table.datasetName,
+      table.releaseVersion,
+      table.metric,
+    ),
+  ],
+);

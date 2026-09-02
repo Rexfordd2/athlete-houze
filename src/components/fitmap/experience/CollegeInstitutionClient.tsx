@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { GlassPanel } from "@/components/ui/GlassPanel";
-import { FITMAP_COLLEGES_PATH, withFitMapSession } from "@/lib/fitmap/experience/paths";
-import { NO_VERIFIED_FOOTBALL_COPY } from "@/lib/college-universe/types";
+import { formatProgramLabel } from "@/lib/college-universe/division-label";
 import { useFitMapExperience } from "./useFitMapExperience";
 import { RecruitingFitMapShell } from "./RecruitingFitMapShell";
 
@@ -26,6 +25,7 @@ type Detail = {
     sport: string;
     governingBody: string;
     division: string | null;
+    subdivision?: string | null;
     conference: string | null;
     programStatus: string;
     lastVerifiedAt: string | null;
@@ -35,6 +35,7 @@ type Detail = {
 
 export function CollegeInstitutionClient({ publicKey }: { publicKey: string }) {
   const exp = useFitMapExperience();
+  const router = useRouter();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,12 +57,13 @@ export function CollegeInstitutionClient({ publicKey }: { publicKey: string }) {
   return (
     <RecruitingFitMapShell sessionId={exp.sessionId}>
       <GlassPanel className="space-y-4">
-        <Link
-          href={withFitMapSession(FITMAP_COLLEGES_PATH, exp.sessionId)}
+        <button
+          type="button"
+          onClick={() => router.back()}
           className="text-sm text-electric underline-offset-2 hover:underline"
         >
           ← Browse All Colleges
-        </Link>
+        </button>
         {error ? (
           <p className="text-sm text-red-300" role="alert">
             {error}
@@ -76,11 +78,13 @@ export function CollegeInstitutionClient({ publicKey }: { publicKey: string }) {
             </p>
             <p className="text-sm text-amber-200">
               {detail.footballCopy ??
-                `${detail.governingBody ?? ""} ${detail.division ?? ""} ${detail.conference ?? ""}`.trim()}
+                formatProgramLabel({
+                  governingBody: detail.governingBody,
+                  division: detail.division,
+                  subdivision: detail.programs.find((row) => row.sport === "football")?.subdivision ?? null,
+                  conference: detail.conference,
+                })}
             </p>
-            {detail.footballStatus === "none" ? (
-              <p className="text-sm text-white">{NO_VERIFIED_FOOTBALL_COPY}</p>
-            ) : null}
             {detail.aliases.length > 0 ? (
               <p className="text-sm text-muted">Also known as: {detail.aliases.join(", ")}</p>
             ) : null}
@@ -107,13 +111,19 @@ export function CollegeInstitutionClient({ publicKey }: { publicKey: string }) {
             <div>
               <h2 className="font-display text-lg text-white">Athletic programs</h2>
               {detail.programs.length === 0 ? (
-                <p className="mt-2 text-sm text-muted">{NO_VERIFIED_FOOTBALL_COPY}</p>
+                <p className="mt-2 text-sm text-muted">No athletic programs are stored for this college yet.</p>
               ) : (
                 <ul className="mt-2 space-y-2 text-sm text-white">
                   {detail.programs.map((program) => (
                     <li key={program.publicKey}>
-                      {program.sport} · {program.governingBody} {program.division ?? "Unknown"} ·{" "}
-                      {program.programStatus}
+                      {program.sport} ·{" "}
+                      {formatProgramLabel({
+                        governingBody: program.governingBody,
+                        division: program.division,
+                        subdivision: program.subdivision ?? null,
+                        conference: program.conference,
+                      })}{" "}
+                      · {program.programStatus}
                       {program.lastVerifiedAt ? ` · verified ${program.lastVerifiedAt.slice(0, 10)}` : ""}
                     </li>
                   ))}

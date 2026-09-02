@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 const saveSchema = z.object({
   institutionPublicKey: z.string().min(1),
   listKind: z.enum(["research", "shortlist"]).optional(),
+  remove: z.boolean().optional(),
 });
 
 export async function GET() {
@@ -17,11 +18,19 @@ export async function GET() {
     const identity = await requireAuthenticatedIdentity();
     const rows = await getCollegeUniverseStore().listResearch(identity.subject);
     return NextResponse.json({
-      saves: rows.map((row) => ({
-        institutionPublicKey: row.institutionPublicKey,
-        listKind: row.listKind,
-        createdAt: row.createdAt,
-      })),
+      saves: await Promise.all(
+        rows.map(async (row) => {
+          const institution = await getCollegeUniverseStore().getInstitutionByPublicKey(
+            row.institutionPublicKey,
+          );
+          return {
+            institutionPublicKey: row.institutionPublicKey,
+            officialName: institution?.officialName ?? row.institutionPublicKey,
+            listKind: row.listKind,
+            createdAt: row.createdAt,
+          };
+        }),
+      ),
     });
   } catch (error) {
     if (isSchemaNotReadyError(error)) {
@@ -44,6 +53,22 @@ export async function POST(request: Request) {
     const institution = await store.getInstitutionByPublicKey(body.institutionPublicKey);
     if (!institution) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    if (body.remove) {
+      const removed = await store.deleteResearch({
+        ownerSubject: identity.subject,
+        institutionPublicKey: body.institutionPublicKey,
+        listKind: body.listKind,
+      });
+      if (!removed) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+      return NextResponse.json({
+        saved: false,
+        removed: true,
+        institutionPublicKey: body.institutionPublicKey,
+        listKind: body.listKind ?? "research",
+      });
     }
     const saved = await store.saveResearch({
       ownerSubject: identity.subject,

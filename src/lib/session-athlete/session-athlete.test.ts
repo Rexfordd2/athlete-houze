@@ -43,13 +43,16 @@ beforeEach(() => {
 });
 
 describe("session athlete command center", () => {
-  it("1. documented intake produces 80 scored matches and 25 displayed", () => {
+  it("1. documented intake hard-filters TX D2/FCS matches and displays at most 25", () => {
     const snap = buildSessionSnapshot(DOCUMENTED_INTAKE_FIXTURE, {
       calculatedAt: "2026-08-08T00:00:00.000Z",
     });
     expect(PUBLIC_COLLEGE_OPPORTUNITIES.length).toBe(170);
-    expect(snap.matching?.totalMatches).toBe(80);
-    expect(snap.matching?.targets.length).toBe(25);
+    expect(snap.matching?.totalMatches).toBeGreaterThan(0);
+    expect(snap.matching?.targets.length).toBe(
+      Math.min(PUBLIC_PREVIEW_TARGET_LIMIT, snap.matching?.totalMatches ?? 0),
+    );
+    expect(snap.matching?.targets.every((row) => row.matchedOnState)).toBe(true);
     expect(snap.matching?.targets.length).toBeLessThanOrEqual(
       PUBLIC_PREVIEW_TARGET_LIMIT,
     );
@@ -330,11 +333,12 @@ describe("session athlete command center", () => {
     expect(page).toContain("min-h-11");
   });
 
-  it("22. manual beta and Partner With Us destinations resolve", () => {
+  it("22. manual beta and Create Beta Account destinations resolve", () => {
     const href = buildManualBetaMailtoHref();
-    expect(href.startsWith("mailto:")).toBe(true);
+    expect(href.startsWith("/sign-up")).toBe(true);
+    expect(href).not.toMatch(/^mailto:/i);
     const chrome = read("src/components/athlete-houze/ProductChrome.tsx");
-    expect(chrome).toContain("Partner With Us");
+    expect(chrome).toContain("Create Beta Account");
     expect(chrome).toContain("buildManualBetaMailtoHref");
     expect(chrome).toContain('href: "/experience"');
     expect(chrome).toContain('href: "/investor-deck"');

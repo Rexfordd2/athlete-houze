@@ -13,6 +13,7 @@ import {
   type UnionCandidatePoolResult,
 } from "./candidate-pool";
 import type { CollegeUniverseStore } from "./store.types";
+import { formatDivisionLabel } from "./division-label";
 import type { CollegeAthleticProgramRecord, CollegeInstitutionRecord } from "./types";
 
 export const COLLEGE_UNIVERSE_DATA_SOURCE_LABEL =
@@ -39,22 +40,11 @@ export type CollegeUniverseMatchCard = PublicPreviewTarget & {
 export type CandidatePoolResolution = UnionCandidatePoolResult;
 
 function divisionLabelFor(program: CollegeAthleticProgramRecord): string {
-  if (program.governingBody === "ncaa" && program.subdivision === "FBS") {
-    return "NCAA Division I FBS";
-  }
-  if (program.governingBody === "ncaa" && program.subdivision === "FCS") {
-    return "NCAA Division I FCS";
-  }
-  if (program.governingBody === "ncaa" && program.division === "II") {
-    return "NCAA Division II";
-  }
-  if (program.governingBody === "ncaa" && program.division === "III") {
-    return "NCAA Division III";
-  }
-  if (program.governingBody === "naia") return "NAIA";
-  if (program.governingBody === "njcaa") return "NJCAA (junior college)";
-  if (program.governingBody === "cccaa") return "CCCAA (California community college)";
-  return program.division ? `${program.governingBody} ${program.division}` : "Unknown";
+  return formatDivisionLabel({
+    governingBody: program.governingBody,
+    division: program.division,
+    subdivision: program.subdivision,
+  });
 }
 
 function contactPath(program: CollegeAthleticProgramRecord): {
@@ -223,10 +213,7 @@ export function annotateTop25Transparency(
   intake: PublicPreviewIntake,
 ): CollegeUniverseMatchCard[] {
   return preview.targets.map((target) => {
-    const whyNationalFallback =
-      intake.statesRegions && intake.statesRegions.length > 0 && !target.matchedOnState
-        ? "Kept as a national level match after in-region qualified programs were ranked."
-        : null;
+    const whyNationalFallback = null;
     return {
       ...target,
       sport: "football",

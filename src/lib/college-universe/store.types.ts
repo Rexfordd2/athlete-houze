@@ -44,6 +44,10 @@ export type InsertExceptionInput = {
 
 export type CollegeUniverseStore = {
   listInstitutions(): Promise<CollegeInstitutionRecord[]>;
+  searchInstitutionsPage?(
+    filters: import("./search").CollegeSearchFilters,
+    paging: { page: number; pageSize: number },
+  ): Promise<{ ids: string[]; total: number }>;
   getInstitutionByPublicKey(
     publicKey: string,
   ): Promise<CollegeInstitutionRecord | null>;
@@ -148,7 +152,12 @@ export type CollegeUniverseStore = {
     institutionPublicKey: string;
     listKind?: string;
   }): Promise<{ record: CollegeResearchSaveRecord; created: boolean }>;
-  listResearch(ownerSubject: string): Promise<CollegeResearchSaveRecord[]>;
+    deleteResearch(input: {
+      ownerSubject: string;
+      institutionPublicKey: string;
+      listKind?: string;
+    }): Promise<boolean>;
+    listResearch(ownerSubject: string): Promise<CollegeResearchSaveRecord[]>;
   requestVerification(input: {
     ownerSubject: string;
     institutionPublicKey: string;

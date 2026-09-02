@@ -97,6 +97,7 @@ function mapSessionRow(
     nextPollAfter: row.next_poll_after ? new Date(String(row.next_poll_after)) : null,
     enginePublicError: (row.engine_public_error as string | null) ?? null,
     engineInternalErrorCode: (row.engine_internal_error_code as string | null) ?? null,
+    authenticatedOwnerUserId: (row.authenticated_owner_user_id as string | null) ?? null,
   };
 }
 
@@ -421,6 +422,10 @@ async function upsertSessionRow(
         nextPollAfter: row.nextPollAfter,
         enginePublicError: row.enginePublicError,
         engineInternalErrorCode: row.engineInternalErrorCode,
+        authenticatedOwnerUserId:
+          row.authenticatedOwnerUserId ??
+          session.authenticatedOwnerUserId ??
+          undefined,
       },
     });
 }
@@ -462,6 +467,7 @@ function createDrizzleRecruitingSessionStore(db: DbClient): RecruitingSessionSto
         engineMode,
         externalJobId: null,
         engineStatus: null,
+        authenticatedOwnerUserId: options?.authenticatedOwnerUserId ?? null,
       };
       await db.insert(recruitingBoardSessions).values({
         id: session.id,
@@ -487,6 +493,7 @@ function createDrizzleRecruitingSessionStore(db: DbClient): RecruitingSessionSto
         nextPollAfter: null,
         enginePublicError: null,
         engineInternalErrorCode: null,
+        authenticatedOwnerUserId: options?.authenticatedOwnerUserId ?? null,
       });
       const weeklyRows = trackerToWeeklyTaskRows(session.id, session.weeklyTracker);
       if (weeklyRows.length > 0) {
@@ -770,7 +777,19 @@ function createDrizzleRecruitingSessionStore(db: DbClient): RecruitingSessionSto
     async listRecentSessions(options: ListRecentSessionsOptions = {}) {
       const limit = Math.max(1, Math.min(options.limit ?? 20, 100));
       const cutoff = new Date(Date.now() - RECENT_SESSION_MAX_AGE_MS);
-      const rows = options.athleteId
+      const rows = options.authenticatedOwnerUserId
+        ? await db
+            .select()
+            .from(recruitingBoardSessions)
+            .where(
+              eq(
+                recruitingBoardSessions.authenticatedOwnerUserId,
+                options.authenticatedOwnerUserId,
+              ),
+            )
+            .orderBy(desc(recruitingBoardSessions.updatedAt))
+            .limit(limit * 3)
+        : options.athleteId
         ? await db
             .select()
             .from(recruitingBoardSessions)

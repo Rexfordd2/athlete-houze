@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { FITMAP_DIMENSION_LABELS, FITMAP_FACTOR_STATUS_LABELS } from "@/lib/fitmap/copy";
 import { FITMAP_DIMENSIONS } from "@/lib/fitmap/engine";
@@ -19,6 +19,26 @@ import { useFitMapExperience } from "./useFitMapExperience";
 
 export function RecruitingFitMapCompare() {
   const exp = useFitMapExperience();
+  const [saved, setSaved] = useState<Array<{ institutionPublicKey: string; officialName?: string }>>(
+    [],
+  );
+  useEffect(() => {
+    fetch("/api/college-universe/research-saves", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) return { saves: [] };
+        return response.json() as Promise<{
+          saves: Array<{ institutionPublicKey: string; officialName?: string; listKind: string }>;
+        }>;
+      })
+      .then((body) =>
+        setSaved(
+          (body.saves ?? []).filter(
+            (row) => row.listKind === "shortlist" || row.listKind === "research",
+          ),
+        ),
+      )
+      .catch(() => setSaved([]));
+  }, []);
   const targets = useMemo(
     () => exp.data?.package?.best25Targets ?? [],
     [exp.data?.package?.best25Targets],
@@ -44,8 +64,23 @@ export function RecruitingFitMapCompare() {
     [exp.evaluations, selected, targets],
   );
 
-  const selectable =
-    exp.view.kind === "ready" ? exp.view.shortlist : [];
+  const selectable = [
+    ...(exp.view.kind === "ready" ? exp.view.shortlist : []),
+    ...saved
+      .filter(
+        (row) =>
+          exp.view.kind !== "ready" ||
+          !exp.view.shortlist.some(
+            (item) =>
+              item.targetId === row.institutionPublicKey ||
+              item.organizationName === row.officialName,
+          ),
+      )
+      .map((row) => ({
+        targetId: row.institutionPublicKey,
+        organizationName: row.officialName ?? row.institutionPublicKey,
+      })),
+  ];
 
   return (
     <RecruitingFitMapShell sessionId={exp.sessionId}>

@@ -76,6 +76,28 @@ function RecruitingBoardStartContent() {
   } | null>(null);
 
   const resumeTargetId = sessionId || startFresh ? null : storedSessionId;
+
+  useEffect(() => {
+    if (sessionId || startFresh || storedSessionId) return;
+    let cancelled = false;
+    authorizedRecruitingBoardFetch("/api/recruiting-board/resume")
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return response.json() as Promise<{ sessionId?: string }>;
+      })
+      .then((body) => {
+        const recovered = body?.sessionId?.trim();
+        if (!recovered || cancelled) return;
+        writeStoredRecruitingSessionId(recovered);
+        router.replace(
+          `/dashboard/recruiting-board?session=${encodeURIComponent(recovered)}`,
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [router, sessionId, startFresh, storedSessionId]);
   const resumeLoadState: ResumeLoadState = !resumeTargetId
     ? "idle"
     : resumeFetch?.sessionId === resumeTargetId

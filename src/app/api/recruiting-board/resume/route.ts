@@ -3,7 +3,7 @@ import {
   buildSessionResumeSummary,
   isSessionResumable,
 } from "@/lib/recruiting-board/session-resume";
-import { loadSession } from "@/lib/recruiting-board/session-store";
+import { getRecruitingSessionStore, loadSession } from "@/lib/recruiting-board/session-store";
 import { recruitingBoardStoreErrorResponse } from "@/lib/recruiting-board/session-store-http";
 import {
   checkRateLimit,
@@ -13,13 +13,41 @@ import {
   ownershipErrorResponse,
   requireApiOwnedSession,
 } from "@/lib/auth/api-guards";
+import {
+  findLatestSessionIdForAuthenticatedOwner,
+  getCurrentInternalUser,
+  getOwnershipStore,
+  resolveAuthenticatedBoardOwner,
+} from "@/lib/auth";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const sessionId = searchParams.get("sessionId")?.trim();
+  let sessionId = searchParams.get("sessionId")?.trim();
 
   if (!sessionId) {
-    return NextResponse.json({ error: "Session id is required." }, { status: 400 });
+    try {
+      const store = getOwnershipStore();
+      const user = await getCurrentInternalUser(store);
+      if (!user) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+      const owner = await resolveAuthenticatedBoardOwner();
+      const ownedLatest = owner
+        ? (await getRecruitingSessionStore().listRecentSessions({
+            athleteId: owner.athleteId,
+            limit: 1,
+          }))[0]?.id ?? null
+        : null;
+      sessionId =
+        ownedLatest ??
+        (await findLatestSessionIdForAuthenticatedOwner(user.id)) ??
+        undefined;
+      if (!sessionId) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+    } catch (error) {
+      return ownershipErrorResponse(error);
+    }
   }
 
   // Ignore spoofed query userId — identity comes only from Clerk + ownership.

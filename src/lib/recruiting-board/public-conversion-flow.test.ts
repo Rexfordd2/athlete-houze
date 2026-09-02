@@ -16,10 +16,8 @@ import {
   PLACEHOLDER_TERMS_VERSION,
   isPrivateOnboardingLegalAllowed,
 } from "@/lib/privacy/legal-documents";
-import {
-  buildManualBetaMailtoHref,
-  MANUAL_BETA_CONTACT_EMAIL,
-} from "./manual-beta-onboarding";
+import { buildManualBetaMailtoHref } from "./manual-beta-onboarding";
+import { buildAuthEntryHref } from "@/lib/auth/safe-redirect";
 import {
   buildPublicPreview,
   PUBLIC_PREVIEW_SCORE_WEIGHTS,
@@ -191,8 +189,9 @@ describe("public conversion flow · matcher acceptance", () => {
 
   it("14. manual conversion CTA resolves to a valid destination", () => {
     const href = buildManualBetaMailtoHref();
-    expect(href.startsWith(`mailto:${MANUAL_BETA_CONTACT_EMAIL}`)).toBe(true);
-    expect(MANUAL_BETA_CONTACT_EMAIL).toContain("@");
+    expect(href).toBe(buildAuthEntryHref("sign-up", "/football"));
+    expect(href.startsWith("/sign-up")).toBe(true);
+    expect(href).not.toMatch(/^mailto:/i);
   });
 
   it("15. no automated outreach becomes enabled", () => {

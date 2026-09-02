@@ -52,6 +52,12 @@ export {
 
 export { resolveAuthenticatedBoardOwner } from "./resolve-authenticated-board-owner";
 
+export {
+  findAuthenticatedOwnerUserId,
+  findLatestSessionIdForAuthenticatedOwner,
+  resolveSignedInUserId,
+} from "./authenticated-session-owner";
+
 export { authorizeRecruitingBoardSession } from "./authorize-board-session";
 
 export {

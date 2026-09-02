@@ -16,6 +16,14 @@ import {
   PUBLIC_COLLEGE_CATALOG_CHECKED_AT,
 } from "@/lib/athlete-houze/public-college-opportunities";
 import type { FootballOpportunityPreview } from "@/lib/athlete-houze/football-opportunity-graph";
+import {
+  stratifiedSelectTop25,
+  type Top25SelectionExplanation,
+} from "@/lib/college-universe/stratified-top25";
+import {
+  PUBLIC_MATCHER_DATA_SOURCE_LABEL,
+  type OperatorSourceMode,
+} from "./source-mode";
 
 /** Initial ranked set shown after intake — best matches first. */
 export const PUBLIC_PREVIEW_TARGET_LIMIT = 25;
@@ -92,11 +100,12 @@ export type PublicPreviewResult = {
   emptyRecoveryAction: string | null;
   catalogCheckedAt: string;
   dataSourceLabel: string;
+  sourceMode: OperatorSourceMode;
+  selectionExplanation: Top25SelectionExplanation | null;
   diagnostics: PublicPreviewDiagnostics;
 };
 
-export const PUBLIC_PREVIEW_DATA_SOURCE_LABEL =
-  "Public college program registry — official athletics sources, re-checked before release";
+export const PUBLIC_PREVIEW_DATA_SOURCE_LABEL = PUBLIC_MATCHER_DATA_SOURCE_LABEL;
 
 /**
  * Weighted scoring factors (documented for transparency).
@@ -316,11 +325,17 @@ export function buildPublicPreview(
     hardFiltersApplied.push(`desired_levels=${requestedSupported.join(",")}`);
     pool = pool.filter((row) => requestedSupported.includes(levelKeyFor(row)));
   } else if (desiredLevels.length > 0 && requestedSupported.length === 0) {
-    // Athlete only selected unsupported levels (e.g. semi_pro) — nothing in the
-    // college registry can satisfy a hard level filter.
     hardFiltersApplied.push("desired_levels=unsupported_only");
     pool = [];
   }
+
+  const excludedByLevel = programsEntering - (footballType && footballType !== "both" ? pool.length : programsEntering);
+  const beforeState = pool.length;
+  if (states.length > 0) {
+    hardFiltersApplied.push(`states=${states.join(",")}`);
+    pool = pool.filter((row) => Boolean(row.state) && states.includes(String(row.state).toUpperCase()));
+  }
+  const excludedByState = beforeState - pool.length;
 
   const survivingHardFilters = pool.length;
 
@@ -335,10 +350,23 @@ export function buildPublicPreview(
   });
 
   scored.sort(compareScored);
+  const stratified = stratifiedSelectTop25(
+    scored.map((item) => ({
+      row: item.row,
+      score: item.score,
+      matchedState: item.state,
+      matchedLevel: item.level,
+      levelKey: item.row.divisionLabel ? levelKeyFor(item.row) : "unknown",
+      stateKey: (item.row.state ?? "unknown").toUpperCase(),
+    })),
+    intake,
+  );
+  const selected = stratified.selected;
+  stratified.explanation.excludedByState = excludedByState;
+  stratified.explanation.excludedByLevel = Math.max(0, excludedByLevel);
 
-  const targets: PublicPreviewTarget[] = scored
-    .slice(0, PUBLIC_PREVIEW_TARGET_LIMIT)
-    .map(({ row, level, state, score }) => {
+  const targets: PublicPreviewTarget[] = selected
+    .map(({ row, matchedLevel: level, matchedState: state, score }) => {
       const tier = fitTierFor(score, state);
       return {
         id: row.id,
@@ -393,21 +421,25 @@ export function buildPublicPreview(
       summary: "",
       emptyStateMessage:
         `No real college programs in the public registry match these filters yet. We will not invent schools to fill the gap.${filterExplain}${unsupportedNote} Widen your level or football-type selection, revise your answers, or browse the full public board.`,
-      emptyRecoveryAction: "Revise intake answers",
+      emptyRecoveryAction: "Adjust selected states or competition levels, or revise intake",
       catalogCheckedAt: PUBLIC_COLLEGE_CATALOG_CHECKED_AT,
       dataSourceLabel: PUBLIC_PREVIEW_DATA_SOURCE_LABEL,
+      sourceMode: "completed_empty",
+      selectionExplanation: stratified.explanation,
       diagnostics,
     };
   }
 
   const stateMatches = targets.filter((t) => t.matchedOnState).length;
   const summary =
-    `${scored.length} real college programs in the public registry match your filters; showing the top ${targets.length}.` +
+    `${scored.length} real college football programs match your filters; showing ${targets.length}.` +
     (states.length > 0
-      ? stateMatches > 0
-        ? ` ${stateMatches} of the displayed programs are in a region you selected.`
-        : " None of the displayed programs are in a region you selected — these are level matches only."
+      ? ` Selected states are a hard filter. ${stateMatches} displayed programs are in ${states.join(", ")}.`
       : " No region preference was set, so ranking uses level eligibility and public-source evidence.") +
+    (stratified.explanation.stratified
+      ? " Selection rotated through populated state and level buckets before filling remaining slots."
+      : "") +
+    (stratified.explanation.fewerThan25Reason ? ` ${stratified.explanation.fewerThan25Reason}` : "") +
     unsupportedNote;
 
   return {
@@ -421,6 +453,8 @@ export function buildPublicPreview(
     emptyRecoveryAction: null,
     catalogCheckedAt: PUBLIC_COLLEGE_CATALOG_CHECKED_AT,
     dataSourceLabel: PUBLIC_PREVIEW_DATA_SOURCE_LABEL,
+    sourceMode: "public_matcher",
+    selectionExplanation: stratified.explanation,
     diagnostics,
   };
 }

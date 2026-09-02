@@ -83,6 +83,7 @@ export interface FootballGamePlanResult {
   proofGaps: FootballProofSignal[];
   immediateActions: FootballImmediateAction[];
   targetPreview: FootballPublicSchoolCard[];
+  inspectableTargets: FootballPublicSchoolCard[];
   previewLimit: number;
   totalSafeTargetsKnown: number;
   emptyStateMessage: string | null;

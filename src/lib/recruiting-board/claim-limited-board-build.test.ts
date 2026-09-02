@@ -275,6 +275,34 @@ describe("claim-limited Recruiting Board build", () => {
     expect((latest?.package?.best25Targets.length ?? 0) > 0).toBe(true);
   });
 
+  it("11b. signed-in claim-only owner can reread without athlete_self; second account is 404", async () => {
+    const store = getRecruitingSessionStore();
+    const ownership = getOwnershipStore();
+    const owner = await ownership.insertUser({
+      email: "claim-owner@users.internal.athletehouze",
+      fullName: "Claim Owner",
+      clerkSubject: "user_claim_owner",
+    });
+    const session = await store.createSession(CLAIM_INTAKE, {
+      sourceType: "external_engine",
+      authenticatedOwnerUserId: owner.id,
+    });
+    authMock.mockResolvedValue({ userId: "user_claim_owner" });
+    const allowed = await authorizeRecruitingBoardSession(session.id, "read");
+    expect(allowed.via).toBe("authenticated_owner");
+    expect(allowed.userId).toBe(owner.id);
+
+    await ownership.insertUser({
+      email: "intruder2@users.internal.athletehouze",
+      fullName: "Intruder Two",
+      clerkSubject: "user_intruder_two",
+    });
+    authMock.mockResolvedValue({ userId: "user_intruder_two" });
+    await expect(
+      authorizeRecruitingBoardSession(session.id, "read"),
+    ).rejects.toBeInstanceOf(OwnershipAuthorizationError);
+  });
+
   it("11. second-account access remains 404", async () => {
     const store = getRecruitingSessionStore();
     const session = await store.createSession(CLAIM_INTAKE, {

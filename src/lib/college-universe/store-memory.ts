@@ -472,6 +472,18 @@ export function createMemoryCollegeUniverseStore(): CollegeUniverseStore {
       db.research.set(key, record);
       return { record: clone(record), created: true };
     },
+    async deleteResearch(input) {
+      const listKind = input.listKind ?? "research";
+      const match = [...db.research.entries()].find(
+        ([, row]) =>
+          row.ownerSubject === input.ownerSubject &&
+          row.institutionPublicKey === input.institutionPublicKey &&
+          row.listKind === listKind,
+      );
+      if (!match) return false;
+      db.research.delete(match[0]);
+      return true;
+    },
     async listResearch(ownerSubject) {
       return [...db.research.values()]
         .filter((row) => row.ownerSubject === ownerSubject)
