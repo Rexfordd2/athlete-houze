@@ -1,0 +1,62 @@
+import { NextResponse } from "next/server";
+import { ownershipErrorResponse } from "@/lib/auth/api-guards";
+import { AuthenticationRequiredError, requireAuthenticatedIdentity } from "@/lib/auth/identity";
+import { isSchemaNotReadyError } from "@/lib/db/schema-readiness";
+import { getCollegeUniverseStore } from "@/lib/college-universe/get-store";
+import { publicPayloadHasInternalIds, searchColleges } from "@/lib/college-universe/search";
+import type { CollegeSearchFilters } from "@/lib/college-universe/search";
+
+export const dynamic = "force-dynamic";
+
+function readNumber(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+export async function GET(request: Request) {
+  try {
+    await requireAuthenticatedIdentity();
+  } catch (error) {
+    return ownershipErrorResponse(error instanceof AuthenticationRequiredError ? error : error);
+  }
+
+  try {
+    const url = new URL(request.url);
+    const filters: CollegeSearchFilters = {
+      query: url.searchParams.get("q") ?? undefined,
+      city: url.searchParams.get("city") ?? undefined,
+      state: url.searchParams.get("state") ?? undefined,
+      institutionType: url.searchParams.get("institutionType") ?? undefined,
+      ownershipControl: url.searchParams.get("ownership") ?? undefined,
+      degreeLevel: url.searchParams.get("degreeLevel") ?? undefined,
+      governingBody: url.searchParams.get("governingBody") ?? undefined,
+      division: url.searchParams.get("division") ?? undefined,
+      conference: url.searchParams.get("conference") ?? undefined,
+      sport: url.searchParams.get("sport") ?? undefined,
+      intendedMajor: url.searchParams.get("major") ?? undefined,
+      campusEnvironment: url.searchParams.get("campusEnvironment") ?? undefined,
+      footballStatus: (url.searchParams.get("footballStatus") as CollegeSearchFilters["footballStatus"]) ?? "any",
+      minPopulation: readNumber(url.searchParams.get("minPopulation")),
+      maxPopulation: readNumber(url.searchParams.get("maxPopulation")),
+      maxNetPrice: readNumber(url.searchParams.get("maxNetPrice")),
+      originLat: readNumber(url.searchParams.get("lat")),
+      originLon: readNumber(url.searchParams.get("lon")),
+      maxDistanceMiles: readNumber(url.searchParams.get("maxDistanceMiles")),
+    };
+    const results = await searchColleges(getCollegeUniverseStore(), filters);
+    const payload = { results, count: results.length };
+    if (publicPayloadHasInternalIds(payload)) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    return NextResponse.json(payload);
+  } catch (error) {
+    if (isSchemaNotReadyError(error)) {
+      return NextResponse.json(
+        { error: "Service unavailable", code: "SCHEMA_NOT_READY" },
+        { status: 503 },
+      );
+    }
+    return ownershipErrorResponse(error);
+  }
+}

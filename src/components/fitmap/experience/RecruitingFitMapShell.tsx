@@ -7,6 +7,7 @@ import { SafetyBanner } from "@/components/recruiting-board/SafetyBanner";
 import { cn } from "@/lib/cn";
 import { FITMAP_DISCLAIMER } from "@/lib/fitmap/copy";
 import {
+  FITMAP_COLLEGES_PATH,
   FITMAP_COMPARE_PATH,
   FITMAP_RELATED_LINKS,
   FITMAP_SHORTLIST_PATH,
@@ -16,6 +17,7 @@ import {
 
 const SUBNAV = [
   { href: RECRUITING_FITMAP_PATH, label: "Home" },
+  { href: FITMAP_COLLEGES_PATH, label: "Browse All Colleges" },
   { href: FITMAP_SHORTLIST_PATH, label: "Shortlist" },
   { href: FITMAP_COMPARE_PATH, label: "Compare" },
 ] as const;

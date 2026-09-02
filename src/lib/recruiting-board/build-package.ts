@@ -206,7 +206,20 @@ async function runLimitedClaimBoardBuild(sessionId: string): Promise<void> {
   }
 
   await updateSessionStage(sessionId, "building_map", "running");
-  const outcome = buildLimitedClaimBoardPackage(session.intake);
+  let catalog = undefined as
+    | import("@/lib/athlete-houze/football-opportunity-graph").FootballOpportunityPreview[]
+    | undefined;
+  try {
+    const { getCollegeUniverseStore } = await import("@/lib/college-universe/get-store");
+    const { resolveCollegeCandidateCatalog } = await import(
+      "@/lib/college-universe/matcher-adapter"
+    );
+    const resolved = await resolveCollegeCandidateCatalog(getCollegeUniverseStore());
+    catalog = [...resolved.catalog];
+  } catch {
+    catalog = undefined;
+  }
+  const outcome = buildLimitedClaimBoardPackage(session.intake, new Date(), catalog);
   if (!outcome.ok) {
     await failBuild(
       sessionId,

@@ -1,0 +1,1100 @@
+import "server-only";
+
+import { and, eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import {
+  collegeUniverseAliases,
+  collegeUniverseAthleticPrograms,
+  collegeUniverseCampuses,
+  collegeUniverseImportJobs,
+  collegeUniverseImportSnapshots,
+  collegeUniverseInstitutions,
+  collegeUniverseMemberships,
+  collegeUniverseProgramSeasons,
+  collegeUniverseReconciliationExceptions,
+  collegeUniverseResearchSaves,
+  collegeUniverseSourceFacts,
+  collegeUniverseVerificationRequests,
+} from "@/db/schema/college-universe";
+import { withSchemaReadiness } from "@/lib/db/schema-readiness";
+import {
+  institutionPublicKey,
+  normalizeAlias,
+  normalizeInstitutionName,
+  programPublicKey,
+} from "./identity";
+import type { CollegeUniverseStore } from "./store.types";
+import type {
+  CollegeAliasRecord,
+  CollegeAthleticProgramRecord,
+  CollegeCampusRecord,
+  CollegeImportJobRecord,
+  CollegeInstitutionRecord,
+  CollegeMembershipRecord,
+  CollegeProgramSeasonRecord,
+  CollegeReconciliationExceptionRecord,
+  CollegeResearchSaveRecord,
+  CollegeSourceFactRecord,
+  CollegeVerificationRequestRecord,
+  GoverningBody,
+  InstitutionStatus,
+  ProgramStatus,
+} from "./types";
+
+function toIso(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  if (value instanceof Date) return value.toISOString();
+  return value;
+}
+
+function parseDate(value: string | null | undefined): Date | null {
+  if (!value?.trim()) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function institutionToRecord(
+  row: typeof collegeUniverseInstitutions.$inferSelect,
+): CollegeInstitutionRecord {
+  return {
+    id: row.id,
+    publicKey: row.publicKey,
+    ipedsUnitid: row.ipedsUnitid,
+    scorecardId: row.scorecardId,
+    opeid: row.opeid,
+    federalSchoolCode: row.federalSchoolCode,
+    officialName: row.officialName,
+    normalizedName: row.normalizedName,
+    institutionType: row.institutionType,
+    ownershipControl: row.ownershipControl,
+    degreeLevels: row.degreeLevelsJson ?? [],
+    accreditationStatus: row.accreditationStatus,
+    city: row.city,
+    state: row.state,
+    zipCode: row.zipCode,
+    country: row.country,
+    latitude: row.latitude,
+    longitude: row.longitude,
+    officialWebsite: row.officialWebsite,
+    admissionsUrl: row.admissionsUrl,
+    financialAidUrl: row.financialAidUrl,
+    academicProgramUrl: row.academicProgramUrl,
+    institutionStatus: row.institutionStatus as InstitutionStatus,
+    studentPopulation: row.studentPopulation,
+    campusEnvironment: row.campusEnvironment,
+    predominantDegree: row.predominantDegree,
+    avgNetPrice: row.avgNetPrice,
+    completionRate: row.completionRate,
+    retentionRate: row.retentionRate,
+    intendedMajors: row.intendedMajorsJson ?? [],
+    legacySchoolId: row.legacySchoolId,
+    isPublished: row.isPublished,
+    lastVerifiedAt: toIso(row.lastVerifiedAt),
+  };
+}
+
+function programToRecord(
+  row: typeof collegeUniverseAthleticPrograms.$inferSelect,
+): CollegeAthleticProgramRecord {
+  return {
+    id: row.id,
+    publicKey: row.publicKey,
+    institutionId: row.institutionId,
+    sport: row.sport,
+    genderCategory: row.genderCategory,
+    designation: row.designation,
+    governingBody: row.governingBody as GoverningBody,
+    division: row.division,
+    subdivision: row.subdivision,
+    conference: row.conference,
+    programStatus: row.programStatus as ProgramStatus,
+    announcedStartSeason: row.announcedStartSeason,
+    lastCompetitionSeason: row.lastCompetitionSeason,
+    officialAthleticsUrl: row.officialAthleticsUrl,
+    sportPageUrl: row.sportPageUrl,
+    staffPageUrl: row.staffPageUrl,
+    rosterPageUrl: row.rosterPageUrl,
+    schedulePageUrl: row.schedulePageUrl,
+    recruitingQuestionnaireUrl: row.recruitingQuestionnaireUrl,
+    verificationStatus: row.verificationStatus,
+    isPublished: row.isPublished,
+    lastVerifiedAt: toIso(row.lastVerifiedAt),
+  };
+}
+
+export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
+  return {
+    async listInstitutions() {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const rows = await db.select().from(collegeUniverseInstitutions);
+        return rows.map(institutionToRecord);
+      }, "collegeUniverse.listInstitutions");
+    },
+    async getInstitutionByPublicKey(publicKey) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [row] = await db
+          .select()
+          .from(collegeUniverseInstitutions)
+          .where(eq(collegeUniverseInstitutions.publicKey, publicKey))
+          .limit(1);
+        return row ? institutionToRecord(row) : null;
+      }, "collegeUniverse.getInstitutionByPublicKey");
+    },
+    async getInstitutionById(id) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [row] = await db
+          .select()
+          .from(collegeUniverseInstitutions)
+          .where(eq(collegeUniverseInstitutions.id, id))
+          .limit(1);
+        return row ? institutionToRecord(row) : null;
+      }, "collegeUniverse.getInstitutionById");
+    },
+    async upsertInstitution(input) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const publicKey = institutionPublicKey(input);
+        const [existing] = await db
+          .select()
+          .from(collegeUniverseInstitutions)
+          .where(eq(collegeUniverseInstitutions.publicKey, publicKey))
+          .limit(1);
+        const now = new Date();
+        if (existing) {
+          const [row] = await db
+            .update(collegeUniverseInstitutions)
+            .set({
+              officialName: input.officialName,
+              normalizedName: normalizeInstitutionName(input.officialName),
+              ipedsUnitid: input.ipedsUnitid ?? existing.ipedsUnitid,
+              scorecardId: input.scorecardId ?? existing.scorecardId,
+              opeid: input.opeid ?? existing.opeid,
+              federalSchoolCode: input.federalSchoolCode ?? existing.federalSchoolCode,
+              institutionType: input.institutionType ?? existing.institutionType,
+              ownershipControl: input.ownershipControl ?? existing.ownershipControl,
+              degreeLevelsJson: input.degreeLevels ?? existing.degreeLevelsJson,
+              accreditationStatus: input.accreditationStatus ?? existing.accreditationStatus,
+              city: input.city ?? existing.city,
+              state: input.state ?? existing.state,
+              zipCode: input.zipCode ?? existing.zipCode,
+              country: input.country ?? existing.country,
+              latitude: input.latitude ?? existing.latitude,
+              longitude: input.longitude ?? existing.longitude,
+              officialWebsite: input.officialWebsite ?? existing.officialWebsite,
+              admissionsUrl: input.admissionsUrl ?? existing.admissionsUrl,
+              financialAidUrl: input.financialAidUrl ?? existing.financialAidUrl,
+              academicProgramUrl: input.academicProgramUrl ?? existing.academicProgramUrl,
+              institutionStatus: input.institutionStatus ?? existing.institutionStatus,
+              studentPopulation: input.studentPopulation ?? existing.studentPopulation,
+              campusEnvironment: input.campusEnvironment ?? existing.campusEnvironment,
+              predominantDegree: input.predominantDegree ?? existing.predominantDegree,
+              avgNetPrice: input.avgNetPrice ?? existing.avgNetPrice,
+              completionRate: input.completionRate ?? existing.completionRate,
+              retentionRate: input.retentionRate ?? existing.retentionRate,
+              intendedMajorsJson: input.intendedMajors ?? existing.intendedMajorsJson,
+              isPublished: input.isPublished ?? existing.isPublished,
+              lastVerifiedAt: parseDate(input.lastVerifiedAt) ?? existing.lastVerifiedAt,
+              updatedAt: now,
+            })
+            .where(eq(collegeUniverseInstitutions.id, existing.id))
+            .returning();
+          return { record: institutionToRecord(row), created: false };
+        }
+        const [row] = await db
+          .insert(collegeUniverseInstitutions)
+          .values({
+            publicKey,
+            ipedsUnitid: input.ipedsUnitid ?? null,
+            scorecardId: input.scorecardId ?? null,
+            opeid: input.opeid ?? null,
+            federalSchoolCode: input.federalSchoolCode ?? null,
+            officialName: input.officialName,
+            normalizedName: normalizeInstitutionName(input.officialName),
+            institutionType: input.institutionType ?? null,
+            ownershipControl: input.ownershipControl ?? null,
+            degreeLevelsJson: input.degreeLevels ?? [],
+            accreditationStatus: input.accreditationStatus ?? null,
+            city: input.city ?? null,
+            state: input.state ?? null,
+            zipCode: input.zipCode ?? null,
+            country: input.country ?? "US",
+            latitude: input.latitude ?? null,
+            longitude: input.longitude ?? null,
+            officialWebsite: input.officialWebsite ?? null,
+            admissionsUrl: input.admissionsUrl ?? null,
+            financialAidUrl: input.financialAidUrl ?? null,
+            academicProgramUrl: input.academicProgramUrl ?? null,
+            institutionStatus: input.institutionStatus ?? "current",
+            studentPopulation: input.studentPopulation ?? null,
+            campusEnvironment: input.campusEnvironment ?? null,
+            predominantDegree: input.predominantDegree ?? null,
+            avgNetPrice: input.avgNetPrice ?? null,
+            completionRate: input.completionRate ?? null,
+            retentionRate: input.retentionRate ?? null,
+            intendedMajorsJson: input.intendedMajors ?? [],
+            isPublished: input.isPublished ?? true,
+            lastVerifiedAt: parseDate(input.lastVerifiedAt ?? null),
+          })
+          .returning();
+        return { record: institutionToRecord(row), created: true };
+      }, "collegeUniverse.upsertInstitution");
+    },
+    async listAliases(institutionId) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const rows = institutionId
+          ? await db
+              .select()
+              .from(collegeUniverseAliases)
+              .where(eq(collegeUniverseAliases.institutionId, institutionId))
+          : await db.select().from(collegeUniverseAliases);
+        return rows.map((row) => ({
+          id: row.id,
+          institutionId: row.institutionId,
+          alias: row.alias,
+          normalizedAlias: row.normalizedAlias,
+          aliasKind: row.aliasKind,
+          reviewed: row.reviewed,
+        } satisfies CollegeAliasRecord));
+      }, "collegeUniverse.listAliases");
+    },
+    async addAlias(input) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const normalized = normalizeAlias(input.alias);
+        const [existing] = await db
+          .select()
+          .from(collegeUniverseAliases)
+          .where(
+            and(
+              eq(collegeUniverseAliases.institutionId, input.institutionId),
+              eq(collegeUniverseAliases.normalizedAlias, normalized),
+            ),
+          )
+          .limit(1);
+        if (existing) {
+          return {
+            record: {
+              id: existing.id,
+              institutionId: existing.institutionId,
+              alias: existing.alias,
+              normalizedAlias: existing.normalizedAlias,
+              aliasKind: existing.aliasKind,
+              reviewed: existing.reviewed,
+            },
+            created: false,
+          };
+        }
+        const [row] = await db
+          .insert(collegeUniverseAliases)
+          .values({
+            institutionId: input.institutionId,
+            alias: input.alias,
+            normalizedAlias: normalized,
+            aliasKind: input.aliasKind ?? "common_name",
+            reviewed: input.reviewed ?? false,
+          })
+          .returning();
+        return {
+          record: {
+            id: row.id,
+            institutionId: row.institutionId,
+            alias: row.alias,
+            normalizedAlias: row.normalizedAlias,
+            aliasKind: row.aliasKind,
+            reviewed: row.reviewed,
+          },
+          created: true,
+        };
+      }, "collegeUniverse.addAlias");
+    },
+    async listCampuses(institutionId) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const rows = institutionId
+          ? await db
+              .select()
+              .from(collegeUniverseCampuses)
+              .where(eq(collegeUniverseCampuses.institutionId, institutionId))
+          : await db.select().from(collegeUniverseCampuses);
+        return rows.map((row) => ({
+          id: row.id,
+          institutionId: row.institutionId,
+          campusName: row.campusName,
+          campusKind: row.campusKind as CollegeCampusRecord["campusKind"],
+          city: row.city,
+          state: row.state,
+          country: row.country,
+          latitude: row.latitude,
+          longitude: row.longitude,
+          source: row.source,
+          campusStatus: row.campusStatus,
+        }));
+      }, "collegeUniverse.listCampuses");
+    },
+    async upsertCampus(input) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [existing] = await db
+          .select()
+          .from(collegeUniverseCampuses)
+          .where(
+            and(
+              eq(collegeUniverseCampuses.institutionId, input.institutionId),
+              eq(collegeUniverseCampuses.campusName, input.campusName),
+            ),
+          )
+          .limit(1);
+        if (existing) {
+          const [row] = await db
+            .update(collegeUniverseCampuses)
+            .set({
+              campusKind: input.campusKind ?? existing.campusKind,
+              city: input.city ?? existing.city,
+              state: input.state ?? existing.state,
+              source: input.source,
+              campusStatus: input.campusStatus ?? existing.campusStatus,
+              updatedAt: new Date(),
+            })
+            .where(eq(collegeUniverseCampuses.id, existing.id))
+            .returning();
+          return {
+            record: {
+              id: row.id,
+              institutionId: row.institutionId,
+              campusName: row.campusName,
+              campusKind: row.campusKind as CollegeCampusRecord["campusKind"],
+              city: row.city,
+              state: row.state,
+              country: row.country,
+              latitude: row.latitude,
+              longitude: row.longitude,
+              source: row.source,
+              campusStatus: row.campusStatus,
+            },
+            created: false,
+          };
+        }
+        const [row] = await db
+          .insert(collegeUniverseCampuses)
+          .values({
+            institutionId: input.institutionId,
+            campusName: input.campusName,
+            campusKind: input.campusKind ?? "main",
+            city: input.city ?? null,
+            state: input.state ?? null,
+            country: input.country ?? "US",
+            latitude: input.latitude ?? null,
+            longitude: input.longitude ?? null,
+            source: input.source,
+            campusStatus: input.campusStatus ?? "current",
+          })
+          .returning();
+        return {
+          record: {
+            id: row.id,
+            institutionId: row.institutionId,
+            campusName: row.campusName,
+            campusKind: row.campusKind as CollegeCampusRecord["campusKind"],
+            city: row.city,
+            state: row.state,
+            country: row.country,
+            latitude: row.latitude,
+            longitude: row.longitude,
+            source: row.source,
+            campusStatus: row.campusStatus,
+          },
+          created: true,
+        };
+      }, "collegeUniverse.upsertCampus");
+    },
+    async listMemberships(institutionId) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const rows = institutionId
+          ? await db
+              .select()
+              .from(collegeUniverseMemberships)
+              .where(eq(collegeUniverseMemberships.institutionId, institutionId))
+          : await db.select().from(collegeUniverseMemberships);
+        return rows.map((row) => ({
+          id: row.id,
+          institutionId: row.institutionId,
+          governingBody: row.governingBody as GoverningBody,
+          division: row.division,
+          subdivision: row.subdivision,
+          conference: row.conference,
+          membershipStatus: row.membershipStatus,
+          provisionalOrReclassifying: row.provisionalOrReclassifying,
+          effectiveStart: row.effectiveStart,
+          effectiveEnd: row.effectiveEnd,
+          source: row.source,
+          lastVerifiedAt: toIso(row.lastVerifiedAt),
+        } satisfies CollegeMembershipRecord));
+      }, "collegeUniverse.listMemberships");
+    },
+    async upsertMembership(input) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [existing] = await db
+          .select()
+          .from(collegeUniverseMemberships)
+          .where(
+            and(
+              eq(collegeUniverseMemberships.institutionId, input.institutionId),
+              eq(collegeUniverseMemberships.governingBody, input.governingBody),
+              eq(collegeUniverseMemberships.membershipStatus, input.membershipStatus ?? "active"),
+            ),
+          )
+          .limit(1);
+        if (existing) {
+          const [row] = await db
+            .update(collegeUniverseMemberships)
+            .set({
+              division: input.division ?? existing.division,
+              subdivision: input.subdivision ?? existing.subdivision,
+              conference: input.conference ?? existing.conference,
+              provisionalOrReclassifying:
+                input.provisionalOrReclassifying ?? existing.provisionalOrReclassifying,
+              source: input.source,
+              lastVerifiedAt: parseDate(input.lastVerifiedAt) ?? existing.lastVerifiedAt,
+              updatedAt: new Date(),
+            })
+            .where(eq(collegeUniverseMemberships.id, existing.id))
+            .returning();
+          return {
+            record: {
+              id: row.id,
+              institutionId: row.institutionId,
+              governingBody: row.governingBody as GoverningBody,
+              division: row.division,
+              subdivision: row.subdivision,
+              conference: row.conference,
+              membershipStatus: row.membershipStatus,
+              provisionalOrReclassifying: row.provisionalOrReclassifying,
+              effectiveStart: row.effectiveStart,
+              effectiveEnd: row.effectiveEnd,
+              source: row.source,
+              lastVerifiedAt: toIso(row.lastVerifiedAt),
+            },
+            created: false,
+          };
+        }
+        const [row] = await db
+          .insert(collegeUniverseMemberships)
+          .values({
+            institutionId: input.institutionId,
+            governingBody: input.governingBody,
+            division: input.division ?? null,
+            subdivision: input.subdivision ?? null,
+            conference: input.conference ?? null,
+            membershipStatus: input.membershipStatus ?? "active",
+            provisionalOrReclassifying: input.provisionalOrReclassifying ?? false,
+            effectiveStart: input.effectiveStart ?? null,
+            effectiveEnd: input.effectiveEnd ?? null,
+            source: input.source,
+            lastVerifiedAt: parseDate(input.lastVerifiedAt ?? null),
+          })
+          .returning();
+        return {
+          record: {
+            id: row.id,
+            institutionId: row.institutionId,
+            governingBody: row.governingBody as GoverningBody,
+            division: row.division,
+            subdivision: row.subdivision,
+            conference: row.conference,
+            membershipStatus: row.membershipStatus,
+            provisionalOrReclassifying: row.provisionalOrReclassifying,
+            effectiveStart: row.effectiveStart,
+            effectiveEnd: row.effectiveEnd,
+            source: row.source,
+            lastVerifiedAt: toIso(row.lastVerifiedAt),
+          },
+          created: true,
+        };
+      }, "collegeUniverse.upsertMembership");
+    },
+    async listPrograms(filters) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const rows = await db.select().from(collegeUniverseAthleticPrograms);
+        return rows
+          .filter((row) => !filters?.sport || row.sport === filters.sport)
+          .filter((row) => !filters?.institutionId || row.institutionId === filters.institutionId)
+          .filter((row) => !filters?.publishedOnly || row.isPublished)
+          .map(programToRecord);
+      }, "collegeUniverse.listPrograms");
+    },
+    async getProgramByPublicKey(publicKey) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [row] = await db
+          .select()
+          .from(collegeUniverseAthleticPrograms)
+          .where(eq(collegeUniverseAthleticPrograms.publicKey, publicKey))
+          .limit(1);
+        return row ? programToRecord(row) : null;
+      }, "collegeUniverse.getProgramByPublicKey");
+    },
+    async upsertProgram(input) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [institution] = await db
+          .select()
+          .from(collegeUniverseInstitutions)
+          .where(eq(collegeUniverseInstitutions.id, input.institutionId))
+          .limit(1);
+        const publicKey = programPublicKey(institution?.publicKey ?? "unknown", input);
+        const [existing] = await db
+          .select()
+          .from(collegeUniverseAthleticPrograms)
+          .where(
+            and(
+              eq(collegeUniverseAthleticPrograms.institutionId, input.institutionId),
+              eq(collegeUniverseAthleticPrograms.sport, input.sport ?? "football"),
+              eq(collegeUniverseAthleticPrograms.genderCategory, input.genderCategory ?? "men"),
+              eq(collegeUniverseAthleticPrograms.designation, input.designation ?? "varsity"),
+            ),
+          )
+          .limit(1);
+        if (existing) {
+          const [row] = await db
+            .update(collegeUniverseAthleticPrograms)
+            .set({
+              governingBody: input.governingBody,
+              division: input.division ?? existing.division,
+              subdivision: input.subdivision ?? existing.subdivision,
+              conference: input.conference ?? existing.conference,
+              programStatus: input.programStatus ?? existing.programStatus,
+              announcedStartSeason: input.announcedStartSeason ?? existing.announcedStartSeason,
+              lastCompetitionSeason: input.lastCompetitionSeason ?? existing.lastCompetitionSeason,
+              officialAthleticsUrl: input.officialAthleticsUrl ?? existing.officialAthleticsUrl,
+              sportPageUrl: input.sportPageUrl ?? existing.sportPageUrl,
+              staffPageUrl: input.staffPageUrl ?? existing.staffPageUrl,
+              rosterPageUrl: input.rosterPageUrl ?? existing.rosterPageUrl,
+              schedulePageUrl: input.schedulePageUrl ?? existing.schedulePageUrl,
+              recruitingQuestionnaireUrl:
+                input.recruitingQuestionnaireUrl ?? existing.recruitingQuestionnaireUrl,
+              verificationStatus: input.verificationStatus ?? existing.verificationStatus,
+              isPublished: input.isPublished ?? existing.isPublished,
+              lastVerifiedAt: parseDate(input.lastVerifiedAt) ?? existing.lastVerifiedAt,
+              updatedAt: new Date(),
+            })
+            .where(eq(collegeUniverseAthleticPrograms.id, existing.id))
+            .returning();
+          return { record: programToRecord(row), created: false };
+        }
+        const [row] = await db
+          .insert(collegeUniverseAthleticPrograms)
+          .values({
+            publicKey,
+            institutionId: input.institutionId,
+            sport: input.sport ?? "football",
+            genderCategory: input.genderCategory ?? "men",
+            designation: input.designation ?? "varsity",
+            governingBody: input.governingBody,
+            division: input.division ?? null,
+            subdivision: input.subdivision ?? null,
+            conference: input.conference ?? null,
+            programStatus: input.programStatus ?? "active",
+            announcedStartSeason: input.announcedStartSeason ?? null,
+            lastCompetitionSeason: input.lastCompetitionSeason ?? null,
+            officialAthleticsUrl: input.officialAthleticsUrl ?? null,
+            sportPageUrl: input.sportPageUrl ?? null,
+            staffPageUrl: input.staffPageUrl ?? null,
+            rosterPageUrl: input.rosterPageUrl ?? null,
+            schedulePageUrl: input.schedulePageUrl ?? null,
+            recruitingQuestionnaireUrl: input.recruitingQuestionnaireUrl ?? null,
+            verificationStatus: input.verificationStatus ?? "unverified",
+            isPublished: input.isPublished ?? true,
+            lastVerifiedAt: parseDate(input.lastVerifiedAt ?? null),
+          })
+          .returning();
+        return { record: programToRecord(row), created: true };
+      }, "collegeUniverse.upsertProgram");
+    },
+    async listSeasons(programId) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const rows = programId
+          ? await db
+              .select()
+              .from(collegeUniverseProgramSeasons)
+              .where(eq(collegeUniverseProgramSeasons.programId, programId))
+          : await db.select().from(collegeUniverseProgramSeasons);
+        return rows.map((row) => ({
+          id: row.id,
+          programId: row.programId,
+          season: row.season,
+          activeThatSeason: row.activeThatSeason,
+          division: row.division,
+          conference: row.conference,
+          headCoach: row.headCoach,
+          scheduleStatus: row.scheduleStatus,
+          rosterStatus: row.rosterStatus,
+          competitionRecord: row.competitionRecord,
+          source: row.source,
+        } satisfies CollegeProgramSeasonRecord));
+      }, "collegeUniverse.listSeasons");
+    },
+    async upsertSeason(input) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [existing] = await db
+          .select()
+          .from(collegeUniverseProgramSeasons)
+          .where(
+            and(
+              eq(collegeUniverseProgramSeasons.programId, input.programId),
+              eq(collegeUniverseProgramSeasons.season, input.season),
+            ),
+          )
+          .limit(1);
+        if (existing) {
+          const [row] = await db
+            .update(collegeUniverseProgramSeasons)
+            .set({
+              activeThatSeason: input.activeThatSeason ?? existing.activeThatSeason,
+              division: input.division ?? existing.division,
+              conference: input.conference ?? existing.conference,
+              headCoach: input.headCoach ?? existing.headCoach,
+              scheduleStatus: input.scheduleStatus ?? existing.scheduleStatus,
+              rosterStatus: input.rosterStatus ?? existing.rosterStatus,
+              competitionRecord: input.competitionRecord ?? existing.competitionRecord,
+              source: input.source,
+              updatedAt: new Date(),
+            })
+            .where(eq(collegeUniverseProgramSeasons.id, existing.id))
+            .returning();
+          return {
+            record: {
+              id: row.id,
+              programId: row.programId,
+              season: row.season,
+              activeThatSeason: row.activeThatSeason,
+              division: row.division,
+              conference: row.conference,
+              headCoach: row.headCoach,
+              scheduleStatus: row.scheduleStatus,
+              rosterStatus: row.rosterStatus,
+              competitionRecord: row.competitionRecord,
+              source: row.source,
+            },
+            created: false,
+          };
+        }
+        const [row] = await db
+          .insert(collegeUniverseProgramSeasons)
+          .values({
+            programId: input.programId,
+            season: input.season,
+            activeThatSeason: input.activeThatSeason ?? true,
+            division: input.division ?? null,
+            conference: input.conference ?? null,
+            headCoach: input.headCoach ?? null,
+            scheduleStatus: input.scheduleStatus ?? null,
+            rosterStatus: input.rosterStatus ?? null,
+            competitionRecord: input.competitionRecord ?? null,
+            source: input.source,
+          })
+          .returning();
+        return {
+          record: {
+            id: row.id,
+            programId: row.programId,
+            season: row.season,
+            activeThatSeason: row.activeThatSeason,
+            division: row.division,
+            conference: row.conference,
+            headCoach: row.headCoach,
+            scheduleStatus: row.scheduleStatus,
+            rosterStatus: row.rosterStatus,
+            competitionRecord: row.competitionRecord,
+            source: row.source,
+          },
+          created: true,
+        };
+      }, "collegeUniverse.upsertSeason");
+    },
+    async listFacts(filters) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const rows = await db.select().from(collegeUniverseSourceFacts);
+        return rows
+          .filter((row) => !filters?.institutionId || row.institutionId === filters.institutionId)
+          .filter((row) => !filters?.programId || row.programId === filters.programId)
+          .map((row) => ({
+            id: row.id,
+            institutionId: row.institutionId,
+            programId: row.programId,
+            provider: row.provider as CollegeSourceFactRecord["provider"],
+            sourceUrl: row.sourceUrl,
+            sourceTitle: row.sourceTitle,
+            retrievedAt: toIso(row.retrievedAt) ?? "",
+            applicableDataYear: row.applicableDataYear,
+            applicableSeason: row.applicableSeason,
+            effectiveDate: row.effectiveDate,
+            confidence: row.confidence,
+            reviewStatus: row.reviewStatus,
+            staleAt: toIso(row.staleAt),
+            ingestionJobId: row.ingestionJobId,
+            factKind: row.factKind,
+            factKey: row.factKey,
+            factValue: row.factValueJson,
+            correctionOfFactId: row.correctionOfFactId,
+            idempotencyKey: row.idempotencyKey,
+          }));
+      }, "collegeUniverse.listFacts");
+    },
+    async insertFact(input) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [existing] = await db
+          .select()
+          .from(collegeUniverseSourceFacts)
+          .where(eq(collegeUniverseSourceFacts.idempotencyKey, input.idempotencyKey))
+          .limit(1);
+        if (existing) {
+          return {
+            record: {
+              id: existing.id,
+              institutionId: existing.institutionId,
+              programId: existing.programId,
+              provider: existing.provider as CollegeSourceFactRecord["provider"],
+              sourceUrl: existing.sourceUrl,
+              sourceTitle: existing.sourceTitle,
+              retrievedAt: toIso(existing.retrievedAt) ?? "",
+              applicableDataYear: existing.applicableDataYear,
+              applicableSeason: existing.applicableSeason,
+              effectiveDate: existing.effectiveDate,
+              confidence: existing.confidence,
+              reviewStatus: existing.reviewStatus,
+              staleAt: toIso(existing.staleAt),
+              ingestionJobId: existing.ingestionJobId,
+              factKind: existing.factKind,
+              factKey: existing.factKey,
+              factValue: existing.factValueJson,
+              correctionOfFactId: existing.correctionOfFactId,
+              idempotencyKey: existing.idempotencyKey,
+            },
+            created: false,
+          };
+        }
+        const [row] = await db
+          .insert(collegeUniverseSourceFacts)
+          .values({
+            institutionId: input.institutionId,
+            programId: input.programId,
+            provider: input.provider,
+            sourceUrl: input.sourceUrl,
+            sourceTitle: input.sourceTitle,
+            retrievedAt: parseDate(input.retrievedAt) ?? new Date(),
+            applicableDataYear: input.applicableDataYear,
+            applicableSeason: input.applicableSeason,
+            effectiveDate: input.effectiveDate,
+            confidence: input.confidence,
+            reviewStatus: input.reviewStatus,
+            staleAt: parseDate(input.staleAt),
+            ingestionJobId: input.ingestionJobId,
+            factKind: input.factKind,
+            factKey: input.factKey,
+            factValueJson: input.factValue,
+            correctionOfFactId: input.correctionOfFactId,
+            idempotencyKey: input.idempotencyKey,
+          })
+          .returning();
+        return {
+          record: {
+            id: row.id,
+            institutionId: row.institutionId,
+            programId: row.programId,
+            provider: row.provider as CollegeSourceFactRecord["provider"],
+            sourceUrl: row.sourceUrl,
+            sourceTitle: row.sourceTitle,
+            retrievedAt: toIso(row.retrievedAt) ?? "",
+            applicableDataYear: row.applicableDataYear,
+            applicableSeason: row.applicableSeason,
+            effectiveDate: row.effectiveDate,
+            confidence: row.confidence,
+            reviewStatus: row.reviewStatus,
+            staleAt: toIso(row.staleAt),
+            ingestionJobId: row.ingestionJobId,
+            factKind: row.factKind,
+            factKey: row.factKey,
+            factValue: row.factValueJson,
+            correctionOfFactId: row.correctionOfFactId,
+            idempotencyKey: row.idempotencyKey,
+          },
+          created: true,
+        };
+      }, "collegeUniverse.insertFact");
+    },
+    async markFactReviewedCorrection(factId, nowIso) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        await db
+          .update(collegeUniverseSourceFacts)
+          .set({
+            reviewStatus: "reviewed_correction",
+            retrievedAt: parseDate(nowIso) ?? new Date(),
+            updatedAt: new Date(),
+          })
+          .where(eq(collegeUniverseSourceFacts.id, factId));
+      }, "collegeUniverse.markFactReviewedCorrection");
+    },
+    async listExceptions(status) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const rows = status
+          ? await db
+              .select()
+              .from(collegeUniverseReconciliationExceptions)
+              .where(eq(collegeUniverseReconciliationExceptions.status, status))
+          : await db.select().from(collegeUniverseReconciliationExceptions);
+        return rows.map((row) => ({
+          id: row.id,
+          exceptionKind: row.exceptionKind as CollegeReconciliationExceptionRecord["exceptionKind"],
+          title: row.title,
+          detail: row.detail,
+          provider: row.provider,
+          sourceUrl: row.sourceUrl,
+          institutionId: row.institutionId,
+          programId: row.programId,
+          payload: row.payloadJson ?? {},
+          status: row.status,
+          ingestionJobId: row.ingestionJobId,
+        }));
+      }, "collegeUniverse.listExceptions");
+    },
+    async insertException(input) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [row] = await db
+          .insert(collegeUniverseReconciliationExceptions)
+          .values({
+            exceptionKind: input.exceptionKind,
+            title: input.title,
+            detail: input.detail ?? "",
+            provider: input.provider ?? null,
+            sourceUrl: input.sourceUrl ?? null,
+            institutionId: input.institutionId ?? null,
+            programId: input.programId ?? null,
+            payloadJson: input.payload ?? {},
+            status: input.status ?? "open",
+            ingestionJobId: input.ingestionJobId ?? null,
+          })
+          .returning();
+        return {
+          id: row.id,
+          exceptionKind: row.exceptionKind as CollegeReconciliationExceptionRecord["exceptionKind"],
+          title: row.title,
+          detail: row.detail,
+          provider: row.provider,
+          sourceUrl: row.sourceUrl,
+          institutionId: row.institutionId,
+          programId: row.programId,
+          payload: row.payloadJson ?? {},
+          status: row.status,
+          ingestionJobId: row.ingestionJobId,
+        };
+      }, "collegeUniverse.insertException");
+    },
+    async createJob(input) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [row] = await db
+          .insert(collegeUniverseImportJobs)
+          .values({
+            provider: input.provider,
+            sourceVersion: input.sourceVersion,
+            dryRun: input.dryRun,
+            status: "queued",
+          })
+          .returning();
+        return {
+          id: row.id,
+          provider: row.provider as CollegeImportJobRecord["provider"],
+          sourceVersion: row.sourceVersion,
+          status: row.status,
+          dryRun: row.dryRun,
+          cursor: row.cursorJson ?? {},
+          summary: row.summaryJson ?? {},
+          startedAt: toIso(row.startedAt),
+          finishedAt: toIso(row.finishedAt),
+        };
+      }, "collegeUniverse.createJob");
+    },
+    async updateJob(id, patch) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [row] = await db
+          .update(collegeUniverseImportJobs)
+          .set({
+            status: patch.status,
+            cursorJson: patch.cursor,
+            summaryJson: patch.summary,
+            startedAt: parseDate(patch.startedAt ?? null) ?? undefined,
+            finishedAt: parseDate(patch.finishedAt ?? null) ?? undefined,
+            updatedAt: new Date(),
+          })
+          .where(eq(collegeUniverseImportJobs.id, id))
+          .returning();
+        if (!row) return null;
+        return {
+          id: row.id,
+          provider: row.provider as CollegeImportJobRecord["provider"],
+          sourceVersion: row.sourceVersion,
+          status: row.status,
+          dryRun: row.dryRun,
+          cursor: row.cursorJson ?? {},
+          summary: row.summaryJson ?? {},
+          startedAt: toIso(row.startedAt),
+          finishedAt: toIso(row.finishedAt),
+        };
+      }, "collegeUniverse.updateJob");
+    },
+    async getJob(id) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [row] = await db
+          .select()
+          .from(collegeUniverseImportJobs)
+          .where(eq(collegeUniverseImportJobs.id, id))
+          .limit(1);
+        if (!row) return null;
+        return {
+          id: row.id,
+          provider: row.provider as CollegeImportJobRecord["provider"],
+          sourceVersion: row.sourceVersion,
+          status: row.status,
+          dryRun: row.dryRun,
+          cursor: row.cursorJson ?? {},
+          summary: row.summaryJson ?? {},
+          startedAt: toIso(row.startedAt),
+          finishedAt: toIso(row.finishedAt),
+        };
+      }, "collegeUniverse.getJob");
+    },
+    async saveSnapshot(input) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [existing] = await db
+          .select()
+          .from(collegeUniverseImportSnapshots)
+          .where(
+            and(
+              eq(collegeUniverseImportSnapshots.jobId, input.jobId),
+              eq(collegeUniverseImportSnapshots.pageToken, input.pageToken),
+            ),
+          )
+          .limit(1);
+        if (existing) return { created: false };
+        await db.insert(collegeUniverseImportSnapshots).values({
+          jobId: input.jobId,
+          provider: input.provider,
+          pageToken: input.pageToken,
+          payloadJson: input.payload,
+        });
+        return { created: true };
+      }, "collegeUniverse.saveSnapshot");
+    },
+    async listSnapshots(jobId) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const rows = await db
+          .select()
+          .from(collegeUniverseImportSnapshots)
+          .where(eq(collegeUniverseImportSnapshots.jobId, jobId));
+        return rows.map((row) => ({ pageToken: row.pageToken, payload: row.payloadJson }));
+      }, "collegeUniverse.listSnapshots");
+    },
+    async saveResearch(input) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const listKind = input.listKind ?? "research";
+        const [existing] = await db
+          .select()
+          .from(collegeUniverseResearchSaves)
+          .where(
+            and(
+              eq(collegeUniverseResearchSaves.ownerSubject, input.ownerSubject),
+              eq(collegeUniverseResearchSaves.institutionPublicKey, input.institutionPublicKey),
+              eq(collegeUniverseResearchSaves.listKind, listKind),
+            ),
+          )
+          .limit(1);
+        if (existing) {
+          return {
+            record: {
+              id: existing.id,
+              ownerSubject: existing.ownerSubject,
+              institutionPublicKey: existing.institutionPublicKey,
+              listKind: existing.listKind,
+              createdAt: toIso(existing.createdAt) ?? "",
+            } satisfies CollegeResearchSaveRecord,
+            created: false,
+          };
+        }
+        const [row] = await db
+          .insert(collegeUniverseResearchSaves)
+          .values({
+            ownerSubject: input.ownerSubject,
+            institutionPublicKey: input.institutionPublicKey,
+            listKind,
+          })
+          .returning();
+        return {
+          record: {
+            id: row.id,
+            ownerSubject: row.ownerSubject,
+            institutionPublicKey: row.institutionPublicKey,
+            listKind: row.listKind,
+            createdAt: toIso(row.createdAt) ?? "",
+          },
+          created: true,
+        };
+      }, "collegeUniverse.saveResearch");
+    },
+    async listResearch(ownerSubject) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const rows = await db
+          .select()
+          .from(collegeUniverseResearchSaves)
+          .where(eq(collegeUniverseResearchSaves.ownerSubject, ownerSubject));
+        return rows.map((row) => ({
+          id: row.id,
+          ownerSubject: row.ownerSubject,
+          institutionPublicKey: row.institutionPublicKey,
+          listKind: row.listKind,
+          createdAt: toIso(row.createdAt) ?? "",
+        }));
+      }, "collegeUniverse.listResearch");
+    },
+    async requestVerification(input) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [row] = await db
+          .insert(collegeUniverseVerificationRequests)
+          .values({
+            ownerSubject: input.ownerSubject,
+            institutionPublicKey: input.institutionPublicKey,
+            detail: input.detail ?? "",
+          })
+          .returning();
+        return {
+          id: row.id,
+          ownerSubject: row.ownerSubject,
+          institutionPublicKey: row.institutionPublicKey,
+          detail: row.detail,
+          status: row.status,
+          createdAt: toIso(row.createdAt) ?? "",
+        } satisfies CollegeVerificationRequestRecord;
+      }, "collegeUniverse.requestVerification");
+    },
+  };
+}

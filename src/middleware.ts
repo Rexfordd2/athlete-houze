@@ -61,6 +61,10 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/api/agents/(.*)",
   "/api/autopilot-actions/(.*)",
   "/api/ai/(.*)",
+  "/api/college-universe/search(.*)",
+  "/api/college-universe/institutions(.*)",
+  "/api/college-universe/research-saves(.*)",
+  "/api/college-universe/verification-requests(.*)",
 ]);
 
 /**
@@ -75,6 +79,11 @@ const isRecruitingBoardClaimSave = createRouteMatcher([
 /** Operator FitMap research APIs — Clerk context without athlete-session protect(). */
 const isFitMapResearchOperatorApi = createRouteMatcher([
   "/api/fitmap/research(.*)",
+]);
+
+/** Operator college-universe coverage — Clerk context without athlete protect(). */
+const isCollegeUniverseOperatorApi = createRouteMatcher([
+  "/api/college-universe/coverage(.*)",
 ]);
 
 /**
@@ -166,7 +175,7 @@ const clerkEdgeMiddleware = clerkMiddleware(async (auth, request) => {
     return nextWithBetaRobots(request);
   }
 
-  if (isFitMapResearchOperatorApi(request)) {
+  if (isFitMapResearchOperatorApi(request) || isCollegeUniverseOperatorApi(request)) {
     return nextWithBetaRobots(request);
   }
 

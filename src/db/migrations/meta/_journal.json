@@ -176,6 +176,13 @@
       "when": 1784000000024,
       "tag": "0024_recruiting_fitmap_family",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1784000000025,
+      "tag": "0025_college_universe",
+      "breakpoints": true
     }
   ]
 }

@@ -18,7 +18,9 @@ import {
 describe("schema readiness detection", () => {
   it("recognizes the FitMap family tag from the canonical journal", () => {
     expect(journalIncludesTag("0024_recruiting_fitmap_family")).toBe(true);
+    expect(journalIncludesTag("0025_college_universe")).toBe(true);
     expect(getMigrationJournalTags()).toContain("0024_recruiting_fitmap_family");
+    expect(getMigrationJournalTags()).toContain("0025_college_universe");
     expect(getExpectedMigrationHead()).toBe(getMigrationJournalTags().at(-1));
   });
 

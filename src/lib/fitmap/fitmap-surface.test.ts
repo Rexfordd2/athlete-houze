@@ -34,6 +34,9 @@ describe("FitMap surface contracts", () => {
     expect(existsSync(path.join(rootDir, "src/app/dashboard/recruiting-fitmap/shortlist/page.tsx"))).toBe(
       true,
     );
+    expect(existsSync(path.join(rootDir, "src/app/dashboard/recruiting-fitmap/colleges/page.tsx"))).toBe(
+      true,
+    );
     expect(
       existsSync(
         path.join(rootDir, "src/app/dashboard/recruiting-fitmap/programs/[programId]/page.tsx"),
@@ -85,6 +88,7 @@ describe("FitMap surface contracts", () => {
     expect(journal).toContain("0022_recruiting_fitmap_foundation");
     expect(journal).toContain("0023_recruiting_fitmap_research");
     expect(journal).toContain("0024_recruiting_fitmap_family");
+    expect(journal).toContain("0025_college_universe");
   });
 
   it("adds versioned FitMap foundation tables without a fit_score or letter grade", () => {

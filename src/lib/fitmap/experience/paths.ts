@@ -6,6 +6,7 @@ import {
 
 export const FITMAP_COMPARE_PATH = `${RECRUITING_FITMAP_PATH}/compare`;
 export const FITMAP_SHORTLIST_PATH = `${RECRUITING_FITMAP_PATH}/shortlist`;
+export const FITMAP_COLLEGES_PATH = `${RECRUITING_FITMAP_PATH}/colleges`;
 
 export const FITMAP_PROGRAM_SECTIONS = [
   "overview",

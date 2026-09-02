@@ -1,0 +1,490 @@
+import { randomUUID } from "node:crypto";
+import {
+  institutionPublicKey,
+  normalizeAlias,
+  normalizeInstitutionName,
+  programPublicKey,
+} from "./identity";
+import type { CollegeUniverseStore } from "./store.types";
+import type {
+  CollegeAliasRecord,
+  CollegeAthleticProgramRecord,
+  CollegeCampusRecord,
+  CollegeImportJobRecord,
+  CollegeInstitutionRecord,
+  CollegeMembershipRecord,
+  CollegeProgramSeasonRecord,
+  CollegeReconciliationExceptionRecord,
+  CollegeResearchSaveRecord,
+  CollegeSourceFactRecord,
+  CollegeVerificationRequestRecord,
+  InstitutionStatus,
+} from "./types";
+
+type MemoryDb = {
+  institutions: Map<string, CollegeInstitutionRecord>;
+  aliases: Map<string, CollegeAliasRecord>;
+  campuses: Map<string, CollegeCampusRecord>;
+  memberships: Map<string, CollegeMembershipRecord>;
+  programs: Map<string, CollegeAthleticProgramRecord>;
+  seasons: Map<string, CollegeProgramSeasonRecord>;
+  facts: Map<string, CollegeSourceFactRecord>;
+  factKeys: Map<string, string>;
+  exceptions: Map<string, CollegeReconciliationExceptionRecord>;
+  jobs: Map<string, CollegeImportJobRecord>;
+  snapshots: Map<string, { jobId: string; pageToken: string; payload: unknown }>;
+  research: Map<string, CollegeResearchSaveRecord>;
+  verifications: Map<string, CollegeVerificationRequestRecord>;
+};
+
+function createDb(): MemoryDb {
+  return {
+    institutions: new Map(),
+    aliases: new Map(),
+    campuses: new Map(),
+    memberships: new Map(),
+    programs: new Map(),
+    seasons: new Map(),
+    facts: new Map(),
+    factKeys: new Map(),
+    exceptions: new Map(),
+    jobs: new Map(),
+    snapshots: new Map(),
+    research: new Map(),
+    verifications: new Map(),
+  };
+}
+
+let db: MemoryDb = createDb();
+
+export function resetMemoryCollegeUniverseStoreForTests(): void {
+  db = createDb();
+}
+
+function clone<T>(value: T): T {
+  return structuredClone(value);
+}
+
+export function createMemoryCollegeUniverseStore(): CollegeUniverseStore {
+  return {
+    async listInstitutions() {
+      return [...db.institutions.values()].map(clone);
+    },
+    async getInstitutionByPublicKey(publicKey) {
+      const row = [...db.institutions.values()].find((item) => item.publicKey === publicKey);
+      return row ? clone(row) : null;
+    },
+    async getInstitutionById(id) {
+      const row = db.institutions.get(id);
+      return row ? clone(row) : null;
+    },
+    async upsertInstitution(input) {
+      const publicKey = institutionPublicKey(input);
+      const existing = [...db.institutions.values()].find((row) => row.publicKey === publicKey);
+      const now = new Date().toISOString();
+      if (existing) {
+        const next: CollegeInstitutionRecord = {
+          ...existing,
+          officialName: input.officialName,
+          normalizedName: normalizeInstitutionName(input.officialName),
+          ipedsUnitid: input.ipedsUnitid ?? existing.ipedsUnitid,
+          scorecardId: input.scorecardId ?? existing.scorecardId,
+          opeid: input.opeid ?? existing.opeid,
+          federalSchoolCode: input.federalSchoolCode ?? existing.federalSchoolCode,
+          institutionType: input.institutionType ?? existing.institutionType,
+          ownershipControl: input.ownershipControl ?? existing.ownershipControl,
+          degreeLevels: input.degreeLevels ?? existing.degreeLevels,
+          accreditationStatus: input.accreditationStatus ?? existing.accreditationStatus,
+          city: input.city ?? existing.city,
+          state: input.state ?? existing.state,
+          zipCode: input.zipCode ?? existing.zipCode,
+          country: input.country ?? existing.country,
+          latitude: input.latitude ?? existing.latitude,
+          longitude: input.longitude ?? existing.longitude,
+          officialWebsite: input.officialWebsite ?? existing.officialWebsite,
+          admissionsUrl: input.admissionsUrl ?? existing.admissionsUrl,
+          financialAidUrl: input.financialAidUrl ?? existing.financialAidUrl,
+          academicProgramUrl: input.academicProgramUrl ?? existing.academicProgramUrl,
+          institutionStatus: input.institutionStatus ?? existing.institutionStatus,
+          studentPopulation: input.studentPopulation ?? existing.studentPopulation,
+          campusEnvironment: input.campusEnvironment ?? existing.campusEnvironment,
+          predominantDegree: input.predominantDegree ?? existing.predominantDegree,
+          avgNetPrice: input.avgNetPrice ?? existing.avgNetPrice,
+          completionRate: input.completionRate ?? existing.completionRate,
+          retentionRate: input.retentionRate ?? existing.retentionRate,
+          intendedMajors: input.intendedMajors ?? existing.intendedMajors,
+          isPublished: input.isPublished ?? existing.isPublished,
+          lastVerifiedAt: input.lastVerifiedAt ?? existing.lastVerifiedAt,
+        };
+        db.institutions.set(existing.id, next);
+        return { record: clone(next), created: false };
+      }
+      const record: CollegeInstitutionRecord = {
+        id: randomUUID(),
+        publicKey,
+        ipedsUnitid: input.ipedsUnitid ?? null,
+        scorecardId: input.scorecardId ?? null,
+        opeid: input.opeid ?? null,
+        federalSchoolCode: input.federalSchoolCode ?? null,
+        officialName: input.officialName,
+        normalizedName: normalizeInstitutionName(input.officialName),
+        institutionType: input.institutionType ?? null,
+        ownershipControl: input.ownershipControl ?? null,
+        degreeLevels: input.degreeLevels ?? [],
+        accreditationStatus: input.accreditationStatus ?? null,
+        city: input.city ?? null,
+        state: input.state ?? null,
+        zipCode: input.zipCode ?? null,
+        country: input.country ?? "US",
+        latitude: input.latitude ?? null,
+        longitude: input.longitude ?? null,
+        officialWebsite: input.officialWebsite ?? null,
+        admissionsUrl: input.admissionsUrl ?? null,
+        financialAidUrl: input.financialAidUrl ?? null,
+        academicProgramUrl: input.academicProgramUrl ?? null,
+        institutionStatus: (input.institutionStatus ?? "current") as InstitutionStatus,
+        studentPopulation: input.studentPopulation ?? null,
+        campusEnvironment: input.campusEnvironment ?? null,
+        predominantDegree: input.predominantDegree ?? null,
+        avgNetPrice: input.avgNetPrice ?? null,
+        completionRate: input.completionRate ?? null,
+        retentionRate: input.retentionRate ?? null,
+        intendedMajors: input.intendedMajors ?? [],
+        legacySchoolId: null,
+        isPublished: input.isPublished ?? true,
+        lastVerifiedAt: input.lastVerifiedAt ?? now,
+      };
+      db.institutions.set(record.id, record);
+      return { record: clone(record), created: true };
+    },
+    async listAliases(institutionId) {
+      return [...db.aliases.values()]
+        .filter((row) => !institutionId || row.institutionId === institutionId)
+        .map(clone);
+    },
+    async addAlias(input) {
+      const normalizedAlias = normalizeAlias(input.alias);
+      const existing = [...db.aliases.values()].find(
+        (row) =>
+          row.institutionId === input.institutionId &&
+          row.normalizedAlias === normalizedAlias,
+      );
+      if (existing) return { record: clone(existing), created: false };
+      const record: CollegeAliasRecord = {
+        id: randomUUID(),
+        institutionId: input.institutionId,
+        alias: input.alias,
+        normalizedAlias,
+        aliasKind: input.aliasKind ?? "common_name",
+        reviewed: input.reviewed ?? false,
+      };
+      db.aliases.set(record.id, record);
+      return { record: clone(record), created: true };
+    },
+    async listCampuses(institutionId) {
+      return [...db.campuses.values()]
+        .filter((row) => !institutionId || row.institutionId === institutionId)
+        .map(clone);
+    },
+    async upsertCampus(input) {
+      const existing = [...db.campuses.values()].find(
+        (row) =>
+          row.institutionId === input.institutionId &&
+          row.campusName === input.campusName,
+      );
+      if (existing) {
+        const next = {
+          ...existing,
+          campusKind: input.campusKind ?? existing.campusKind,
+          city: input.city ?? existing.city,
+          state: input.state ?? existing.state,
+          source: input.source,
+          campusStatus: input.campusStatus ?? existing.campusStatus,
+        };
+        db.campuses.set(existing.id, next);
+        return { record: clone(next), created: false };
+      }
+      const record: CollegeCampusRecord = {
+        id: randomUUID(),
+        institutionId: input.institutionId,
+        campusName: input.campusName,
+        campusKind: input.campusKind ?? "main",
+        city: input.city ?? null,
+        state: input.state ?? null,
+        country: input.country ?? "US",
+        latitude: input.latitude ?? null,
+        longitude: input.longitude ?? null,
+        source: input.source,
+        campusStatus: input.campusStatus ?? "current",
+      };
+      db.campuses.set(record.id, record);
+      return { record: clone(record), created: true };
+    },
+    async listMemberships(institutionId) {
+      return [...db.memberships.values()]
+        .filter((row) => !institutionId || row.institutionId === institutionId)
+        .map(clone);
+    },
+    async upsertMembership(input) {
+      const existing = [...db.memberships.values()].find(
+        (row) =>
+          row.institutionId === input.institutionId &&
+          row.governingBody === input.governingBody &&
+          row.division === (input.division ?? null) &&
+          row.membershipStatus === (input.membershipStatus ?? "active"),
+      );
+      if (existing) {
+        const next = {
+          ...existing,
+          subdivision: input.subdivision ?? existing.subdivision,
+          conference: input.conference ?? existing.conference,
+          provisionalOrReclassifying:
+            input.provisionalOrReclassifying ?? existing.provisionalOrReclassifying,
+          source: input.source,
+          lastVerifiedAt: input.lastVerifiedAt ?? existing.lastVerifiedAt,
+        };
+        db.memberships.set(existing.id, next);
+        return { record: clone(next), created: false };
+      }
+      const record: CollegeMembershipRecord = {
+        id: randomUUID(),
+        institutionId: input.institutionId,
+        governingBody: input.governingBody,
+        division: input.division ?? null,
+        subdivision: input.subdivision ?? null,
+        conference: input.conference ?? null,
+        membershipStatus: input.membershipStatus ?? "active",
+        provisionalOrReclassifying: input.provisionalOrReclassifying ?? false,
+        effectiveStart: input.effectiveStart ?? null,
+        effectiveEnd: input.effectiveEnd ?? null,
+        source: input.source,
+        lastVerifiedAt: input.lastVerifiedAt ?? null,
+      };
+      db.memberships.set(record.id, record);
+      return { record: clone(record), created: true };
+    },
+    async listPrograms(filters) {
+      return [...db.programs.values()]
+        .filter((row) => !filters?.sport || row.sport === filters.sport)
+        .filter((row) => !filters?.institutionId || row.institutionId === filters.institutionId)
+        .filter((row) => !filters?.publishedOnly || row.isPublished)
+        .map(clone);
+    },
+    async getProgramByPublicKey(publicKey) {
+      const row = [...db.programs.values()].find((item) => item.publicKey === publicKey);
+      return row ? clone(row) : null;
+    },
+    async upsertProgram(input) {
+      const institution = db.institutions.get(input.institutionId);
+      const instKey = institution?.publicKey ?? input.institutionPublicKey ?? "unknown";
+      const publicKey = programPublicKey(instKey, input);
+      const existing = [...db.programs.values()].find(
+        (row) =>
+          row.institutionId === input.institutionId &&
+          row.sport === (input.sport ?? "football") &&
+          row.genderCategory === (input.genderCategory ?? "men") &&
+          row.designation === (input.designation ?? "varsity"),
+      );
+      if (existing) {
+        const next: CollegeAthleticProgramRecord = {
+          ...existing,
+          governingBody: input.governingBody,
+          division: input.division ?? existing.division,
+          subdivision: input.subdivision ?? existing.subdivision,
+          conference: input.conference ?? existing.conference,
+          programStatus: input.programStatus ?? existing.programStatus,
+          announcedStartSeason: input.announcedStartSeason ?? existing.announcedStartSeason,
+          lastCompetitionSeason: input.lastCompetitionSeason ?? existing.lastCompetitionSeason,
+          officialAthleticsUrl: input.officialAthleticsUrl ?? existing.officialAthleticsUrl,
+          sportPageUrl: input.sportPageUrl ?? existing.sportPageUrl,
+          staffPageUrl: input.staffPageUrl ?? existing.staffPageUrl,
+          rosterPageUrl: input.rosterPageUrl ?? existing.rosterPageUrl,
+          schedulePageUrl: input.schedulePageUrl ?? existing.schedulePageUrl,
+          recruitingQuestionnaireUrl:
+            input.recruitingQuestionnaireUrl ?? existing.recruitingQuestionnaireUrl,
+          verificationStatus: input.verificationStatus ?? existing.verificationStatus,
+          isPublished: input.isPublished ?? existing.isPublished,
+          lastVerifiedAt: input.lastVerifiedAt ?? existing.lastVerifiedAt,
+        };
+        db.programs.set(existing.id, next);
+        return { record: clone(next), created: false };
+      }
+      const record: CollegeAthleticProgramRecord = {
+        id: randomUUID(),
+        publicKey,
+        institutionId: input.institutionId,
+        sport: input.sport ?? "football",
+        genderCategory: input.genderCategory ?? "men",
+        designation: input.designation ?? "varsity",
+        governingBody: input.governingBody,
+        division: input.division ?? null,
+        subdivision: input.subdivision ?? null,
+        conference: input.conference ?? null,
+        programStatus: input.programStatus ?? "active",
+        announcedStartSeason: input.announcedStartSeason ?? null,
+        lastCompetitionSeason: input.lastCompetitionSeason ?? null,
+        officialAthleticsUrl: input.officialAthleticsUrl ?? null,
+        sportPageUrl: input.sportPageUrl ?? null,
+        staffPageUrl: input.staffPageUrl ?? null,
+        rosterPageUrl: input.rosterPageUrl ?? null,
+        schedulePageUrl: input.schedulePageUrl ?? null,
+        recruitingQuestionnaireUrl: input.recruitingQuestionnaireUrl ?? null,
+        verificationStatus: input.verificationStatus ?? "unverified",
+        isPublished: input.isPublished ?? true,
+        lastVerifiedAt: input.lastVerifiedAt ?? null,
+      };
+      db.programs.set(record.id, record);
+      return { record: clone(record), created: true };
+    },
+    async listSeasons(programId) {
+      return [...db.seasons.values()]
+        .filter((row) => !programId || row.programId === programId)
+        .map(clone);
+    },
+    async upsertSeason(input) {
+      const existing = [...db.seasons.values()].find(
+        (row) => row.programId === input.programId && row.season === input.season,
+      );
+      if (existing) {
+        const next = { ...existing, ...input, programId: existing.programId };
+        db.seasons.set(existing.id, next);
+        return { record: clone(next), created: false };
+      }
+      const record: CollegeProgramSeasonRecord = {
+        id: randomUUID(),
+        programId: input.programId,
+        season: input.season,
+        activeThatSeason: input.activeThatSeason ?? true,
+        division: input.division ?? null,
+        conference: input.conference ?? null,
+        headCoach: input.headCoach ?? null,
+        scheduleStatus: input.scheduleStatus ?? null,
+        rosterStatus: input.rosterStatus ?? null,
+        competitionRecord: input.competitionRecord ?? null,
+        source: input.source,
+      };
+      db.seasons.set(record.id, record);
+      return { record: clone(record), created: true };
+    },
+    async listFacts(filters) {
+      return [...db.facts.values()]
+        .filter((row) => !filters?.institutionId || row.institutionId === filters.institutionId)
+        .filter((row) => !filters?.programId || row.programId === filters.programId)
+        .map(clone);
+    },
+    async insertFact(input) {
+      const existingId = db.factKeys.get(input.idempotencyKey);
+      if (existingId) {
+        return { record: clone(db.facts.get(existingId)!), created: false };
+      }
+      const record: CollegeSourceFactRecord = { ...input, id: randomUUID() };
+      db.facts.set(record.id, record);
+      db.factKeys.set(input.idempotencyKey, record.id);
+      return { record: clone(record), created: true };
+    },
+    async markFactReviewedCorrection(factId, nowIso) {
+      const row = db.facts.get(factId);
+      if (!row) return;
+      db.facts.set(factId, {
+        ...row,
+        reviewStatus: "reviewed_correction",
+        retrievedAt: nowIso,
+      });
+    },
+    async listExceptions(status) {
+      return [...db.exceptions.values()]
+        .filter((row) => !status || row.status === status)
+        .map(clone);
+    },
+    async insertException(input) {
+      const record: CollegeReconciliationExceptionRecord = {
+        id: randomUUID(),
+        exceptionKind: input.exceptionKind,
+        title: input.title,
+        detail: input.detail ?? "",
+        provider: input.provider ?? null,
+        sourceUrl: input.sourceUrl ?? null,
+        institutionId: input.institutionId ?? null,
+        programId: input.programId ?? null,
+        payload: input.payload ?? {},
+        status: input.status ?? "open",
+        ingestionJobId: input.ingestionJobId ?? null,
+      };
+      db.exceptions.set(record.id, record);
+      return clone(record);
+    },
+    async createJob(input) {
+      const record: CollegeImportJobRecord = {
+        id: randomUUID(),
+        provider: input.provider,
+        sourceVersion: input.sourceVersion,
+        status: "queued",
+        dryRun: input.dryRun,
+        cursor: {},
+        summary: {},
+        startedAt: null,
+        finishedAt: null,
+      };
+      db.jobs.set(record.id, record);
+      return clone(record);
+    },
+    async updateJob(id, patch) {
+      const existing = db.jobs.get(id);
+      if (!existing) return null;
+      const next = { ...existing, ...patch };
+      db.jobs.set(id, next);
+      return clone(next);
+    },
+    async getJob(id) {
+      const row = db.jobs.get(id);
+      return row ? clone(row) : null;
+    },
+    async saveSnapshot(input) {
+      const key = `${input.jobId}|${input.pageToken}`;
+      if (db.snapshots.has(key)) return { created: false };
+      db.snapshots.set(key, input);
+      return { created: true };
+    },
+    async listSnapshots(jobId) {
+      return [...db.snapshots.values()]
+        .filter((row) => row.jobId === jobId)
+        .map((row) => ({ pageToken: row.pageToken, payload: row.payload }));
+    },
+    async saveResearch(input) {
+      const key = `${input.ownerSubject}|${input.institutionPublicKey}|${input.listKind ?? "research"}`;
+      const existing = [...db.research.values()].find(
+        (row) =>
+          row.ownerSubject === input.ownerSubject &&
+          row.institutionPublicKey === input.institutionPublicKey &&
+          row.listKind === (input.listKind ?? "research"),
+      );
+      if (existing) return { record: clone(existing), created: false };
+      const record: CollegeResearchSaveRecord = {
+        id: randomUUID(),
+        ownerSubject: input.ownerSubject,
+        institutionPublicKey: input.institutionPublicKey,
+        listKind: input.listKind ?? "research",
+        createdAt: new Date().toISOString(),
+      };
+      db.research.set(key, record);
+      return { record: clone(record), created: true };
+    },
+    async listResearch(ownerSubject) {
+      return [...db.research.values()]
+        .filter((row) => row.ownerSubject === ownerSubject)
+        .map(clone);
+    },
+    async requestVerification(input) {
+      const record: CollegeVerificationRequestRecord = {
+        id: randomUUID(),
+        ownerSubject: input.ownerSubject,
+        institutionPublicKey: input.institutionPublicKey,
+        detail: input.detail ?? "",
+        status: "open",
+        createdAt: new Date().toISOString(),
+      };
+      db.verifications.set(record.id, record);
+      return clone(record);
+    },
+  };
+}

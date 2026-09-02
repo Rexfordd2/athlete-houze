@@ -1,0 +1,128 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import { FITMAP_COLLEGES_PATH, withFitMapSession } from "@/lib/fitmap/experience/paths";
+import { NO_VERIFIED_FOOTBALL_COPY } from "@/lib/college-universe/types";
+import { useFitMapExperience } from "./useFitMapExperience";
+import { RecruitingFitMapShell } from "./RecruitingFitMapShell";
+
+type Detail = {
+  publicKey: string;
+  officialName: string;
+  city: string | null;
+  state: string | null;
+  footballCopy: string | null;
+  footballStatus: string;
+  governingBody: string | null;
+  division: string | null;
+  conference: string | null;
+  officialWebsite: string | null;
+  aliases: string[];
+  campuses: Array<{ campusName: string; campusKind: string; city: string | null; state: string | null }>;
+  programs: Array<{
+    publicKey: string;
+    sport: string;
+    governingBody: string;
+    division: string | null;
+    conference: string | null;
+    programStatus: string;
+    lastVerifiedAt: string | null;
+    officialAthleticsUrl: string | null;
+  }>;
+};
+
+export function CollegeInstitutionClient({ publicKey }: { publicKey: string }) {
+  const exp = useFitMapExperience();
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch(`/api/college-universe/institutions/${encodeURIComponent(publicKey)}`, {
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        if (response.status === 401) throw new Error("Sign in to open this college.");
+        if (!response.ok) throw new Error("This college is unavailable.");
+        return response.json() as Promise<{ institution: Detail }>;
+      })
+      .then((body) => setDetail(body.institution))
+      .catch((err: unknown) =>
+        setError(err instanceof Error ? err.message : "This college is unavailable."),
+      );
+  }, [publicKey]);
+
+  return (
+    <RecruitingFitMapShell sessionId={exp.sessionId}>
+      <GlassPanel className="space-y-4">
+        <Link
+          href={withFitMapSession(FITMAP_COLLEGES_PATH, exp.sessionId)}
+          className="text-sm text-electric underline-offset-2 hover:underline"
+        >
+          ← Browse All Colleges
+        </Link>
+        {error ? (
+          <p className="text-sm text-red-300" role="alert">
+            {error}
+          </p>
+        ) : !detail ? (
+          <p className="text-sm text-muted">Loading institution…</p>
+        ) : (
+          <>
+            <h1 className="font-display text-3xl text-white">{detail.officialName}</h1>
+            <p className="text-sm text-muted">
+              {[detail.city, detail.state].filter(Boolean).join(", ")}
+            </p>
+            <p className="text-sm text-amber-200">
+              {detail.footballCopy ??
+                `${detail.governingBody ?? ""} ${detail.division ?? ""} ${detail.conference ?? ""}`.trim()}
+            </p>
+            {detail.footballStatus === "none" ? (
+              <p className="text-sm text-white">{NO_VERIFIED_FOOTBALL_COPY}</p>
+            ) : null}
+            {detail.aliases.length > 0 ? (
+              <p className="text-sm text-muted">Also known as: {detail.aliases.join(", ")}</p>
+            ) : null}
+            {detail.officialWebsite ? (
+              <a
+                href={detail.officialWebsite}
+                className="inline-flex min-h-11 items-center text-electric underline-offset-2 hover:underline"
+                rel="noreferrer"
+              >
+                Official website
+              </a>
+            ) : null}
+            <div>
+              <h2 className="font-display text-lg text-white">Campuses</h2>
+              <ul className="mt-2 space-y-1 text-sm text-muted">
+                {detail.campuses.map((campus) => (
+                  <li key={campus.campusName}>
+                    {campus.campusName} ({campus.campusKind}){" "}
+                    {[campus.city, campus.state].filter(Boolean).join(", ")}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h2 className="font-display text-lg text-white">Athletic programs</h2>
+              {detail.programs.length === 0 ? (
+                <p className="mt-2 text-sm text-muted">{NO_VERIFIED_FOOTBALL_COPY}</p>
+              ) : (
+                <ul className="mt-2 space-y-2 text-sm text-white">
+                  {detail.programs.map((program) => (
+                    <li key={program.publicKey}>
+                      {program.sport} · {program.governingBody} {program.division ?? "Unknown"} ·{" "}
+                      {program.programStatus}
+                      {program.lastVerifiedAt ? ` · verified ${program.lastVerifiedAt.slice(0, 10)}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </>
+        )}
+      </GlassPanel>
+    </RecruitingFitMapShell>
+  );
+}

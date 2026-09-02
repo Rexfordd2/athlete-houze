@@ -1,5 +1,6 @@
 import { isOwnedAthleteUuid } from "@/lib/auth/owned-athlete-id";
 import { PUBLIC_COLLEGE_OPPORTUNITIES } from "@/lib/athlete-houze/public-college-opportunities";
+import type { FootballOpportunityPreview } from "@/lib/athlete-houze/football-opportunity-graph";
 import type { RecruitingEngineError } from "./recruiting-engine-contract";
 import {
   PUBLIC_PREVIEW_SUPPORTED_LEVELS,
@@ -60,6 +61,7 @@ export function validateClaimLimitedIntake(
 export function buildLimitedClaimBoardPackage(
   intake: RecruitingIntakeInput,
   now: Date = new Date(),
+  catalog: readonly FootballOpportunityPreview[] = PUBLIC_COLLEGE_OPPORTUNITIES,
 ):
   | { ok: true; package: ParsedWeeklyPackage; empty: boolean }
   | { ok: false; error: RecruitingEngineError } {
@@ -68,18 +70,19 @@ export function buildLimitedClaimBoardPackage(
     return { ok: false, error: validation };
   }
 
-  const preview = buildPublicPreview({
-    desiredLevels: intake.desiredLevels,
-    statesRegions: intake.statesRegions,
-    footballType: intake.footballType,
-    position: intake.position,
-    gradYear: intake.gradYear,
-    currentLevel: intake.currentLevel,
-  });
-
-  const catalogById = new Map(
-    PUBLIC_COLLEGE_OPPORTUNITIES.map((row) => [row.id, row]),
+  const preview = buildPublicPreview(
+    {
+      desiredLevels: intake.desiredLevels,
+      statesRegions: intake.statesRegions,
+      footballType: intake.footballType,
+      position: intake.position,
+      gradYear: intake.gradYear,
+      currentLevel: intake.currentLevel,
+    },
+    catalog,
   );
+
+  const catalogById = new Map(catalog.map((row) => [row.id, row]));
 
   const best25Targets: RecruitingTarget[] = preview.targets.map((target, index) => {
     const rank = index + 1;
