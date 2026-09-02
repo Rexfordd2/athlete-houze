@@ -45,9 +45,30 @@ export function BuildProgressPanel({ data, onRetry }: BuildProgressPanelProps) {
       )}
 
       {progress.isFailed && (
-        <div className="space-y-3 rounded-sm border border-red-500/30 bg-red-500/10 p-4">
-          <p className="text-sm text-red-100">{BUILD_FAILURE_MESSAGE}</p>
-          {onRetry ? (
+        <div
+          className="space-y-3 rounded-sm border border-red-500/30 bg-red-500/10 p-4"
+          role="alert"
+          aria-live="assertive"
+        >
+          <p className="text-sm text-red-100">
+            {data.failure?.userMessage ?? BUILD_FAILURE_MESSAGE}
+          </p>
+          {data.failure && !data.failure.retryable ? (
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/dashboard/recruiting-board?new=1"
+                className="inline-flex min-h-11 items-center justify-center rounded-sm border border-white/15 px-4 py-2 text-sm text-white hover:bg-white/5"
+              >
+                Start a new board
+              </Link>
+              <Link
+                href="/football"
+                className="inline-flex min-h-11 items-center justify-center rounded-sm border border-white/15 px-4 py-2 text-sm text-white hover:bg-white/5"
+              >
+                Open public preview
+              </Link>
+            </div>
+          ) : onRetry ? (
             <GlowButton type="button" onClick={onRetry} variant="ghost" className="w-full sm:w-auto">
               Try again
             </GlowButton>

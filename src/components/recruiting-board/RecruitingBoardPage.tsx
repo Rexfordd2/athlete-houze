@@ -357,13 +357,22 @@ function BoardContent() {
           <p className="text-sm text-muted">
             {failedWithoutBoard ? (
               <>
-                Your board build did not finish.{" "}
-                <Link
-                  href={`/dashboard/recruiting-board?session=${encodeURIComponent(sessionId)}`}
-                  className="text-gold underline"
-                >
-                  Retry from setup
-                </Link>
+                {data.failure?.userMessage ?? "Your board build did not finish."}{" "}
+                {data.failure && !data.failure.retryable ? (
+                  <Link
+                    href="/football"
+                    className="text-gold underline"
+                  >
+                    Open public preview
+                  </Link>
+                ) : (
+                  <Link
+                    href={`/dashboard/recruiting-board?session=${encodeURIComponent(sessionId)}`}
+                    className="text-gold underline"
+                  >
+                    Retry from setup
+                  </Link>
+                )}
                 .
               </>
             ) : (
@@ -412,6 +421,12 @@ function BoardContent() {
       </header>
 
       {data.isDevDemo ? <DevDemoRecruitingBanner /> : null}
+      {data.boardKind === "claim_limited" ? (
+        <p className="text-sm text-muted" role="status">
+          This is a limited claim-authorized board from the public college
+          registry. No private athlete profile was created.
+        </p>
+      ) : null}
 
       {showPrimaryAction && (
         <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />

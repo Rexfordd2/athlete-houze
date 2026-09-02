@@ -3,6 +3,7 @@
  * Exactly one action from session state — no AI, no workflow framework.
  */
 
+import type { ClientBuildFailure } from "./build-failure";
 import { buildCollegeFitShortlist } from "./college-fit-shortlist";
 import { countTop5VerificationProgress } from "./next-recruiting-action";
 import { buildProofChecklist } from "./proof-checklist";
@@ -90,6 +91,7 @@ export interface DecideRecruitingNextActionInput {
    * board first-paint package.
    */
   draftCount?: number | null;
+  failure?: ClientBuildFailure | null;
 }
 
 function sessionQuery(sessionId: string): string {
@@ -247,14 +249,38 @@ export function decideRecruitingNextAction(
 
   // 5. Build failed
   if (status === "failed") {
+    const failure = input.failure;
+    if (failure?.nextStep === "adjust_intake") {
+      return action({
+        actionKey: "build_failed",
+        title: "Adjust your level selection",
+        whyItMatters: failure.userMessage,
+        estimatedEffort: "5 minutes",
+        destinationRoute: "/dashboard/recruiting-board?new=1",
+        ctaLabel: "Start a new board",
+        blocking: true,
+      });
+    }
+    if (failure?.nextStep === "use_public_preview" || failure?.nextStep === "contact_operator") {
+      return action({
+        actionKey: "build_failed",
+        title: "Use the public football preview",
+        whyItMatters: failure.userMessage,
+        estimatedEffort: "5 minutes",
+        destinationRoute: "/football",
+        ctaLabel: "Open public preview",
+        blocking: true,
+      });
+    }
     return action({
       actionKey: "build_failed",
-      title: "Retry your board build",
+      title: failure?.retryable === false ? "This board cannot be retried" : "Retry your board build",
       whyItMatters:
+        failure?.userMessage ??
         "The last build did not finish. Retry from setup or ask a coach to review the failure before outreach.",
       estimatedEffort: "5 minutes",
       destinationRoute: routeFor("start", sessionId),
-      ctaLabel: "Retry build",
+      ctaLabel: failure?.retryable === false ? "Start a new board" : "Retry build",
       blocking: true,
     });
   }
@@ -546,6 +572,7 @@ export function decideRecruitingNextActionFromClientPackage(
     targetStatuses: data?.targetStatuses ?? null,
     targetStatusProgress: data?.targetStatusProgress ?? null,
     draftCount: data?.draftCount,
+    failure: data?.failure ?? null,
     intake: options?.intake,
     personalizationComplete: options?.personalizationComplete,
     parentOrCoachReviewed: options?.parentOrCoachReviewed,

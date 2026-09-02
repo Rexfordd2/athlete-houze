@@ -67,6 +67,23 @@ describe("buildFitMapView", () => {
     expect(buildFitMapView({ sessionId: SESSION_ID, targets: null }).kind).toBe(
       "empty_board",
     );
+    expect(
+      buildFitMapView({
+        sessionId: SESSION_ID,
+        targets: [],
+        boardStatus: "completed_empty",
+      }).kind,
+    ).toBe("empty_board");
+  });
+
+  it("returns failed_board when a valid session failed without targets", () => {
+    expect(
+      buildFitMapView({
+        sessionId: SESSION_ID,
+        targets: [],
+        boardStatus: "failed",
+      }),
+    ).toEqual({ kind: "failed_board", sessionId: SESSION_ID });
   });
 
   it("builds a shortlist and provenance from stored board fields only", () => {

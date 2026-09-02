@@ -13,6 +13,7 @@ export type FitMapViewKind =
   | "no_session"
   | "invalid_session"
   | "empty_board"
+  | "failed_board"
   | "ready";
 
 export interface FitMapProvenanceNote {
@@ -28,6 +29,7 @@ export type FitMapView =
   | { kind: "no_session" }
   | { kind: "invalid_session" }
   | { kind: "empty_board"; sessionId: string }
+  | { kind: "failed_board"; sessionId: string }
   | {
       kind: "ready";
       sessionId: string;
@@ -42,6 +44,7 @@ export interface BuildFitMapViewInput {
   targets?: RecruitingTarget[] | null;
   verifications?: UrlVerification[] | null;
   targetStatuses?: TargetStatusMap | null;
+  boardStatus?: string | null;
 }
 
 function asTargetList(targets: RecruitingTarget[] | null | undefined): RecruitingTarget[] {
@@ -84,6 +87,9 @@ export function buildFitMapView(input: BuildFitMapViewInput): FitMapView {
   const sessionId = rawSession.toLowerCase();
   const targets = asTargetList(input.targets);
   if (targets.length === 0) {
+    if (input.boardStatus === "failed") {
+      return { kind: "failed_board", sessionId };
+    }
     return { kind: "empty_board", sessionId };
   }
 

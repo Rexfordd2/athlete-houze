@@ -1,4 +1,6 @@
 import { containsBannedClaim, redactUnsafeDemoText } from "@/lib/athlete-houze/safety";
+import { isOwnedAthleteUuid } from "@/lib/auth/owned-athlete-id";
+import { toClientBuildFailure } from "./build-failure";
 import type {
   AthleteFacingWeeklyPackage,
   ClientRecruitingPackage,
@@ -246,6 +248,11 @@ export function gatePackageForClient(
   targetStatuses?: TargetStatusMap | null,
   isDevDemo?: boolean,
   draftCount?: number,
+  extras?: {
+    internalErrorCode?: string | null;
+    occurredAt?: string | null;
+    athleteId?: string | null;
+  },
 ): ClientRecruitingPackage {
   const safePackage = sanitizePackageForClient(pkg);
   const best25 = safePackage?.best25Targets ?? [];
@@ -277,6 +284,18 @@ export function gatePackageForClient(
   // Athlete-safe public error only — never attach internal codes, job ids, or stacks.
   if (status === "failed" && publicError?.trim()) {
     response.error = sanitizeDisplayText(publicError);
+    response.failure = toClientBuildFailure({
+      internalErrorCode: extras?.internalErrorCode,
+      publicError,
+      failedStage: stage,
+      occurredAt: extras?.occurredAt,
+    });
+  }
+
+  if (extras?.athleteId) {
+    response.boardKind = isOwnedAthleteUuid(extras.athleteId)
+      ? "owned"
+      : "claim_limited";
   }
 
   if (isRecruitingBoardInternalDiagnosticsEnabled() && pkg) {

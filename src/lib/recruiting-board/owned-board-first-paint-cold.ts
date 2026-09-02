@@ -328,7 +328,10 @@ export async function getOwnedBoardFirstPaintColdSafe(
         status: summary.status,
         best25Count: summary.best25Targets.length,
       });
-      const client = gateOwnedBoardColdClient(summary);
+      const client = gateOwnedBoardColdClient({
+        ...summary,
+        athleteId: combined.athleteId,
+      });
       return {
         access: { userId: combined.userId, athleteId: combined.athleteId },
         summary,
@@ -355,7 +358,10 @@ export async function getOwnedBoardFirstPaintColdSafe(
       status: summary.status,
       best25Count: summary.best25Targets.length,
     });
-    const client = gateOwnedBoardColdClient(summary);
+    const client = gateOwnedBoardColdClient({
+      ...summary,
+      athleteId: access.athleteId,
+    });
 
     return { access, summary, client, building: readiness.building };
   } catch (error) {
@@ -395,7 +401,10 @@ async function loadClaimAuthorizedFirstPaint(
     status: summary.status,
     best25Count: summary.best25Targets.length,
   });
-  const client = gateOwnedBoardColdClient(summary);
+  const client = gateOwnedBoardColdClient({
+    ...summary,
+    athleteId: access.athleteId,
+  });
   return {
     access: { userId: access.userId, athleteId: access.athleteId },
     summary,

@@ -23,6 +23,9 @@ export const FITMAP_INVALID_SESSION_COPY =
 export const FITMAP_EMPTY_BOARD_COPY =
   "Your board has no targets yet. Finish building the weekly board, then return here for the fit shortlist and comparison.";
 
+export const FITMAP_FAILED_BOARD_COPY =
+  "This Recruiting Board did not finish building, so Recruiting FitMap has no targets to read. Return to the board to retry or start a new board.";
+
 export const FITMAP_LOAD_ERROR_COPY =
   "Recruiting FitMap could not load this board. Your Recruiting Board is unchanged — retry from the board, or rebuild if the session expired.";
 

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { isOwnedAthleteUuid } from "@/lib/auth/owned-athlete-id";
+import { toClientBuildFailure } from "./build-failure";
 import type {
   AthleteFacingWeeklyPackage,
   ClientRecruitingPackage,
@@ -59,6 +61,9 @@ export type OwnedBoardColdGateInput = {
   best25Targets: RecruitingTarget[];
   targetStatuses: TargetStatusMap;
   optionalDegraded?: boolean;
+  athleteId?: string | null;
+  internalErrorCode?: string | null;
+  occurredAt?: string | null;
 };
 
 /**
@@ -126,8 +131,21 @@ export function gateOwnedBoardColdClient(
     response.optionalDegraded = true;
   }
 
-  if (input.status === "failed" && input.publicError?.trim()) {
-    response.error = input.publicError.trim().slice(0, 240);
+  if (input.status === "failed") {
+    const failure = toClientBuildFailure({
+      internalErrorCode: input.internalErrorCode,
+      publicError: input.publicError,
+      failedStage: input.stage,
+      occurredAt: input.occurredAt,
+    });
+    response.failure = failure;
+    response.error = failure.userMessage;
+  }
+
+  if (input.athleteId) {
+    response.boardKind = isOwnedAthleteUuid(input.athleteId)
+      ? "owned"
+      : "claim_limited";
   }
 
   return response;

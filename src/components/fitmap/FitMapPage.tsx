@@ -15,6 +15,7 @@ import { RECRUITING_BOARD_START_PATH } from "@/lib/athlete-houze/athlete-nav";
 import {
   FITMAP_DISCLAIMER,
   FITMAP_EMPTY_BOARD_COPY,
+  FITMAP_FAILED_BOARD_COPY,
   FITMAP_INTRO,
   FITMAP_INVALID_SESSION_COPY,
   FITMAP_LOAD_ERROR_COPY,
@@ -112,6 +113,7 @@ function FitMapContent() {
         targets: data?.package?.best25Targets,
         verifications: data?.verifications,
         targetStatuses: data?.targetStatuses,
+        boardStatus: data?.status,
       }),
     [invalidSession, rawSession, sessionId, data],
   );
@@ -169,6 +171,17 @@ function FitMapContent() {
       <GlassPanel className="space-y-3">
         <p className="text-sm text-muted">{FITMAP_EMPTY_BOARD_COPY}</p>
         <BoardCta sessionId={sessionId} label="Open this Recruiting Board" />
+      </GlassPanel>
+    );
+  }
+
+  if (view.kind === "failed_board") {
+    return (
+      <GlassPanel className="space-y-3">
+        <div role="alert" aria-live="assertive">
+          <p className="text-sm text-amber-200">{FITMAP_FAILED_BOARD_COPY}</p>
+        </div>
+        <BoardCta sessionId={sessionId} label="Return to Recruiting Board" />
       </GlassPanel>
     );
   }

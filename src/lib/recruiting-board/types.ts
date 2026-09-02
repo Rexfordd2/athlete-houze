@@ -327,6 +327,10 @@ export interface ClientRecruitingPackage {
     readmeWeeklyUseMd: string;
   };
   error?: string;
+  /** Structured athlete-safe failure. Never includes stacks, tokens, or IDs. */
+  failure?: import("./build-failure").ClientBuildFailure;
+  /** Claim-authorized boards are limited public-registry packages. */
+  boardKind?: "owned" | "claim_limited";
 }
 
 export interface SessionResumeSummary {

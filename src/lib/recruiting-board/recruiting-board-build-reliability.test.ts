@@ -207,9 +207,15 @@ describe("recruiting board build reliability", () => {
     vi.stubEnv("RECRUITING_ENGINE_SERVICE_URL", "");
     vi.stubEnv("RECRUITING_ENGINE_SERVICE_TOKEN", "");
     const store = getRecruitingSessionStore();
-    const session = await store.createSession(DEV_DEMO_INTAKE, {
-      sourceType: "external_engine",
-    });
+    const session = await store.createSession(
+      {
+        ...DEV_DEMO_INTAKE,
+        athleteId: "11111111-1111-4111-8111-111111111111",
+      },
+      {
+        sourceType: "external_engine",
+      },
+    );
     await runRecruitingBoardBuild(session.id);
     const latest = await store.loadSession(session.id);
     expect(latest?.status).toBe("failed");

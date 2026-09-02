@@ -5,7 +5,11 @@ import { useMemo } from "react";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { buildFitMapHubView } from "@/lib/fitmap/experience/build-hub";
 import { withFitMapSession } from "@/lib/fitmap/experience/paths";
-import { FITMAP_EMPTY_BOARD_COPY, FITMAP_NO_SESSION_COPY } from "@/lib/fitmap/copy";
+import {
+  FITMAP_EMPTY_BOARD_COPY,
+  FITMAP_FAILED_BOARD_COPY,
+  FITMAP_NO_SESSION_COPY,
+} from "@/lib/fitmap/copy";
 import { RECRUITING_BOARD_START_PATH } from "@/lib/athlete-houze/athlete-nav";
 import { useFitMapExperience } from "./useFitMapExperience";
 import { RecruitingFitMapShell } from "./RecruitingFitMapShell";
@@ -86,6 +90,18 @@ export function RecruitingFitMapHub() {
               This Recruiting FitMap session is unavailable. Start a new board to
               continue.
             </p>
+            <Link
+              href={`${RECRUITING_BOARD_START_PATH}?new=1`}
+              className="mt-3 inline-flex min-h-11 items-center text-electric underline-offset-2 hover:underline"
+            >
+              Start a new board
+            </Link>
+          </div>
+        </GlassPanel>
+      ) : exp.view.kind === "failed_board" ? (
+        <GlassPanel>
+          <div role="alert" aria-live="assertive">
+            <p className="text-sm text-amber-200">{FITMAP_FAILED_BOARD_COPY}</p>
             <Link
               href={`${RECRUITING_BOARD_START_PATH}?new=1`}
               className="mt-3 inline-flex min-h-11 items-center text-electric underline-offset-2 hover:underline"

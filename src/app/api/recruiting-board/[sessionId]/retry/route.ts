@@ -96,6 +96,12 @@ export async function POST(request: Request, context: RouteContext) {
           latest.weeklyTracker,
           latest.targetStatuses,
           latest.isDevDemo,
+          undefined,
+          {
+            internalErrorCode: latest.engineInternalErrorCode,
+            occurredAt: latest.updatedAt,
+            athleteId: latest.intake.athleteId,
+          },
         ),
         retryStarted: result.started,
       },

@@ -52,6 +52,7 @@ export function useFitMapExperience() {
         targets: data?.package?.best25Targets,
         verifications: data?.verifications,
         targetStatuses: data?.targetStatuses,
+        boardStatus: data?.status,
       }),
     [sessionId, data],
   );

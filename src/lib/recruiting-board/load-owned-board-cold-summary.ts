@@ -48,6 +48,7 @@ function parseStatus(value: unknown): RecruitingJobStatus {
     value === "pending" ||
     value === "running" ||
     value === "completed" ||
+    value === "completed_empty" ||
     value === "failed"
   ) {
     return value;
