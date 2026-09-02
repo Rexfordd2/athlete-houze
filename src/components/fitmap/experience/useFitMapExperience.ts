@@ -7,6 +7,7 @@ import { buildFitMapView } from "@/lib/fitmap/build-fitmap-view";
 import type { FitMapDecisionRecord } from "@/lib/fitmap/decisions";
 import type { FitMapEvaluationSnapshot } from "@/lib/fitmap/engine";
 import type { FamilyDecisionWorkspace } from "@/lib/fitmap/experience/family-decision";
+import { authorizedRecruitingBoardFetch } from "@/lib/recruiting-board/authorized-board-fetch";
 import { normalizeRecruitingSessionId } from "@/lib/recruiting-board/session-id";
 
 export function useFitMapExperience() {
@@ -22,15 +23,15 @@ export function useFitMapExperience() {
     if (!sessionId) return;
     let cancelled = false;
     Promise.all([
-      fetch(`/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap`).then((res) =>
-        res.json(),
-      ),
-      fetch(`/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap/evaluations`).then(
-        (res) => res.json(),
-      ),
-      fetch(`/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap/family`).then((res) =>
-        res.json(),
-      ),
+      authorizedRecruitingBoardFetch(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap`,
+      ).then((res) => res.json()),
+      authorizedRecruitingBoardFetch(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap/evaluations`,
+      ).then((res) => res.json()),
+      authorizedRecruitingBoardFetch(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap/family`,
+      ).then((res) => res.json()),
     ])
       .then(([decisionJson, evalJson, familyJson]) => {
         if (cancelled) return;

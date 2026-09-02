@@ -81,7 +81,18 @@ export function RecruitingFitMapHub() {
         </p>
       ) : exp.error && !exp.data ? (
         <GlassPanel>
-          <p className="text-sm text-red-300">{exp.error}</p>
+          <div role="alert" aria-live="assertive">
+            <p className="text-sm text-red-300">
+              This Recruiting FitMap session is unavailable. Start a new board to
+              continue.
+            </p>
+            <Link
+              href={`${RECRUITING_BOARD_START_PATH}?new=1`}
+              className="mt-3 inline-flex min-h-11 items-center text-electric underline-offset-2 hover:underline"
+            >
+              Start a new board
+            </Link>
+          </div>
         </GlassPanel>
       ) : exp.view.kind === "empty_board" ? (
         <GlassPanel>

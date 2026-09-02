@@ -34,7 +34,7 @@ interface RouteContext {
   params: Promise<{ sessionId: string }>;
 }
 
-export async function GET(_request: Request, context: RouteContext) {
+export async function GET(request: Request, context: RouteContext) {
   if (!isCoachReviewEnabled()) {
     return NextResponse.json(
       { error: "Coach review is not enabled in this environment." },
@@ -48,7 +48,7 @@ export async function GET(_request: Request, context: RouteContext) {
       "@/lib/auth/api-guards"
     );
     try {
-      await requireApiOwnedSession(sessionId, "read");
+      await requireApiOwnedSession(sessionId, "read", request);
     } catch (error) {
       return ownershipErrorResponse(error);
     }
@@ -94,7 +94,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       "@/lib/auth/api-guards"
     );
     try {
-      await requireApiOwnedSession(sessionId, "write");
+      await requireApiOwnedSession(sessionId, "write", request);
     } catch (error) {
       return ownershipErrorResponse(error);
     }

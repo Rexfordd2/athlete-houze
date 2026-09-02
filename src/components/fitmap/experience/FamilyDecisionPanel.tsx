@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { authorizedRecruitingBoardFetch } from "@/lib/recruiting-board/authorized-board-fetch";
 import {
   FAMILY_QUESTION_GROUPS,
   FAMILY_QUESTION_TEMPLATES,
@@ -30,7 +31,7 @@ export function FamilyDecisionPanel({
 
   useEffect(() => {
     let cancelled = false;
-    fetch(
+    authorizedRecruitingBoardFetch(
       `/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap/family?targetId=${encodeURIComponent(targetId)}`,
     )
       .then((res) => res.json())
@@ -47,7 +48,7 @@ export function FamilyDecisionPanel({
 
   async function save(patch: Record<string, unknown>, createSummary = false) {
     setStatus("Saving…");
-    const res = await fetch(
+    const res = await authorizedRecruitingBoardFetch(
       `/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap/family`,
       {
         method: "PATCH",

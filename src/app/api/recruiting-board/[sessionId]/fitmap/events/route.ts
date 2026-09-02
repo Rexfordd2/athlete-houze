@@ -24,7 +24,7 @@ export async function POST(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Invalid session" }, { status: 400 });
   }
   try {
-    await requireApiOwnedSession(sessionId, "read");
+    await requireApiOwnedSession(sessionId, "read", request);
   } catch (error) {
     return ownershipErrorResponse(error);
   }

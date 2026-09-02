@@ -1,3 +1,4 @@
+import { authorizedRecruitingBoardFetch } from "@/lib/recruiting-board/authorized-board-fetch";
 import type { FitMapSafeEvent } from "./events";
 
 export function recordFitMapSafeEventClient(
@@ -5,9 +6,12 @@ export function recordFitMapSafeEventClient(
   event: FitMapSafeEvent,
 ): void {
   if (!sessionId) return;
-  void fetch(`/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap/events`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ event }),
-  }).catch(() => undefined);
+  void authorizedRecruitingBoardFetch(
+    `/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap/events`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event }),
+    },
+  ).catch(() => undefined);
 }

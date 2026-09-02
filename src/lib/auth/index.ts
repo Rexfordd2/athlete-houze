@@ -46,6 +46,15 @@ export {
 } from "./anonymous-claims";
 
 export {
+  RECRUITING_BOARD_CLAIM_HEADER,
+  readRecruitingBoardClaimHeader,
+} from "./claim-header";
+
+export { resolveAuthenticatedBoardOwner } from "./resolve-authenticated-board-owner";
+
+export { authorizeRecruitingBoardSession } from "./authorize-board-session";
+
+export {
   createDrizzleOwnershipStore,
   getOwnershipStore,
   useOwnershipStoreForTests,

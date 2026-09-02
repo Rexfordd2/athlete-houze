@@ -352,8 +352,8 @@ describe("recruiting board build reliability", () => {
       ),
       "utf8",
     );
-    expect(retry).toContain('requireApiOwnedSession(sessionId, "write")');
-    expect(status).toContain('requireApiOwnedSession(sessionId, "write")');
+    expect(retry).toContain('requireApiOwnedSession(sessionId, "write", request)');
+    expect(status).toContain('requireApiOwnedSession(sessionId, "write", request)');
     expect(retry).toContain("ownershipErrorResponse");
     expect(status).toContain("ownershipErrorResponse");
   });

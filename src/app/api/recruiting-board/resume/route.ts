@@ -46,7 +46,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    await requireApiOwnedSession(sessionId, "read");
+    await requireApiOwnedSession(sessionId, "read", request);
 
     const session = await loadSession(sessionId);
     if (!session) {

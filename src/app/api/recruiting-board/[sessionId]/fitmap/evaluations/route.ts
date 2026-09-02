@@ -30,7 +30,7 @@ function invalidSessionResponse(): NextResponse {
  * Computes fresh readings, then appends immutable 0022 snapshots when the
  * schema is ready. Missing 0022 never blocks the derived response.
  */
-export async function GET(_request: Request, context: RouteContext) {
+export async function GET(request: Request, context: RouteContext) {
   const { sessionId: rawSessionId } = await context.params;
   const sessionId = normalizeRecruitingSessionId(rawSessionId);
   if (!sessionId) {
@@ -38,7 +38,7 @@ export async function GET(_request: Request, context: RouteContext) {
   }
 
   try {
-    await requireApiOwnedSession(sessionId, "read");
+    await requireApiOwnedSession(sessionId, "read", request);
   } catch (error) {
     return ownershipErrorResponse(error);
   }

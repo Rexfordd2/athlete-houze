@@ -30,6 +30,7 @@ import {
 import {
   createAnonymousAthleteClaim,
   getOwnershipStore,
+  resolveAuthenticatedBoardOwner,
 } from "@/lib/auth";
 
 const bodySchema = recruitingIntakeSchema;
@@ -86,7 +87,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const athleteId = buildAthleteIdFromIntake();
+    const owner = await resolveAuthenticatedBoardOwner();
+    const athleteId = owner?.athleteId ?? buildAthleteIdFromIntake();
     const intake = toRecruitingIntakeInput(body, athleteId);
     const session = await withDbTimeout(
       createSession(intake, {
@@ -116,19 +118,21 @@ export async function POST(request: Request) {
       ).catch(() => null)) ?? session;
 
     let claimToken: string | undefined;
-    try {
-      const claim = await withDbTimeout(
-        createAnonymousAthleteClaim(getOwnershipStore(), {
-          recruitingSessionId: latest.id,
-          anonymousAthleteKey: athleteId,
-        }),
-        6_000,
-        "create anonymous athlete claim",
-      );
-      claimToken = claim.claimToken;
-    } catch {
-      // Claim issuance failure must not invent schools; fail closed on save later.
-      claimToken = undefined;
+    if (!owner) {
+      try {
+        const claim = await withDbTimeout(
+          createAnonymousAthleteClaim(getOwnershipStore(), {
+            recruitingSessionId: latest.id,
+            anonymousAthleteKey: athleteId,
+          }),
+          6_000,
+          "create anonymous athlete claim",
+        );
+        claimToken = claim.claimToken;
+      } catch {
+        // Claim issuance failure must not invent schools; fail closed on save later.
+        claimToken = undefined;
+      }
     }
 
     return NextResponse.json(

@@ -10,6 +10,7 @@ import {
   FITMAP_FACTOR_STATUS_LABELS,
 } from "@/lib/fitmap/copy";
 import type { FitMapEvaluationSnapshot, FitMapFactorStatus } from "@/lib/fitmap/engine";
+import { authorizedRecruitingBoardFetch } from "@/lib/recruiting-board/authorized-board-fetch";
 
 const STATUS_STYLES: Record<FitMapFactorStatus, string> = {
   aligned: "border-emerald-500/30 bg-emerald-500/10 text-emerald-200",
@@ -28,7 +29,9 @@ export function FitMapFactorPanel({ sessionId }: FitMapFactorPanelProps) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap/evaluations`)
+    authorizedRecruitingBoardFetch(
+      `/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap/evaluations`,
+    )
       .then(async (res) => {
         const json = (await res.json()) as {
           evaluations?: FitMapEvaluationSnapshot[];

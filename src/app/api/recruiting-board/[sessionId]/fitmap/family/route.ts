@@ -61,7 +61,7 @@ export async function GET(request: Request, context: RouteContext) {
   }
   let access;
   try {
-    access = await requireApiOwnedSession(sessionId, "read");
+    access = await requireApiOwnedSession(sessionId, "read", request);
   } catch (error) {
     return ownershipErrorResponse(error);
   }
@@ -110,7 +110,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   let access;
   try {
-    access = await requireApiOwnedSession(sessionId, "write");
+    access = await requireApiOwnedSession(sessionId, "write", request);
   } catch (error) {
     return ownershipErrorResponse(error);
   }

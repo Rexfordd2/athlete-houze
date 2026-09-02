@@ -17,6 +17,7 @@ import {
   type FitMapDecisionKind,
   type FitMapDecisionRecord,
 } from "@/lib/fitmap/decisions";
+import { authorizedRecruitingBoardFetch } from "@/lib/recruiting-board/authorized-board-fetch";
 import type { CollegeFitShortlistItem } from "@/lib/recruiting-board/college-fit-shortlist";
 
 type DecisionLoadState = "loading" | "ready" | "unavailable" | "error";
@@ -42,7 +43,7 @@ export function FitMapDecisionList({ sessionId, items }: FitMapDecisionListProps
   useEffect(() => {
     let cancelled = false;
 
-    fetch(`/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap`)
+    authorizedRecruitingBoardFetch(`/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap`)
       .then(async (res) => {
         const json = (await res.json()) as {
           decisions?: FitMapDecisionRecord[];
@@ -79,7 +80,7 @@ export function FitMapDecisionList({ sessionId, items }: FitMapDecisionListProps
       setPendingTargetId(targetId);
       setSaveError(null);
       try {
-        const res = await fetch(
+        const res = await authorizedRecruitingBoardFetch(
           `/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap`,
           {
             method: "PATCH",

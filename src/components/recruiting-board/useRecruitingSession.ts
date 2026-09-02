@@ -6,6 +6,7 @@ import {
   isRecruitingBuildActiveStatus,
   isRecruitingBuildSuccessStatus,
 } from "@/lib/recruiting-board/types";
+import { authorizedRecruitingBoardFetch } from "@/lib/recruiting-board/authorized-board-fetch";
 import { writeStoredRecruitingSessionId } from "@/lib/recruiting-board/session-resume-client";
 
 export type RecruitingSessionSurface = "board" | "drafts" | "plan";
@@ -54,7 +55,7 @@ export function useRecruitingSession(
     }
     try {
       const syncBuild = refreshOptions?.syncBuild === true;
-      const res = await fetch(
+      const res = await authorizedRecruitingBoardFetch(
         syncBuild ? buildStatusApiUrl(sessionId) : boardApiUrl(sessionId, surface),
         syncBuild ? { method: "POST" } : undefined,
       );
@@ -82,7 +83,9 @@ export function useRecruitingSession(
 
     async function load() {
       try {
-        const res = await fetch(boardApiUrl(activeSessionId, surface));
+        const res = await authorizedRecruitingBoardFetch(
+          boardApiUrl(activeSessionId, surface),
+        );
         const json = await readRecruitingSessionJson(res);
         if (!res.ok) {
           throw new Error(json.error ?? "Could not load session.");
@@ -111,7 +114,7 @@ export function useRecruitingSession(
   }, [sessionId, surface]);
 
   useEffect(() => {
-    if (!sessionId || !data) return;
+    if (!sessionId || !data || error) return;
     if (
       isRecruitingBuildSuccessStatus(data.status) ||
       data.status === "failed"
@@ -126,7 +129,7 @@ export function useRecruitingSession(
     }, 3000);
 
     return () => clearInterval(timer);
-  }, [sessionId, data?.status, refresh, data]);
+  }, [sessionId, data?.status, refresh, data, error]);
 
   return { data, loading, error, refresh };
 }
@@ -134,9 +137,10 @@ export function useRecruitingSession(
 export async function retryRecruitingBoardBuild(
   sessionId: string,
 ): Promise<ClientRecruitingPackage> {
-  const res = await fetch(`/api/recruiting-board/${sessionId}/retry`, {
-    method: "POST",
-  });
+  const res = await authorizedRecruitingBoardFetch(
+    `/api/recruiting-board/${sessionId}/retry`,
+    { method: "POST" },
+  );
   const json = (await res.json()) as ClientRecruitingPackage & { error?: string };
   if (!res.ok) {
     throw new Error(json.error ?? "Could not retry your board build.");
@@ -149,11 +153,14 @@ export async function verifyTargetSource(
   targetId: string,
   sourceUrl: string,
 ): Promise<ClientRecruitingPackage> {
-  const res = await fetch(`/api/recruiting-board/${sessionId}/verify`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ targetId, sourceUrl }),
-  });
+  const res = await authorizedRecruitingBoardFetch(
+    `/api/recruiting-board/${sessionId}/verify`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ targetId, sourceUrl }),
+    },
+  );
   const json = (await res.json()) as ClientRecruitingPackage & { error?: string };
   if (!res.ok) {
     throw new Error(json.error ?? "Verification failed.");
@@ -166,11 +173,14 @@ export async function updateWeeklyTrackerDay(
   dayId: string,
   patch: { status?: string; notes?: string },
 ): Promise<ClientRecruitingPackage> {
-  const res = await fetch(`/api/recruiting-board/${sessionId}/tracker`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ dayId, ...patch }),
-  });
+  const res = await authorizedRecruitingBoardFetch(
+    `/api/recruiting-board/${sessionId}/tracker`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dayId, ...patch }),
+    },
+  );
   const json = (await res.json()) as ClientRecruitingPackage & { error?: string };
   if (!res.ok) {
     throw new Error(json.error ?? "Could not save tracker.");
@@ -183,11 +193,14 @@ export async function updateTargetWorkflowStatus(
   targetId: string,
   status: TargetWorkflowStatus,
 ): Promise<ClientRecruitingPackage> {
-  const res = await fetch(`/api/recruiting-board/${sessionId}/target-status`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ targetId, status }),
-  });
+  const res = await authorizedRecruitingBoardFetch(
+    `/api/recruiting-board/${sessionId}/target-status`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ targetId, status }),
+    },
+  );
   const json = (await res.json()) as ClientRecruitingPackage & { error?: string };
   if (!res.ok) {
     throw new Error(json.error ?? "Could not save target status.");

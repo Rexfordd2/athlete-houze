@@ -2,7 +2,11 @@ import "server-only";
 
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import { canReadAthleteResource } from "@/lib/auth/athlete-authorization";
-import { requireAuthenticatedIdentity } from "@/lib/auth/identity";
+import {
+  AuthenticationRequiredError,
+  requireAuthenticatedIdentity,
+} from "@/lib/auth/identity";
+import { authorizeRecruitingBoardSession } from "@/lib/auth/authorize-board-session";
 import {
   AccountDisabledError,
   OwnershipAuthorizationError,
@@ -280,6 +284,7 @@ function summaryFromCombined(row: CombinedColdRow, sessionId: string): OwnedBoar
  */
 export async function getOwnedBoardFirstPaintColdSafe(
   sessionId: string,
+  request?: Request,
 ): Promise<OwnedBoardFirstPaintColdSafe | null> {
   const normalized = sessionId?.trim() ?? "";
   if (!isRecruitingSessionIdFormat(normalized)) {
@@ -288,59 +293,113 @@ export async function getOwnedBoardFirstPaintColdSafe(
 
   // Workers: one combined Neon round-trip for auth + board projection.
   if (__shouldUseNeonServerlessForTests()) {
-    const identity = await requireAuthenticatedIdentity();
-    const combined = await loadColdBundleOnNeon(identity.subject, normalized);
-    if (!combined) {
-      throw new OwnershipAuthorizationError();
-    }
-    if (combined.accountStatus === "disabled") {
-      throw new AccountDisabledError();
-    }
-    if (
-      !combined.athleteId ||
-      combined.athleteId === DEMO_ATHLETE_ID ||
-      combined.relationshipStatus !== "active"
-    ) {
-      throw new OwnershipAuthorizationError();
-    }
     try {
-      assertNotDemoAthleteOwnership(combined.athleteId);
-    } catch {
-      throw new OwnershipAuthorizationError();
-    }
+      const identity = await requireAuthenticatedIdentity();
+      const combined = await loadColdBundleOnNeon(identity.subject, normalized);
+      if (!combined) {
+        throw new OwnershipAuthorizationError();
+      }
+      if (combined.accountStatus === "disabled") {
+        throw new AccountDisabledError();
+      }
+      if (
+        !combined.athleteId ||
+        combined.athleteId === DEMO_ATHLETE_ID ||
+        combined.relationshipStatus !== "active"
+      ) {
+        throw new OwnershipAuthorizationError();
+      }
+      try {
+        assertNotDemoAthleteOwnership(combined.athleteId);
+      } catch {
+        throw new OwnershipAuthorizationError();
+      }
 
-    const scope = asScope(combined.permissionScope);
-    if (
-      combined.relationshipStatus !== "active" ||
-      !scope.read.includes("recruiting_board")
-    ) {
-      throw new OwnershipAuthorizationError();
-    }
+      const scope = asScope(combined.permissionScope);
+      if (
+        combined.relationshipStatus !== "active" ||
+        !scope.read.includes("recruiting_board")
+      ) {
+        throw new OwnershipAuthorizationError();
+      }
 
-    const summary = summaryFromCombined(combined, normalized);
+      const summary = summaryFromCombined(combined, normalized);
+      const readiness = resolveOwnedBoardReadiness({
+        status: summary.status,
+        best25Count: summary.best25Targets.length,
+      });
+      const client = gateOwnedBoardColdClient(summary);
+      return {
+        access: { userId: combined.userId, athleteId: combined.athleteId },
+        summary,
+        client,
+        building: readiness.building,
+      };
+    } catch (error) {
+      if (error instanceof AccountDisabledError) throw error;
+      if (error instanceof InvalidRecruitingSessionIdError) throw error;
+      if (request) {
+        return loadClaimAuthorizedFirstPaint(normalized, request);
+      }
+      throw error;
+    }
+  }
+
+  try {
+    // Node / Vitest: ownership store + board-only projection (no engine, no writes).
+    const access = await requireOwnedSessionReadNoWrite(normalized);
+    const summary = await loadOwnedBoardColdSummary(normalized);
+    if (!summary) return null;
+
     const readiness = resolveOwnedBoardReadiness({
       status: summary.status,
       best25Count: summary.best25Targets.length,
     });
     const client = gateOwnedBoardColdClient(summary);
-    return {
-      access: { userId: combined.userId, athleteId: combined.athleteId },
-      summary,
-      client,
-      building: readiness.building,
-    };
+
+    return { access, summary, client, building: readiness.building };
+  } catch (error) {
+    if (
+      error instanceof AuthenticationRequiredError ||
+      error instanceof AccountDisabledError ||
+      error instanceof InvalidRecruitingSessionIdError ||
+      (error instanceof Error &&
+        (error.name === "AuthenticationRequiredError" ||
+          error.name === "AccountDisabledError" ||
+          error.name === "InvalidRecruitingSessionIdError"))
+    ) {
+      if (
+        request &&
+        (error instanceof AuthenticationRequiredError ||
+          (error instanceof Error && error.name === "AuthenticationRequiredError"))
+      ) {
+        return loadClaimAuthorizedFirstPaint(normalized, request);
+      }
+      throw error;
+    }
+    if (request) {
+      return loadClaimAuthorizedFirstPaint(normalized, request);
+    }
+    throw error;
   }
+}
 
-  // Node / Vitest: ownership store + board-only projection (no engine, no writes).
-  const access = await requireOwnedSessionReadNoWrite(normalized);
-  const summary = await loadOwnedBoardColdSummary(normalized);
+async function loadClaimAuthorizedFirstPaint(
+  sessionId: string,
+  request: Request,
+): Promise<OwnedBoardFirstPaintColdSafe | null> {
+  const access = await authorizeRecruitingBoardSession(sessionId, "read", request);
+  const summary = await loadOwnedBoardColdSummary(sessionId);
   if (!summary) return null;
-
   const readiness = resolveOwnedBoardReadiness({
     status: summary.status,
     best25Count: summary.best25Targets.length,
   });
   const client = gateOwnedBoardColdClient(summary);
-
-  return { access, summary, client, building: readiness.building };
+  return {
+    access: { userId: access.userId, athleteId: access.athleteId },
+    summary,
+    client,
+    building: readiness.building,
+  };
 }

@@ -33,12 +33,12 @@ const createSchema = z.object({
   allowPracticeDraft: z.boolean().optional(),
 });
 
-export async function GET(_request: Request, context: RouteContext) {
+export async function GET(request: Request, context: RouteContext) {
   const { sessionId } = await context.params;
 
   let access;
   try {
-    access = await requireApiOwnedSession(sessionId, "read");
+    access = await requireApiOwnedSession(sessionId, "read", request);
   } catch (error) {
     return ownershipErrorResponse(error);
   }
@@ -101,7 +101,7 @@ export async function POST(request: Request, context: RouteContext) {
 
   let access;
   try {
-    access = await requireApiOwnedSession(sessionId, "write");
+    access = await requireApiOwnedSession(sessionId, "write", request);
   } catch (error) {
     return ownershipErrorResponse(error);
   }

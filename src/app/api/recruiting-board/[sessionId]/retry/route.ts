@@ -76,7 +76,7 @@ export async function POST(request: Request, context: RouteContext) {
       return invalidSessionResponse();
     }
 
-    await requireApiOwnedSession(sessionId, "write");
+    await requireApiOwnedSession(sessionId, "write", request);
 
     // Do not wrap external createJob in the short DB timeout — that can leave a
     // session "running" with no externalJobId when the race loses. Ownership and

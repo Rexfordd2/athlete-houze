@@ -66,7 +66,7 @@ function fitmapErrorResponse(error: unknown, fallback: string): NextResponse {
   );
 }
 
-export async function GET(_request: Request, context: RouteContext) {
+export async function GET(request: Request, context: RouteContext) {
   const { sessionId: rawSessionId } = await context.params;
   const sessionId = normalizeRecruitingSessionId(rawSessionId);
   if (!sessionId) {
@@ -74,7 +74,7 @@ export async function GET(_request: Request, context: RouteContext) {
   }
 
   try {
-    await requireApiOwnedSession(sessionId, "read");
+    await requireApiOwnedSession(sessionId, "read", request);
   } catch (error) {
     return ownershipErrorResponse(error);
   }
@@ -114,7 +114,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   let access;
   try {
-    access = await requireApiOwnedSession(sessionId, "write");
+    access = await requireApiOwnedSession(sessionId, "write", request);
   } catch (error) {
     return ownershipErrorResponse(error);
   }
