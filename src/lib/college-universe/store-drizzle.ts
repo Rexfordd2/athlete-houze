@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, asc, count, eq, exists, ilike, inArray, notExists, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db/client";
 import {
   collegeUniverseAliases,
@@ -17,6 +18,11 @@ import {
   collegeUniverseSourceFacts,
   collegeUniverseVerificationRequests,
 } from "@/db/schema/college-universe";
+
+const siblingFootballPrograms = alias(
+  collegeUniverseAthleticPrograms,
+  "sibling_football_programs",
+);
 import { TRADE_OR_ADULT_NAME_RE } from "./recruiting-relevant";
 import { withSchemaReadiness } from "@/lib/db/schema-readiness";
 import {
@@ -343,14 +349,38 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
                 ),
               ),
           );
+          const directProgramMatch = or(
+            ilike(collegeUniverseAthleticPrograms.programName, like),
+            ilike(collegeUniverseAthleticPrograms.normalizedProgramName, like),
+          )!;
+          const siblingProgramMatch = db
+            .select({ id: siblingFootballPrograms.id })
+            .from(siblingFootballPrograms)
+            .where(
+              and(
+                eq(
+                  siblingFootballPrograms.institutionId,
+                  collegeUniverseInstitutions.id,
+                ),
+                eq(siblingFootballPrograms.sport, filters.sport ?? "football"),
+                eq(siblingFootballPrograms.isPublished, true),
+                or(
+                  ilike(siblingFootballPrograms.programName, like),
+                  ilike(siblingFootballPrograms.normalizedProgramName, like),
+                ),
+              ),
+            );
+          const institutionMatch = or(
+            ilike(collegeUniverseInstitutions.officialName, like),
+            ilike(collegeUniverseInstitutions.normalizedName, like),
+            ilike(collegeUniverseInstitutions.city, like),
+            ilike(collegeUniverseInstitutions.state, like),
+            aliasMatch,
+          )!;
           conditions.push(
             or(
-              ilike(collegeUniverseAthleticPrograms.programName, like),
-              ilike(collegeUniverseAthleticPrograms.normalizedProgramName, like),
-              ilike(collegeUniverseInstitutions.officialName, like),
-              ilike(collegeUniverseInstitutions.normalizedName, like),
-              ilike(collegeUniverseInstitutions.city, like),
-              aliasMatch,
+              directProgramMatch,
+              and(notExists(siblingProgramMatch), institutionMatch),
             )!,
           );
         }
