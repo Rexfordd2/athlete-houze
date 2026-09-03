@@ -335,6 +335,8 @@ export interface ClientRecruitingPackage {
   boardKind?: "owned" | "claim_limited";
   /** Safe source mode for operator diagnostics and user-facing copy. */
   sourceMode?: "public_matcher" | "external_engine" | "completed_empty" | "failed";
+  /** True when this public board is durably linked to the current signed-in account. */
+  authenticatedOwner?: boolean;
 }
 
 export interface SessionResumeSummary {
