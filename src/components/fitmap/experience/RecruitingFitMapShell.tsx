@@ -17,7 +17,7 @@ import {
 
 const SUBNAV = [
   { href: RECRUITING_FITMAP_PATH, step: "01", label: "Overview", detail: "See your next move" },
-  { href: FITMAP_COLLEGES_PATH, step: "02", label: "Explore", detail: "Find programs" },
+  { href: FITMAP_COLLEGES_PATH, step: "02", label: "Explore", detail: "Browse All Colleges" },
   { href: FITMAP_SHORTLIST_PATH, step: "03", label: "Shortlist", detail: "Sort your options" },
   { href: FITMAP_COMPARE_PATH, step: "04", label: "Compare", detail: "Review the evidence" },
 ] as const;
