@@ -88,7 +88,8 @@ const isCollegeUniverseOperatorApi = createRouteMatcher([
 ]);
 
 /**
- * Public create / session-only preview remain anonymous.
+ * Public create / session-only preview remain unprotected.
+ * The durable build still receives Clerk context when a user is already signed in.
  * `public-preview` MUST be listed here: `/api/recruiting-board/:sessionId`
  * would otherwise treat "public-preview" as a private session id and Clerk
  * auth.protect() rewrites signed-out POSTs to a 404 — which is the conversion
@@ -101,14 +102,15 @@ const isPublicRecruitingBuild = createRouteMatcher([
   "/api/recruiting-board/public-preview",
 ]);
 
-/**
- * Public football page + server actions — Clerk runs; authentication not required
- * until Save Board.
- */
+/** Durable build is public, but Clerk context links an already signed-in owner. */
 const isDurableRecruitingBuild = createRouteMatcher([
   "/api/recruiting-board/build",
 ]);
 
+/**
+ * Public football page + server actions — Clerk runs; authentication not required
+ * until Save Board.
+ */
 const isPublicFootballPage = createRouteMatcher([
   "/football",
   "/football/(.*)",
