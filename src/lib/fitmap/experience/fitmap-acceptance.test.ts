@@ -37,7 +37,7 @@ import { assessProofLinkReadiness } from "@/lib/recruiting-board/proof-readiness
 import { scopeRecruitingBoardRowId } from "@/lib/recruiting-board/session-db-mapper";
 import { userFacingSourceCopy } from "@/lib/recruiting-board/source-mode";
 import type { RecruitingIntakeInput, RecruitingTarget } from "@/lib/recruiting-board/types";
-import { FITMAP_COMPARE_MAX } from "@/lib/fitmap/experience/build-compare";
+import { buildFitMapCompareView, FITMAP_COMPARE_MAX } from "@/lib/fitmap/experience/build-compare";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -360,6 +360,16 @@ describe("FitMap Test A acceptance regressions", () => {
       max: FITMAP_COMPARE_MAX,
     });
     expect(capped).toHaveLength(3);
+
+    const savedOnlyView = buildFitMapCompareView(
+      [],
+      [candidates[0]!.targetId],
+      new Date("2026-09-03T00:00:00.000Z"),
+      candidates,
+    );
+    expect(savedOnlyView.columns).toHaveLength(1);
+    expect(savedOnlyView.columns[0]?.organizationName).toBe("State University");
+    expect(savedOnlyView.columns[0]?.factors).toEqual({});
   });
 
   it("joins Scorecard/IPEDS facts onto board evaluations without inventing GPA absence", () => {
