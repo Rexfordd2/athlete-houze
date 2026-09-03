@@ -221,10 +221,7 @@ export function FitMapDecisionList({ sessionId, items }: FitMapDecisionListProps
                   </div>
                 </div>
 
-                <details
-                  defaultOpen={hasNote}
-                  className="group mt-3 border-t border-white/10 pt-2"
-                >
+                <details className="group mt-3 border-t border-white/10 pt-2">
                   <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between text-sm text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/60 [&::-webkit-details-marker]:hidden">
                     <span>{hasNote ? "Edit decision note" : "Add optional note"}</span>
                     <span className="text-electric transition group-open:rotate-45" aria-hidden="true">
