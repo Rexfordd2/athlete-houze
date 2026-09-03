@@ -1,14 +1,12 @@
 /**
  * Founding Athlete Pilot conversion destination.
  *
- * Reuses the validated Partner With Us operator inbox. Mailto subject and body
- * are fixed templates — never intake answers, names, schools, DOB, phone, or
- * other athlete fields.
+ * The public site no longer embeds an operator inbox. This legacy mailto helper
+ * therefore fails closed until an approved destination is supplied explicitly
+ * by a server-owned caller.
  */
 
-import { MANUAL_BETA_CONTACT_EMAIL } from "@/lib/recruiting-board/manual-beta-onboarding";
-
-export const FOUNDING_PILOT_CONTACT_EMAIL = MANUAL_BETA_CONTACT_EMAIL;
+export const FOUNDING_PILOT_CONTACT_EMAIL: string | null = null;
 
 export const FOUNDING_PILOT_SUBJECT = "Founding Athlete Pilot Conversation";
 
@@ -70,7 +68,7 @@ export function buildFoundingPilotMailtoHref(
   const resolved = resolveFoundingPilotContactEmail(email);
   if (!resolved) {
     throw new Error(
-      "Founding Athlete Pilot contact destination is not configured. Set the approved Partner With Us operator inbox before enabling this CTA.",
+      "Founding Athlete Pilot contact destination is not configured. Set the approved operator inbox before enabling this CTA.",
     );
   }
   const subject = encodeURIComponent(FOUNDING_PILOT_SUBJECT);
