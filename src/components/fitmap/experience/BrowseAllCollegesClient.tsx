@@ -345,11 +345,7 @@ export function BrowseAllCollegesClient() {
             </div>
           </form>
 
-          <details
-            key={scope + ":" + String(activeFilterCount > 0)}
-            defaultOpen={activeFilterCount > 0}
-            className="group mt-3 rounded-lg border border-white/10 bg-black/15"
-          >
+          <details className="group mt-3 rounded-lg border border-white/10 bg-black/15">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-sm text-white/65 focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/60 [&::-webkit-details-marker]:hidden">
               <span>
                 Filters
