@@ -99,12 +99,20 @@ function includesProofKind(items: MissingProofItem[], kind: "film" | "profile"):
  */
 export function mergeMissingPublicLinkProof(input: {
   stored?: MissingProofItem[] | null;
-  intake?: Pick<RecruitingIntakeInput, "filmLinkOptional" | "profileLinkOptional"> | null;
+  intake?: {
+    filmLinkOptional?: string | null;
+    profileLinkOptional?: string | null;
+  } | null;
   athleteId?: string | null;
 }): MissingProofItem[] {
   const gaps = [...(input.stored ?? [])];
   if (!input.intake) return gaps;
-  const readiness = assessProofLinkReadiness({ intake: input.intake });
+  const readiness = assessProofLinkReadiness({
+    intake: {
+      filmLinkOptional: input.intake.filmLinkOptional ?? undefined,
+      profileLinkOptional: input.intake.profileLinkOptional ?? undefined,
+    },
+  });
   const athleteId = input.athleteId ?? "";
 
   if (!readiness.filmLinkWorks && !includesProofKind(gaps, "film")) {
