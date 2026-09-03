@@ -23,7 +23,7 @@ describe("college universe surface contracts", () => {
     expect(sql).toMatch(/Do not run on production without review/);
     expect(sql).not.toContain("DROP TABLE");
     expect(getMigrationJournalTags()).toContain("0025_college_universe");
-    expect(getExpectedMigrationHead()).toBe("0027_fitmap_workflow_correction");
+    expect(getExpectedMigrationHead()).toBe("0028_college_football_program_identity");
     const coverageSql = read("src/db/migrations/0026_college_universe_coverage.sql");
     expect(coverageSql).toContain("college_universe_coverage_manifests");
     expect(coverageSql).toContain("DROP INDEX IF EXISTS \"college_universe_institutions_opeid_uidx\"");
@@ -34,6 +34,11 @@ describe("college universe surface contracts", () => {
     expect(correctionSql).toContain("college_universe_source_totals");
     expect(correctionSql).not.toContain("DROP TABLE");
     expect(getMigrationJournalTags()).toContain("0027_fitmap_workflow_correction");
+    const footballIdentitySql = read("src/db/migrations/0028_college_football_program_identity.sql");
+    expect(footballIdentitySql).toContain("program_name");
+    expect(footballIdentitySql).toContain("source_program_key");
+    expect(footballIdentitySql).not.toContain("DROP TABLE");
+    expect(getMigrationJournalTags()).toContain("0028_college_football_program_identity");
   });
 
   it("ships Browse All Colleges inside the FitMap shell", () => {
