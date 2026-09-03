@@ -317,8 +317,11 @@ export function BrowseAllCollegesClient() {
             }}
           >
             <div className="flex flex-col gap-2 sm:flex-row">
-              <label className="sr-only" htmlFor="fitmap-program-search">
-                Program, college, city, or state
+              <label
+                className="font-hud text-[11px] uppercase tracking-[0.14em] text-white/55 sm:self-center"
+                htmlFor="fitmap-program-search"
+              >
+                Search programs
               </label>
               <input
                 id="fitmap-program-search"
