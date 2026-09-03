@@ -100,6 +100,28 @@ describe("Clerk middleware coverage for public football flow", () => {
     expect(source).toContain("/api/football/(.*)");
   });
 
+  it("keeps account-linked game-plan reads public but auth-aware", () => {
+    const cpuBypassBody = extractFunctionBody(source, "isClerkCpuBypassSurface");
+    expect(source).toContain("isAccountAwareFootballGamePlan");
+    expect(source).toContain('"/api/football/game-plan/(.*)"');
+    expect(cpuBypassBody).toContain("!isAccountAwareFootballGamePlan(request)");
+    expect(clerkCallbackBody).toMatch(
+      /if \(isAccountAwareFootballGamePlan\(request\)\) \{\s*return nextWithBetaRobots\(request\);\s*\}/,
+    );
+
+    const gamePlanRoute = readFileSync(
+      path.join(
+        repoRoot,
+        "src/app/api/football/game-plan/[sessionId]/route.ts",
+      ),
+      "utf8",
+    );
+    expect(gamePlanRoute).toContain("resolveSignedInUserId");
+    expect(gamePlanRoute).toContain(
+      "session.authenticatedOwnerUserId === signedInUserId",
+    );
+  });
+
   it("allows Save Board claim API to reach auth() via Clerk context", () => {
     const claimCore = readFileSync(
       path.join(repoRoot, "src/lib/auth/claim-and-save-board.ts"),
