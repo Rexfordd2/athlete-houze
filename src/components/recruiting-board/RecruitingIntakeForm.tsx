@@ -820,6 +820,10 @@ export function RecruitingIntakeForm({
           <div className="space-y-4 text-sm">
             <SummarySection title="You as an athlete">
               <SummaryRow
+                label="Completed by"
+                value={extras.actorRole === "parent" ? "Parent / guardian" : "Athlete"}
+              />
+              <SummaryRow
                 label="Sport"
                 value={
                   FOOTBALL_TYPE_PRESETS.find((preset) => preset.value === values.footballType)
@@ -863,6 +867,13 @@ export function RecruitingIntakeForm({
 
             <SummarySection title="Your proof">
               <SummaryRow
+                label="Film status"
+                value={
+                  FILM_STATUS_OPTIONS.find((option) => option.value === extras.filmStatus)
+                    ?.label ?? "Not added"
+                }
+              />
+              <SummaryRow
                 label="Film link"
                 value={(values.filmLinkOptional ?? "").trim() || "Not added"}
               />
@@ -881,6 +892,10 @@ export function RecruitingIntakeForm({
             </SummarySection>
 
             <SummarySection title="Fit preferences">
+              <SummaryRow
+                label="Primary goal"
+                value={extras.primaryGoal.trim() || "Not added"}
+              />
               <SummaryRow
                 label="Timeline"
                 value={urgencyPresetLabel(values.urgency)}
