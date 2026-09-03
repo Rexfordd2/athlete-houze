@@ -7,6 +7,7 @@ import {
   isBlockedOutreachUrl,
   mapCsvRowToDraft,
   mapCsvRowToTarget,
+  normalizePublicSourceUrl,
   sanitizeDisplayText,
   sanitizeRecruitingJobLogLine,
 } from "@/lib/recruiting-board/safety-gates";
@@ -47,6 +48,14 @@ describe("recruiting-board safety gates", () => {
     expect(isBlockedOutreachUrl("tel:5551234567")).toBe(true);
     expect(isBlockedOutreachUrl("sms:5551234567")).toBe(true);
     expect(isBlockedOutreachUrl("https://school.edu/coaches")).toBe(false);
+  });
+
+  it("normalizes scheme-less official websites without dropping them", () => {
+    expect(normalizePublicSourceUrl("www.gatech.edu/")).toBe("https://www.gatech.edu/");
+    expect(normalizePublicSourceUrl("https://example.edu/football")).toBe(
+      "https://example.edu/football",
+    );
+    expect(normalizePublicSourceUrl("mailto:coach@example.edu")).toBe("");
   });
 
   it("rejects unsafe source URLs", () => {

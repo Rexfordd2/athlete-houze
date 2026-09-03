@@ -130,7 +130,7 @@ describe("football lead magnet game plan", () => {
     expect(plan.readiness).toBe("Build First");
   });
 
-  it("rejects do-not-use and unsafe URL targets from preview", () => {
+  it("rejects do-not-use targets and keeps schools whose source URL lacks a scheme", () => {
     expect(
       coerceSafeRecruitingTarget({
         ...baseTarget,
@@ -138,12 +138,19 @@ describe("football lead magnet game plan", () => {
       }),
     ).toBeNull();
 
-    expect(
-      coerceSafeRecruitingTarget({
-        ...baseTarget,
-        bestContactUrl: "mailto:coach@example.edu",
-      }),
-    ).toBeNull();
+    const hostOnly = coerceSafeRecruitingTarget({
+      ...baseTarget,
+      bestContactUrl: "www.gatech.edu/",
+    });
+    expect(hostOnly?.organizationName).toBe(baseTarget.organizationName);
+    expect(hostOnly?.bestContactUrl).toBe("https://www.gatech.edu/");
+
+    const mailto = coerceSafeRecruitingTarget({
+      ...baseTarget,
+      bestContactUrl: "mailto:coach@example.edu",
+    });
+    expect(mailto?.organizationName).toBe(baseTarget.organizationName);
+    expect(mailto?.bestContactUrl).toBe("");
 
     expect(
       coerceSafeRecruitingTarget({
@@ -151,6 +158,30 @@ describe("football lead magnet game plan", () => {
         organizationName: "",
       }),
     ).toBeNull();
+  });
+
+  it("keeps all 25 matcher programs when some official websites omit https", () => {
+    const many = Array.from({ length: 25 }, (_, i) => ({
+      ...baseTarget,
+      id: `org-${i}`,
+      organizationId: `org-${i}`,
+      organizationName: `School ${i}`,
+      targetRank: i + 1,
+      bestContactUrl: i < 4 ? `www.school${i}.edu/` : `https://school${i}.edu/football`,
+    }));
+    const plan = buildFootballGamePlan({
+      sessionId: "sess-host-only-urls",
+      status: "completed",
+      stage: "done",
+      targets: many,
+      intake: {
+        currentLevel: "high_school",
+        gradYear: "2027",
+        urgency: "medium",
+      },
+    });
+    expect(plan.inspectableTargets).toHaveLength(25);
+    expect(plan.totalSafeTargetsKnown).toBe(25);
   });
 
   it("limits preview size even when many targets exist", () => {

@@ -115,6 +115,27 @@ export function isSafeHttpUrl(url: string): boolean {
   }
 }
 
+const HOST_LIKE_SOURCE =
+  /^(?:www\.)?[\w.-]+\.[a-z]{2,}(?:[/:?#].*)?$/i;
+
+/**
+ * Public matcher/source URLs must be http(s). IPEDS/Scorecard official
+ * websites sometimes omit the scheme (`www.gatech.edu/`). Normalize those
+ * to https:// so a missing scheme never drops a qualifying program.
+ * Blocked outreach schemes stay empty.
+ */
+export function normalizePublicSourceUrl(url: string): string {
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  if (isBlockedOutreachUrl(trimmed)) return "";
+  if (isSafeHttpUrl(trimmed)) return trimmed;
+  if (HOST_LIKE_SOURCE.test(trimmed)) {
+    const candidate = `https://${trimmed.replace(/^\/+/, "")}`;
+    return isSafeHttpUrl(candidate) ? candidate : "";
+  }
+  return "";
+}
+
 export function assertSafeSourceUrl(url: string): void {
   if (!url.trim()) {
     throw new Error("Source URL is required before outreach.");

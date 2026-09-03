@@ -6,6 +6,7 @@ import {
   type PublicPreviewResult,
   type PublicPreviewTarget,
 } from "@/lib/recruiting-board/public-preview-match";
+import { normalizePublicSourceUrl } from "@/lib/recruiting-board/safety-gates";
 import {
   assertCandidatePoolDidNotCollapse,
   resolveCandidatePoolMode,
@@ -55,18 +56,20 @@ function contactPath(program: CollegeAthleticProgramRecord): {
   if (program.recruitingQuestionnaireUrl) {
     return {
       type: "recruiting_questionnaire",
-      url: program.recruitingQuestionnaireUrl,
+      url: normalizePublicSourceUrl(program.recruitingQuestionnaireUrl),
       label: "Official recruiting questionnaire",
     };
   }
   if (program.staffPageUrl) {
     return {
       type: "staff_directory",
-      url: program.staffPageUrl,
+      url: normalizePublicSourceUrl(program.staffPageUrl),
       label: "Official staff directory",
     };
   }
-  const url = program.officialAthleticsUrl ?? program.sportPageUrl ?? "";
+  const url = normalizePublicSourceUrl(
+    program.officialAthleticsUrl ?? program.sportPageUrl ?? "",
+  );
   return { type: "program_page", url, label: "Official athletics page" };
 }
 
@@ -106,7 +109,10 @@ export function athleticProgramToOpportunity(
     footballType: "tackle",
     contactType: contact.label,
     bestContactPathType: contact.type,
-    sourceUrl: contact.url || institution.officialWebsite || "https://nces.ed.gov/ipeds/use-the-data",
+    sourceUrl:
+      contact.url ||
+      normalizePublicSourceUrl(institution.officialWebsite ?? "") ||
+      "https://nces.ed.gov/ipeds/use-the-data",
     sourceOfficial: true,
     confidence,
     confidenceLabel: confidence >= 80 ? "high" : confidence >= 70 ? "medium" : "low",

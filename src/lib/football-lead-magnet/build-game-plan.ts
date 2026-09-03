@@ -6,7 +6,10 @@ import {
   isDoNotUseTarget,
 } from "@/lib/recruiting-board/target-board";
 import type { RecruitingTarget } from "@/lib/recruiting-board/types";
-import { isSafeHttpUrl } from "@/lib/recruiting-board/safety-gates";
+import {
+  isSafeHttpUrl,
+  normalizePublicSourceUrl,
+} from "@/lib/recruiting-board/safety-gates";
 import type {
   BuildFootballGamePlanInput,
   FootballContactReadiness,
@@ -61,14 +64,11 @@ export function coerceSafeRecruitingTarget(
 ): RecruitingTarget | null {
   const organizationName = asString(raw.organizationName);
   const organizationId = asString(raw.organizationId) || organizationName;
-  const bestContactUrl = asString(raw.bestContactUrl);
+  const bestContactUrl = normalizePublicSourceUrl(asString(raw.bestContactUrl));
   const targetRank = asNumber(raw.targetRank);
   const id = asString(raw.id) || `${organizationId}-${targetRank || 0}`;
 
   if (!organizationName) return null;
-  // Public preview never exposes contact URLs. If a URL is present on the raw
-  // record it must be http(s); missing URL is allowed for card projection.
-  if (bestContactUrl && !isSafeHttpUrl(bestContactUrl)) return null;
 
   const target: RecruitingTarget = {
     id,

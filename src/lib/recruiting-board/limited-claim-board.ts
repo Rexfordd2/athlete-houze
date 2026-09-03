@@ -9,6 +9,7 @@ import {
 import {
   buildTargetId,
   computeTargetReviewFlags,
+  normalizePublicSourceUrl,
 } from "./safety-gates";
 import { claimLimitedMissingProof } from "./proof-readiness";
 import type {
@@ -96,7 +97,7 @@ export function buildLimitedClaimBoardPackage(
       organizationName: target.organizationName,
       opportunityLevel: catalog?.opportunityLevel ?? "college",
       bestContactPathType: catalog?.bestContactPathType ?? target.contactPathLabel,
-      bestContactUrl: target.sourceUrl,
+      bestContactUrl: normalizePublicSourceUrl(target.sourceUrl),
       verificationStatus: catalog?.verificationStatus ?? "verified_recent",
       contactPriority: catalog?.contactPriority ?? "secondary",
       recheckAfter: catalog?.lastVerifiedAt ?? target.sourceCheckedAt,
