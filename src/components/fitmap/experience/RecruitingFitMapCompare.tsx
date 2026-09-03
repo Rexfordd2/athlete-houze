@@ -78,9 +78,14 @@ export function RecruitingFitMapCompare() {
       }),
     [targets, saved, sessionId],
   );
+  const selectionTargets = useMemo(
+    () => candidates.map((candidate) => ({ id: candidate.targetId })),
+    [candidates],
+  );
+  const [standaloneSelected, setStandaloneSelected] = useState<string[]>([]);
   const storedSelected = useSyncExternalStore(
     (onChange) => subscribeToComparisonSelection(sessionId, onChange),
-    () => getComparisonSelectionSnapshot(sessionId, targets),
+    () => getComparisonSelectionSnapshot(sessionId, selectionTargets),
     getComparisonSelectionServerSnapshot,
   );
   const compareLabeledIds = useMemo(
@@ -89,8 +94,8 @@ export function RecruitingFitMapCompare() {
     [exp.decisions],
   );
   const selected = seedCompareSelection({
-    existingIds: storedSelected,
-    compareLabeledIds,
+    existingIds: sessionId ? storedSelected : standaloneSelected,
+    compareLabeledIds: sessionId ? compareLabeledIds : [],
     candidates,
     max: FITMAP_COMPARE_MAX,
   });
@@ -104,8 +109,8 @@ export function RecruitingFitMapCompare() {
       max: FITMAP_COMPARE_MAX,
     });
     if (seeded.length === 0) return;
-    setComparisonSelectionIds(sessionId, seeded, targets);
-  }, [sessionId, storedSelected.length, compareLabeledIds, candidates, targets]);
+    setComparisonSelectionIds(sessionId, seeded, selectionTargets);
+  }, [sessionId, storedSelected.length, compareLabeledIds, candidates, selectionTargets]);
 
   const compare = useMemo(
     () =>
@@ -113,13 +118,13 @@ export function RecruitingFitMapCompare() {
         exp.evaluations,
         selected,
         new Date(),
-        targets.map((target) => ({
-          targetId: target.id,
-          organizationId: target.organizationId,
-          organizationName: target.organizationName,
+        candidates.map((candidate) => ({
+          targetId: candidate.targetId,
+          organizationId: candidate.organizationId,
+          organizationName: candidate.organizationName,
         })),
       ),
-    [exp.evaluations, selected, targets],
+    [exp.evaluations, selected, candidates],
   );
   const atLimit = selected.length >= FITMAP_COMPARE_MAX;
 
@@ -210,10 +215,12 @@ export function RecruitingFitMapCompare() {
                             const next = toggleComparisonSelection(
                               selected,
                               item.targetId,
-                              targets,
+                              selectionTargets,
                             );
                             if (sessionId) {
-                              setComparisonSelectionIds(sessionId, next, targets);
+                              setComparisonSelectionIds(sessionId, next, selectionTargets);
+                            } else {
+                              setStandaloneSelected(next);
                             }
                             if (next.length > 1) {
                               recordFitMapSafeEventClient(exp.sessionId, "program_compared");
