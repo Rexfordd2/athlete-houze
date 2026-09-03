@@ -116,8 +116,16 @@ const isPublicFootballPage = createRouteMatcher([
   "/football/(.*)",
 ]);
 
-/** High-frequency anonymous game-plan polls — stay off Clerk middleware CPU path. */
+/** Public football APIs that do not need account identity stay off Clerk CPU. */
 const isPublicFootballApi = createRouteMatcher(["/api/football/(.*)"]);
+
+/**
+ * The game-plan projection is public, but it must receive optional Clerk context
+ * so a signed-in owner can see the durable FitMap handoff and reload state.
+ */
+const isAccountAwareFootballGamePlan = createRouteMatcher([
+  "/api/football/game-plan/(.*)",
+]);
 
 /** Same-origin sign-in destination for unauthenticated dashboard HTML probes. */
 const DASHBOARD_UNAUTHENTICATED_ENTRY = "/sign-in";
@@ -167,7 +175,7 @@ function isClerkConfigured(): boolean {
 function isClerkCpuBypassSurface(request: NextRequest): boolean {
   return (
     (isPublicRecruitingBuild(request) && !isDurableRecruitingBuild(request)) ||
-    isPublicFootballApi(request)
+    (isPublicFootballApi(request) && !isAccountAwareFootballGamePlan(request))
   );
 }
 
@@ -186,6 +194,12 @@ const clerkEdgeMiddleware = clerkMiddleware(async (auth, request) => {
   }
 
   if (isFitMapResearchOperatorApi(request) || isCollegeUniverseOperatorApi(request)) {
+    return nextWithBetaRobots(request);
+  }
+
+  // Public game-plan reads do not require sign-in. Clerk context is still
+  // required so the route can prove that this session belongs to the caller.
+  if (isAccountAwareFootballGamePlan(request)) {
     return nextWithBetaRobots(request);
   }
 
