@@ -26,7 +26,8 @@ export type CollegeSearchFilters = {
     | "inactive"
     | "returning"
     | "provisional"
-    | "stale";
+    | "stale"
+    | "discontinued";
   minPopulation?: number;
   maxPopulation?: number;
   maxNetPrice?: number;
@@ -38,6 +39,8 @@ export type CollegeSearchFilters = {
 
 export type PublicInstitutionCard = {
   publicKey: string;
+  programPublicKey: string | null;
+  programName: string | null;
   officialName: string;
   city: string | null;
   state: string | null;
@@ -88,12 +91,14 @@ export type PublicInstitutionDetail = PublicInstitutionCard & {
   campuses: Array<{ campusName: string; campusKind: string; city: string | null; state: string | null }>;
   programs: Array<{
     publicKey: string;
+    programName: string | null;
     sport: string;
     governingBody: string;
     division: string | null;
     subdivision?: string | null;
     conference: string | null;
     programStatus: string;
+    verificationStatus: string;
     lastVerifiedAt: string | null;
     officialAthleticsUrl: string | null;
     staffPageUrl: string | null;
@@ -164,8 +169,17 @@ function institutionMatchesFilters(
   filters: CollegeSearchFilters,
 ): { ok: boolean; distanceMiles: number | null; status: PublicInstitutionCard["footballStatus"] } {
   const status = footballStatusFor(instPrograms);
-  const football = instPrograms.find((row) => row.sport === "football");
-  if (filters.query && !matchesQuery(institution, instAliases, filters.query)) {
+  if (
+    filters.query &&
+    !matchesQuery(
+      institution,
+      [
+        ...instAliases,
+        ...instPrograms.map((row) => row.programName ?? ""),
+      ],
+      filters.query,
+    )
+  ) {
     return { ok: false, distanceMiles: null, status };
   }
   if (filters.city && (institution.city ?? "").toLowerCase() !== filters.city.toLowerCase()) {
@@ -214,13 +228,28 @@ function institutionMatchesFilters(
   if (filters.sport && !instPrograms.some((row) => row.sport === filters.sport)) {
     return { ok: false, distanceMiles: null, status };
   }
-  if (filters.governingBody && football?.governingBody !== filters.governingBody) {
+  if (
+    filters.governingBody &&
+    !instPrograms.some(
+      (row) => row.sport === "football" && row.governingBody === filters.governingBody,
+    )
+  ) {
     return { ok: false, distanceMiles: null, status };
   }
-  if (filters.division && football?.division !== filters.division) {
+  if (
+    filters.division &&
+    !instPrograms.some(
+      (row) => row.sport === "football" && row.division === filters.division,
+    )
+  ) {
     return { ok: false, distanceMiles: null, status };
   }
-  if (filters.conference && football?.conference !== filters.conference) {
+  if (
+    filters.conference &&
+    !instPrograms.some(
+      (row) => row.sport === "football" && row.conference === filters.conference,
+    )
+  ) {
     return { ok: false, distanceMiles: null, status };
   }
   if (filters.footballStatus && filters.footballStatus !== "any" && status !== filters.footballStatus) {
@@ -251,10 +280,14 @@ function toCard(
   instPrograms: CollegeAthleticProgramRecord[],
   status: PublicInstitutionCard["footballStatus"],
   distanceMiles: number | null,
+  selectedProgram?: CollegeAthleticProgramRecord | null,
 ): PublicInstitutionCard {
-  const football = instPrograms.find((row) => row.sport === "football");
+  const football =
+    selectedProgram ?? instPrograms.find((row) => row.sport === "football") ?? null;
   return {
     publicKey: institution.publicKey,
+    programPublicKey: football?.publicKey ?? null,
+    programName: football?.programName ?? institution.officialName,
     officialName: institution.officialName,
     city: institution.city,
     state: institution.state,
@@ -293,6 +326,27 @@ export async function searchCollegesPage(
   paging: { page?: number; pageSize?: number } = {},
 ): Promise<CollegeSearchPage> {
   const { page, pageSize } = clampCollegeSearchPage(paging.page, paging.pageSize);
+  if (filters.sport === "football" && store.searchProgramsPage) {
+    const { hits, total } = await store.searchProgramsPage(filters, { page, pageSize });
+    const cards: PublicInstitutionCard[] = [];
+    for (const hit of hits) {
+      const [institution, program] = await Promise.all([
+        store.getInstitutionById(hit.institutionId),
+        store.getProgramById(hit.programId),
+      ]);
+      if (!institution || !program || !institution.isPublished || !program.isPublished) continue;
+      const instAliases = await store.listAliases(institution.id);
+      const match = institutionMatchesFilters(
+        institution,
+        [program],
+        instAliases.map((row) => row.alias),
+        filters,
+      );
+      if (!match.ok) continue;
+      cards.push(toCard(institution, [program], match.status, match.distanceMiles, program));
+    }
+    return { results: cards, total, page, pageSize };
+  }
   if (store.searchInstitutionsPage) {
     const { ids, total } = await store.searchInstitutionsPage(filters, { page, pageSize });
     const cards: PublicInstitutionCard[] = [];
@@ -336,11 +390,21 @@ export async function searchCollegesPage(
     if (!institution.isPublished) continue;
     const instPrograms = programsByInst.get(institution.id) ?? [];
     const instAliases = aliasesByInst.get(institution.id) ?? [];
+    if (filters.sport === "football") {
+      for (const program of instPrograms.filter((row) => row.sport === "football")) {
+        const match = institutionMatchesFilters(institution, [program], instAliases, filters);
+        if (!match.ok) continue;
+        cards.push(toCard(institution, [program], match.status, match.distanceMiles, program));
+      }
+      continue;
+    }
     const match = institutionMatchesFilters(institution, instPrograms, instAliases, filters);
     if (!match.ok) continue;
     cards.push(toCard(institution, instPrograms, match.status, match.distanceMiles));
   }
-  cards.sort((a, b) => a.officialName.localeCompare(b.officialName));
+  cards.sort((a, b) =>
+    (a.programName ?? a.officialName).localeCompare(b.programName ?? b.officialName),
+  );
   const start = (page - 1) * pageSize;
   return {
     results: cards.slice(start, start + pageSize),
@@ -410,12 +474,14 @@ export async function getPublicInstitutionDetail(
     ),
     programs: programs.map((row) => ({
       publicKey: row.publicKey,
+      programName: row.programName ?? institution.officialName,
       sport: row.sport,
       governingBody: row.governingBody,
       division: row.division,
       subdivision: row.subdivision,
       conference: row.conference,
       programStatus: row.programStatus,
+      verificationStatus: row.verificationStatus,
       lastVerifiedAt: row.lastVerifiedAt,
       officialAthleticsUrl: row.officialAthleticsUrl,
       staffPageUrl: row.staffPageUrl,

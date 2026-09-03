@@ -277,20 +277,49 @@ export function createMemoryCollegeUniverseStore(): CollegeUniverseStore {
       const row = [...db.programs.values()].find((item) => item.publicKey === publicKey);
       return row ? clone(row) : null;
     },
+    async getProgramById(id) {
+      const row = db.programs.get(id);
+      return row ? clone(row) : null;
+    },
     async upsertProgram(input) {
       const institution = db.institutions.get(input.institutionId);
-      const instKey = institution?.publicKey ?? input.institutionPublicKey ?? "unknown";
-      const publicKey = programPublicKey(instKey, input);
-      const existing = [...db.programs.values()].find(
+      if (!institution) throw new Error("Canonical institution not found");
+      const programName = input.programName?.trim() || institution.officialName;
+      const normalizedProgramName = normalizeInstitutionName(programName);
+      const publicKey = programPublicKey(institution.publicKey, {
+        ...input,
+        programName,
+      });
+      const sport = input.sport ?? "football";
+      const genderCategory = input.genderCategory ?? "men";
+      const designation = input.designation ?? "varsity";
+      const candidates = [...db.programs.values()].filter(
         (row) =>
           row.institutionId === input.institutionId &&
-          row.sport === (input.sport ?? "football") &&
-          row.genderCategory === (input.genderCategory ?? "men") &&
-          row.designation === (input.designation ?? "varsity"),
+          row.sport === sport &&
+          row.genderCategory === genderCategory &&
+          row.designation === designation,
       );
+      const existing =
+        candidates.find((row) => row.publicKey === publicKey) ??
+        (input.sourceProvider && input.sourceProgramKey
+          ? candidates.find(
+              (row) =>
+                row.sourceProvider === input.sourceProvider &&
+                row.sourceProgramKey === input.sourceProgramKey,
+            )
+          : undefined) ??
+        candidates.find((row) => row.normalizedProgramName === normalizedProgramName) ??
+        (candidates.length === 1 && !candidates[0]?.sourceProgramKey
+          ? candidates[0]
+          : undefined);
       if (existing) {
         const next: CollegeAthleticProgramRecord = {
           ...existing,
+          programName,
+          normalizedProgramName,
+          sourceProvider: input.sourceProvider ?? existing.sourceProvider,
+          sourceProgramKey: input.sourceProgramKey ?? existing.sourceProgramKey,
           governingBody: input.governingBody,
           division: input.division ?? existing.division,
           subdivision: input.subdivision ?? existing.subdivision,
@@ -315,10 +344,14 @@ export function createMemoryCollegeUniverseStore(): CollegeUniverseStore {
       const record: CollegeAthleticProgramRecord = {
         id: randomUUID(),
         publicKey,
+        programName,
+        normalizedProgramName,
+        sourceProvider: input.sourceProvider ?? null,
+        sourceProgramKey: input.sourceProgramKey ?? null,
         institutionId: input.institutionId,
-        sport: input.sport ?? "football",
-        genderCategory: input.genderCategory ?? "men",
-        designation: input.designation ?? "varsity",
+        sport,
+        genderCategory,
+        designation,
         governingBody: input.governingBody,
         division: input.division ?? null,
         subdivision: input.subdivision ?? null,

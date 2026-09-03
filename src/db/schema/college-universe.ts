@@ -163,6 +163,10 @@ export const collegeUniverseAthleticPrograms = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
     publicKey: text("public_key").notNull(),
+    programName: text("program_name").notNull(),
+    normalizedProgramName: text("normalized_program_name").notNull(),
+    sourceProvider: text("source_provider"),
+    sourceProgramKey: text("source_program_key"),
     institutionId: uuid("institution_id")
       .notNull()
       .references(() => collegeUniverseInstitutions.id, { onDelete: "cascade" }),
@@ -190,12 +194,16 @@ export const collegeUniverseAthleticPrograms = pgTable(
   },
   (table) => [
     uniqueIndex("college_universe_programs_public_key_uidx").on(table.publicKey),
-    uniqueIndex("college_universe_programs_inst_sport_gender_uidx").on(
+    uniqueIndex("college_universe_programs_source_identity_uidx")
+      .on(table.sourceProvider, table.sourceProgramKey)
+      .where(sql`${table.sourceProvider} IS NOT NULL AND ${table.sourceProgramKey} IS NOT NULL`),
+    index("college_universe_programs_inst_sport_idx").on(
       table.institutionId,
       table.sport,
       table.genderCategory,
       table.designation,
     ),
+    index("college_universe_programs_name_idx").on(table.normalizedProgramName),
     index("college_universe_programs_sport_idx").on(table.sport, table.programStatus),
     index("college_universe_programs_body_idx").on(table.governingBody),
     index("college_universe_programs_division_idx").on(table.division),

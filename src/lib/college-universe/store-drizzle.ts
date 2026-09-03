@@ -103,6 +103,10 @@ function programToRecord(
   return {
     id: row.id,
     publicKey: row.publicKey,
+    programName: row.programName,
+    normalizedProgramName: row.normalizedProgramName,
+    sourceProvider: row.sourceProvider as CollegeAthleticProgramRecord["sourceProvider"],
+    sourceProgramKey: row.sourceProgramKey,
     institutionId: row.institutionId,
     sport: row.sport,
     genderCategory: row.genderCategory,
@@ -214,6 +218,23 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
               ilike(collegeUniverseInstitutions.normalizedName, like),
               ilike(collegeUniverseInstitutions.city, like),
               aliasMatch,
+              exists(
+                db
+                  .select({ id: collegeUniverseAthleticPrograms.id })
+                  .from(collegeUniverseAthleticPrograms)
+                  .where(
+                    and(
+                      eq(
+                        collegeUniverseAthleticPrograms.institutionId,
+                        collegeUniverseInstitutions.id,
+                      ),
+                      or(
+                        ilike(collegeUniverseAthleticPrograms.programName, like),
+                        ilike(collegeUniverseAthleticPrograms.normalizedProgramName, like),
+                      ),
+                    ),
+                  ),
+              ),
             )!,
           );
         }
@@ -236,6 +257,14 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
             programConds.push(eq(collegeUniverseAthleticPrograms.programStatus, "inactive"));
           } else if (filters.footballStatus === "provisional") {
             programConds.push(eq(collegeUniverseAthleticPrograms.programStatus, "provisional"));
+          } else if (filters.footballStatus === "stale") {
+            programConds.push(eq(collegeUniverseAthleticPrograms.verificationStatus, "stale"));
+          } else if (filters.footballStatus === "discontinued") {
+            programConds.push(eq(collegeUniverseAthleticPrograms.programStatus, "discontinued"));
+          } else if (filters.footballStatus === "unverified") {
+            programConds.push(
+              sql`${collegeUniverseAthleticPrograms.verificationStatus} not in ('verified', 'stale')`,
+            );
           }
           const programSubquery = db
             .select({ id: collegeUniverseAthleticPrograms.id })
@@ -261,6 +290,117 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
           .offset((paging.page - 1) * paging.pageSize);
         return { ids: rows.map((row) => row.id), total: Number(totalRow?.value ?? 0) };
       }, "collegeUniverse.searchInstitutionsPage");
+    },
+    async searchProgramsPage(filters, paging) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const conditions = [
+          eq(collegeUniverseAthleticPrograms.isPublished, true),
+          eq(collegeUniverseAthleticPrograms.sport, filters.sport ?? "football"),
+          eq(collegeUniverseInstitutions.isPublished, true),
+        ];
+        if (filters.state?.trim()) {
+          conditions.push(eq(collegeUniverseInstitutions.state, filters.state.trim().toUpperCase()));
+        }
+        if (filters.city?.trim()) {
+          conditions.push(eq(collegeUniverseInstitutions.city, filters.city.trim()));
+        }
+        if (filters.ownershipControl) {
+          conditions.push(eq(collegeUniverseInstitutions.ownershipControl, filters.ownershipControl));
+        }
+        if (filters.institutionType) {
+          conditions.push(eq(collegeUniverseInstitutions.institutionType, filters.institutionType));
+        }
+        if (filters.governingBody) {
+          conditions.push(eq(collegeUniverseAthleticPrograms.governingBody, filters.governingBody));
+        }
+        if (filters.division) {
+          conditions.push(eq(collegeUniverseAthleticPrograms.division, filters.division));
+        }
+        if (filters.conference) {
+          conditions.push(eq(collegeUniverseAthleticPrograms.conference, filters.conference));
+        }
+        if (!filters.includeNonDegreeGranting) {
+          conditions.push(eq(collegeUniverseInstitutions.institutionStatus, "current"));
+          conditions.push(
+            sql`${collegeUniverseInstitutions.officialName} !~* ${TRADE_OR_ADULT_NAME_RE.source}`,
+          );
+        }
+        const query = filters.query?.trim();
+        if (query) {
+          const like = `%${query}%`;
+          const aliasMatch = exists(
+            db
+              .select({ id: collegeUniverseAliases.id })
+              .from(collegeUniverseAliases)
+              .where(
+                and(
+                  eq(collegeUniverseAliases.institutionId, collegeUniverseInstitutions.id),
+                  or(
+                    ilike(collegeUniverseAliases.alias, like),
+                    ilike(collegeUniverseAliases.normalizedAlias, like),
+                  ),
+                ),
+              ),
+          );
+          conditions.push(
+            or(
+              ilike(collegeUniverseAthleticPrograms.programName, like),
+              ilike(collegeUniverseAthleticPrograms.normalizedProgramName, like),
+              ilike(collegeUniverseInstitutions.officialName, like),
+              ilike(collegeUniverseInstitutions.normalizedName, like),
+              ilike(collegeUniverseInstitutions.city, like),
+              aliasMatch,
+            )!,
+          );
+        }
+        const status = filters.footballStatus;
+        if (status === "verified_active") {
+          conditions.push(eq(collegeUniverseAthleticPrograms.programStatus, "active"));
+          conditions.push(eq(collegeUniverseAthleticPrograms.verificationStatus, "verified"));
+        } else if (status === "returning") {
+          conditions.push(eq(collegeUniverseAthleticPrograms.programStatus, "returning"));
+        } else if (status === "inactive") {
+          conditions.push(eq(collegeUniverseAthleticPrograms.programStatus, "inactive"));
+        } else if (status === "provisional") {
+          conditions.push(eq(collegeUniverseAthleticPrograms.programStatus, "provisional"));
+        } else if (status === "stale") {
+          conditions.push(eq(collegeUniverseAthleticPrograms.verificationStatus, "stale"));
+        } else if (status === "discontinued") {
+          conditions.push(eq(collegeUniverseAthleticPrograms.programStatus, "discontinued"));
+        } else if (status === "unverified") {
+          conditions.push(sql`${collegeUniverseAthleticPrograms.verificationStatus} not in ('verified', 'stale')`);
+        } else if (status === "none") {
+          conditions.push(sql`false`);
+        }
+        const where = and(...conditions);
+        const [totalRow] = await db
+          .select({ value: count() })
+          .from(collegeUniverseAthleticPrograms)
+          .innerJoin(
+            collegeUniverseInstitutions,
+            eq(collegeUniverseAthleticPrograms.institutionId, collegeUniverseInstitutions.id),
+          )
+          .where(where);
+        const rows = await db
+          .select({
+            programId: collegeUniverseAthleticPrograms.id,
+            institutionId: collegeUniverseInstitutions.id,
+          })
+          .from(collegeUniverseAthleticPrograms)
+          .innerJoin(
+            collegeUniverseInstitutions,
+            eq(collegeUniverseAthleticPrograms.institutionId, collegeUniverseInstitutions.id),
+          )
+          .where(where)
+          .orderBy(
+            asc(collegeUniverseAthleticPrograms.programName),
+            asc(collegeUniverseInstitutions.officialName),
+          )
+          .limit(paging.pageSize)
+          .offset((paging.page - 1) * paging.pageSize);
+        return { hits: rows, total: Number(totalRow?.value ?? 0) };
+      }, "collegeUniverse.searchProgramsPage");
     },
     async getInstitutionByPublicKey(publicKey) {
       return withSchemaReadiness(async () => {
@@ -671,6 +811,17 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
         return row ? programToRecord(row) : null;
       }, "collegeUniverse.getProgramByPublicKey");
     },
+    async getProgramById(id) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [row] = await db
+          .select()
+          .from(collegeUniverseAthleticPrograms)
+          .where(eq(collegeUniverseAthleticPrograms.id, id))
+          .limit(1);
+        return row ? programToRecord(row) : null;
+      }, "collegeUniverse.getProgramById");
+    },
     async upsertProgram(input) {
       return withSchemaReadiness(async () => {
         const db = getDb();
@@ -679,23 +830,48 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
           .from(collegeUniverseInstitutions)
           .where(eq(collegeUniverseInstitutions.id, input.institutionId))
           .limit(1);
-        const publicKey = programPublicKey(institution?.publicKey ?? "unknown", input);
-        const [existing] = await db
+        if (!institution) throw new Error("Canonical institution not found");
+        const programName = input.programName?.trim() || institution.officialName;
+        const normalizedProgramName = normalizeInstitutionName(programName);
+        const publicKey = programPublicKey(institution.publicKey, {
+          ...input,
+          programName,
+        });
+        const sport = input.sport ?? "football";
+        const genderCategory = input.genderCategory ?? "men";
+        const designation = input.designation ?? "varsity";
+        const candidates = await db
           .select()
           .from(collegeUniverseAthleticPrograms)
           .where(
             and(
               eq(collegeUniverseAthleticPrograms.institutionId, input.institutionId),
-              eq(collegeUniverseAthleticPrograms.sport, input.sport ?? "football"),
-              eq(collegeUniverseAthleticPrograms.genderCategory, input.genderCategory ?? "men"),
-              eq(collegeUniverseAthleticPrograms.designation, input.designation ?? "varsity"),
+              eq(collegeUniverseAthleticPrograms.sport, sport),
+              eq(collegeUniverseAthleticPrograms.genderCategory, genderCategory),
+              eq(collegeUniverseAthleticPrograms.designation, designation),
             ),
-          )
-          .limit(1);
+          );
+        const existing =
+          candidates.find((row) => row.publicKey === publicKey) ??
+          (input.sourceProvider && input.sourceProgramKey
+            ? candidates.find(
+                (row) =>
+                  row.sourceProvider === input.sourceProvider &&
+                  row.sourceProgramKey === input.sourceProgramKey,
+              )
+            : undefined) ??
+          candidates.find((row) => row.normalizedProgramName === normalizedProgramName) ??
+          (candidates.length === 1 && !candidates[0]?.sourceProgramKey
+            ? candidates[0]
+            : undefined);
         if (existing) {
           const [row] = await db
             .update(collegeUniverseAthleticPrograms)
             .set({
+              programName,
+              normalizedProgramName,
+              sourceProvider: input.sourceProvider ?? existing.sourceProvider,
+              sourceProgramKey: input.sourceProgramKey ?? existing.sourceProgramKey,
               governingBody: input.governingBody,
               division: input.division ?? existing.division,
               subdivision: input.subdivision ?? existing.subdivision,
@@ -723,10 +899,14 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
           .insert(collegeUniverseAthleticPrograms)
           .values({
             publicKey,
+            programName,
+            normalizedProgramName,
+            sourceProvider: input.sourceProvider ?? null,
+            sourceProgramKey: input.sourceProgramKey ?? null,
             institutionId: input.institutionId,
-            sport: input.sport ?? "football",
-            genderCategory: input.genderCategory ?? "men",
-            designation: input.designation ?? "varsity",
+            sport,
+            genderCategory,
+            designation,
             governingBody: input.governingBody,
             division: input.division ?? null,
             subdivision: input.subdivision ?? null,

@@ -74,9 +74,17 @@ export async function GET(request: Request, context: RouteContext) {
       const store = getCollegeUniverseStore();
       const keys = [...new Set(targets.map((row) => row.organizationId).filter(Boolean))];
       for (const key of keys) {
-        const institution =
+        const directInstitution =
           (await store.getInstitutionByPublicKey(key)) ??
           (await store.getInstitutionById(key).catch(() => null));
+        const program = directInstitution
+          ? null
+          : await store.getProgramByPublicKey(key).catch(() => null);
+        const institution =
+          directInstitution ??
+          (program
+            ? await store.getInstitutionById(program.institutionId).catch(() => null)
+            : null);
         if (!institution) continue;
         schoolsByOrganizationId[key] = {
           city: institution.city,

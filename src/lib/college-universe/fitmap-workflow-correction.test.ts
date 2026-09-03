@@ -155,7 +155,8 @@ describe("college readiness semantics", () => {
     const expectation = officialCoverageExpectation(OFFICIAL_FOOTBALL_TOTALS);
     expect(expectation.version).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(expectation.expectedWhenKnown).toBeNull();
-    expect(expectation.blockedProviders).toEqual(["ncaa", "naia", "njcaa", "cccaa"]);
+    expect(expectation.blockedProviders).toEqual(["naia", "njcaa", "cccaa"]);
+    expect(expectation.completedProviders).toEqual(["ncaa"]);
     expect(() =>
       assertOfficialCoverageDidNotCollapse({
         candidatePoolSize: 216,
@@ -448,4 +449,16 @@ describe("browse URL filters and duplicate copy", () => {
     );
     expect(source).toContain("router.back()");
   });
+  it("resolves public-matcher program keys to canonical institution facts", () => {
+    const source = readFileSync(
+      path.join(
+        process.cwd(),
+        "src/app/api/recruiting-board/[sessionId]/fitmap/evaluations/route.ts",
+      ),
+      "utf8",
+    );
+    expect(source).toContain("store.getProgramByPublicKey(key)");
+    expect(source).toContain("store.getInstitutionById(program.institutionId)");
+  });
+
 });

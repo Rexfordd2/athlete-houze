@@ -278,4 +278,34 @@ describe("mvp-guards", () => {
     expect(source).toContain("assertParseExistingEnabled");
     expect(source).toContain("checkRateLimit");
   });
+  it("never leaks SQL, internal ids, or safe-message suffixes in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(
+      redactProductionError(
+        new Error(
+          'insert into "athlete_guardian_relationships" ("athlete_id") values ("web-athlete-secret")',
+        ),
+        "Could not save family workspace.",
+      ),
+    ).toBe("Could not save family workspace.");
+    expect(
+      redactProductionError(
+        new Error("Invalid payload: athlete_id=private-id"),
+        "Could not save family workspace.",
+      ),
+    ).toBe("Could not save family workspace.");
+  });
+
+  it("keeps claim-owned family workspaces out of the ownership relationship lookup", () => {
+    const source = readFileSync(
+      path.join(
+        process.cwd(),
+        "src/app/api/recruiting-board/[sessionId]/fitmap/family/route.ts",
+      ),
+      "utf8",
+    );
+    expect(source).toContain('if (access.via !== "ownership") return "athlete"');
+    expect(source).not.toContain("resolveActor(access.userId, access.athleteId)");
+  });
+
 });

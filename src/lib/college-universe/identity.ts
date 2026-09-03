@@ -60,7 +60,9 @@ export function programPublicKey(
   const sport = (draft.sport ?? "football").trim().toLowerCase();
   const gender = (draft.genderCategory ?? "men").trim().toLowerCase();
   const designation = (draft.designation ?? "varsity").trim().toLowerCase();
-  return `prog-${institutionPublicKeyValue}-${sport}-${gender}-${designation}`;
+  const program = normalizeInstitutionName(draft.programName ?? "").replace(/\s+/g, "-");
+  const identity = program ? `-${program.slice(0, 64)}` : "";
+  return `prog-${institutionPublicKeyValue}-${sport}-${gender}-${designation}${identity}`;
 }
 
 export type IdentityMatch =

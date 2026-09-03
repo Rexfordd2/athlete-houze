@@ -346,19 +346,14 @@ export function redactProductionError(
   }
 
   const message = error instanceof Error ? error.message : fallback;
-  if (DEMO_MUTATION_SAFE_ERRORS.some((safe) => message.includes(safe))) {
+  if (DEMO_MUTATION_SAFE_ERRORS.some((safe) => message === safe)) {
     return message;
   }
 
-  if (
-    /postgres|database|connection|ECONNREFUSED|ECONNRESET|timeout|DATABASE_URL/i.test(
-      message,
-    )
-  ) {
-    return fallback;
-  }
-
-  return message.replace(/\b[A-Z][A-Z0-9_]{2,}\b/g, "[config]");
+  // Production responses use an allowlist. Driver strings can expose SQL,
+  // table/column names, claim keys, internal ids, configuration names, or
+  // wrapped causes even when they do not contain the word "database".
+  return fallback;
 }
 
 /** Spec alias — redact errors returned to clients in production. */

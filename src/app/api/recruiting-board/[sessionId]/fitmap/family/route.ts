@@ -6,6 +6,7 @@ import {
   schemaNotReadyJsonResponse,
 } from "@/lib/auth/api-guards";
 import { getOwnershipStore } from "@/lib/auth";
+import type { AuthorizedBoardSession } from "@/lib/auth/authorize-board-session";
 import { isSchemaNotReadyError } from "@/lib/db/schema-readiness";
 import {
   assertRecruitingBoardAthleteMutationsAllowed,
@@ -46,9 +47,12 @@ const patchSchema = z.object({
   createSummary: z.boolean().optional(),
 });
 
-async function resolveActor(userId: string, athleteId: string): Promise<FamilyActor> {
+async function resolveActor(access: AuthorizedBoardSession): Promise<FamilyActor> {
+  // Claim-owned sessions have no athlete row by design. Never send their
+  // web-athlete claim key through the private ownership relationship store.
+  if (access.via !== "ownership") return "athlete";
   const store = getOwnershipStore();
-  const rel = await store.findActiveRelationship(userId, athleteId);
+  const rel = await store.findActiveRelationship(access.userId, access.athleteId);
   if (rel?.relationshipType === "guardian") return "guardian";
   return "athlete";
 }
@@ -69,7 +73,7 @@ export async function GET(request: Request, context: RouteContext) {
   try {
     const url = new URL(request.url);
     const targetId = url.searchParams.get("targetId")?.trim() ?? "";
-    const actor = await resolveActor(access.userId, access.athleteId);
+    const actor = await resolveActor(access);
     const store = getFitMapFamilyStore();
     if (targetId) {
       const workspace =
@@ -125,7 +129,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (!findBoardTargetForFitMap(session, parsed.data.targetId)) {
       return NextResponse.json({ error: "Target is not on this Recruiting Board." }, { status: 404 });
     }
-    const actor = await resolveActor(access.userId, access.athleteId);
+    const actor = await resolveActor(access);
     const store = getFitMapFamilyStore();
     const current =
       (await store.get(sessionId, parsed.data.targetId)) ??

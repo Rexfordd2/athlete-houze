@@ -48,6 +48,10 @@ export type CollegeUniverseStore = {
     filters: import("./search").CollegeSearchFilters,
     paging: { page: number; pageSize: number },
   ): Promise<{ ids: string[]; total: number }>;
+  searchProgramsPage?(
+    filters: import("./search").CollegeSearchFilters,
+    paging: { page: number; pageSize: number },
+  ): Promise<{ hits: Array<{ programId: string; institutionId: string }>; total: number }>;
   getInstitutionByPublicKey(
     publicKey: string,
   ): Promise<CollegeInstitutionRecord | null>;
@@ -97,6 +101,7 @@ export type CollegeUniverseStore = {
   getProgramByPublicKey(
     publicKey: string,
   ): Promise<CollegeAthleticProgramRecord | null>;
+  getProgramById(id: string): Promise<CollegeAthleticProgramRecord | null>;
   upsertProgram(
     input: UpsertProgramInput,
   ): Promise<{ record: CollegeAthleticProgramRecord; created: boolean }>;

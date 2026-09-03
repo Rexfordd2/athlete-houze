@@ -11,6 +11,8 @@ import { RecruitingFitMapShell } from "./RecruitingFitMapShell";
 
 type Card = {
   publicKey: string;
+  programPublicKey: string | null;
+  programName: string | null;
   officialName: string;
   city: string | null;
   state: string | null;
@@ -34,6 +36,7 @@ export function BrowseAllCollegesClient() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const query = readParam(searchParams, "q");
+  const scope = readParam(searchParams, "scope", "football");
   const state = readParam(searchParams, "state");
   const ownership = readParam(searchParams, "ownership");
   const footballStatus = readParam(searchParams, "footballStatus", "any");
@@ -64,6 +67,7 @@ export function BrowseAllCollegesClient() {
   const searchUrl = useMemo(() => {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
+    if (scope === "football") params.set("sport", "football");
     if (state.trim()) params.set("state", state.trim().toUpperCase());
     if (ownership) params.set("ownership", ownership);
     if (footballStatus) params.set("footballStatus", footballStatus);
@@ -72,7 +76,7 @@ export function BrowseAllCollegesClient() {
     params.set("page", String(page));
     params.set("pageSize", String(pageSize));
     return `/api/college-universe/search?${params.toString()}`;
-  }, [query, state, ownership, footballStatus, governingBody, includeNonDegree, page]);
+  }, [query, scope, state, ownership, footballStatus, governingBody, includeNonDegree, page]);
 
   useEffect(() => {
     let cancelled = false;
@@ -179,18 +183,36 @@ export function BrowseAllCollegesClient() {
         <p className="font-hud text-xs uppercase tracking-[0.2em] text-electric">
           Browse All Colleges
         </p>
-        <h1 className="font-display text-2xl text-white">Research any college</h1>
+        <h1 className="font-display text-2xl text-white">Research every football program</h1>
         <p className="text-sm text-muted">
-          Search the stored institution universe by name, alias, city, or state. Schools stay
-          visible even when they are not in your Top 25. Trade and certificate schools are hidden
-          by default and remain searchable when included.
+          Search the versioned football-program index by program, institution, alias, city, or
+          state. Switch to All colleges when you want the broader institution universe. Programs
+          stay visible even when they are not eligible for your generated Top 25.
         </p>
         <form
           className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
           onSubmit={(event) => event.preventDefault()}
         >
           <label className="text-sm text-muted">
-            Name, alias, city, or state
+            Search scope
+            <select
+              className="mt-1 min-h-11 w-full rounded-sm border border-white/10 bg-black/20 px-3 text-white"
+              value={scope}
+              onChange={(event) =>
+                replaceFilters({
+                  scope: event.target.value,
+                  footballStatus: event.target.value === "football" ? footballStatus : "any",
+                  governingBody: event.target.value === "football" ? governingBody : null,
+                  page: 1,
+                })
+              }
+            >
+              <option value="football">Football programs</option>
+              <option value="all">All colleges</option>
+            </select>
+          </label>
+          <label className="text-sm text-muted">
+            Program, college, alias, city, or state
             <input
               className="mt-1 min-h-11 w-full rounded-sm border border-white/10 bg-black/20 px-3 text-white"
               value={query}
@@ -234,6 +256,8 @@ export function BrowseAllCollegesClient() {
               <option value="inactive">Inactive</option>
               <option value="returning">Returning</option>
               <option value="provisional">Provisional</option>
+              <option value="stale">Stale source</option>
+              <option value="discontinued">Discontinued</option>
             </select>
           </label>
           <label className="text-sm text-muted">
@@ -277,8 +301,8 @@ export function BrowseAllCollegesClient() {
           </p>
         ) : results.length === 0 ? (
           <p className="text-sm text-muted">
-            No stored institutions match these filters yet. Counts come from imported official
-            source versions, not a padded list.
+            No stored {scope === "football" ? "football programs" : "institutions"} match these
+            filters. Counts come from imported, versioned sources—not a padded list.
           </p>
         ) : (
           <div className="space-y-3">
@@ -298,7 +322,10 @@ export function BrowseAllCollegesClient() {
                       conference: row.conference,
                     });
                 return (
-                  <li key={row.publicKey} className="rounded-sm border border-white/10 px-3 py-3">
+                  <li
+                    key={row.programPublicKey ?? row.publicKey}
+                    className="rounded-sm border border-white/10 px-3 py-3"
+                  >
                     <Link
                       href={withFitMapSession(
                         `${FITMAP_COLLEGES_PATH}/${encodeURIComponent(row.publicKey)}`,
@@ -307,9 +334,14 @@ export function BrowseAllCollegesClient() {
                       prefetch={false}
                       className="block min-h-11 text-white underline-offset-2 hover:underline"
                     >
-                      {row.officialName}
+                      {scope === "football" ? (row.programName ?? row.officialName) : row.officialName}
                     </Link>
                     <p className="text-xs text-muted">
+                      {scope === "football" &&
+                      row.programName &&
+                      row.programName !== row.officialName
+                        ? `${row.officialName} · `
+                        : ""}
                       {[row.city, row.state].filter(Boolean).join(", ")}
                       {row.institutionType ? ` · ${row.institutionType.replaceAll("_", " ")}` : ""}
                       {row.ownershipControl ? ` · ${row.ownershipControl.replaceAll("_", " ")}` : ""}

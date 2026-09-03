@@ -16,52 +16,52 @@ export type OfficialFootballTotalRecord = {
   notes: string;
 };
 
-export const OFFICIAL_FOOTBALL_TOTALS_VERSION = "2026-09-02";
+export const OFFICIAL_FOOTBALL_TOTALS_VERSION = "2026-09-03";
 
 export const OFFICIAL_FOOTBALL_TOTALS: OfficialFootballTotalRecord[] = [
   {
     provider: "ncaa",
-    datasetName: "membership-directory",
-    releaseVersion: OFFICIAL_FOOTBALL_TOTALS_VERSION,
-    sourceUrl: "https://www.ncaa.org/about-us/membership-directory/",
-    retrievedAt: "2026-09-02T00:00:00.000Z",
+    datasetName: "projected-sports-sponsorship-by-school",
+    releaseVersion: "2025-26",
+    sourceUrl: "https://ncaaorg.s3.amazonaws.com/research/sportpart/RES_ProjectedSportsSponsorshipbySchool.xlsx",
+    retrievedAt: "2026-09-03T00:00:00.000Z",
     metric: "active_football_programs",
-    expectedCount: null,
-    status: "blocked",
-    notes: "NCAA membership and sport-sponsorship pages are HTML-only. No official bulk football file was imported.",
+    expectedCount: 665,
+    status: "completed",
+    notes: "All 665 football rows in the official NCAA by-school sponsorship workbook are included in the versioned searchable snapshot.",
   },
   {
     provider: "naia",
     datasetName: "institutions-pdf",
     releaseVersion: "2026-2027",
     sourceUrl: "https://www.naia.org/wp-content/uploads/2026/07/2026-2027_NAIA_Institutions.pdf",
-    retrievedAt: "2026-09-02T00:00:00.000Z",
+    retrievedAt: "2026-09-03T00:00:00.000Z",
     metric: "active_football_programs",
     expectedCount: null,
     status: "blocked",
-    notes: "NAIA published a member-institution PDF. Members are not assumed to sponsor football. PDF members were not auto-parsed as football programs.",
+    notes: "NAIA directory reconciliation remains blocked. EADA football rows are searchable as federal source-reported sponsorship, not treated as NAIA membership authority.",
   },
   {
     provider: "njcaa",
     datasetName: "member-directory",
     releaseVersion: OFFICIAL_FOOTBALL_TOTALS_VERSION,
     sourceUrl: "https://www.njcaa.org/member_colleges/directory/members",
-    retrievedAt: "2026-09-02T00:00:00.000Z",
+    retrievedAt: "2026-09-03T00:00:00.000Z",
     metric: "active_football_programs",
     expectedCount: null,
     status: "blocked",
-    notes: "NJCAA member directory is HTML-only. Membership is not football sponsorship.",
+    notes: "NJCAA directory reconciliation remains blocked. EADA football rows are searchable as federal source-reported sponsorship, not treated as NJCAA membership authority.",
   },
   {
     provider: "cccaa",
     datasetName: "3c2a-directory",
     releaseVersion: OFFICIAL_FOOTBALL_TOTALS_VERSION,
     sourceUrl: "https://www.cccaasports.org/",
-    retrievedAt: "2026-09-02T00:00:00.000Z",
+    retrievedAt: "2026-09-03T00:00:00.000Z",
     metric: "active_football_programs",
     expectedCount: null,
     status: "blocked",
-    notes: "3C2A/CCCAA has no official bulk football-sponsorship file.",
+    notes: "3C2A/CCCAA directory reconciliation remains blocked. EADA football rows are searchable as federal source-reported sponsorship, not treated as 3C2A membership authority.",
   },
 ];
 

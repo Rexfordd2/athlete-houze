@@ -26,6 +26,24 @@ export interface FitMapCompareView {
   hasWinner: false;
 }
 
+export function staleSafeCompareFactor(
+  factor: FitMapFactorResult,
+  stale: boolean,
+): FitMapFactorResult {
+  if (!stale) return factor;
+  const prior = factor.explanation
+    .replace(/\bverified current\b/gi, "previously verified")
+    .replace(/\bis current\b/gi, "was previously verified");
+  return {
+    ...factor,
+    status: factor.status === "aligned" ? "unknown" : factor.status,
+    explanation:
+      factor.status === "aligned"
+        ? "Source record is stale. Recheck it before treating this factor as aligned."
+        : `Source record is stale and requires recheck. ${prior}`,
+  };
+}
+
 export function buildFitMapCompareView(
   snapshots: FitMapEvaluationSnapshot[],
   selectedIds: string[],
@@ -53,15 +71,16 @@ export function buildFitMapCompareView(
   for (const id of wanted) {
     const snapshot = byId.get(id);
     if (!snapshot) continue;
+    const stale = new Date(snapshot.staleAt).getTime() <= now.getTime();
     const factors: FitMapCompareColumn["factors"] = {};
     for (const dimension of FITMAP_DIMENSIONS) {
       const factor = snapshot.factors.find((row) => row.dimension === dimension);
-      if (factor) factors[dimension] = factor;
+      if (factor) factors[dimension] = staleSafeCompareFactor(factor, stale);
     }
     columns.push({
       targetId: id,
       organizationName: snapshot.organizationName ?? "Unnamed program",
-      stale: new Date(snapshot.staleAt).getTime() <= now.getTime(),
+      stale,
       factors,
     });
   }

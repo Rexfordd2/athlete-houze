@@ -89,6 +89,27 @@ describe("Recruiting FitMap experience helpers", () => {
     expect(view.hasWinner).toBe(false);
   });
 
+  it("never presents a stale aligned factor as current or aligned", () => {
+    const staleSnapshot: FitMapEvaluationSnapshot = {
+      ...SNAPSHOT,
+      staleAt: "2026-08-02T00:00:00.000Z",
+      factors: SNAPSHOT.factors.map((factor) => ({
+        ...factor,
+        explanation: "Public registry verification is current.",
+      })),
+    };
+    const view = buildFitMapCompareView(
+      [staleSnapshot],
+      ["t1"],
+      new Date("2026-09-03T00:00:00.000Z"),
+    );
+    const factor = view.columns[0]?.factors.travel_distance;
+    expect(view.columns[0]?.stale).toBe(true);
+    expect(factor?.status).toBe("unknown");
+    expect(factor?.explanation).toMatch(/stale/i);
+    expect(factor?.explanation).not.toMatch(/is current/i);
+  });
+
   it("keeps campus safety unknown without a named source and includes methodology", () => {
     const rows = buildCampusLifestyleRows({ snapshot: SNAPSHOT });
     const safety = rows.find((row) => row.id === "campus_safety");

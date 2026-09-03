@@ -22,12 +22,14 @@ type Detail = {
   campuses: Array<{ campusName: string; campusKind: string; city: string | null; state: string | null }>;
   programs: Array<{
     publicKey: string;
+    programName: string | null;
     sport: string;
     governingBody: string;
     division: string | null;
     subdivision?: string | null;
     conference: string | null;
     programStatus: string;
+    verificationStatus: string;
     lastVerifiedAt: string | null;
     officialAthleticsUrl: string | null;
   }>;
@@ -116,7 +118,10 @@ export function CollegeInstitutionClient({ publicKey }: { publicKey: string }) {
                 <ul className="mt-2 space-y-2 text-sm text-white">
                   {detail.programs.map((program) => (
                     <li key={program.publicKey}>
-                      {program.sport} ·{" "}
+                      <span className="font-medium">
+                        {program.programName ?? detail.officialName}
+                      </span>{" "}
+                      · {program.sport} ·{" "}
                       {formatProgramLabel({
                         governingBody: program.governingBody,
                         division: program.division,
@@ -124,7 +129,9 @@ export function CollegeInstitutionClient({ publicKey }: { publicKey: string }) {
                         conference: program.conference,
                       })}{" "}
                       · {program.programStatus}
-                      {program.lastVerifiedAt ? ` · verified ${program.lastVerifiedAt.slice(0, 10)}` : ""}
+                      {program.lastVerifiedAt
+                        ? ` · ${program.verificationStatus === "verified" ? "verified" : "source date"} ${program.lastVerifiedAt.slice(0, 10)}`
+                        : ""}
                     </li>
                   ))}
                 </ul>

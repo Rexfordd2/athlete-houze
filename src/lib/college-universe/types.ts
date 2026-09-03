@@ -78,7 +78,7 @@ export const SOURCE_ROLES = [
 
 export type SourceRole = (typeof SOURCE_ROLES)[number];
 
-export const COLLEGE_UNIVERSE_IMPORTER_VERSION = "college-universe-bulk-2026-09-02";
+export const COLLEGE_UNIVERSE_IMPORTER_VERSION = "college-universe-bulk-2026-09-03";
 
 export type CoverageManifestRecord = {
   id: string;
@@ -181,6 +181,10 @@ export type CollegeMembershipRecord = {
 export type CollegeAthleticProgramRecord = {
   id: string;
   publicKey: string;
+  programName?: string;
+  normalizedProgramName?: string;
+  sourceProvider?: CollegeUniverseProvider | null;
+  sourceProgramKey?: string | null;
   institutionId: string;
   sport: string;
   genderCategory: string;
@@ -327,6 +331,9 @@ export type InstitutionDraft = {
 
 export type AthleticProgramDraft = {
   publicKey?: string;
+  programName?: string;
+  sourceProvider?: CollegeUniverseProvider | null;
+  sourceProgramKey?: string | null;
   institutionPublicKey?: string;
   ipedsUnitid?: string | null;
   scorecardId?: string | null;

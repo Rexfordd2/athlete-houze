@@ -101,7 +101,7 @@ export function athleticProgramToOpportunity(
     program.verificationStatus === "verified" ? 86 : program.verificationStatus === "stale" ? 60 : 72;
   return {
     id: program.publicKey,
-    organizationName: institution.officialName,
+    organizationName: program.programName ?? institution.officialName,
     opportunityLevel: "college",
     footballType: "tackle",
     contactType: contact.label,
@@ -116,7 +116,7 @@ export function athleticProgramToOpportunity(
     lastVerifiedAt: program.lastVerifiedAt ?? institution.lastVerifiedAt ?? "",
     lastVerifiedLabel: `Source verified ${program.lastVerifiedAt ?? "date unknown"}`,
     recheckNeeded: program.verificationStatus === "stale",
-    notes: `${divisionLabelFor(program)} · ${institution.city ?? ""}, ${institution.state ?? ""}`,
+    notes: `${divisionLabelFor(program)} · ${institution.officialName} · ${institution.city ?? ""}, ${institution.state ?? ""}`,
     warnings: "",
     divisionLabel: divisionLabelFor(program),
     state: institution.state ?? undefined,
@@ -156,11 +156,11 @@ export async function resolveCollegeCandidateCatalog(
     const institution = instById.get(program.institutionId);
     if (!institution) continue;
     const identity = {
-      name: institution.officialName,
+      name: program.programName ?? institution.officialName,
       state: institution.state,
       sourceUrl: program.officialAthleticsUrl ?? program.sportPageUrl ?? null,
     };
-    const programKey = `${institution.publicKey}|${program.sport}|${program.genderCategory}`;
+    const programKey = program.publicKey;
     if (seenProgram.has(programKey)) continue;
     seenProgram.add(programKey);
     if (isEligibleTop25Program(program, institution, options)) {
