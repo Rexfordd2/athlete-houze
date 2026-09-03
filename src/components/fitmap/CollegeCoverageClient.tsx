@@ -47,6 +47,11 @@ export function CollegeCoverageClient() {
           <li>Authenticated workflow ready: {report.authenticatedWorkflowReady ? "yes" : "no"}</li>
           <li>Reconciliation ready: {report.reconciliationReady ? "yes" : "no"}</li>
           <li>Canonical institutions: {report.canonicalInstitutionTotal}</li>
+          <li>Football source records: {report.footballSourceRecordCount}</li>
+          <li>Distinct published football programs: {report.distinctPublishedFootballPrograms}</li>
+          <li>Recommendation-eligible football programs: {report.recommendationEligibleFootballPrograms}</li>
+          <li>Multi-source overlays: {report.multiSourceOverlayCount}</li>
+          <li>Transitional / review-pending football programs: {report.transitionalReviewPendingCount}</li>
           <li>Recruiting-relevant default Browse: {report.recruitingRelevantTotal}</li>
           <li>IPEDS identifiers present: {report.institutionsBySource.ipeds}</li>
           <li>Scorecard identifiers present: {report.institutionsBySource.collegeScorecard}</li>

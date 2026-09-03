@@ -6,9 +6,11 @@ import {
   programPublicKey,
 } from "./identity";
 import type { CollegeUniverseStore } from "./store.types";
+import { mergeCanonicalProgramFields, preferredSourceIdentity } from "./source-precedence";
 import type {
   CollegeAliasRecord,
   CollegeAthleticProgramRecord,
+  CollegeAthleticProgramSourceRecord,
   CollegeCampusRecord,
   CollegeImportJobRecord,
   CollegeInstitutionRecord,
@@ -28,6 +30,7 @@ type MemoryDb = {
   campuses: Map<string, CollegeCampusRecord>;
   memberships: Map<string, CollegeMembershipRecord>;
   programs: Map<string, CollegeAthleticProgramRecord>;
+  programSources: Map<string, CollegeAthleticProgramSourceRecord>;
   seasons: Map<string, CollegeProgramSeasonRecord>;
   facts: Map<string, CollegeSourceFactRecord>;
   factKeys: Map<string, string>;
@@ -46,6 +49,7 @@ function createDb(): MemoryDb {
     campuses: new Map(),
     memberships: new Map(),
     programs: new Map(),
+    programSources: new Map(),
     seasons: new Map(),
     facts: new Map(),
     factKeys: new Map(),
@@ -300,7 +304,12 @@ export function createMemoryCollegeUniverseStore(): CollegeUniverseStore {
           row.genderCategory === genderCategory &&
           row.designation === designation,
       );
+      const mapping =
+        input.sourceProvider && input.sourceProgramKey
+          ? db.programSources.get(`${input.sourceProvider}|${input.sourceProgramKey}`)
+          : undefined;
       const existing =
+        (mapping ? candidates.find((row) => row.id === mapping.athleticProgramId) : undefined) ??
         candidates.find((row) => row.publicKey === publicKey) ??
         (input.sourceProvider && input.sourceProgramKey
           ? candidates.find(
@@ -309,22 +318,45 @@ export function createMemoryCollegeUniverseStore(): CollegeUniverseStore {
                 row.sourceProgramKey === input.sourceProgramKey,
             )
           : undefined) ??
-        candidates.find((row) => row.normalizedProgramName === normalizedProgramName) ??
-        (candidates.length === 1 && !candidates[0]?.sourceProgramKey
-          ? candidates[0]
-          : undefined);
+        candidates.find((row) => row.normalizedProgramName === normalizedProgramName);
       if (existing) {
+        const preferred = preferredSourceIdentity(
+          { provider: existing.sourceProvider, key: existing.sourceProgramKey },
+          { provider: input.sourceProvider, key: input.sourceProgramKey },
+        );
+        const merged = mergeCanonicalProgramFields({
+          existing: {
+            governingBody: existing.governingBody,
+            division: existing.division,
+            subdivision: existing.subdivision,
+            conference: existing.conference,
+            programStatus: existing.programStatus,
+            verificationStatus: existing.verificationStatus,
+            lastVerifiedAt: existing.lastVerifiedAt,
+            preferredSourceProvider: existing.sourceProvider,
+          },
+          incoming: {
+            provider: input.sourceProvider ?? existing.sourceProvider ?? "legacy_public_registry",
+            governingBody: input.governingBody,
+            division: input.division ?? null,
+            subdivision: input.subdivision ?? null,
+            conference: input.conference ?? null,
+            programStatus: input.programStatus ?? existing.programStatus,
+            verificationStatus: input.verificationStatus ?? existing.verificationStatus,
+            lastVerifiedAt: input.lastVerifiedAt ?? null,
+          },
+        });
         const next: CollegeAthleticProgramRecord = {
           ...existing,
           programName,
           normalizedProgramName,
-          sourceProvider: input.sourceProvider ?? existing.sourceProvider,
-          sourceProgramKey: input.sourceProgramKey ?? existing.sourceProgramKey,
-          governingBody: input.governingBody,
-          division: input.division ?? existing.division,
-          subdivision: input.subdivision ?? existing.subdivision,
-          conference: input.conference ?? existing.conference,
-          programStatus: input.programStatus ?? existing.programStatus,
+          sourceProvider: preferred.provider ?? existing.sourceProvider,
+          sourceProgramKey: preferred.key ?? existing.sourceProgramKey,
+          governingBody: merged.governingBody,
+          division: merged.division,
+          subdivision: merged.subdivision,
+          conference: merged.conference,
+          programStatus: merged.programStatus,
           announcedStartSeason: input.announcedStartSeason ?? existing.announcedStartSeason,
           lastCompetitionSeason: input.lastCompetitionSeason ?? existing.lastCompetitionSeason,
           officialAthleticsUrl: input.officialAthleticsUrl ?? existing.officialAthleticsUrl,
@@ -334,9 +366,9 @@ export function createMemoryCollegeUniverseStore(): CollegeUniverseStore {
           schedulePageUrl: input.schedulePageUrl ?? existing.schedulePageUrl,
           recruitingQuestionnaireUrl:
             input.recruitingQuestionnaireUrl ?? existing.recruitingQuestionnaireUrl,
-          verificationStatus: input.verificationStatus ?? existing.verificationStatus,
+          verificationStatus: merged.verificationStatus,
           isPublished: input.isPublished ?? existing.isPublished,
-          lastVerifiedAt: input.lastVerifiedAt ?? existing.lastVerifiedAt,
+          lastVerifiedAt: merged.lastVerifiedAt,
         };
         db.programs.set(existing.id, next);
         return { record: clone(next), created: false };
@@ -370,6 +402,56 @@ export function createMemoryCollegeUniverseStore(): CollegeUniverseStore {
         lastVerifiedAt: input.lastVerifiedAt ?? null,
       };
       db.programs.set(record.id, record);
+      return { record: clone(record), created: true };
+    },
+    async listProgramSources(filters) {
+      return [...db.programSources.values()]
+        .filter((row) => !filters?.programId || row.athleticProgramId === filters.programId)
+        .filter((row) => !filters?.sourceProvider || row.sourceProvider === filters.sourceProvider)
+        .filter(
+          (row) => !filters?.sourceProgramKey || row.sourceProgramKey === filters.sourceProgramKey,
+        )
+        .map(clone);
+    },
+    async getProgramSourceByIdentity(sourceProvider, sourceProgramKey) {
+      const row = db.programSources.get(`${sourceProvider}|${sourceProgramKey}`);
+      return row ? clone(row) : null;
+    },
+    async upsertProgramSource(input) {
+      const identity = `${input.sourceProvider}|${input.sourceProgramKey}`;
+      const existing = db.programSources.get(identity);
+      if (existing) {
+        const next: CollegeAthleticProgramSourceRecord = {
+          ...existing,
+          sourceUrl: input.sourceUrl ?? existing.sourceUrl,
+          datasetVersion: input.datasetVersion ?? existing.datasetVersion,
+          applicableSeason: input.applicableSeason ?? existing.applicableSeason,
+          retrievedAt: input.retrievedAt ?? existing.retrievedAt,
+          verifiedAt: input.verifiedAt ?? existing.verifiedAt,
+          evidenceClass: input.evidenceClass ?? existing.evidenceClass,
+          confidence: input.confidence ?? existing.confidence,
+          sourceStatus: input.sourceStatus ?? existing.sourceStatus,
+          metadata: input.metadata ?? existing.metadata,
+        };
+        db.programSources.set(identity, next);
+        return { record: clone(next), created: false };
+      }
+      const record: CollegeAthleticProgramSourceRecord = {
+        id: randomUUID(),
+        athleticProgramId: input.athleticProgramId,
+        sourceProvider: input.sourceProvider,
+        sourceProgramKey: input.sourceProgramKey,
+        sourceUrl: input.sourceUrl ?? null,
+        datasetVersion: input.datasetVersion ?? null,
+        applicableSeason: input.applicableSeason ?? null,
+        retrievedAt: input.retrievedAt ?? null,
+        verifiedAt: input.verifiedAt ?? null,
+        evidenceClass: input.evidenceClass ?? "official_bulk",
+        confidence: input.confidence ?? "medium",
+        sourceStatus: input.sourceStatus ?? "active",
+        metadata: input.metadata ?? {},
+      };
+      db.programSources.set(identity, record);
       return { record: clone(record), created: true };
     },
     async listSeasons(programId) {

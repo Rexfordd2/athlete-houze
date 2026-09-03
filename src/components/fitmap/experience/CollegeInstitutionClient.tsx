@@ -32,6 +32,13 @@ type Detail = {
     verificationStatus: string;
     lastVerifiedAt: string | null;
     officialAthleticsUrl: string | null;
+    preferredSourceProvider?: string | null;
+    sources?: Array<{
+      provider: string;
+      evidenceClass: string;
+      applicableSeason: string | null;
+      role: "preferred" | "supporting";
+    }>;
   }>;
 };
 
@@ -132,6 +139,22 @@ export function CollegeInstitutionClient({ publicKey }: { publicKey: string }) {
                       {program.lastVerifiedAt
                         ? ` · ${program.verificationStatus === "verified" ? "verified" : "source date"} ${program.lastVerifiedAt.slice(0, 10)}`
                         : ""}
+                      {program.sources && program.sources.length > 0 ? (
+                        <span className="block text-xs text-white/45">
+                          Preferred source:{" "}
+                          {(program.preferredSourceProvider ?? program.sources.find((row) => row.role === "preferred")?.provider ?? "unspecified").replaceAll("_", " ")}
+                          {program.sources.some((row) => row.role === "supporting")
+                            ? ` · Supporting: ${program.sources
+                                .filter((row) => row.role === "supporting")
+                                .map((row) =>
+                                  row.provider === "eada"
+                                    ? "EADA federal sponsorship"
+                                    : row.provider.replaceAll("_", " "),
+                                )
+                                .join(", ")}`
+                            : ""}
+                        </span>
+                      ) : null}
                     </li>
                   ))}
                 </ul>

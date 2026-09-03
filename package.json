@@ -25,6 +25,7 @@
     "college-football:validate": "tsx scripts/college-football-universe-import.ts --dry-run",
     "college-football:import": "tsx scripts/college-football-universe-import.ts --import",
     "prod:migrate:0028": "tsx scripts/prod-backup-and-migrate-0028.ts",
+    "prod:migrate:0029": "tsx scripts/prod-backup-and-migrate-0029.ts",
     "deployment:smoke": "tsx scripts/deployment-smoke.ts",
     "demo:smoke": "tsx scripts/demo-smoke.ts",
     "predeploy:check": "tsx scripts/predeploy-check.ts",

@@ -10,6 +10,8 @@ import {
 import { SOURCE_ROLE_BY_PROVIDER } from "./official-sources";
 import { PUBLIC_COLLEGE_OPPORTUNITIES } from "@/lib/athlete-houze/public-college-opportunities";
 import { countRecruitingRelevantInstitutions } from "./recruiting-relevant";
+import { footballProgramDedupeKey } from "./football-import-gates";
+import { isEligibleTop25Program } from "./matcher-adapter";
 
 export type CollegeCoverageReport = {
   sourceVersions: {
@@ -49,6 +51,12 @@ export type CollegeCoverageReport = {
   programsMissingRosterUrls: number;
   programsWithStaleVerification: number;
   unresolvedExceptions: number;
+  footballSourceRecordCount: number;
+  distinctPublishedFootballPrograms: number;
+  recommendationEligibleFootballPrograms: number;
+  multiSourceOverlayCount: number;
+  transitionalReviewPendingCount: number;
+  footballSourceMappingsByProvider: Record<string, number>;
   classifications: {
     collegeMissingFromDatabase: number;
     collegeExistsAthleticsUnverified: number;
@@ -126,12 +134,13 @@ export function evaluateReadiness(input: {
 export async function buildCollegeCoverageReport(
   store: CollegeUniverseStore,
 ): Promise<CollegeCoverageReport> {
-  const [institutions, programs, facts, exceptions, manifests] = await Promise.all([
+  const [institutions, programs, facts, exceptions, manifests, mappings] = await Promise.all([
     store.listInstitutions(),
     store.listPrograms(),
     store.listFacts(),
     store.listExceptions("open"),
     store.listCoverageManifests(),
+    store.listProgramSources(),
   ]);
 
   const programsByInst = new Map<string, CollegeAthleticProgramRecord[]>();
@@ -244,10 +253,31 @@ export async function buildCollegeCoverageReport(
   const duplicateOpeidGroups = [...opeidCounts.values()].filter((count) => count > 1).length;
 
   const football = programs.filter((row) => row.sport === "football");
-  const footballKeys = football.map(
-    (row) => `${row.institutionId}|${row.sport}|${row.genderCategory}|${row.designation}`,
-  );
+  const footballKeys = football.map((row) => footballProgramDedupeKey(row));
   const footballDuplicates = footballKeys.length - new Set(footballKeys).size;
+  const mappingsByProgram = new Map<string, number>();
+  const footballSourceMappingsByProvider: Record<string, number> = {};
+  for (const mapping of mappings) {
+    mappingsByProgram.set(
+      mapping.athleticProgramId,
+      (mappingsByProgram.get(mapping.athleticProgramId) ?? 0) + 1,
+    );
+    footballSourceMappingsByProvider[mapping.sourceProvider] =
+      (footballSourceMappingsByProvider[mapping.sourceProvider] ?? 0) + 1;
+  }
+  const publishedFootball = football.filter((row) => row.isPublished);
+  const recommendationEligibleFootballPrograms = publishedFootball.filter((program) => {
+    const institution = instById.get(program.institutionId);
+    return institution ? isEligibleTop25Program(program, institution) : false;
+  }).length;
+  const multiSourceOverlayCount = [...mappingsByProgram.values()].filter((count) => count > 1).length;
+  const transitionalReviewPendingCount = publishedFootball.filter(
+    (row) =>
+      row.programStatus === "provisional" ||
+      row.programStatus === "reclassifying" ||
+      row.programStatus === "returning" ||
+      row.verificationStatus !== "verified",
+  ).length;
 
   let candidatePoolCollapsed = false;
   try {
@@ -427,6 +457,12 @@ export async function buildCollegeCoverageReport(
     programsMissingRosterUrls: missingRoster,
     programsWithStaleVerification: stale,
     unresolvedExceptions: exceptions.length,
+    footballSourceRecordCount: mappings.length,
+    distinctPublishedFootballPrograms: publishedFootball.length,
+    recommendationEligibleFootballPrograms,
+    multiSourceOverlayCount,
+    transitionalReviewPendingCount,
+    footballSourceMappingsByProvider,
     classifications,
     manifests: manifests.map((row) => ({
       provider: row.provider,

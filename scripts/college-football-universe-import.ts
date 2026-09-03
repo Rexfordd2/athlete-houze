@@ -20,6 +20,11 @@ moduleLoad._load = function (...args: unknown[]) {
 
 import { isDbConfigured } from "../src/lib/deployment";
 import { parseSearchableFootballUniverse, ingestSearchableFootballUniverse } from "../src/lib/college-universe/searchable-football-universe";
+import {
+  inventoryFootballUniverse,
+  assertFootballSourceGates,
+  SEARCHABLE_FOOTBALL_SNAPSHOT_SOURCE_RECORDS,
+} from "../src/lib/college-universe/football-import-gates";
 
 dotenv.config({ path: ".env.local" });
 dotenv.config();
@@ -47,7 +52,7 @@ async function main() {
   console.log(
     JSON.stringify({
       releaseVersion: parsed.snapshot.releaseVersion,
-      searchablePrograms: parsed.snapshot.programs.length,
+      snapshotSourceRecords: parsed.snapshot.programs.length,
       sourceCounts,
       dryRun: !process.argv.includes("--import"),
     }),
@@ -61,30 +66,40 @@ async function main() {
   );
   const store = createDrizzleCollegeUniverseStore();
   const result = await ingestSearchableFootballUniverse(store, payload);
-  if (result.unresolved > 0 || result.searchablePrograms !== result.imported) {
+  if (result.unresolvedSourceRecords > 0 || result.missingSourceIdentities > 0) {
     throw new Error(
-      `SEARCHABLE_FOOTBALL_IMPORT_INCOMPLETE imported=${result.imported} searchable=${result.searchablePrograms} unresolved=${result.unresolved}`,
+      `SEARCHABLE_FOOTBALL_IMPORT_INCOMPLETE missing=${result.missingSourceIdentities} unresolved=${result.unresolvedSourceRecords}`,
     );
   }
 
-  const stored = await store.listPrograms({ sport: "football", publishedOnly: true });
-  const required = parsed.snapshot.programs.map(
-    (row) => `${row.sourceProvider}|${row.sourceProgramKey}`,
-  );
-  const storedKeys = new Set(
-    stored
-      .filter((row) => row.sourceProvider && row.sourceProgramKey)
-      .map((row) => `${row.sourceProvider}|${row.sourceProgramKey}`),
-  );
-  const missing = required.filter((key) => !storedKeys.has(key));
-  if (missing.length > 0) {
-    throw new Error(`SEARCHABLE_FOOTBALL_POSTCHECK_FAILED missing=${missing.length}`);
-  }
+  const [stored, mappings, institutions] = await Promise.all([
+    store.listPrograms({ sport: "football", publishedOnly: true }),
+    store.listProgramSources(),
+    store.listInstitutions(),
+  ]);
+  const inventory = inventoryFootballUniverse({
+    snapshotSourceRecords: parsed.snapshot.programs.length,
+    snapshotIdentities: parsed.snapshot.programs.map((row) => ({
+      sourceProvider: row.sourceProvider,
+      sourceProgramKey: row.sourceProgramKey,
+    })),
+    mappings,
+    programs: stored,
+    institutionsById: new Map(institutions.map((row) => [row.id, row])),
+    unresolvedSourceRecords: result.unresolvedSourceRecords,
+  });
+  assertFootballSourceGates(inventory);
   console.log(
     JSON.stringify({
       code: "SEARCHABLE_FOOTBALL_IMPORT_OK",
-      ...result,
-      storedFootballPrograms: stored.length,
+      snapshotSourceRecords: SEARCHABLE_FOOTBALL_SNAPSHOT_SOURCE_RECORDS,
+      sourceMappings: inventory.sourceMappings,
+      distinctPublishedFootballPrograms: inventory.distinctPublishedFootballPrograms,
+      recommendationEligiblePrograms: inventory.recommendationEligiblePrograms,
+      multiSourceOverlayCount: inventory.multiSourceOverlayCount,
+      unresolvedSourceRecords: inventory.unresolvedSourceRecords,
+      missingSourceMappings: inventory.missingSourceMappings,
+      sourceMappingsByProvider: inventory.sourceMappingsByProvider,
     }),
   );
 }

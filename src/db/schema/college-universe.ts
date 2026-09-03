@@ -213,6 +213,44 @@ export const collegeUniverseAthleticPrograms = pgTable(
   ],
 );
 
+export const collegeUniverseAthleticProgramSources = pgTable(
+  "college_universe_athletic_program_sources",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    athleticProgramId: uuid("athletic_program_id")
+      .notNull()
+      .references(() => collegeUniverseAthleticPrograms.id, { onDelete: "cascade" }),
+    sourceProvider: text("source_provider").notNull(),
+    sourceProgramKey: text("source_program_key").notNull(),
+    sourceUrl: text("source_url"),
+    datasetVersion: text("dataset_version"),
+    applicableSeason: text("applicable_season"),
+    retrievedAt: timestamp("retrieved_at", { withTimezone: true }),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    evidenceClass: text("evidence_class").notNull().default("official_bulk"),
+    confidence: text("confidence").notNull().default("medium"),
+    sourceStatus: text("source_status").notNull().default("active"),
+    metadataJson: jsonb("metadata_json").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("college_universe_program_sources_identity_uidx").on(
+      table.sourceProvider,
+      table.sourceProgramKey,
+    ),
+    index("college_universe_program_sources_program_idx").on(table.athleticProgramId),
+    index("college_universe_program_sources_provider_version_idx").on(
+      table.sourceProvider,
+      table.datasetVersion,
+    ),
+    index("college_universe_program_sources_provider_season_idx").on(
+      table.sourceProvider,
+      table.applicableSeason,
+    ),
+  ],
+);
+
 export const collegeUniverseProgramSeasons = pgTable(
   "college_universe_program_seasons",
   {

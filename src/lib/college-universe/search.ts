@@ -104,6 +104,13 @@ export type PublicInstitutionDetail = PublicInstitutionCard & {
     staffPageUrl: string | null;
     rosterPageUrl: string | null;
     recruitingQuestionnaireUrl: string | null;
+    preferredSourceProvider?: string | null;
+    sources?: Array<{
+      provider: string;
+      evidenceClass: string;
+      applicableSeason: string | null;
+      role: "preferred" | "supporting";
+    }>;
   }>;
 };
 
@@ -165,10 +172,11 @@ function matchesQuery(
 function programNameMatchesQuery(
   program: CollegeAthleticProgramRecord,
   query: string,
+  sourceKeys: string[] = [],
 ): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return [program.programName ?? "", program.normalizedProgramName ?? ""]
+  return [program.programName ?? "", program.normalizedProgramName ?? "", ...sourceKeys]
     .join(" ")
     .toLowerCase()
     .includes(q);
@@ -380,11 +388,18 @@ export async function searchCollegesPage(
     }
     return { results: cards, total, page, pageSize };
   }
-  const [institutions, programs, aliases] = await Promise.all([
+  const [institutions, programs, aliases, mappings] = await Promise.all([
     store.listInstitutions(),
     store.listPrograms({ publishedOnly: true }),
     store.listAliases(),
+    store.listProgramSources(),
   ]);
+  const sourcesByProgram = new Map<string, string[]>();
+  for (const mapping of mappings) {
+    const list = sourcesByProgram.get(mapping.athleticProgramId) ?? [];
+    list.push(mapping.sourceProgramKey, mapping.sourceProvider);
+    sourcesByProgram.set(mapping.athleticProgramId, list);
+  }
   const programsByInst = new Map<string, CollegeAthleticProgramRecord[]>();
   for (const program of programs) {
     const list = programsByInst.get(program.institutionId) ?? [];
@@ -406,7 +421,11 @@ export async function searchCollegesPage(
       const footballPrograms = instPrograms.filter((row) => row.sport === "football");
       const directProgramMatches = filters.query?.trim()
         ? footballPrograms.filter((program) =>
-            programNameMatchesQuery(program, filters.query ?? ""),
+            programNameMatchesQuery(
+              program,
+              filters.query ?? "",
+              sourcesByProgram.get(program.id) ?? [],
+            ),
           )
         : [];
       // If a branded program name matches, do not let the canonical
@@ -468,10 +487,11 @@ export async function getPublicInstitutionDetail(
 ): Promise<PublicInstitutionDetail | null> {
   const institution = await store.getInstitutionByPublicKey(publicKey);
   if (!institution || !institution.isPublished) return null;
-  const [programs, aliases, campuses] = await Promise.all([
+  const [programs, aliases, campuses, mappings] = await Promise.all([
     store.listPrograms({ institutionId: institution.id, publishedOnly: true }),
     store.listAliases(institution.id),
     store.listCampuses(institution.id),
+    store.listProgramSources(),
   ]);
   const match = institutionMatchesFilters(institution, programs, aliases.map((row) => row.alias), {});
   const card = toCard(institution, programs, match.status, match.distanceMiles);
@@ -495,22 +515,36 @@ export async function getPublicInstitutionDetail(
       })),
       institution.officialName,
     ),
-    programs: programs.map((row) => ({
-      publicKey: row.publicKey,
-      programName: row.programName ?? institution.officialName,
-      sport: row.sport,
-      governingBody: row.governingBody,
-      division: row.division,
-      subdivision: row.subdivision,
-      conference: row.conference,
-      programStatus: row.programStatus,
-      verificationStatus: row.verificationStatus,
-      lastVerifiedAt: row.lastVerifiedAt,
-      officialAthleticsUrl: row.officialAthleticsUrl,
-      staffPageUrl: row.staffPageUrl,
-      rosterPageUrl: row.rosterPageUrl,
-      recruitingQuestionnaireUrl: row.recruitingQuestionnaireUrl,
-    })),
+    programs: programs.map((row) => {
+      const programSources = mappings.filter((mapping) => mapping.athleticProgramId === row.id);
+      return {
+        publicKey: row.publicKey,
+        programName: row.programName ?? institution.officialName,
+        sport: row.sport,
+        governingBody: row.governingBody,
+        division: row.division,
+        subdivision: row.subdivision,
+        conference: row.conference,
+        programStatus: row.programStatus,
+        verificationStatus: row.verificationStatus,
+        lastVerifiedAt: row.lastVerifiedAt,
+        officialAthleticsUrl: row.officialAthleticsUrl,
+        staffPageUrl: row.staffPageUrl,
+        rosterPageUrl: row.rosterPageUrl,
+        recruitingQuestionnaireUrl: row.recruitingQuestionnaireUrl,
+        preferredSourceProvider: row.sourceProvider ?? null,
+        sources: programSources.map((mapping) => ({
+          provider: mapping.sourceProvider,
+          evidenceClass: mapping.evidenceClass,
+          applicableSeason: mapping.applicableSeason,
+          role:
+            mapping.sourceProvider === row.sourceProvider &&
+            mapping.sourceProgramKey === row.sourceProgramKey
+              ? ("preferred" as const)
+              : ("supporting" as const),
+        })),
+      };
+    }),
   };
 }
 

@@ -6,6 +6,7 @@ import { getDb } from "@/db/client";
 import {
   collegeUniverseAliases,
   collegeUniverseAthleticPrograms,
+  collegeUniverseAthleticProgramSources,
   collegeUniverseCampuses,
   collegeUniverseCoverageManifests,
   collegeUniverseImportJobs,
@@ -24,7 +25,8 @@ const siblingFootballPrograms = alias(
   "sibling_football_programs",
 );
 import { TRADE_OR_ADULT_NAME_RE } from "./recruiting-relevant";
-import { withSchemaReadiness } from "@/lib/db/schema-readiness";
+import { isMissingSchemaError, withSchemaReadiness } from "@/lib/db/schema-readiness";
+import { mergeCanonicalProgramFields, preferredSourceIdentity } from "./source-precedence";
 import {
   institutionPublicKey,
   normalizeAlias,
@@ -35,6 +37,7 @@ import type { CollegeUniverseStore } from "./store.types";
 import type {
   CollegeAliasRecord,
   CollegeAthleticProgramRecord,
+  CollegeAthleticProgramSourceRecord,
   CollegeCampusRecord,
   CollegeImportJobRecord,
   CollegeInstitutionRecord,
@@ -48,6 +51,7 @@ import type {
   GoverningBody,
   InstitutionStatus,
   ProgramStatus,
+  ProgramSourceEvidenceClass,
   SourceRole,
 } from "./types";
 
@@ -133,6 +137,26 @@ function programToRecord(
     verificationStatus: row.verificationStatus,
     isPublished: row.isPublished,
     lastVerifiedAt: toIso(row.lastVerifiedAt),
+  };
+}
+
+function sourceToRecord(
+  row: typeof collegeUniverseAthleticProgramSources.$inferSelect,
+): CollegeAthleticProgramSourceRecord {
+  return {
+    id: row.id,
+    athleticProgramId: row.athleticProgramId,
+    sourceProvider: row.sourceProvider as CollegeAthleticProgramSourceRecord["sourceProvider"],
+    sourceProgramKey: row.sourceProgramKey,
+    sourceUrl: row.sourceUrl,
+    datasetVersion: row.datasetVersion,
+    applicableSeason: row.applicableSeason,
+    retrievedAt: toIso(row.retrievedAt),
+    verifiedAt: toIso(row.verifiedAt),
+    evidenceClass: row.evidenceClass as ProgramSourceEvidenceClass,
+    confidence: row.confidence,
+    sourceStatus: row.sourceStatus,
+    metadata: row.metadataJson ?? {},
   };
 }
 
@@ -349,9 +373,28 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
                 ),
               ),
           );
+          const sourceKeyMatch = exists(
+            db
+              .select({ id: collegeUniverseAthleticProgramSources.id })
+              .from(collegeUniverseAthleticProgramSources)
+              .where(
+                and(
+                  eq(
+                    collegeUniverseAthleticProgramSources.athleticProgramId,
+                    collegeUniverseAthleticPrograms.id,
+                  ),
+                  or(
+                    ilike(collegeUniverseAthleticProgramSources.sourceProgramKey, like),
+                    ilike(collegeUniverseAthleticProgramSources.sourceProvider, like),
+                  ),
+                ),
+              ),
+          );
           const directProgramMatch = or(
             ilike(collegeUniverseAthleticPrograms.programName, like),
             ilike(collegeUniverseAthleticPrograms.normalizedProgramName, like),
+            ilike(collegeUniverseAthleticPrograms.sourceProgramKey, like),
+            sourceKeyMatch,
           )!;
           const siblingProgramMatch = db
             .select({ id: siblingFootballPrograms.id })
@@ -881,7 +924,28 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
               eq(collegeUniverseAthleticPrograms.designation, designation),
             ),
           );
+        let mappedProgramId: string | null = null;
+        if (input.sourceProvider && input.sourceProgramKey) {
+          try {
+            const [mapping] = await db
+              .select()
+              .from(collegeUniverseAthleticProgramSources)
+              .where(
+                and(
+                  eq(collegeUniverseAthleticProgramSources.sourceProvider, input.sourceProvider),
+                  eq(collegeUniverseAthleticProgramSources.sourceProgramKey, input.sourceProgramKey),
+                ),
+              )
+              .limit(1);
+            mappedProgramId = mapping?.athleticProgramId ?? null;
+          } catch (error) {
+            if (!isMissingSchemaError(error)) throw error;
+          }
+        }
         const existing =
+          (mappedProgramId
+            ? candidates.find((row) => row.id === mappedProgramId)
+            : undefined) ??
           candidates.find((row) => row.publicKey === publicKey) ??
           (input.sourceProvider && input.sourceProgramKey
             ? candidates.find(
@@ -890,23 +954,46 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
                   row.sourceProgramKey === input.sourceProgramKey,
               )
             : undefined) ??
-          candidates.find((row) => row.normalizedProgramName === normalizedProgramName) ??
-          (candidates.length === 1 && !candidates[0]?.sourceProgramKey
-            ? candidates[0]
-            : undefined);
+          candidates.find((row) => row.normalizedProgramName === normalizedProgramName);
         if (existing) {
+          const preferred = preferredSourceIdentity(
+            { provider: existing.sourceProvider, key: existing.sourceProgramKey },
+            { provider: input.sourceProvider, key: input.sourceProgramKey },
+          );
+          const merged = mergeCanonicalProgramFields({
+            existing: {
+              governingBody: existing.governingBody as GoverningBody,
+              division: existing.division,
+              subdivision: existing.subdivision,
+              conference: existing.conference,
+              programStatus: existing.programStatus as ProgramStatus,
+              verificationStatus: existing.verificationStatus,
+              lastVerifiedAt: toIso(existing.lastVerifiedAt),
+              preferredSourceProvider: existing.sourceProvider,
+            },
+            incoming: {
+              provider: input.sourceProvider ?? (existing.sourceProvider as CollegeAthleticProgramRecord["sourceProvider"]) ?? "legacy_public_registry",
+              governingBody: input.governingBody,
+              division: input.division ?? null,
+              subdivision: input.subdivision ?? null,
+              conference: input.conference ?? null,
+              programStatus: input.programStatus ?? (existing.programStatus as ProgramStatus),
+              verificationStatus: input.verificationStatus ?? existing.verificationStatus,
+              lastVerifiedAt: input.lastVerifiedAt ?? null,
+            },
+          });
           const [row] = await db
             .update(collegeUniverseAthleticPrograms)
             .set({
               programName,
               normalizedProgramName,
-              sourceProvider: input.sourceProvider ?? existing.sourceProvider,
-              sourceProgramKey: input.sourceProgramKey ?? existing.sourceProgramKey,
-              governingBody: input.governingBody,
-              division: input.division ?? existing.division,
-              subdivision: input.subdivision ?? existing.subdivision,
-              conference: input.conference ?? existing.conference,
-              programStatus: input.programStatus ?? existing.programStatus,
+              sourceProvider: preferred.provider ?? existing.sourceProvider,
+              sourceProgramKey: preferred.key ?? existing.sourceProgramKey,
+              governingBody: merged.governingBody,
+              division: merged.division,
+              subdivision: merged.subdivision,
+              conference: merged.conference,
+              programStatus: merged.programStatus,
               announcedStartSeason: input.announcedStartSeason ?? existing.announcedStartSeason,
               lastCompetitionSeason: input.lastCompetitionSeason ?? existing.lastCompetitionSeason,
               officialAthleticsUrl: input.officialAthleticsUrl ?? existing.officialAthleticsUrl,
@@ -916,9 +1003,9 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
               schedulePageUrl: input.schedulePageUrl ?? existing.schedulePageUrl,
               recruitingQuestionnaireUrl:
                 input.recruitingQuestionnaireUrl ?? existing.recruitingQuestionnaireUrl,
-              verificationStatus: input.verificationStatus ?? existing.verificationStatus,
+              verificationStatus: merged.verificationStatus,
               isPublished: input.isPublished ?? existing.isPublished,
-              lastVerifiedAt: parseDate(input.lastVerifiedAt) ?? existing.lastVerifiedAt,
+              lastVerifiedAt: parseDate(merged.lastVerifiedAt) ?? existing.lastVerifiedAt,
               updatedAt: new Date(),
             })
             .where(eq(collegeUniverseAthleticPrograms.id, existing.id))
@@ -957,6 +1044,87 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
           .returning();
         return { record: programToRecord(row), created: true };
       }, "collegeUniverse.upsertProgram");
+    },
+    async listProgramSources(filters) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const rows = await db.select().from(collegeUniverseAthleticProgramSources);
+        return rows
+          .filter((row) => !filters?.programId || row.athleticProgramId === filters.programId)
+          .filter((row) => !filters?.sourceProvider || row.sourceProvider === filters.sourceProvider)
+          .filter(
+            (row) => !filters?.sourceProgramKey || row.sourceProgramKey === filters.sourceProgramKey,
+          )
+          .map(sourceToRecord);
+      }, "collegeUniverse.listProgramSources");
+    },
+    async getProgramSourceByIdentity(sourceProvider, sourceProgramKey) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [row] = await db
+          .select()
+          .from(collegeUniverseAthleticProgramSources)
+          .where(
+            and(
+              eq(collegeUniverseAthleticProgramSources.sourceProvider, sourceProvider),
+              eq(collegeUniverseAthleticProgramSources.sourceProgramKey, sourceProgramKey),
+            ),
+          )
+          .limit(1);
+        return row ? sourceToRecord(row) : null;
+      }, "collegeUniverse.getProgramSourceByIdentity");
+    },
+    async upsertProgramSource(input) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [existing] = await db
+          .select()
+          .from(collegeUniverseAthleticProgramSources)
+          .where(
+            and(
+              eq(collegeUniverseAthleticProgramSources.sourceProvider, input.sourceProvider),
+              eq(collegeUniverseAthleticProgramSources.sourceProgramKey, input.sourceProgramKey),
+            ),
+          )
+          .limit(1);
+        if (existing) {
+          const [row] = await db
+            .update(collegeUniverseAthleticProgramSources)
+            .set({
+              sourceUrl: input.sourceUrl ?? existing.sourceUrl,
+              datasetVersion: input.datasetVersion ?? existing.datasetVersion,
+              applicableSeason: input.applicableSeason ?? existing.applicableSeason,
+              retrievedAt: parseDate(input.retrievedAt) ?? existing.retrievedAt,
+              verifiedAt: parseDate(input.verifiedAt) ?? existing.verifiedAt,
+              evidenceClass: input.evidenceClass ?? existing.evidenceClass,
+              confidence: input.confidence ?? existing.confidence,
+              sourceStatus: input.sourceStatus ?? existing.sourceStatus,
+              metadataJson: input.metadata ?? existing.metadataJson,
+              updatedAt: new Date(),
+            })
+            .where(eq(collegeUniverseAthleticProgramSources.id, existing.id))
+            .returning();
+          return { record: sourceToRecord(row), created: false };
+        }
+        const [row] = await db
+          .insert(collegeUniverseAthleticProgramSources)
+          .values({
+            athleticProgramId: input.athleticProgramId,
+            sourceProvider: input.sourceProvider,
+            sourceProgramKey: input.sourceProgramKey,
+            sourceUrl: input.sourceUrl ?? null,
+            datasetVersion: input.datasetVersion ?? null,
+            applicableSeason: input.applicableSeason ?? null,
+            retrievedAt: parseDate(input.retrievedAt),
+            verifiedAt: parseDate(input.verifiedAt),
+            evidenceClass: input.evidenceClass ?? "official_bulk",
+            confidence: input.confidence ?? "medium",
+            sourceStatus: input.sourceStatus ?? "active",
+            metadataJson: input.metadata ?? {},
+          })
+          .returning();
+        return { record: sourceToRecord(row), created: true };
+      }, "collegeUniverse.upsertProgramSource");
     },
     async listSeasons(programId) {
       return withSchemaReadiness(async () => {

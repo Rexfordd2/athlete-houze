@@ -178,6 +178,33 @@ export type CollegeMembershipRecord = {
   lastVerifiedAt: string | null;
 };
 
+export const PROGRAM_SOURCE_EVIDENCE_CLASSES = [
+  "official_bulk",
+  "official_directory",
+  "official_institution",
+  "reviewed_correction",
+  "federal_sponsorship",
+  "legacy_compatibility",
+] as const;
+
+export type ProgramSourceEvidenceClass = (typeof PROGRAM_SOURCE_EVIDENCE_CLASSES)[number];
+
+export type CollegeAthleticProgramSourceRecord = {
+  id: string;
+  athleticProgramId: string;
+  sourceProvider: CollegeUniverseProvider;
+  sourceProgramKey: string;
+  sourceUrl: string | null;
+  datasetVersion: string | null;
+  applicableSeason: string | null;
+  retrievedAt: string | null;
+  verifiedAt: string | null;
+  evidenceClass: ProgramSourceEvidenceClass;
+  confidence: string;
+  sourceStatus: string;
+  metadata: Record<string, unknown>;
+};
+
 export type CollegeAthleticProgramRecord = {
   id: string;
   publicKey: string;

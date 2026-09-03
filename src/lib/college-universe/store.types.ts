@@ -2,6 +2,7 @@ import type {
   AthleticProgramDraft,
   CollegeAliasRecord,
   CollegeAthleticProgramRecord,
+  CollegeAthleticProgramSourceRecord,
   CollegeCampusRecord,
   CollegeImportJobRecord,
   CollegeInstitutionRecord,
@@ -25,6 +26,21 @@ export type UpsertInstitutionInput = InstitutionDraft & {
 export type UpsertProgramInput = AthleticProgramDraft & {
   institutionId: string;
   isPublished?: boolean;
+};
+
+export type UpsertProgramSourceInput = {
+  athleticProgramId: string;
+  sourceProvider: import("./types").CollegeUniverseProvider;
+  sourceProgramKey: string;
+  sourceUrl?: string | null;
+  datasetVersion?: string | null;
+  applicableSeason?: string | null;
+  retrievedAt?: string | null;
+  verifiedAt?: string | null;
+  evidenceClass?: import("./types").ProgramSourceEvidenceClass;
+  confidence?: string;
+  sourceStatus?: string;
+  metadata?: Record<string, unknown>;
 };
 
 export type InsertFactInput = Omit<CollegeSourceFactRecord, "id">;
@@ -105,6 +121,18 @@ export type CollegeUniverseStore = {
   upsertProgram(
     input: UpsertProgramInput,
   ): Promise<{ record: CollegeAthleticProgramRecord; created: boolean }>;
+  listProgramSources(filters?: {
+    programId?: string;
+    sourceProvider?: string;
+    sourceProgramKey?: string;
+  }): Promise<CollegeAthleticProgramSourceRecord[]>;
+  getProgramSourceByIdentity(
+    sourceProvider: string,
+    sourceProgramKey: string,
+  ): Promise<CollegeAthleticProgramSourceRecord | null>;
+  upsertProgramSource(
+    input: UpsertProgramSourceInput,
+  ): Promise<{ record: CollegeAthleticProgramSourceRecord; created: boolean }>;
   listSeasons(programId?: string): Promise<CollegeProgramSeasonRecord[]>;
   upsertSeason(input: {
     programId: string;

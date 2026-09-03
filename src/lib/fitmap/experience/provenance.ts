@@ -27,6 +27,11 @@ export type TargetProvenance = {
   lastVerifiedDisplay: string;
   sourceVerification: string;
   familyConfirmed: boolean;
+  supportingSources: Array<{
+    provider: string;
+    role: "preferred" | "supporting";
+    evidenceClass: string;
+  }>;
 };
 
 function asTrimmed(value: unknown): string {
@@ -131,5 +136,6 @@ export function buildTargetProvenance(input: {
       ? "Family or athlete confirmed the public source page on this board."
       : registryLabel,
     familyConfirmed,
+    supportingSources: [],
   };
 }

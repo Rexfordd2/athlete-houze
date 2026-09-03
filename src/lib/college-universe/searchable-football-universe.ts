@@ -1,11 +1,13 @@
 import type {
   CollegeUniverseProvider,
   GoverningBody,
+  ProgramSourceEvidenceClass,
   ProgramStatus,
 } from "./types";
 import { COLLEGE_UNIVERSE_IMPORTER_VERSION } from "./types";
 import { buildIdentityIndex, resolveInstitutionIdentity } from "./identity";
 import type { CollegeUniverseStore } from "./store.types";
+import { evidenceClassForFootballProvider } from "./source-evidence";
 
 export const SEARCHABLE_FOOTBALL_UNIVERSE_SCHEMA_VERSION = 1;
 
@@ -112,13 +114,24 @@ export function parseSearchableFootballUniverse(
 
 export type SearchableFootballImportResult = {
   releaseVersion: string;
-  imported: number;
-  mapped: number;
+  sourceRecordsImported: number;
+  distinctCanonicalPrograms: number;
+  programsWithMultipleSources: number;
+  searchablePrograms: number;
+  unresolvedSourceRecords: number;
+  missingSourceIdentities: number;
+  mappingsCreated: number;
+  mappingsUnchanged: number;
   created: number;
   updated: number;
+  imported: number;
+  mapped: number;
   unresolved: number;
-  searchablePrograms: number;
 };
+
+function evidenceClassFor(provider: CollegeUniverseProvider): ProgramSourceEvidenceClass {
+  return evidenceClassForFootballProvider(provider);
+}
 
 export async function ingestSearchableFootballUniverse(
   store: CollegeUniverseStore,
@@ -138,6 +151,9 @@ export async function ingestSearchableFootballUniverse(
   let created = 0;
   let updated = 0;
   let unresolved = 0;
+  let mappingsCreated = 0;
+  let mappingsUnchanged = 0;
+  const touchedProgramIds = new Set<string>();
   const byProvider = new Map<
     CollegeUniverseProvider,
     { mapped: number; created: number; updated: number; unresolved: number }
@@ -154,6 +170,56 @@ export async function ingestSearchableFootballUniverse(
     const counts = providerCounts(row.sourceProvider);
     const source = snapshot.sources.find((item) => item.provider === row.sourceProvider);
     if (!source) throw new Error(`snapshot source metadata missing: ${row.sourceProvider}`);
+    const existingMapping = dryRun
+      ? null
+      : await store.getProgramSourceByIdentity(row.sourceProvider, row.sourceProgramKey);
+    if (existingMapping) {
+      mapped += 1;
+      counts.mapped += 1;
+      mappingsUnchanged += 1;
+      touchedProgramIds.add(existingMapping.athleticProgramId);
+      if (!dryRun) {
+        const program = await store.getProgramById(existingMapping.athleticProgramId);
+        if (program) {
+          await store.upsertProgram({
+            institutionId: program.institutionId,
+            programName: program.programName ?? row.programName,
+            sourceProvider: row.sourceProvider,
+            sourceProgramKey: row.sourceProgramKey,
+            sport: "football",
+            genderCategory: program.genderCategory,
+            designation: program.designation,
+            governingBody: row.governingBody,
+            division: row.division,
+            subdivision: row.subdivision,
+            conference: row.conference,
+            programStatus: row.programStatus,
+            verificationStatus: row.verificationStatus,
+            lastVerifiedAt: row.lastVerifiedAt,
+            isPublished: true,
+          });
+          await store.upsertProgramSource({
+            athleticProgramId: existingMapping.athleticProgramId,
+            sourceProvider: row.sourceProvider,
+            sourceProgramKey: row.sourceProgramKey,
+            sourceUrl: source.url,
+            datasetVersion: snapshot.releaseVersion,
+            applicableSeason: source.season,
+            retrievedAt: snapshot.generatedAt,
+            verifiedAt: row.lastVerifiedAt,
+            evidenceClass: evidenceClassFor(row.sourceProvider),
+            confidence: row.verificationStatus === "verified" ? "high" : "medium",
+            sourceStatus: "active",
+            metadata: {
+              releaseVersion: snapshot.releaseVersion,
+              ipedsUnitid: row.ipedsUnitid,
+            },
+          });
+        }
+      }
+      continue;
+    }
+
     const match = resolveInstitutionIdentity(
       {
         programName: row.programName,
@@ -188,6 +254,7 @@ export async function ingestSearchableFootballUniverse(
     mapped += 1;
     counts.mapped += 1;
     if (dryRun) continue;
+
     const result = await store.upsertProgram({
       institutionId: match.institution.id,
       programName: row.programName,
@@ -214,6 +281,26 @@ export async function ingestSearchableFootballUniverse(
       updated += 1;
       counts.updated += 1;
     }
+    touchedProgramIds.add(result.record.id);
+    const mapping = await store.upsertProgramSource({
+      athleticProgramId: result.record.id,
+      sourceProvider: row.sourceProvider,
+      sourceProgramKey: row.sourceProgramKey,
+      sourceUrl: source.url,
+      datasetVersion: snapshot.releaseVersion,
+      applicableSeason: source.season,
+      retrievedAt: snapshot.generatedAt,
+      verifiedAt: row.lastVerifiedAt,
+      evidenceClass: evidenceClassFor(row.sourceProvider),
+      confidence: row.verificationStatus === "verified" ? "high" : "medium",
+      sourceStatus: "active",
+      metadata: {
+        releaseVersion: snapshot.releaseVersion,
+        ipedsUnitid: row.ipedsUnitid,
+      },
+    });
+    if (mapping.created) mappingsCreated += 1;
+    else mappingsUnchanged += 1;
     await store.insertFact({
       institutionId: match.institution.id,
       programId: result.record.id,
@@ -278,18 +365,44 @@ export async function ingestSearchableFootballUniverse(
           associationAuthority: source.provider === "ncaa",
           sourceDeclaredRows: source.rows,
           releaseVersion: snapshot.releaseVersion,
+          sourceRecordsAreNotDistinctPrograms: true,
         },
       });
     }
   }
 
+  const storedMappings = dryRun ? [] : await store.listProgramSources();
+  const required = snapshot.programs.map(
+    (row) => `${row.sourceProvider}|${row.sourceProgramKey}`,
+  );
+  const storedKeys = new Set(
+    storedMappings.map((row) => `${row.sourceProvider}|${row.sourceProgramKey}`),
+  );
+  const missingSourceIdentities = dryRun
+    ? 0
+    : required.filter((key) => !storedKeys.has(key)).length;
+  const mappingsByProgram = new Map<string, number>();
+  for (const mapping of storedMappings) {
+    mappingsByProgram.set(
+      mapping.athleticProgramId,
+      (mappingsByProgram.get(mapping.athleticProgramId) ?? 0) + 1,
+    );
+  }
+
   return {
     releaseVersion: snapshot.releaseVersion,
-    imported: snapshot.programs.length,
-    mapped,
+    sourceRecordsImported: snapshot.programs.length,
+    distinctCanonicalPrograms: touchedProgramIds.size,
+    programsWithMultipleSources: [...mappingsByProgram.values()].filter((count) => count > 1).length,
+    searchablePrograms: touchedProgramIds.size || mapped,
+    unresolvedSourceRecords: unresolved,
+    missingSourceIdentities,
+    mappingsCreated,
+    mappingsUnchanged,
     created,
     updated,
+    imported: snapshot.programs.length,
+    mapped,
     unresolved,
-    searchablePrograms: mapped,
   };
 }

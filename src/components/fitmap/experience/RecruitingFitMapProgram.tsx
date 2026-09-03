@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { FITMAP_FACTOR_STATUS_LABELS } from "@/lib/fitmap/copy";
@@ -68,14 +68,23 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
     exp.decisions.find((row) => row.targetId === resolvedProgramId) ??
     exp.decisions.find((row) => row.targetId === programId) ??
     null;
+  const [universeSources, setUniverseSources] = useState<
+    Array<{ provider: string; role: "preferred" | "supporting"; evidenceClass: string }>
+  >([]);
   const provenance = target
-    ? buildTargetProvenance({
-        target,
-        verifications: exp.data?.verifications,
-        sourceMode:
-          exp.data?.sourceMode ??
-          (exp.data?.boardKind === "claim_limited" ? "public_matcher" : "public_matcher"),
-      })
+    ? {
+        ...buildTargetProvenance({
+          target,
+          verifications: exp.data?.verifications,
+          sourceMode:
+            exp.data?.sourceMode ??
+            (exp.data?.boardKind === "claim_limited" ? "public_matcher" : "public_matcher"),
+        }),
+        supportingSources:
+          universeSources.length > 0
+            ? universeSources
+            : [],
+      }
     : null;
   const profile = target
     ? buildProgramProfileView({
@@ -92,6 +101,50 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
       recordFitMapSafeEventClient(exp.sessionId, "program_viewed");
     }
   }, [target, exp.sessionId]);
+
+  useEffect(() => {
+    const name = target?.organizationName?.trim();
+    if (!name) return;
+    const controller = new AbortController();
+    fetch(
+      `/api/college-universe/search?q=${encodeURIComponent(name)}&sport=football&pageSize=5`,
+      { cache: "no-store", signal: controller.signal },
+    )
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return response.json() as Promise<{
+          results: Array<{ publicKey: string; programName: string | null }>;
+        }>;
+      })
+      .then(async (page) => {
+        const match =
+          page?.results.find((row) => row.programName === name) ?? page?.results[0];
+        if (!match) return;
+        const detailResponse = await fetch(
+          `/api/college-universe/institutions/${encodeURIComponent(match.publicKey)}`,
+          { cache: "no-store", signal: controller.signal },
+        );
+        if (!detailResponse.ok) return;
+        const body = (await detailResponse.json()) as {
+          institution: {
+            programs: Array<{
+              programName: string | null;
+              sources?: Array<{
+                provider: string;
+                evidenceClass: string;
+                role: "preferred" | "supporting";
+              }>;
+            }>;
+          };
+        };
+        const program =
+          body.institution.programs.find((row) => row.programName === name) ??
+          body.institution.programs.find((row) => row.sources && row.sources.length > 0);
+        setUniverseSources(program?.sources ?? []);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [target?.organizationName]);
 
   return (
     <RecruitingFitMapShell sessionId={exp.sessionId}>
@@ -218,6 +271,19 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
                       value={provenance.lastVerifiedDisplay}
                     />
                   </dl>
+                ) : null}
+
+                {provenance?.supportingSources && provenance.supportingSources.length > 1 ? (
+                  <ul className="space-y-1 text-xs text-white/50">
+                    {provenance.supportingSources.map((source) => (
+                      <li key={`${source.role}-${source.provider}`}>
+                        {source.role === "preferred" ? "Preferred" : "Supporting"}:{" "}
+                        {source.provider === "eada"
+                          ? "EADA federal sponsorship evidence"
+                          : source.provider.replaceAll("_", " ")}
+                      </li>
+                    ))}
+                  </ul>
                 ) : null}
 
                 <p className="rounded-md border border-white/10 bg-black/15 p-3 text-xs leading-relaxed text-white/50">
