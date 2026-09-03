@@ -124,13 +124,17 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
                   <p className="font-hud text-xs uppercase tracking-[0.18em] text-electric">
                     Program profile
                   </p>
-                  {profile.stale ? (
+                  {provenance?.evidenceState === "stale" || profile.stale ? (
                     <span className="rounded-full border border-amber-300/25 bg-amber-300/10 px-2.5 py-1 text-[10px] uppercase tracking-wider text-amber-100">
                       Evidence needs recheck
                     </span>
-                  ) : (
+                  ) : provenance?.evidenceState === "current" ? (
                     <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[10px] uppercase tracking-wider text-emerald-200">
                       Stored evidence current
+                    </span>
+                  ) : (
+                    <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] uppercase tracking-wider text-white/55">
+                      Verification date unknown
                     </span>
                   )}
                 </div>
