@@ -1,12 +1,13 @@
 /**
  * Founding Athlete Pilot conversion destination.
  *
- * The public site no longer embeds an operator inbox. This legacy mailto helper
- * therefore fails closed until an approved destination is supplied explicitly
- * by a server-owned caller.
+ * This human-guided pilot keeps the existing monitored inbox. Public beta
+ * conversion remains the separate same-origin account flow.
  */
 
-export const FOUNDING_PILOT_CONTACT_EMAIL: string | null = null;
+import { MANUAL_BETA_CONTACT_EMAIL } from "@/lib/recruiting-board/manual-beta-onboarding";
+
+export const FOUNDING_PILOT_CONTACT_EMAIL = MANUAL_BETA_CONTACT_EMAIL;
 
 export const FOUNDING_PILOT_SUBJECT = "Founding Athlete Pilot Conversation";
 
