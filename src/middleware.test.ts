@@ -246,6 +246,24 @@ describe("Clerk middleware coverage for public football flow", () => {
     expect(source).not.toContain("isAnonymousPublicSurface");
   });
 
+  it("keeps durable builds public but auth-aware for account ownership", () => {
+    const cpuBypassBody = extractFunctionBody(source, "isClerkCpuBypassSurface");
+    expect(source).toContain("isDurableRecruitingBuild");
+    expect(source).toContain('"/api/recruiting-board/build"');
+    expect(cpuBypassBody).toContain("!isDurableRecruitingBuild(request)");
+    expect(clerkCallbackBody).toMatch(
+      /if \(isPublicRecruitingBuild\(request\)\) \{\s*return nextWithBetaRobots\(request\);\s*\}/,
+    );
+
+    const buildRoute = readFileSync(
+      path.join(repoRoot, "src/app/api/recruiting-board/build/route.ts"),
+      "utf8",
+    );
+    expect(buildRoute).toContain("resolveSignedInUserId");
+    expect(buildRoute).toContain("authenticatedOwnerUserId: signedInUserId");
+    expect(buildRoute).toContain("authenticatedOwner: Boolean(signedInUserId)");
+  });
+
   it("public-preview API bypasses Clerk protect so signed-out intake can match", () => {
     // Regression: :sessionId matcher treated "public-preview" as a private id.
     expect(source).toContain('"/api/recruiting-board/public-preview"');
