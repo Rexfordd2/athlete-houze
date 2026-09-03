@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { evaluateCollegeReadiness } from "./readiness";
+import { authenticatedWorkflowReadyFromEnvironment } from "./coverage";
 import {
   OFFICIAL_FOOTBALL_TOTALS,
   assertOfficialCoverageDidNotCollapse,
@@ -149,6 +150,13 @@ describe("college readiness semantics", () => {
     expect(ready.footballUniverseReady).toBe(false);
     expect(ready.reconciliationReady).toBe(false);
     expect(ready.authenticatedWorkflowReady).toBe(false);
+  });
+
+  it("keeps authenticated workflow readiness fail-closed until QA approval", () => {
+    expect(authenticatedWorkflowReadyFromEnvironment(undefined)).toBe(false);
+    expect(authenticatedWorkflowReadyFromEnvironment("false")).toBe(false);
+    expect(authenticatedWorkflowReadyFromEnvironment("TRUE")).toBe(true);
+    expect(authenticatedWorkflowReadyFromEnvironment(" true ")).toBe(true);
   });
 
   it("stores versioned official totals instead of timeless hard-coded coverage", () => {
