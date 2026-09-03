@@ -60,6 +60,17 @@ export type InsertExceptionInput = {
 
 export type CollegeUniverseStore = {
   listInstitutions(): Promise<CollegeInstitutionRecord[]>;
+  /**
+   * Program-centric matcher read. Implementations should join football programs
+   * to current published institutions in the data store instead of hydrating the
+   * full institution universe in the Worker.
+   */
+  listFootballProgramInstitutionPairs?(): Promise<
+    Array<{
+      program: CollegeAthleticProgramRecord;
+      institution: CollegeInstitutionRecord;
+    }>
+  >;
   searchInstitutionsPage?(
     filters: import("./search").CollegeSearchFilters,
     paging: { page: number; pageSize: number },
