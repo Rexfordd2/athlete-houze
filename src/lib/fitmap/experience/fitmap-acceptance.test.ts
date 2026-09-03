@@ -207,6 +207,29 @@ describe("FitMap Test A acceptance regressions", () => {
     ).toMatch(/recruiting-board/);
   });
 
+  it("links a signed-in public board to FitMap without unlocking private profile data", () => {
+    const buildRoute = readFileSync(
+      path.join(process.cwd(), "src/app/api/recruiting-board/build/route.ts"),
+      "utf8",
+    );
+    const intakeForm = readFileSync(
+      path.join(process.cwd(), "src/components/recruiting-board/RecruitingIntakeForm.tsx"),
+      "utf8",
+    );
+    const resultView = readFileSync(
+      path.join(process.cwd(), "src/components/football/FootballGamePlanResultView.tsx"),
+      "utf8",
+    );
+
+    expect(buildRoute).toMatch(/resolveSignedInUserId/);
+    expect(buildRoute).toMatch(/authenticatedOwnerUserId: signedInUserId/);
+    expect(buildRoute).toMatch(/authenticatedOwner: Boolean\(signedInUserId\)/);
+    expect(intakeForm).toMatch(/json\.authenticatedOwner/);
+    expect(intakeForm).toMatch(/writeStoredRecruitingSessionId\(json\.sessionId\)/);
+    expect(resultView).toMatch(/Public board saved/);
+    expect(resultView).toMatch(/Passport, family notes, and Autopilot remain locked/);
+  });
+
   it("does not treat no-film or empty profile as public links that work", () => {
     const noFilm = assessProofLinkReadiness({
       filmStatus: "no-film",
