@@ -162,6 +162,18 @@ function matchesQuery(
   return hay.includes(q);
 }
 
+function programNameMatchesQuery(
+  program: CollegeAthleticProgramRecord,
+  query: string,
+): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return [program.programName ?? "", program.normalizedProgramName ?? ""]
+    .join(" ")
+    .toLowerCase()
+    .includes(q);
+}
+
 function institutionMatchesFilters(
   institution: CollegeInstitutionRecord,
   instPrograms: CollegeAthleticProgramRecord[],
@@ -391,7 +403,18 @@ export async function searchCollegesPage(
     const instPrograms = programsByInst.get(institution.id) ?? [];
     const instAliases = aliasesByInst.get(institution.id) ?? [];
     if (filters.sport === "football") {
-      for (const program of instPrograms.filter((row) => row.sport === "football")) {
+      const footballPrograms = instPrograms.filter((row) => row.sport === "football");
+      const directProgramMatches = filters.query?.trim()
+        ? footballPrograms.filter((program) =>
+            programNameMatchesQuery(program, filters.query ?? ""),
+          )
+        : [];
+      // If a branded program name matches, do not let the canonical
+      // institution name/city pull sibling teams into the result. A query for
+      // the canonical institution still returns every program it operates.
+      const candidatePrograms =
+        directProgramMatches.length > 0 ? directProgramMatches : footballPrograms;
+      for (const program of candidatePrograms) {
         const match = institutionMatchesFilters(institution, [program], instAliases, filters);
         if (!match.ok) continue;
         cards.push(toCard(institution, [program], match.status, match.distanceMiles, program));
