@@ -169,6 +169,36 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
         return rows.map(institutionToRecord);
       }, "collegeUniverse.listInstitutions");
     },
+    async listFootballProgramInstitutionPairs() {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const rows = await db
+          .select({
+            program: collegeUniverseAthleticPrograms,
+            institution: collegeUniverseInstitutions,
+          })
+          .from(collegeUniverseAthleticPrograms)
+          .innerJoin(
+            collegeUniverseInstitutions,
+            eq(
+              collegeUniverseAthleticPrograms.institutionId,
+              collegeUniverseInstitutions.id,
+            ),
+          )
+          .where(
+            and(
+              eq(collegeUniverseAthleticPrograms.sport, "football"),
+              eq(collegeUniverseAthleticPrograms.isPublished, true),
+              eq(collegeUniverseInstitutions.isPublished, true),
+              eq(collegeUniverseInstitutions.institutionStatus, "current"),
+            ),
+          );
+        return rows.map((row) => ({
+          program: programToRecord(row.program),
+          institution: institutionToRecord(row.institution),
+        }));
+      }, "collegeUniverse.listFootballProgramInstitutionPairs");
+    },
     async searchInstitutionsPage(filters, paging) {
       return withSchemaReadiness(async () => {
         const db = getDb();
