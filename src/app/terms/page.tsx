@@ -19,6 +19,11 @@ export default function TermsPage() {
       <div className="mx-auto max-w-2xl space-y-6 text-sm leading-relaxed text-muted">
         <BetaStatusNote />
 
+        <p className="rounded-sm border border-gold/30 bg-gold/5 px-4 py-3 text-gold-light" role="status">
+          Pending legal review. Private youth onboarding and durable athlete-data features remain
+          fail-closed until approved document versions are configured.
+        </p>
+
         <section className="space-y-2">
           <h2 className="font-display text-xl text-white">Eligibility and guardian role</h2>
           <p>
