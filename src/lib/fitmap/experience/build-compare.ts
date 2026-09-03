@@ -67,10 +67,22 @@ export function buildFitMapCompareView(
       .filter((row) => row.targetId)
       .map((row) => [row.targetId as string, row]),
   );
+  const identityById = new Map(identities.map((program) => [program.targetId, program]));
   const columns: FitMapCompareColumn[] = [];
   for (const id of wanted) {
     const snapshot = byId.get(id);
-    if (!snapshot) continue;
+    if (!snapshot) {
+      const identity = identityById.get(id);
+      if (identity) {
+        columns.push({
+          targetId: id,
+          organizationName: identity.organizationName,
+          stale: false,
+          factors: {},
+        });
+      }
+      continue;
+    }
     const stale = new Date(snapshot.staleAt).getTime() <= now.getTime();
     const factors: FitMapCompareColumn["factors"] = {};
     for (const dimension of FITMAP_DIMENSIONS) {
