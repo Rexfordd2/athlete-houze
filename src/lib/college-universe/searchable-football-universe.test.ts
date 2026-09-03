@@ -10,7 +10,7 @@ import {
   resetMemoryCollegeUniverseStoreForTests,
 } from "./store-memory";
 import { searchCollegesPage } from "./search";
-import { resolveCollegeCandidateCatalog } from "./matcher-adapter";
+import { athleticProgramToOpportunity } from "./matcher-adapter";
 
 function fixture() {
   return JSON.parse(
@@ -176,8 +176,15 @@ describe("searchable football universe", () => {
       lockHaven.results[0]?.programPublicKey,
     );
 
-    const catalog = await resolveCollegeCandidateCatalog(store, { mode: "normalized" });
-    expect(catalog.catalog.map((row) => row.organizationName).sort()).toEqual([
+    const storedPrograms = await store.listPrograms({
+      institutionId: institution.record.id,
+      sport: "football",
+      publishedOnly: true,
+    });
+    const catalog = storedPrograms.map((program) =>
+      athleticProgramToOpportunity(program, institution.record),
+    );
+    expect(catalog.map((row) => row.organizationName).sort()).toEqual([
       "Bloomsburg University of Pennsylvania",
       "Lock Haven University of Pennsylvania",
     ]);
