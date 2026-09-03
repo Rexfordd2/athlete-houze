@@ -76,6 +76,25 @@ describe("football lead magnet game plan", () => {
     expect(JSON.stringify(plan)).not.toMatch(/mailto:|parent_phone|@/);
   });
 
+  it("keeps authenticated public ownership separate from private legal setup", () => {
+    const plan = buildFootballGamePlan({
+      sessionId: "sess-account-linked",
+      status: "completed",
+      stage: "done",
+      targets: [{ ...baseTarget, verificationStatus: "verified_current", reviewFlags: ["stale"] }],
+      intake: { currentLevel: "high_school", gradYear: "2027", urgency: "medium" },
+      privateSavingEnabled: false,
+      accountLinked: true,
+    });
+
+    expect(plan.accountLinked).toBe(true);
+    expect(plan.saveUnlocks).toEqual([]);
+    expect(plan.improvementHints.join(" ")).toMatch(/saved to your account/i);
+    expect(plan.improvementHints.join(" ")).toMatch(/Passport.*locked/i);
+    expect(plan.targetPreview[0]?.verification).toBe("Needs recheck");
+    expect(plan.targetPreview[0]?.verification).not.toMatch(/verified_current/i);
+  });
+
   it("shows honest empty state without fictional schools", () => {
     const plan = buildFootballGamePlan({
       sessionId: "sess-empty",
