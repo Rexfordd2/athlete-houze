@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { FootballSchoolCard } from "@/components/football/FootballSchoolCard";
 import { FootballSaveBoardPanel } from "@/components/football/FootballSaveBoardPanel";
@@ -278,6 +279,23 @@ export function FootballGamePlanResultView({
         >
           <FootballSaveBoardPanel plan={plan} />
         </FootballResultSectionBoundary>
+      ) : plan.accountLinked ? (
+        <GlassPanel className="space-y-3 border border-emerald-400/25 bg-emerald-400/5 p-5">
+          <p className="font-hud text-xs uppercase tracking-[0.25em] text-emerald-200">
+            Public board saved
+          </p>
+          <p className="text-sm text-white/90">
+            This board is linked to your signed-in account and will remain available in
+            Recruiting FitMap. Private Passport, family notes, and Autopilot remain locked
+            until legal setup is complete.
+          </p>
+          <Link
+            href={`/dashboard/recruiting-fitmap?session=${encodeURIComponent(plan.sessionId)}`}
+            className="inline-flex min-h-11 items-center rounded-sm border border-electric/35 bg-electric/10 px-4 font-hud text-xs uppercase tracking-wider text-electric"
+          >
+            Open Recruiting FitMap
+          </Link>
+        </GlassPanel>
       ) : (
         <GlassPanel className="space-y-2 border border-white/15 p-5">
           <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
