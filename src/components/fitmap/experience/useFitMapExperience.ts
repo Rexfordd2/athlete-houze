@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { ProgressiveProfileExtras } from "@/lib/progressive-profile/types";
 import {
+  getProgressiveProfileServerSnapshot,
   readProgressiveProfileState,
   subscribeToProgressiveProfile,
 } from "@/lib/progressive-profile/profile-store-client";
@@ -25,19 +26,21 @@ export function useFitMapExperience() {
   const [decisions, setDecisions] = useState<FitMapDecisionRecord[]>([]);
   const [evaluations, setEvaluations] = useState<FitMapEvaluationSnapshot[]>([]);
   const [families, setFamilies] = useState<FamilyDecisionWorkspace[]>([]);
-  const [profileExtras, setProfileExtras] = useState<ProgressiveProfileExtras | null>(null);
-
-  useEffect(() => {
-    if (!sessionId) {
-      setProfileExtras(null);
-      return;
-    }
-    const read = () => {
-      setProfileExtras(readProgressiveProfileState(sessionId).extras);
-    };
-    read();
-    return subscribeToProgressiveProfile(sessionId, read);
-  }, [sessionId]);
+  const profileKey = sessionId ?? "fitmap-no-session";
+  const progressiveProfile = useSyncExternalStore(
+    useCallback(
+      (onStoreChange) =>
+        sessionId
+          ? subscribeToProgressiveProfile(sessionId, onStoreChange)
+          : () => undefined,
+      [sessionId],
+    ),
+    useCallback(() => readProgressiveProfileState(profileKey), [profileKey]),
+    useCallback(() => getProgressiveProfileServerSnapshot(profileKey), [profileKey]),
+  );
+  const profileExtras: ProgressiveProfileExtras | null = sessionId
+    ? progressiveProfile.extras
+    : null;
 
   useEffect(() => {
     if (sessionId) return;
@@ -62,12 +65,7 @@ export function useFitMapExperience() {
   }, [router, searchParams, sessionId]);
 
   useEffect(() => {
-    if (!sessionId) {
-      setDecisions([]);
-      setEvaluations([]);
-      setFamilies([]);
-      return;
-    }
+    if (!sessionId) return;
     let cancelled = false;
     const readJson = async (path: string): Promise<Record<string, unknown>> => {
       const response = await authorizedRecruitingBoardFetch(path);
