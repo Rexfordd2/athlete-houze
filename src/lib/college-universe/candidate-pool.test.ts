@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { PUBLIC_COLLEGE_OPPORTUNITIES } from "@/lib/athlete-houze/public-college-opportunities";
 import type { FootballOpportunityPreview } from "@/lib/athlete-houze/football-opportunity-graph";
+import { createMemoryCollegeUniverseStore, resetMemoryCollegeUniverseStoreForTests } from "./store-memory";
+import { resolveCollegeCandidateCatalog } from "./matcher-adapter";
+import { buildPublicPreview } from "@/lib/recruiting-board/public-preview-match";
 import {
   assertCandidatePoolDidNotCollapse,
   CandidatePoolCollapseError,
@@ -146,6 +149,73 @@ describe("transitional union candidate pool", () => {
     expect(resolveCandidatePoolMode({ ...process.env, COLLEGE_UNIVERSE_CANDIDATE_POOL: "" })).toBe(
       "union",
     );
+  });
+
+  it("builds 25 multi-state targets through the program-centric store path", async () => {
+    resetMemoryCollegeUniverseStoreForTests();
+    const store = createMemoryCollegeUniverseStore();
+    const states = ["TX", "CA", "GA"] as const;
+    const divisions = [
+      { division: "I", subdivision: "FBS" },
+      { division: "I", subdivision: "FCS" },
+      { division: "II", subdivision: null },
+      { division: "III", subdivision: null },
+    ] as const;
+
+    for (let index = 0; index < 30; index += 1) {
+      const state = states[index % states.length]!;
+      const level = divisions[index % divisions.length]!;
+      const institution = await store.upsertInstitution({
+        officialName: `Matcher Program ${String(index + 1).padStart(2, "0")}`,
+        state,
+        ipedsUnitid: String(900000 + index),
+        institutionType: "four_year",
+        institutionStatus: "current",
+        officialWebsite: `https://school-${index}.example.edu`,
+      });
+      await store.upsertProgram({
+        institutionId: institution.record.id,
+        programName: institution.record.officialName,
+        sport: "football",
+        governingBody: "ncaa",
+        division: level.division,
+        subdivision: level.subdivision,
+        programStatus: "active",
+        verificationStatus: "verified",
+        officialAthleticsUrl: `https://school-${index}.example.edu/football`,
+        lastVerifiedAt: "2026-09-01T00:00:00.000Z",
+      });
+    }
+
+    let slowUniverseReadCalled = false;
+    store.listInstitutions = async () => {
+      slowUniverseReadCalled = true;
+      throw new Error("full institution hydration must not be used");
+    };
+
+    const resolved = await resolveCollegeCandidateCatalog(store);
+    const preview = buildPublicPreview(
+      {
+        desiredLevels: [
+          "college_fbs",
+          "college_fcs",
+          "college_d2",
+          "college_d3",
+          "naia",
+          "juco",
+          "cccaa",
+        ],
+        statesRegions: ["TX", "CA", "GA"],
+        footballType: "tackle",
+        position: "QB",
+      },
+      resolved.catalog,
+    );
+
+    expect(slowUniverseReadCalled).toBe(false);
+    expect(preview.targets).toHaveLength(25);
+    expect(new Set(preview.targets.map((target) => target.locationLabel.slice(0, 2))).size).toBeGreaterThan(1);
+    expect(preview.selectionExplanation?.fewerThan25Reason).toBeNull();
   });
 
   it("suppresses a legacy row only when a matching program is verified inactive", () => {
