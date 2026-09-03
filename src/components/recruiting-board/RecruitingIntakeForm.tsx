@@ -45,6 +45,7 @@ import {
 } from "@/lib/progressive-profile/intake-extras";
 import { saveIntakeExtrasForSession } from "@/lib/progressive-profile/profile-store-client";
 import type { ClientRecruitingPackage } from "@/lib/recruiting-board/types";
+import { writeStoredRecruitingSessionId } from "@/lib/recruiting-board/session-resume-client";
 import { cn } from "@/lib/cn";
 
 const POSITION_SUGGESTIONS = ["QB", "RB", "WR", "TE", "OL", "DL", "LB", "CB", "S", "K", "P"];
@@ -312,6 +313,9 @@ export function RecruitingIntakeForm({
         json.sessionId,
         toProgressiveExtrasPayload(extras, values, new Date().toISOString()),
       );
+      if (json.authenticatedOwner) {
+        writeStoredRecruitingSessionId(json.sessionId);
+      }
       onBuilt(json.sessionId);
     } catch (err) {
       const message =
