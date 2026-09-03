@@ -29,7 +29,7 @@ import {
 } from "@/lib/security/rate-limit";
 import {
   createAnonymousAthleteClaim,
-  getCurrentInternalUser,
+  resolveSignedInUserId,
   getOwnershipStore,
   resolveAuthenticatedBoardOwner,
 } from "@/lib/auth";
@@ -91,7 +91,7 @@ export async function POST(request: Request) {
     }
 
     const owner = await resolveAuthenticatedBoardOwner();
-    const signedInUser = await getCurrentInternalUser(getOwnershipStore());
+    const signedInUserId = owner?.userId ?? (await resolveSignedInUserId());
     const athleteId = owner?.athleteId ?? buildAthleteIdFromIntake();
     const intake = toRecruitingIntakeInput(body, athleteId);
     if (!owner) {
@@ -113,7 +113,7 @@ export async function POST(request: Request) {
     const session = await withDbTimeout(
       createSession(intake, {
         sourceType: sourceTypeForEngineMode(engineMode),
-        authenticatedOwnerUserId: owner?.userId ?? signedInUser?.id ?? null,
+        authenticatedOwnerUserId: signedInUserId,
       }),
       8_000,
       "create recruiting board session",
@@ -140,7 +140,7 @@ export async function POST(request: Request) {
       ).catch(() => null)) ?? session;
 
     let claimToken: string | undefined;
-    if (!owner && !signedInUser) {
+    if (!owner && !signedInUserId) {
       try {
         const claim = await withDbTimeout(
           createAnonymousAthleteClaim(getOwnershipStore(), {
@@ -175,6 +175,7 @@ export async function POST(request: Request) {
             athleteId: latest.intake.athleteId,
           },
         ),
+        authenticatedOwner: Boolean(signedInUserId),
         ...(claimToken ? { claimToken } : {}),
       },
       { status: 202 },
