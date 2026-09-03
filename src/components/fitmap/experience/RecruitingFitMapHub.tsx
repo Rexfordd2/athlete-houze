@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { buildFitMapHubView } from "@/lib/fitmap/experience/build-hub";
+import { mergeFitMapMissingProof } from "@/lib/fitmap/experience/fitmap-proof-gaps";
 import {
   FITMAP_EMPTY_BOARD_COPY,
   FITMAP_FAILED_BOARD_COPY,
@@ -114,7 +115,12 @@ export function RecruitingFitMapHub() {
       buildFitMapHubView({
         sessionId: exp.sessionId,
         targets: exp.data?.package?.best25Targets,
-        missingProof: exp.data?.package?.missingProof,
+        missingProof: mergeFitMapMissingProof({
+          stored: exp.data?.package?.missingProof,
+          intake: exp.profileExtras?.intakeSnapshot,
+          filmStatus: exp.profileExtras?.filmStatus,
+          athleteId: exp.sessionId,
+        }),
         decisions: exp.decisions,
         evaluations: exp.evaluations,
         familyWorkspaces: exp.families,

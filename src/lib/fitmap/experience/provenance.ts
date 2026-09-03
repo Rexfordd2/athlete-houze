@@ -7,6 +7,12 @@ import {
 import type { RecruitingTarget, UrlVerification } from "@/lib/recruiting-board/types";
 
 export type ProvenanceEvidenceState = "current" | "stale" | "unknown";
+
+export function provenanceEvidenceStateLabel(state: ProvenanceEvidenceState): string {
+  if (state === "current") return "Current";
+  if (state === "stale") return "Needs recheck";
+  return "Unknown";
+}
 export type ProvenanceEvidenceClass =
   | "public_registry"
   | "family_confirmation"

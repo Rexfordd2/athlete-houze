@@ -13,7 +13,10 @@ import {
   withFitMapSession,
 } from "@/lib/fitmap/experience/paths";
 import { fitMapProgramHref, resolveBoardProgram } from "@/lib/fitmap/experience/program-route";
-import { buildTargetProvenance } from "@/lib/fitmap/experience/provenance";
+import {
+  buildTargetProvenance,
+  provenanceEvidenceStateLabel,
+} from "@/lib/fitmap/experience/provenance";
 import { recordFitMapSafeEventClient } from "@/lib/fitmap/experience/record-event-client";
 import { cn } from "@/lib/cn";
 import { FamilyDecisionPanel } from "./FamilyDecisionPanel";
@@ -268,7 +271,7 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
                     <ProvenanceItem label="Recheck date" value={provenance.staleRecheckDate} />
                     <ProvenanceItem
                       label="Verification state"
-                      value={provenance.lastVerifiedDisplay}
+                      value={provenanceEvidenceStateLabel(provenance.evidenceState)}
                     />
                   </dl>
                 ) : null}

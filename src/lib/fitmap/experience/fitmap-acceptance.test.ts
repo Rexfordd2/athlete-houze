@@ -14,6 +14,7 @@ import { evaluateFitMap } from "@/lib/fitmap/engine/evaluate";
 import { evaluateFitMapForBoard } from "@/lib/fitmap/engine/evaluate-for-board";
 import { emptyPreferenceInput } from "@/lib/fitmap/engine/evaluate";
 import { buildFitMapHubView } from "@/lib/fitmap/experience/build-hub";
+import { mergeFitMapMissingProof } from "@/lib/fitmap/experience/fitmap-proof-gaps";
 import {
   collectCompareCandidates,
   seedCompareSelection,
@@ -30,6 +31,7 @@ import {
   evidenceQualityMayBeAligned,
   formatProvenanceDate,
   provenanceEvidenceState,
+  provenanceEvidenceStateLabel,
 } from "@/lib/fitmap/experience/provenance";
 import { buildCollegeFitShortlist } from "@/lib/recruiting-board/college-fit-shortlist";
 import { buildReadyToActChecklist } from "@/lib/recruiting-board/decide-recruiting-next-action";
@@ -288,6 +290,25 @@ describe("FitMap Test A acceptance regressions", () => {
     });
     expect(checklist.find((item) => item.id === "public_film_link")?.met).toBe(false);
     expect(checklist.find((item) => item.id === "public_profile_link")?.met).toBe(false);
+
+    const hubProof = mergeFitMapMissingProof({
+      stored: [],
+      intake: {
+        position: "QB",
+        gradYear: "2027",
+        currentLevel: "high_school",
+        desiredLevels: ["college_fbs"],
+        statesRegions: ["TX"],
+        filmLinkOptional: "",
+        profileLinkOptional: "",
+      },
+      filmStatus: "no-film",
+      athleteId: "claim-athlete",
+    });
+    expect(hubProof.map((item) => item.proofItem)).toEqual([
+      "Public film link",
+      "Public athlete profile",
+    ]);
   });
 
   it("uses public-matcher wording on claim-only surfaces", () => {
@@ -323,6 +344,22 @@ describe("FitMap Test A acceptance regressions", () => {
       "stale",
     );
     expect(evidenceQualityMayBeAligned("stale")).toBe(false);
+    expect(provenanceEvidenceStateLabel("current")).toBe("Current");
+    expect(provenanceEvidenceStateLabel("stale")).toBe("Needs recheck");
+    expect(provenanceEvidenceStateLabel("unknown")).toBe("Unknown");
+    const programProfileSource = readFileSync(
+      path.join(
+        process.cwd(),
+        "src/components/fitmap/experience/RecruitingFitMapProgram.tsx",
+      ),
+      "utf8",
+    );
+    expect(programProfileSource).toContain(
+      "provenanceEvidenceStateLabel(provenance.evidenceState)",
+    );
+    expect(programProfileSource).not.toMatch(
+      /label="Verification state"[\s\S]{0,120}lastVerifiedDisplay/,
+    );
     expect(
       canDescribeVerifiedCurrent({
         verificationStatus: "verified_current",
@@ -368,6 +405,36 @@ describe("FitMap Test A acceptance regressions", () => {
     expect(candidates[0]?.badges).toEqual(
       expect.arrayContaining(["best25", "football_shortlist", "research"]),
     );
+
+    const liveAliasCandidates = collectCompareCandidates({
+      sessionId: SESSION_ID,
+      boardPrograms: [
+        {
+          targetId: scopeRecruitingBoardRowId(
+            SESSION_ID,
+            "prog-ipeds-222178-football-men-varsity-24",
+          ),
+          organizationId: "prog-ipeds-222178-football-men-varsity",
+          organizationName: "Abilene Christian University",
+        },
+      ],
+      footballSaves: [
+        {
+          institutionPublicKey: "ipeds-222178",
+          officialName: "Abilene Christian University",
+        },
+      ],
+      researchSaves: [
+        {
+          institutionPublicKey: "ipeds-222178",
+          officialName: "Abilene Christian University",
+        },
+      ],
+    });
+    expect(liveAliasCandidates).toHaveLength(1);
+    expect(liveAliasCandidates[0]?.badges).toEqual(
+      expect.arrayContaining(["best25", "football_shortlist", "research"]),
+    );
     const seeded = seedCompareSelection({
       existingIds: [],
       compareLabeledIds: [scopeRecruitingBoardRowId(SESSION_ID, "local-qb-1")],
@@ -383,6 +450,15 @@ describe("FitMap Test A acceptance regressions", () => {
       max: FITMAP_COMPARE_MAX,
     });
     expect(capped).toHaveLength(3);
+
+    const fitMapExperienceSource = readFileSync(
+      path.join(
+        process.cwd(),
+        "src/components/fitmap/experience/useFitMapExperience.ts",
+      ),
+      "utf8",
+    );
+    expect(fitMapExperienceSource).toMatch(/Promise\.allSettled/);
 
     const savedOnlyView = buildFitMapCompareView(
       [],

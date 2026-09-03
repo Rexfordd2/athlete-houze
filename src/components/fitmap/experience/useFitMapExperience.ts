@@ -1,6 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { ProgressiveProfileExtras } from "@/lib/progressive-profile/types";
+import {
+  readProgressiveProfileState,
+  subscribeToProgressiveProfile,
+} from "@/lib/progressive-profile/profile-store-client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRecruitingSession } from "@/components/recruiting-board/useRecruitingSession";
 import { buildFitMapView } from "@/lib/fitmap/build-fitmap-view";
@@ -20,6 +25,19 @@ export function useFitMapExperience() {
   const [decisions, setDecisions] = useState<FitMapDecisionRecord[]>([]);
   const [evaluations, setEvaluations] = useState<FitMapEvaluationSnapshot[]>([]);
   const [families, setFamilies] = useState<FamilyDecisionWorkspace[]>([]);
+  const [profileExtras, setProfileExtras] = useState<ProgressiveProfileExtras | null>(null);
+
+  useEffect(() => {
+    if (!sessionId) {
+      setProfileExtras(null);
+      return;
+    }
+    const read = () => {
+      setProfileExtras(readProgressiveProfileState(sessionId).extras);
+    };
+    read();
+    return subscribeToProgressiveProfile(sessionId, read);
+  }, [sessionId]);
 
   useEffect(() => {
     if (sessionId) return;
@@ -44,26 +62,50 @@ export function useFitMapExperience() {
   }, [router, searchParams, sessionId]);
 
   useEffect(() => {
-    if (!sessionId) return;
+    if (!sessionId) {
+      setDecisions([]);
+      setEvaluations([]);
+      setFamilies([]);
+      return;
+    }
     let cancelled = false;
-    Promise.all([
-      authorizedRecruitingBoardFetch(
-        `/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap`,
-      ).then((res) => res.json()),
-      authorizedRecruitingBoardFetch(
+    const readJson = async (path: string): Promise<Record<string, unknown>> => {
+      const response = await authorizedRecruitingBoardFetch(path);
+      if (!response.ok) {
+        throw new Error(`FitMap resource unavailable (${response.status})`);
+      }
+      return (await response.json()) as Record<string, unknown>;
+    };
+
+    Promise.allSettled([
+      readJson(`/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap`),
+      readJson(
         `/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap/evaluations`,
-      ).then((res) => res.json()),
-      authorizedRecruitingBoardFetch(
-        `/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap/family`,
-      ).then((res) => res.json()),
-    ])
-      .then(([decisionJson, evalJson, familyJson]) => {
-        if (cancelled) return;
-        setDecisions(Array.isArray(decisionJson.decisions) ? decisionJson.decisions : []);
-        setEvaluations(Array.isArray(evalJson.evaluations) ? evalJson.evaluations : []);
-        setFamilies(Array.isArray(familyJson.workspaces) ? familyJson.workspaces : []);
-      })
-      .catch(() => undefined);
+      ),
+      readJson(`/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap/family`),
+    ]).then(([decisionOutcome, evaluationOutcome, familyOutcome]) => {
+      if (cancelled) return;
+      const decisionJson =
+        decisionOutcome.status === "fulfilled" ? decisionOutcome.value : {};
+      const evaluationJson =
+        evaluationOutcome.status === "fulfilled" ? evaluationOutcome.value : {};
+      const familyJson = familyOutcome.status === "fulfilled" ? familyOutcome.value : {};
+      setDecisions(
+        Array.isArray(decisionJson.decisions)
+          ? (decisionJson.decisions as FitMapDecisionRecord[])
+          : [],
+      );
+      setEvaluations(
+        Array.isArray(evaluationJson.evaluations)
+          ? (evaluationJson.evaluations as FitMapEvaluationSnapshot[])
+          : [],
+      );
+      setFamilies(
+        Array.isArray(familyJson.workspaces)
+          ? (familyJson.workspaces as FamilyDecisionWorkspace[])
+          : [],
+      );
+    });
     return () => {
       cancelled = true;
     };
@@ -92,5 +134,6 @@ export function useFitMapExperience() {
     decisions,
     evaluations,
     families,
+    profileExtras,
   };
 }
