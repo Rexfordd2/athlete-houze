@@ -109,7 +109,7 @@ export function RecruitingFitMapShell({
 
       <SafetyBanner />
 
-      <main className="min-w-0">{children}</main>
+      <div className="min-w-0">{children}</div>
 
       <details className="group rounded-lg border border-white/10 bg-white/[0.025]">
         <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 font-hud text-xs uppercase tracking-[0.16em] text-white/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/60 [&::-webkit-details-marker]:hidden">
