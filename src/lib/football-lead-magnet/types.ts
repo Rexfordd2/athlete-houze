@@ -90,6 +90,8 @@ export interface FootballGamePlanResult {
   engineError: string | null;
   youthPath: boolean;
   saveUnlocks: string[];
+  /** Public board is durably linked to the current signed-in account. */
+  accountLinked: boolean;
 }
 
 export type FootballAnalyticsEventName =
@@ -161,4 +163,6 @@ export interface BuildFootballGamePlanInput {
    * deployment cannot deliver.
    */
   privateSavingEnabled?: boolean;
+  /** Public-only ownership; does not unlock private athlete data. */
+  accountLinked?: boolean;
 }
