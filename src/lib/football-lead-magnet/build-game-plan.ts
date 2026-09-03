@@ -402,6 +402,7 @@ function improvementHints(input: {
   safeTargetCount: number;
   pathwayNote: string;
   privateSavingEnabled: boolean;
+  accountLinked: boolean;
 }): string[] {
   const hints: string[] = [];
   if (input.safeTargetCount === 0) {
@@ -421,9 +422,11 @@ function improvementHints(input: {
     hints.push(input.pathwayNote);
   }
   hints.push(
-    input.privateSavingEnabled
-      ? "Saving unlocks the full board, weekly next actions, and progressive profile asks — still draft-only, still human-controlled."
-      : "Account-linked saving is unavailable in this beta, so copy anything you want to keep and request manual onboarding for a human-run board.",
+    input.accountLinked
+      ? "This public board is saved to your account and available in Recruiting FitMap. Private Passport, family notes, and Autopilot remain locked until legal setup is complete."
+      : input.privateSavingEnabled
+        ? "Saving unlocks the full board, weekly next actions, and progressive profile asks — still draft-only, still human-controlled."
+        : "Account-linked saving is unavailable in this beta, so copy anything you want to keep and request manual onboarding for a human-run board.",
   );
   return hints.slice(0, 5);
 }
@@ -543,6 +546,7 @@ export function buildFootballGamePlan(
       safeTargetCount: safeTargets.length,
       pathwayNote: asString(input.pathwaySummary?.summary),
       privateSavingEnabled,
+      accountLinked: input.accountLinked === true,
     }),
     strongestProof: strongest,
     proofGaps: gaps,
@@ -555,5 +559,6 @@ export function buildFootballGamePlan(
     engineError: mode === "engine_failed" ? asString(input.publicError) || "Engine build failed." : null,
     youthPath,
     saveUnlocks: privateSavingEnabled ? [...SAVE_UNLOCKS] : [],
+    accountLinked: input.accountLinked === true,
   };
 }
