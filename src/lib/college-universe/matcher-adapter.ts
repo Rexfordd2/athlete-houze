@@ -139,11 +139,18 @@ export async function resolveCollegeCandidateCatalog(
     return result;
   }
 
-  const [institutions, programs] = await Promise.all([
-    store.listInstitutions(),
-    store.listPrograms({ sport: "football", publishedOnly: true }),
-  ]);
-  const instById = new Map(institutions.map((row) => [row.id, row]));
+  const pairs = store.listFootballProgramInstitutionPairs
+    ? await store.listFootballProgramInstitutionPairs()
+    : await Promise.all([
+        store.listInstitutions(),
+        store.listPrograms({ sport: "football", publishedOnly: true }),
+      ]).then(([institutions, programs]) => {
+        const instById = new Map(institutions.map((row) => [row.id, row]));
+        return programs.flatMap((program) => {
+          const institution = instById.get(program.institutionId);
+          return institution ? [{ program, institution }] : [];
+        });
+      });
   const eligibleNormalized: FootballOpportunityPreview[] = [];
   const verifiedInactiveIdentities: Array<{
     name: string;
@@ -152,9 +159,7 @@ export async function resolveCollegeCandidateCatalog(
   }> = [];
   const seenProgram = new Set<string>();
 
-  for (const program of programs) {
-    const institution = instById.get(program.institutionId);
-    if (!institution) continue;
+  for (const { program, institution } of pairs) {
     const identity = {
       name: program.programName ?? institution.officialName,
       state: institution.state,
