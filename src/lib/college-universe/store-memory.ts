@@ -77,6 +77,28 @@ export function createMemoryCollegeUniverseStore(): CollegeUniverseStore {
     async listInstitutions() {
       return [...db.institutions.values()].map(clone);
     },
+    async listFootballProgramInstitutionPairs() {
+      return [...db.programs.values()]
+        .filter((program) => program.sport === "football" && program.isPublished)
+        .map((program) => {
+          const institution = db.institutions.get(program.institutionId);
+          if (!institution || !institution.isPublished || institution.institutionStatus !== "current") {
+            return null;
+          }
+          return {
+            program: clone(program),
+            institution: clone(institution),
+          };
+        })
+        .filter(
+          (
+            pair,
+          ): pair is {
+            program: CollegeAthleticProgramRecord;
+            institution: CollegeInstitutionRecord;
+          } => pair !== null,
+        );
+    },
     async getInstitutionByPublicKey(publicKey) {
       const row = [...db.institutions.values()].find((item) => item.publicKey === publicKey);
       return row ? clone(row) : null;
