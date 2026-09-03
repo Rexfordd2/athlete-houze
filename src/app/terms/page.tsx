@@ -91,7 +91,7 @@ export default function TermsPage() {
             without warranties. Nothing here limits rights that cannot lawfully be limited.
           </p>
           <p>
-            To the maximum extent permitted by law, Athlete Houze's aggregate liability for
+            To the maximum extent permitted by law, Athlete Houze&apos;s aggregate liability for
             claims related to the service is limited to the greater of $100 or the amount you
             paid Athlete Houze in the six months before the event giving rise to the claim.
           </p>
