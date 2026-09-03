@@ -118,7 +118,7 @@ describe("investor presentation narrative", () => {
     expect(founder?.body.join(" ").toLowerCase()).toContain("do not invent");
   });
 
-  it("CTA section enables approved lead form path", () => {
+  it("CTA section exposes direct evidence paths without a public lead form", () => {
     const cta = INVESTOR_NARRATIVE_SECTIONS.find((s) => s.id === "cta");
     expect(cta?.cta).toBe(true);
     expect(cta?.proofLinks?.some((l) => l.href === "/demo")).toBe(true);
@@ -126,10 +126,12 @@ describe("investor presentation narrative", () => {
       path.join(process.cwd(), "src/components/investor/InvestorPresentation.tsx"),
       "utf8",
     );
-    expect(presentation).toContain("InvestorForm");
+    expect(presentation).not.toContain("<InvestorForm");
+    expect(presentation).toContain('href="/investor-deck"');
+    expect(presentation).toContain('href="/investor-package"');
     expect(presentation).toContain("presentation");
     expect(presentation).toContain("print");
-    expect(presentation).toContain("ArrowRight");
+    expect(presentation).toContain("View 20-slide deck");
     expect(presentation).toContain("progressbar");
   });
 
