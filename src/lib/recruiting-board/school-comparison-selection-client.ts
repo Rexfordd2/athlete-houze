@@ -6,6 +6,8 @@ import {
 } from "./school-comparison";
 import type { RecruitingTarget } from "./types";
 
+type ComparisonTargetIdentity = Pick<RecruitingTarget, "id">;
+
 const COMPARISON_STORAGE_PREFIX =
   "athlete-houze-recruiting-board-school-comparison:";
 const COMPARISON_SYNC_EVENT =
@@ -32,7 +34,7 @@ function selectionSignature(ids: string[]): string {
   return ids.join("\0");
 }
 
-function targetsSignature(safeTargets: RecruitingTarget[]): string {
+function targetsSignature(safeTargets: readonly ComparisonTargetIdentity[]): string {
   return safeTargets.map((t) => t.id).join("\0");
 }
 
@@ -75,7 +77,7 @@ export function writeComparisonSelectionIds(
  */
 export function getComparisonSelectionSnapshot(
   sessionId: string,
-  safeTargets: RecruitingTarget[],
+  safeTargets: readonly ComparisonTargetIdentity[],
 ): string[] {
   const validated = sanitizeComparisonSelectionIds(
     readComparisonSelectionIds(sessionId),
@@ -102,7 +104,7 @@ export function getComparisonSelectionSnapshot(
 
 export function getValidatedComparisonSelection(
   sessionId: string,
-  safeTargets: RecruitingTarget[],
+  safeTargets: readonly ComparisonTargetIdentity[],
   options?: { persistCleanup?: boolean },
 ): string[] {
   const raw = readComparisonSelectionIds(sessionId);
@@ -120,7 +122,7 @@ export function getValidatedComparisonSelection(
 export function setComparisonSelectionIds(
   sessionId: string,
   ids: string[],
-  safeTargets: RecruitingTarget[],
+  safeTargets: readonly ComparisonTargetIdentity[],
 ): string[] {
   const validated = sanitizeComparisonSelectionIds(ids, safeTargets);
   writeComparisonSelectionIds(sessionId, validated);
