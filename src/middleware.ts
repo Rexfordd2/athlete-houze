@@ -10,9 +10,10 @@
  * Public marketing, `/football`, investors, sign-in/up, and health stay public.
  * Explicit `/dashboard/demo` remains soft-gated (operator), not Clerk-owned athlete data.
  *
- * CPU note: high-frequency anonymous polls (`/api/football/*`, public recruiting
- * build) skip Clerk middleware entirely. The `/football` page still runs through
- * `clerkMiddleware()` for anonymous intake. Authenticated Save Board claim posts
+ * CPU note: high-frequency anonymous polls (`/api/football/*`) and session-only
+ * public preview utilities skip Clerk middleware. The durable recruiting build
+ * remains public but runs through `clerkMiddleware()` so a signed-in account can
+ * be attached at session creation. Authenticated Save Board claim posts
  * to `/api/ownership/claim-save` (Clerk context, ownership-only) to avoid
  * the heavy football Server Action module graph that previously caused Worker 503s.
  */
@@ -104,6 +105,10 @@ const isPublicRecruitingBuild = createRouteMatcher([
  * Public football page + server actions — Clerk runs; authentication not required
  * until Save Board.
  */
+const isDurableRecruitingBuild = createRouteMatcher([
+  "/api/recruiting-board/build",
+]);
+
 const isPublicFootballPage = createRouteMatcher([
   "/football",
   "/football/(.*)",
@@ -158,7 +163,10 @@ function isClerkConfigured(): boolean {
 
 /** Surfaces that bypass Clerk entirely to preserve Worker CPU on anonymous polls. */
 function isClerkCpuBypassSurface(request: NextRequest): boolean {
-  return isPublicRecruitingBuild(request) || isPublicFootballApi(request);
+  return (
+    (isPublicRecruitingBuild(request) && !isDurableRecruitingBuild(request)) ||
+    isPublicFootballApi(request)
+  );
 }
 
 const clerkEdgeMiddleware = clerkMiddleware(async (auth, request) => {
@@ -179,7 +187,14 @@ const clerkEdgeMiddleware = clerkMiddleware(async (auth, request) => {
     return nextWithBetaRobots(request);
   }
 
-  // Defense in depth — CPU bypass surfaces should not reach here.
+  // Public recruiting endpoints do not require sign-in. The durable build
+  // intentionally reaches this callback so route-level auth() can observe an
+  // existing Clerk session and attach the public-only board to that account.
+  if (isPublicRecruitingBuild(request)) {
+    return nextWithBetaRobots(request);
+  }
+
+  // Defense in depth — remaining CPU bypass surfaces should not reach here.
   if (isClerkCpuBypassSurface(request)) {
     return nextWithBetaRobots(request);
   }
