@@ -224,8 +224,31 @@ function sourceQualityLabel(target: RecruitingTarget, verifiedAt: string | null)
     return "Fallback / general path";
   }
   if (verifiedAt) return "Source confirmed in session";
-  if (target.verificationStatus === "verified") return "Engine-marked verified";
+  if (
+    target.verificationStatus === "verified" ||
+    target.verificationStatus === "verified_current"
+  ) {
+    return "Public registry verified";
+  }
   return "Unverified public source";
+}
+
+function publicVerificationLabel(
+  target: RecruitingTarget,
+  verifiedAt: string | null,
+): string {
+  if (target.reviewFlags.includes("needs_manual_review")) return "Needs manual review";
+  if (target.reviewFlags.includes("stale") || target.verificationStatus === "needs_recheck") {
+    return "Needs recheck";
+  }
+  if (verifiedAt) return "Confirmed by athlete or family";
+  if (
+    target.verificationStatus === "verified" ||
+    target.verificationStatus === "verified_current"
+  ) {
+    return "Public registry verified";
+  }
+  return "Not yet verified";
 }
 
 function schoolCardReadiness(target: RecruitingTarget): FootballContactReadiness {
@@ -274,9 +297,7 @@ export function toPublicSchoolCard(
     fitTier: target.targetTier.trim() || target.expansionTier.trim() || "Engine ranked fit",
     sourceQuality: sourceQualityLabel(target, verifiedAt),
     contactPathType: target.bestContactPathType.trim() || "Public institutional path",
-    verification: verifiedAt
-      ? "Verified in session"
-      : target.verificationStatus.trim() || "Unverified",
+    verification: publicVerificationLabel(target, verifiedAt),
     lastVerified: verifiedAt || target.recheckAfter || "Not verified yet",
     readiness: schoolCardReadiness(target),
     missingProof: target.missingProof.trim() || "None listed",
