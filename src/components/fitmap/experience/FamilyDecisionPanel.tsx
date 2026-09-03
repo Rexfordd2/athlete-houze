@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { GlassPanel } from "@/components/ui/GlassPanel";
 import { authorizedRecruitingBoardFetch } from "@/lib/recruiting-board/authorized-board-fetch";
 import {
   FAMILY_QUESTION_GROUPS,
@@ -12,6 +11,47 @@ import {
   type FamilyDecisionWorkspace,
   type FamilyQuestionGroup,
 } from "@/lib/fitmap/experience/family-decision";
+
+function WorkspaceSection({
+  eyebrow,
+  title,
+  detail,
+  defaultOpen = false,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  detail: string;
+  defaultOpen?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <details
+      defaultOpen={defaultOpen}
+      className="group rounded-lg border border-white/10 bg-white/[0.03]"
+    >
+      <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/60 [&::-webkit-details-marker]:hidden">
+        <span>
+          <span className="block font-hud text-[10px] uppercase tracking-[0.16em] text-electric">
+            {eyebrow}
+          </span>
+          <span className="mt-0.5 block font-display text-lg text-white">{title}</span>
+          <span className="mt-1 block text-xs leading-relaxed text-white/40">{detail}</span>
+        </span>
+        <span className="shrink-0 text-electric transition group-open:rotate-45" aria-hidden="true">
+          +
+        </span>
+      </summary>
+      <div className="space-y-4 border-t border-white/10 p-4">{children}</div>
+    </details>
+  );
+}
+
+const fieldClassName =
+  "mt-1 min-h-24 w-full rounded-lg border border-white/10 bg-black/25 p-3 text-base text-white outline-none placeholder:text-white/25 focus:border-electric/45 focus:ring-2 focus:ring-electric/15 disabled:cursor-not-allowed disabled:opacity-45";
+
+const buttonClassName =
+  "inline-flex min-h-11 items-center justify-center rounded-md bg-electric px-4 font-hud text-xs font-bold uppercase tracking-[0.08em] text-carbon transition hover:bg-sky-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/70 disabled:opacity-45";
 
 export function FamilyDecisionPanel({
   sessionId,
@@ -28,15 +68,22 @@ export function FamilyDecisionPanel({
   const [actor, setActor] = useState<FamilyActor>("athlete");
   const [status, setStatus] = useState<string | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     authorizedRecruitingBoardFetch(
-      `/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap/family?targetId=${encodeURIComponent(targetId)}`,
+      "/api/recruiting-board/" +
+        encodeURIComponent(sessionId) +
+        "/fitmap/family?targetId=" +
+        encodeURIComponent(targetId),
     )
-      .then((res) => res.json())
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return res.json();
+      })
       .then((json) => {
-        if (cancelled) return;
+        if (cancelled || !json) return;
         if (json.workspace) setWorkspace(json.workspace);
         if (json.actor) setActor(json.actor);
       })
@@ -48,127 +95,185 @@ export function FamilyDecisionPanel({
 
   async function save(patch: Record<string, unknown>, createSummary = false) {
     setStatus("Saving…");
-    const res = await authorizedRecruitingBoardFetch(
-      `/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap/family`,
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetId, ...patch, createSummary }),
-      },
-    );
-    const json = await res.json();
-    if (!res.ok) {
-      setStatus(json.error ?? "Could not save.");
-      return;
-    }
-    setWorkspace(json.workspace);
-    setStatus("Saved.");
-    if (createSummary) {
-      setSummary(
-        buildFamilySummaryText({
-          organizationName,
-          workspace: json.workspace,
-          actor,
-        }),
+    setSaving(true);
+    try {
+      const res = await authorizedRecruitingBoardFetch(
+        "/api/recruiting-board/" + encodeURIComponent(sessionId) + "/fitmap/family",
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ targetId, ...patch, createSummary }),
+        },
       );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.workspace) {
+        setStatus(typeof json.error === "string" ? json.error : "Could not save this workspace.");
+        return;
+      }
+      setWorkspace(json.workspace);
+      setStatus(createSummary ? "Family summary created." : "Saved.");
+      if (createSummary) {
+        setSummary(
+          buildFamilySummaryText({
+            organizationName,
+            workspace: json.workspace,
+            actor,
+          }),
+        );
+      }
+    } catch {
+      setStatus("Could not save this workspace. Try again.");
+    } finally {
+      setSaving(false);
     }
   }
 
+  const completedVisitItems = workspace.visitChecklist.filter((item) => item.done).length;
+
   return (
-    <div className="space-y-4">
-      <GlassPanel className="space-y-3">
-        <h3 className="font-display text-lg text-white">Priorities and notes</h3>
-        <label className="block text-sm text-muted">
-          Athlete priorities
-          <textarea
-            className="mt-1 w-full rounded-sm border border-white/10 bg-black/30 p-2 text-white"
-            rows={3}
-            value={workspace.athletePriorities}
-            disabled={actor === "guardian"}
-            onChange={(event) =>
-              setWorkspace((current) => ({
-                ...current,
-                athletePriorities: event.target.value,
-              }))
-            }
-          />
-        </label>
-        <label className="block text-sm text-muted">
-          Parent / guardian priorities
-          <textarea
-            className="mt-1 w-full rounded-sm border border-white/10 bg-black/30 p-2 text-white"
-            rows={3}
-            value={workspace.parentPriorities}
-            disabled={actor === "athlete"}
-            onChange={(event) =>
-              setWorkspace((current) => ({
-                ...current,
-                parentPriorities: event.target.value,
-              }))
-            }
-          />
-        </label>
-        <label className="block text-sm text-muted">
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="rounded-lg border border-white/10 bg-black/20 p-3">
+          <p className="font-display text-lg text-white capitalize">{actor}</p>
+          <p className="text-[10px] uppercase tracking-wider text-white/40">Current workspace</p>
+        </div>
+        <div className="rounded-lg border border-white/10 bg-black/20 p-3">
+          <p className="font-display text-lg text-electric">
+            {completedVisitItems}/{workspace.visitChecklist.length}
+          </p>
+          <p className="text-[10px] uppercase tracking-wider text-white/40">Visit checks</p>
+        </div>
+        <div className="col-span-2 rounded-lg border border-white/10 bg-black/20 p-3">
+          <p className="text-sm text-white/65">
+            Shared notes are visible to the family workspace. Private notes remain separated by
+            role.
+          </p>
+        </div>
+      </div>
+
+      <WorkspaceSection
+        eyebrow="Step 1"
+        title="Priorities and concerns"
+        detail="Capture what matters before highlights, rankings, or emotion take over."
+        defaultOpen
+      >
+        <div className="grid gap-4 lg:grid-cols-2">
+          <label className="block text-sm text-white/60">
+            Athlete priorities
+            <textarea
+              className={fieldClassName}
+              rows={4}
+              value={workspace.athletePriorities}
+              disabled={actor === "guardian"}
+              placeholder="Playing opportunity, academic goals, development environment…"
+              onChange={(event) =>
+                setWorkspace((current) => ({
+                  ...current,
+                  athletePriorities: event.target.value,
+                }))
+              }
+            />
+            {actor === "guardian" ? (
+              <span className="mt-1 block text-xs text-white/35">
+                Athlete-owned field. Read-only in the guardian workspace.
+              </span>
+            ) : null}
+          </label>
+
+          <label className="block text-sm text-white/60">
+            Parent or guardian priorities
+            <textarea
+              className={fieldClassName}
+              rows={4}
+              value={workspace.parentPriorities}
+              disabled={actor === "athlete"}
+              placeholder="Cost, support, distance, academics, safety…"
+              onChange={(event) =>
+                setWorkspace((current) => ({
+                  ...current,
+                  parentPriorities: event.target.value,
+                }))
+              }
+            />
+            {actor === "athlete" ? (
+              <span className="mt-1 block text-xs text-white/35">
+                Guardian-owned field. Read-only in the athlete workspace.
+              </span>
+            ) : null}
+          </label>
+        </div>
+
+        <label className="block text-sm text-white/60">
           Shared notes
           <textarea
-            className="mt-1 w-full rounded-sm border border-white/10 bg-black/30 p-2 text-white"
-            rows={3}
+            className={fieldClassName}
+            rows={4}
             value={workspace.sharedNotes}
+            placeholder="What does the family agree on? What needs another conversation?"
             onChange={(event) =>
               setWorkspace((current) => ({ ...current, sharedNotes: event.target.value }))
             }
           />
         </label>
-        {actor === "athlete" ? (
-          <label className="block text-sm text-muted">
-            Private athlete notes
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          {actor === "athlete" ? (
+            <label className="block text-sm text-white/60">
+              Private athlete notes
+              <textarea
+                className={fieldClassName}
+                rows={4}
+                value={workspace.athletePrivateNotes}
+                placeholder="Private thoughts for your athlete workspace"
+                onChange={(event) =>
+                  setWorkspace((current) => ({
+                    ...current,
+                    athletePrivateNotes: event.target.value,
+                  }))
+                }
+              />
+            </label>
+          ) : (
+            <label className="block text-sm text-white/60">
+              Private guardian notes
+              <textarea
+                className={fieldClassName}
+                rows={4}
+                value={workspace.guardianPrivateNotes}
+                placeholder="Private thoughts for your guardian workspace"
+                onChange={(event) =>
+                  setWorkspace((current) => ({
+                    ...current,
+                    guardianPrivateNotes: event.target.value,
+                  }))
+                }
+              />
+            </label>
+          )}
+
+          <label className="block text-sm text-white/60">
+            Unresolved concerns
             <textarea
-              className="mt-1 w-full rounded-sm border border-white/10 bg-black/30 p-2 text-white"
-              rows={3}
-              value={workspace.athletePrivateNotes}
+              className={fieldClassName}
+              rows={4}
+              value={workspace.unresolvedConcerns}
+              placeholder="What still needs proof, a visit, or a direct question?"
               onChange={(event) =>
                 setWorkspace((current) => ({
                   ...current,
-                  athletePrivateNotes: event.target.value,
+                  unresolvedConcerns: event.target.value,
                 }))
               }
             />
           </label>
-        ) : (
-          <label className="block text-sm text-muted">
-            Private guardian notes
-            <textarea
-              className="mt-1 w-full rounded-sm border border-white/10 bg-black/30 p-2 text-white"
-              rows={3}
-              value={workspace.guardianPrivateNotes}
-              onChange={(event) =>
-                setWorkspace((current) => ({
-                  ...current,
-                  guardianPrivateNotes: event.target.value,
-                }))
-              }
-            />
-          </label>
-        )}
-        <label className="block text-sm text-muted">
-          Unresolved concerns
-          <textarea
-            className="mt-1 w-full rounded-sm border border-white/10 bg-black/30 p-2 text-white"
-            rows={3}
-            value={workspace.unresolvedConcerns}
-            onChange={(event) =>
-              setWorkspace((current) => ({
-                ...current,
-                unresolvedConcerns: event.target.value,
-              }))
-            }
-          />
-        </label>
+        </div>
+
         <button
           type="button"
-          className="min-h-11 font-hud text-xs uppercase tracking-wider text-electric"
+          className={buttonClassName}
+          disabled={saving}
           onClick={() =>
-            save({
+            void save({
               athletePriorities: workspace.athletePriorities,
               parentPriorities: workspace.parentPriorities,
               sharedNotes: workspace.sharedNotes,
@@ -178,16 +283,26 @@ export function FamilyDecisionPanel({
             })
           }
         >
-          Save notes
+          {saving ? "Saving…" : "Save priorities"}
         </button>
-      </GlassPanel>
+      </WorkspaceSection>
 
-      <GlassPanel className="space-y-3">
-        <h3 className="font-display text-lg text-white">Visit checklist</h3>
-        <ul className="space-y-2">
+      <WorkspaceSection
+        eyebrow="Step 2"
+        title="Visit checklist"
+        detail="Turn a campus visit into evidence instead of a sales tour."
+      >
+        <ul className="grid gap-2 sm:grid-cols-2">
           {workspace.visitChecklist.map((item, index) => (
             <li key={item.id}>
-              <label className="flex min-h-11 items-center gap-2 text-sm text-white">
+              <label
+                className={
+                  "flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition " +
+                  (item.done
+                    ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-100"
+                    : "border-white/10 bg-black/15 text-white/65 hover:border-white/20")
+                }
+              >
                 <input
                   type="checkbox"
                   checked={item.done}
@@ -205,59 +320,81 @@ export function FamilyDecisionPanel({
         </ul>
         <button
           type="button"
-          className="min-h-11 font-hud text-xs uppercase tracking-wider text-electric"
-          onClick={() => save({ visitChecklist: workspace.visitChecklist })}
+          className={buttonClassName}
+          disabled={saving}
+          onClick={() => void save({ visitChecklist: workspace.visitChecklist })}
         >
-          Save checklist
+          {saving ? "Saving…" : "Save checklist"}
         </button>
-      </GlassPanel>
+      </WorkspaceSection>
 
-      <GlassPanel className="space-y-3">
-        <h3 className="font-display text-lg text-white">Questions to ask</h3>
-        {FAMILY_QUESTION_GROUPS.map((group: FamilyQuestionGroup) => (
-          <label key={group} className="block text-sm text-muted">
-            {group.replaceAll("_", " ")}
-            <p className="text-xs">{FAMILY_QUESTION_TEMPLATES[group][0]}</p>
-            <textarea
-              className="mt-1 w-full rounded-sm border border-white/10 bg-black/30 p-2 text-white"
-              rows={2}
-              value={workspace.questions[group]}
-              onChange={(event) =>
-                setWorkspace((current) => ({
-                  ...current,
-                  questions: { ...current.questions, [group]: event.target.value },
-                }))
-              }
-            />
-          </label>
-        ))}
+      <WorkspaceSection
+        eyebrow="Step 3"
+        title="Questions to ask"
+        detail="Prepare the conversations that expose fit, cost, expectations, and support."
+      >
+        <div className="grid gap-4 lg:grid-cols-2">
+          {FAMILY_QUESTION_GROUPS.map((group: FamilyQuestionGroup) => (
+            <label key={group} className="block text-sm capitalize text-white/60">
+              {group.replaceAll("_", " ")}
+              <span className="mt-1 block text-xs normal-case leading-relaxed text-white/35">
+                {FAMILY_QUESTION_TEMPLATES[group][0]}
+              </span>
+              <textarea
+                className={fieldClassName}
+                rows={3}
+                value={workspace.questions[group]}
+                placeholder="Add the questions your family wants answered"
+                onChange={(event) =>
+                  setWorkspace((current) => ({
+                    ...current,
+                    questions: { ...current.questions, [group]: event.target.value },
+                  }))
+                }
+              />
+            </label>
+          ))}
+        </div>
         <button
           type="button"
-          className="min-h-11 font-hud text-xs uppercase tracking-wider text-electric"
-          onClick={() => save({ questions: workspace.questions })}
+          className={buttonClassName}
+          disabled={saving}
+          onClick={() => void save({ questions: workspace.questions })}
         >
-          Save questions
+          {saving ? "Saving…" : "Save questions"}
         </button>
-      </GlassPanel>
+      </WorkspaceSection>
 
-      <GlassPanel className="space-y-3">
-        <h3 className="font-display text-lg text-white">Printable family summary</h3>
-        <p className="text-xs text-muted">
-          Parent/coach-safe. Private notes are omitted. This is not a prediction.
+      <WorkspaceSection
+        eyebrow="Step 4"
+        title="Family summary"
+        detail="Create a parent- and coach-safe recap. Private notes are excluded."
+      >
+        <p className="text-sm leading-relaxed text-white/50">
+          This summary organizes the family conversation. It does not predict admissions, offers,
+          scholarships, roster spots, or NIL outcomes.
         </p>
         <button
           type="button"
-          className="min-h-11 font-hud text-xs uppercase tracking-wider text-electric"
-          onClick={() => save({}, true)}
+          className={buttonClassName}
+          disabled={saving}
+          onClick={() => void save({}, true)}
         >
-          Create family summary
+          {saving ? "Creating…" : "Create family summary"}
         </button>
         {summary ? (
-          <pre className="whitespace-pre-wrap text-xs text-white">{summary}</pre>
+          <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-lg border border-white/10 bg-black/25 p-4 font-sans text-sm leading-relaxed text-white/70">
+            {summary}
+          </pre>
         ) : null}
-      </GlassPanel>
+      </WorkspaceSection>
+
       {status ? (
-        <p className="text-xs text-muted" role="status">
+        <p
+          className="rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white/60"
+          role="status"
+          aria-live="polite"
+        >
           {status}
         </p>
       ) : null}
