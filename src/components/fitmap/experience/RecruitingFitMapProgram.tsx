@@ -341,8 +341,15 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
                     ))}
                   </ul>
                 ) : (
-                  <div className="rounded-lg border border-dashed border-white/15 px-4 py-8 text-center">
-                    <p className="text-sm text-white/45">No factor snapshot is stored yet.</p>
+                  <div
+                    className="rounded-lg border border-dashed border-white/15 px-4 py-8 text-center"
+                    role={exp.resourcesLoading ? "status" : undefined}
+                  >
+                    <p className="text-sm text-white/45">
+                      {exp.resourcesLoading
+                        ? "Loading stored factor evidence…"
+                        : "No factor snapshot is stored yet."}
+                    </p>
                   </div>
                 )}
               </GlassPanel>

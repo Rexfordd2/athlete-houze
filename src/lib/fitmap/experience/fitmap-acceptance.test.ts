@@ -35,7 +35,10 @@ import {
 } from "@/lib/fitmap/experience/provenance";
 import { buildCollegeFitShortlist } from "@/lib/recruiting-board/college-fit-shortlist";
 import { buildReadyToActChecklist } from "@/lib/recruiting-board/decide-recruiting-next-action";
-import { assessProofLinkReadiness } from "@/lib/recruiting-board/proof-readiness";
+import {
+  assessProofLinkReadiness,
+  mergeMissingPublicLinkProof,
+} from "@/lib/recruiting-board/proof-readiness";
 import { scopeRecruitingBoardRowId } from "@/lib/recruiting-board/session-db-mapper";
 import { userFacingSourceCopy } from "@/lib/recruiting-board/source-mode";
 import type { RecruitingIntakeInput, RecruitingTarget } from "@/lib/recruiting-board/types";
@@ -309,6 +312,27 @@ describe("FitMap Test A acceptance regressions", () => {
       "Public film link",
       "Public athlete profile",
     ]);
+
+    const durableProof = mergeMissingPublicLinkProof({
+      stored: [],
+      intake: { filmLinkOptional: "", profileLinkOptional: "" },
+      athleteId: "claim-athlete",
+    });
+    expect(durableProof).toHaveLength(2);
+    expect(
+      mergeMissingPublicLinkProof({
+        stored: durableProof,
+        intake: { filmLinkOptional: "", profileLinkOptional: "" },
+        athleteId: "claim-athlete",
+      }),
+    ).toHaveLength(2);
+
+    const ownedBoardSource = readFileSync(
+      path.join(process.cwd(), "src/lib/recruiting-board/load-owned-board-summary.ts"),
+      "utf8",
+    );
+    expect(ownedBoardSource).toContain("intake_snapshot_json->>'filmLinkOptional'");
+    expect(ownedBoardSource).toContain("mergeMissingPublicLinkProof");
   });
 
   it("uses public-matcher wording on claim-only surfaces", () => {
@@ -459,6 +483,7 @@ describe("FitMap Test A acceptance regressions", () => {
       "utf8",
     );
     expect(fitMapExperienceSource).toMatch(/Promise\.allSettled/);
+    expect(fitMapExperienceSource).toContain("resourcesLoading");
 
     const savedOnlyView = buildFitMapCompareView(
       [],

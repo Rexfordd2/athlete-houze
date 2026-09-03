@@ -26,6 +26,7 @@ export function useFitMapExperience() {
   const [decisions, setDecisions] = useState<FitMapDecisionRecord[]>([]);
   const [evaluations, setEvaluations] = useState<FitMapEvaluationSnapshot[]>([]);
   const [families, setFamilies] = useState<FamilyDecisionWorkspace[]>([]);
+  const [settledSessionId, setSettledSessionId] = useState<string | null>(null);
   const profileKey = sessionId ?? "fitmap-no-session";
   const progressiveProfile = useSyncExternalStore(
     useCallback(
@@ -103,6 +104,7 @@ export function useFitMapExperience() {
           ? (familyJson.workspaces as FamilyDecisionWorkspace[])
           : [],
       );
+      setSettledSessionId(sessionId);
     });
     return () => {
       cancelled = true;
@@ -133,5 +135,6 @@ export function useFitMapExperience() {
     evaluations,
     families,
     profileExtras,
+    resourcesLoading: Boolean(sessionId) && settledSessionId !== sessionId,
   };
 }

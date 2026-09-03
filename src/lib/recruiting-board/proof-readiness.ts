@@ -1,5 +1,5 @@
 import { isBlockedOutreachUrl, isSafeHttpUrl } from "./safety-gates";
-import type { RecruitingIntakeInput } from "./types";
+import type { MissingProofItem, RecruitingIntakeInput } from "./types";
 
 export type FilmStatusAnswer = "no-film" | "raw-clips" | "highlight-ready" | "full-game-ready" | string | null;
 
@@ -88,26 +88,49 @@ export function assessProofLinkReadiness(input: {
   };
 }
 
-export function claimLimitedMissingProof(
-  intake: Pick<RecruitingIntakeInput, "athleteId" | "filmLinkOptional" | "profileLinkOptional">,
-): Array<{ athleteId: string; proofItem: string; priority: string; notes: string }> {
-  const readiness = assessProofLinkReadiness({ intake });
-  const gaps: Array<{ athleteId: string; proofItem: string; priority: string; notes: string }> = [];
-  if (!readiness.filmLinkWorks) {
+function includesProofKind(items: MissingProofItem[], kind: "film" | "profile"): boolean {
+  return items.some((item) => item.proofItem.toLowerCase().includes(kind));
+}
+
+/**
+ * Merge durable proof rows with the two public-link requirements derived from
+ * the server-owned intake snapshot. Safe for old sessions whose proof rows were
+ * not written, and idempotent when the rows already exist.
+ */
+export function mergeMissingPublicLinkProof(input: {
+  stored?: MissingProofItem[] | null;
+  intake?: Pick<RecruitingIntakeInput, "filmLinkOptional" | "profileLinkOptional"> | null;
+  athleteId?: string | null;
+}): MissingProofItem[] {
+  const gaps = [...(input.stored ?? [])];
+  if (!input.intake) return gaps;
+  const readiness = assessProofLinkReadiness({ intake: input.intake });
+  const athleteId = input.athleteId ?? "";
+
+  if (!readiness.filmLinkWorks && !includesProofKind(gaps, "film")) {
     gaps.push({
-      athleteId: intake.athleteId,
+      athleteId,
       proofItem: "Public film link",
       priority: "High",
       notes: "A usable public film URL is not stored.",
     });
   }
-  if (!readiness.profileLinkWorks) {
+  if (!readiness.profileLinkWorks && !includesProofKind(gaps, "profile")) {
     gaps.push({
-      athleteId: intake.athleteId,
+      athleteId,
       proofItem: "Public athlete profile",
       priority: "Medium",
       notes: "A usable public profile URL is not stored.",
     });
   }
   return gaps;
+}
+
+export function claimLimitedMissingProof(
+  intake: Pick<RecruitingIntakeInput, "athleteId" | "filmLinkOptional" | "profileLinkOptional">,
+): MissingProofItem[] {
+  return mergeMissingPublicLinkProof({
+    intake,
+    athleteId: intake.athleteId,
+  });
 }

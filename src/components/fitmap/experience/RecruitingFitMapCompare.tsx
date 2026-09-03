@@ -256,7 +256,14 @@ export function RecruitingFitMapCompare() {
           )}
         </GlassPanel>
 
-        {compare.columns.length === 0 ? (
+        {exp.resourcesLoading && selected.length > 0 ? (
+          <GlassPanel className="py-10 text-center" role="status">
+            <p className="font-display text-xl text-white">Loading stored evidence</p>
+            <p className="mx-auto mt-2 max-w-lg text-sm text-white/50">
+              FitMap is joining your board, saved programs, and verified college facts.
+            </p>
+          </GlassPanel>
+        ) : compare.columns.length === 0 ? (
           <GlassPanel className="py-10 text-center">
             <p className="font-display text-xl text-white">Select programs to begin</p>
             <p className="mx-auto mt-2 max-w-lg text-sm text-white/50">
