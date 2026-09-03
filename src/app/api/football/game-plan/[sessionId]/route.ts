@@ -4,6 +4,7 @@ import { resolvePublicGamePlanSession } from "@/lib/football-lead-magnet/resolve
 import { isDevDemoRecruitingSession } from "@/lib/recruiting-board/dev-demo-guard";
 import { isPrivateOnboardingLegalAllowed } from "@/lib/privacy/legal-documents";
 import { recruitingBoardStoreErrorResponse } from "@/lib/recruiting-board/session-store-http";
+import { resolveSignedInUserId } from "@/lib/auth";
 import {
   checkRateLimit,
   clientKeyFromRequest,
@@ -55,7 +56,12 @@ export async function GET(request: Request, context: RouteContext) {
       return NextResponse.json({ error: "Session not found." }, { status: 404 });
     }
 
-    // Saving promises are stripped at the source when the legal gate is closed.
+    // Public board ownership is independent of the private legal/profile gate.
+    const signedInUserId = await resolveSignedInUserId();
+    const accountLinked = Boolean(
+      signedInUserId && session.authenticatedOwnerUserId === signedInUserId,
+    );
+    // Private athlete-profile saving remains fail-closed until legal setup is ready.
     const privateSavingEnabled = isPrivateOnboardingLegalAllowed();
 
     // Dev-demo / fictional seed boards must never power the public lead magnet.
@@ -73,6 +79,7 @@ export async function GET(request: Request, context: RouteContext) {
           publicError:
             "Demo seed boards are not shown on the public football page. Build a real plan instead.",
           privateSavingEnabled,
+          accountLinked,
         }),
       );
     }
@@ -91,6 +98,7 @@ export async function GET(request: Request, context: RouteContext) {
       intake: session.intake,
       publicError: session.enginePublicError ?? session.error,
       privateSavingEnabled,
+      accountLinked,
     });
 
     return NextResponse.json(plan);
