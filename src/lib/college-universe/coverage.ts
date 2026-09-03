@@ -82,6 +82,12 @@ function bump(map: Record<string, number>, key: string | null | undefined): void
   map[next] = (map[next] ?? 0) + 1;
 }
 
+export function authenticatedWorkflowReadyFromEnvironment(
+  raw = process.env.AUTHENTICATED_WORKFLOW_READY,
+): boolean {
+  return raw?.trim().toLowerCase() === "true";
+}
+
 function sampleCannotAuthorize(manifests: CoverageManifestRecord[]): boolean {
   const official = manifests.filter(
     (row) =>
@@ -377,7 +383,7 @@ export async function buildCollegeCoverageReport(
     footballDuplicates,
     sampleOnly,
     unresolvedProgramExceptions,
-    authenticatedWorkflowReady: false,
+    authenticatedWorkflowReady: authenticatedWorkflowReadyFromEnvironment(),
   });
 
   const union = unionCandidatePool({
