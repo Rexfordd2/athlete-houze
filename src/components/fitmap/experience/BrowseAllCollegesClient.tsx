@@ -81,7 +81,6 @@ export function BrowseAllCollegesClient() {
   const governingBody = readParam(searchParams, "governingBody");
   const includeNonDegree = searchParams.get("includeNonDegree") === "1";
   const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
-  const [queryDraft, setQueryDraft] = useState(query);
   const [results, setResults] = useState<Card[]>([]);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -90,10 +89,6 @@ export function BrowseAllCollegesClient() {
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [savedKeys, setSavedKeys] = useState<Record<string, "research" | "shortlist">>({});
   const pageSize = 25;
-
-  useEffect(() => {
-    setQueryDraft(query);
-  }, [query]);
 
   const replaceFilters = useCallback(
     (patch: Record<string, string | number | boolean | null>) => {
@@ -113,7 +108,6 @@ export function BrowseAllCollegesClient() {
     const next = new URLSearchParams();
     next.set("scope", scope);
     if (exp.sessionId) next.set("session", exp.sessionId);
-    setQueryDraft("");
     router.replace(pathname + "?" + next.toString(), { scroll: false });
   }, [exp.sessionId, pathname, router, scope]);
 
@@ -318,7 +312,8 @@ export function BrowseAllCollegesClient() {
             className="mt-4"
             onSubmit={(event) => {
               event.preventDefault();
-              replaceFilters({ q: queryDraft.trim(), page: 1 });
+              const data = new FormData(event.currentTarget);
+              replaceFilters({ q: String(data.get("q") ?? "").trim(), page: 1 });
             }}
           >
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -327,9 +322,10 @@ export function BrowseAllCollegesClient() {
               </label>
               <input
                 id="fitmap-program-search"
+                key={query}
+                name="q"
                 className="min-h-12 flex-1 rounded-lg border border-white/15 bg-black/30 px-4 text-base text-white outline-none placeholder:text-white/30 focus:border-electric/50 focus:ring-2 focus:ring-electric/20"
-                value={queryDraft}
-                onChange={(event) => setQueryDraft(event.target.value)}
+                defaultValue={query}
                 placeholder={
                   scope === "football"
                     ? "Search program, college, city, or state"
