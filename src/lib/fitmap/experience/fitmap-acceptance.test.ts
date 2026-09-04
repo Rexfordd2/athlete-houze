@@ -333,6 +333,27 @@ describe("FitMap Test A acceptance regressions", () => {
     );
     expect(ownedBoardSource).toContain("intake_snapshot_json->>'filmLinkOptional'");
     expect(ownedBoardSource).toContain("mergeMissingPublicLinkProof");
+
+    const coldBoardSource = readFileSync(
+      path.join(
+        process.cwd(),
+        "src/lib/recruiting-board/owned-board-first-paint-cold.ts",
+      ),
+      "utf8",
+    );
+    const coldGateSource = readFileSync(
+      path.join(
+        process.cwd(),
+        "src/lib/recruiting-board/gate-owned-board-cold-client.ts",
+      ),
+      "utf8",
+    );
+    expect(coldBoardSource).toContain(
+      "s.intake_snapshot_json->>'filmLinkOptional'",
+    );
+    expect(coldBoardSource).toContain("mergeMissingPublicLinkProof");
+    expect(coldGateSource).toContain("missingProof = input.missingProof ?? []");
+    expect(coldGateSource).toContain("missingProof,");
   });
 
   it("uses public-matcher wording on claim-only surfaces", () => {

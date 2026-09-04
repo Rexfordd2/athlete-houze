@@ -5,6 +5,7 @@ import { toClientBuildFailure } from "./build-failure";
 import type {
   AthleteFacingWeeklyPackage,
   ClientRecruitingPackage,
+  MissingProofItem,
   RecruitingJobStage,
   RecruitingJobStatus,
   RecruitingTarget,
@@ -60,6 +61,7 @@ export type OwnedBoardColdGateInput = {
   publicError: string | null;
   draftCount: number;
   best25Targets: RecruitingTarget[];
+  missingProof?: MissingProofItem[];
   targetStatuses: TargetStatusMap;
   optionalDegraded?: boolean;
   athleteId?: string | null;
@@ -75,6 +77,7 @@ export function gateOwnedBoardColdClient(
   input: OwnedBoardColdGateInput,
 ): ClientRecruitingPackage {
   const best25 = input.best25Targets.map(stripPrivateFields);
+  const missingProof = input.missingProof ?? [];
   const readiness = resolveOwnedBoardReadiness({
     status: input.status,
     best25Count: best25.length,
@@ -88,13 +91,14 @@ export function gateOwnedBoardColdClient(
   const pkg: AthleteFacingWeeklyPackage | null =
     readiness.hasDurableBoard ||
     best25.length > 0 ||
+    missingProof.length > 0 ||
     input.status === "failed"
       ? {
           parsedAt: new Date(0).toISOString(),
           best25Targets: best25,
           additional75Targets: [],
           outreachDrafts: [],
-          missingProof: [],
+          missingProof,
           pathwaySummary: null,
         }
       : null;

@@ -20,6 +20,7 @@ import {
   getWorkerNeonSql,
 } from "@/db/client";
 import type { PermissionScopeBundle } from "@/lib/auth/ownership-types";
+import { mergeMissingPublicLinkProof } from "./proof-readiness";
 import {
   InvalidRecruitingSessionIdError,
   isRecruitingSessionIdFormat,
@@ -121,6 +122,8 @@ type CombinedColdRow = {
   errorPublic: string | null;
   outputCountsJson: unknown;
   stage: string | null;
+  filmLinkOptional: string | null;
+  profileLinkOptional: string | null;
   targets: unknown;
 };
 
@@ -147,6 +150,8 @@ async function loadColdBundleOnNeon(
       s.error_public,
       s.output_counts_json,
       s.package_summary_json->>'stage' as stage,
+      s.intake_snapshot_json->>'filmLinkOptional' as film_link_optional,
+      s.intake_snapshot_json->>'profileLinkOptional' as profile_link_optional,
       (
         select coalesce(json_agg(t), '[]'::json)
         from (
@@ -205,6 +210,10 @@ async function loadColdBundleOnNeon(
     errorPublic: row.error_public == null ? null : String(row.error_public),
     outputCountsJson: row.output_counts_json,
     stage: row.stage == null ? null : String(row.stage),
+    filmLinkOptional:
+      row.film_link_optional == null ? null : String(row.film_link_optional),
+    profileLinkOptional:
+      row.profile_link_optional == null ? null : String(row.profile_link_optional),
     targets: row.targets,
   };
 }
@@ -268,6 +277,14 @@ function summaryFromCombined(row: CombinedColdRow, sessionId: string): OwnedBoar
     publicError: row.enginePublicError ?? row.errorPublic,
     draftCount: typeof counts.drafts === "number" ? counts.drafts : 0,
     best25Targets,
+    missingProof: mergeMissingPublicLinkProof({
+      stored: [],
+      intake: {
+        filmLinkOptional: row.filmLinkOptional,
+        profileLinkOptional: row.profileLinkOptional,
+      },
+      athleteId: row.athleteId,
+    }),
     targetStatuses,
   };
 }

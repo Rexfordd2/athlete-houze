@@ -11,12 +11,14 @@ import {
   recruitingBoardTargets,
 } from "@/db/schema/recruiting-board";
 import type {
+  MissingProofItem,
   RecruitingJobStage,
   RecruitingJobStatus,
   RecruitingTarget,
   TargetStatusMap,
   TargetWorkflowStatus,
 } from "./types";
+import { mergeMissingPublicLinkProof } from "./proof-readiness";
 
 /** Soft cap for cold first-paint Best 25 rows. */
 export const OWNED_BOARD_COLD_BEST25_LIMIT = 25;
@@ -29,6 +31,7 @@ export type OwnedBoardColdSummary = {
   publicError: string | null;
   draftCount: number;
   best25Targets: RecruitingTarget[];
+  missingProof: MissingProofItem[];
   targetStatuses: TargetStatusMap;
 };
 
@@ -139,7 +142,9 @@ async function loadSlimSessionCold(sessionId: string) {
         engine_public_error,
         error_public,
         output_counts_json,
-        package_summary_json->>'stage' as stage
+        package_summary_json->>'stage' as stage,
+        intake_snapshot_json->>'filmLinkOptional' as film_link_optional,
+        intake_snapshot_json->>'profileLinkOptional' as profile_link_optional
       from recruiting_board_sessions
       where id = ${sessionId}
       limit 1
@@ -155,6 +160,10 @@ async function loadSlimSessionCold(sessionId: string) {
       errorPublic: row.error_public == null ? null : String(row.error_public),
       outputCountsJson: row.output_counts_json,
       stage: row.stage == null ? null : String(row.stage),
+      filmLinkOptional:
+        row.film_link_optional == null ? null : String(row.film_link_optional),
+      profileLinkOptional:
+        row.profile_link_optional == null ? null : String(row.profile_link_optional),
     };
   }
 
@@ -167,6 +176,8 @@ async function loadSlimSessionCold(sessionId: string) {
       errorPublic: recruitingBoardSessions.errorPublic,
       outputCountsJson: recruitingBoardSessions.outputCountsJson,
       stage: sql<string | null>`${recruitingBoardSessions.packageSummaryJson}->>'stage'`,
+      filmLinkOptional: sql<string | null>`${recruitingBoardSessions.intakeSnapshotJson}->>'filmLinkOptional'`,
+      profileLinkOptional: sql<string | null>`${recruitingBoardSessions.intakeSnapshotJson}->>'profileLinkOptional'`,
     })
     .from(recruitingBoardSessions)
     .where(eq(recruitingBoardSessions.id, sessionId))
@@ -180,6 +191,8 @@ async function loadSlimSessionCold(sessionId: string) {
     errorPublic: row.errorPublic,
     outputCountsJson: row.outputCountsJson,
     stage: row.stage,
+    filmLinkOptional: row.filmLinkOptional,
+    profileLinkOptional: row.profileLinkOptional,
   };
 }
 
@@ -275,6 +288,14 @@ export async function loadOwnedBoardColdSummary(
     publicError: session.enginePublicError ?? session.errorPublic,
     draftCount: parseDraftCount(session.outputCountsJson),
     best25Targets,
+    missingProof: mergeMissingPublicLinkProof({
+      stored: [],
+      intake: {
+        filmLinkOptional: session.filmLinkOptional,
+        profileLinkOptional: session.profileLinkOptional,
+      },
+      athleteId: best25Targets[0]?.athleteId ?? null,
+    }),
     targetStatuses: mapTargetStatuses(rows),
   };
 }

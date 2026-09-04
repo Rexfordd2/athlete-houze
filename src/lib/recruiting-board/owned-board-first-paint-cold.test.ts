@@ -90,6 +90,7 @@ function makeSummary(
     publicError: null,
     draftCount: 0,
     best25Targets: [makeTarget(1), makeTarget(2)],
+    missingProof: [],
     targetStatuses: {},
     ...overrides,
   };
@@ -219,12 +220,47 @@ describe("owned board first-paint cold-start contract", () => {
     );
     const gate = read("src/lib/recruiting-board/gate-owned-board-cold-client.ts");
     for (const source of [cold, loader, gate]) {
-      expect(source).not.toMatch(/parsePackageSummaryJson|intake_snapshot_json/);
+      expect(source).not.toMatch(/parsePackageSummaryJson/);
       expect(source).not.toMatch(
         /from\s+["']@\/lib\/(athlete-journey|passport)/,
       );
       expect(source).not.toMatch(/loadOutreachDrafts|loadWeeklyTracker/);
     }
+    for (const source of [cold, loader]) {
+      expect(source).toContain("intake_snapshot_json->>'filmLinkOptional'");
+      expect(source).toContain("intake_snapshot_json->>'profileLinkOptional'");
+      expect(source).not.toMatch(/^\s*(?:s\.)?intake_snapshot_json\s*(?:,|$)/m);
+    }
+  });
+
+  it("preserves durable missing film and profile proof on cold reload", async () => {
+    await seedOwner("user_owner");
+    authMock.mockResolvedValue({ userId: "user_owner" });
+    loadOwnedBoardColdSummaryMock.mockResolvedValue(
+      makeSummary({
+        missingProof: [
+          {
+            athleteId: "athlete-key",
+            proofItem: "Public film link",
+            priority: "High",
+            notes: "A usable public film URL is not stored.",
+          },
+          {
+            athleteId: "athlete-key",
+            proofItem: "Public athlete profile",
+            priority: "Medium",
+            notes: "A usable public profile URL is not stored.",
+          },
+        ],
+      }),
+    );
+    const body = (await (await callGet(SESSION_ID)).json()) as {
+      package: { missingProof: Array<{ proofItem: string }> };
+    };
+    expect(body.package.missingProof.map((item) => item.proofItem)).toEqual([
+      "Public film link",
+      "Public athlete profile",
+    ]);
   });
 
   it("13. building session returns honest non-mutating state", async () => {
