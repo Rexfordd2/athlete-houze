@@ -283,6 +283,19 @@ describe("GPA persistence", () => {
       resolveGpaReviewDisplay({ academicGpaOptional: "", gpaBand: null, gpaSeasonSkipped: true }),
     ).toBe("Skipped");
   });
+
+  it("makes a blocked Continue action visible and accessible", () => {
+    const source = readFileSync(
+      path.join(
+        process.cwd(),
+        "src/components/recruiting-board/RecruitingIntakeForm.tsx",
+      ),
+      "utf8",
+    );
+    expect(source).toContain("<FieldError message={fieldErrors.academicGpaOptional} />");
+    expect(source).toContain('role="alert"');
+    expect(source).toContain("Please fix the highlighted field before continuing.");
+  });
 });
 
 describe("research save persistence", () => {
