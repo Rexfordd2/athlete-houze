@@ -65,8 +65,12 @@ describe("football universe navigation", () => {
     expect(result).toContain('params.set("states", states.join(","))');
     expect(result).toContain('params.set("levels", levels.join(","))');
     expect(browse).toContain("Applied from your intake");
-    expect(browse).toContain('params.set("states", statesParam.trim().toUpperCase())');
-    expect(browse).toContain('params.set("levels", levelsParam.trim())');
+    expect(browse).toContain(
+      'searchParamsForRequest.set("states", statesParam.trim().toUpperCase())',
+    );
+    expect(browse).toContain(
+      'searchParamsForRequest.set("levels", levelsParam.trim())',
+    );
     expect(route).toContain('states: readList(url.searchParams.get("states"))');
     expect(route).toContain('levels: readList(url.searchParams.get("levels"))');
   });
