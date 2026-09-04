@@ -72,6 +72,21 @@ function FootballLeadMagnetContent({
     clearAnonymousFootballSessionId();
     setBuiltSessionId(null);
     setForceIntake(true);
+
+    // Remove only the resumed board identity before the new build. The completed
+    // intake remains client-side, avoiding the Worker RSC remount that can happen
+    // when the URL is rewritten during the result transition. After a reload,
+    // the newly written anonymous session is now authoritative.
+    if (typeof window !== "undefined" && querySession) {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.delete("session");
+      const search = nextUrl.searchParams.toString();
+      window.history.replaceState(
+        window.history.state,
+        "",
+        nextUrl.pathname + (search ? "?" + search : "") + nextUrl.hash,
+      );
+    }
   }
 
   function handleBuilt(nextSessionId: string) {
@@ -181,7 +196,7 @@ function FootballLeadMagnetContent({
                 Could not load plan
               </p>
               <p className="text-sm text-white/90">{error}</p>
-              <GlowButton type="button" onClick={startIntake} className="px-4 py-2 text-xs">
+              <GlowButton type="button" onClick={startNewIntake} className="px-4 py-2 text-xs">
                 Start a new intake
               </GlowButton>
             </GlassPanel>
