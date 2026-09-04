@@ -18,6 +18,76 @@ const READINESS_STYLES: Record<FootballContactReadiness, string> = {
   "Build First": "border-white/20 bg-white/5 text-white/80",
 };
 
+const DIRECTORY_LEVELS = [
+  "college_fbs",
+  "college_fcs",
+  "college_d2",
+  "college_d3",
+  "naia",
+  "juco",
+  "cccaa",
+] as const;
+
+const DIRECTORY_LEVEL_LABELS: Record<string, string> = {
+  college_fbs: "NCAA Division I FBS",
+  college_fcs: "NCAA Division I FCS",
+  college_d2: "NCAA Division II",
+  college_d3: "NCAA Division III",
+  naia: "NAIA",
+  juco: "NJCAA",
+  cccaa: "3C2A / CCCAA",
+};
+
+function footballDirectoryHref(
+  plan: FootballGamePlanResult,
+  preservePreferences: boolean,
+): string {
+  const params = new URLSearchParams();
+  params.set("session", plan.sessionId);
+  params.set("scope", "football");
+  params.set("page", "1");
+
+  if (preservePreferences) {
+    const states = Array.from(
+      new Set(
+        plan.directoryPreferences.states
+          .map((state) => state.trim().toUpperCase())
+          .filter((state) => /^[A-Z]{2}$/.test(state)),
+      ),
+    );
+    const levels = Array.from(
+      new Set(
+        plan.directoryPreferences.desiredLevels.filter((level) =>
+          DIRECTORY_LEVELS.includes(level as (typeof DIRECTORY_LEVELS)[number]),
+        ),
+      ),
+    );
+    if (states.length > 0) params.set("states", states.join(","));
+    // "Open to all" selects every supported level; omitting the level filter
+    // keeps review-pending programs visible in the searchable directory.
+    if (levels.length > 0 && levels.length < DIRECTORY_LEVELS.length) {
+      params.set("levels", levels.join(","));
+    }
+  }
+
+  return `/dashboard/recruiting-fitmap/colleges?${params.toString()}`;
+}
+
+function preferenceSummary(plan: FootballGamePlanResult): string {
+  const states =
+    plan.directoryPreferences.states.length > 0
+      ? plan.directoryPreferences.states.join(", ")
+      : "All states";
+  const selectedLevels = plan.directoryPreferences.desiredLevels
+    .map((level) => DIRECTORY_LEVEL_LABELS[level])
+    .filter(Boolean);
+  const levels =
+    selectedLevels.length === 0 || selectedLevels.length >= DIRECTORY_LEVELS.length
+      ? "All college levels"
+      : selectedLevels.join(", ");
+  return `${states} · ${levels}`;
+}
+
 interface FootballGamePlanResultViewProps {
   plan: FootballGamePlanResult;
   /**
@@ -27,15 +97,20 @@ interface FootballGamePlanResultViewProps {
    * an account will preserve this board.
    */
   allowSaveBoard?: boolean;
+  /** Clears the resumed session so a new intake cannot fall back to an older URL board. */
+  onStartNewIntake?: () => void;
 }
 
 export function FootballGamePlanResultView({
   plan,
   allowSaveBoard = true,
+  onStartNewIntake,
 }: FootballGamePlanResultViewProps) {
   const viewedRef = useRef(false);
   const [firstActionDone, setFirstActionDone] = useState(false);
   const [firstSchoolNoted, setFirstSchoolNoted] = useState(false);
+  const matchingDirectoryHref = footballDirectoryHref(plan, true);
+  const fullDirectoryHref = footballDirectoryHref(plan, false);
 
   useEffect(() => {
     if (viewedRef.current) return;
@@ -168,21 +243,60 @@ export function FootballGamePlanResultView({
         </ol>
       </section>
 
+      <GlassPanel className="space-y-4 border border-electric/25 bg-electric/[0.06] p-5">
+        <div className="space-y-1">
+          <p className="font-hud text-xs uppercase tracking-[0.2em] text-electric">
+            Continue your college search
+          </p>
+          <h3 className="font-display text-xl text-white">
+            Your Best 25 is the starting point
+          </h3>
+          <p className="text-sm leading-relaxed text-white/75">
+            These recommendations used {preferenceSummary(plan)}. Open the directory to
+            see every stored football program matching those filters, or clear the filters
+            to research the complete program universe.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href={matchingDirectoryHref}
+            className="inline-flex min-h-11 items-center rounded-sm border border-electric/40 bg-electric/15 px-4 font-hud text-xs font-semibold uppercase tracking-wider text-electric focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric/70"
+          >
+            {plan.accountLinked
+              ? "Explore all matching programs"
+              : "Sign in to explore all matching programs"}
+          </Link>
+          <Link
+            href={fullDirectoryHref}
+            className="inline-flex min-h-11 items-center rounded-sm border border-white/20 px-4 text-sm text-white hover:border-gold/40 hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+          >
+            Browse every football program
+          </Link>
+          {onStartNewIntake ? (
+            <button
+              type="button"
+              onClick={onStartNewIntake}
+              className="min-h-11 rounded-sm border border-white/20 px-4 text-sm text-white hover:border-gold/40 hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+            >
+              Start over with new preferences
+            </button>
+          ) : null}
+        </div>
+      </GlassPanel>
+
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className="font-hud text-xs uppercase tracking-wider text-gold">
-              Public-source matcher board
+              Personalized Best 25
             </p>
             <h3 className="mt-1 font-display text-xl text-white">
-              {plan.inspectableTargets?.length || plan.targetPreview.length} inspectable programs
+              {plan.inspectableTargets?.length || plan.targetPreview.length} recommended programs
             </h3>
             <p className="mt-1 max-w-2xl text-sm text-muted">
-              Public-source matcher only. No contact lake dump, no bulk outreach list, no
-              private numbers.{" "}
-              {plan.totalSafeTargetsKnown > (plan.inspectableTargets?.length || plan.targetPreview.length)
-                ? `Matcher found ${plan.totalSafeTargetsKnown} qualifying programs.`
-                : null}
+              Selected from the current football-program universe using your intake
+              preferences. The directory remains searchable beyond this recommendation set;
+              no private numbers or bulk outreach lists are exposed.
             </p>
           </div>
         </div>

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, eq, exists, ilike, inArray, notExists, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, exists, ilike, inArray, notExists, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db/client";
 import {
@@ -203,7 +203,12 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
       return withSchemaReadiness(async () => {
         const db = getDb();
         const conditions = [eq(collegeUniverseInstitutions.isPublished, true)];
-        if (filters.state?.trim()) {
+        const selectedStates = Array.from(
+          new Set((filters.states ?? []).map((state) => state.trim().toUpperCase()).filter(Boolean)),
+        );
+        if (selectedStates.length > 0) {
+          conditions.push(inArray(collegeUniverseInstitutions.state, selectedStates));
+        } else if (filters.state?.trim()) {
           conditions.push(eq(collegeUniverseInstitutions.state, filters.state.trim().toUpperCase()));
         }
         if (filters.city?.trim()) {
@@ -359,7 +364,12 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
           eq(collegeUniverseAthleticPrograms.sport, filters.sport ?? "football"),
           eq(collegeUniverseInstitutions.isPublished, true),
         ];
-        if (filters.state?.trim()) {
+        const selectedProgramStates = Array.from(
+          new Set((filters.states ?? []).map((state) => state.trim().toUpperCase()).filter(Boolean)),
+        );
+        if (selectedProgramStates.length > 0) {
+          conditions.push(inArray(collegeUniverseInstitutions.state, selectedProgramStates));
+        } else if (filters.state?.trim()) {
           conditions.push(eq(collegeUniverseInstitutions.state, filters.state.trim().toUpperCase()));
         }
         if (filters.city?.trim()) {
@@ -376,6 +386,54 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
         }
         if (filters.division) {
           conditions.push(eq(collegeUniverseAthleticPrograms.division, filters.division));
+        }
+        if (filters.levels?.length) {
+          const requested = new Set(filters.levels);
+          const levelConditions: SQL[] = [];
+          if (requested.has("college_fbs")) {
+            levelConditions.push(
+              and(
+                eq(collegeUniverseAthleticPrograms.governingBody, "ncaa"),
+                eq(collegeUniverseAthleticPrograms.division, "I"),
+                eq(collegeUniverseAthleticPrograms.subdivision, "FBS"),
+              )!,
+            );
+          }
+          if (requested.has("college_fcs")) {
+            levelConditions.push(
+              and(
+                eq(collegeUniverseAthleticPrograms.governingBody, "ncaa"),
+                eq(collegeUniverseAthleticPrograms.division, "I"),
+                eq(collegeUniverseAthleticPrograms.subdivision, "FCS"),
+              )!,
+            );
+          }
+          if (requested.has("college_d2")) {
+            levelConditions.push(
+              and(
+                eq(collegeUniverseAthleticPrograms.governingBody, "ncaa"),
+                eq(collegeUniverseAthleticPrograms.division, "II"),
+              )!,
+            );
+          }
+          if (requested.has("college_d3")) {
+            levelConditions.push(
+              and(
+                eq(collegeUniverseAthleticPrograms.governingBody, "ncaa"),
+                eq(collegeUniverseAthleticPrograms.division, "III"),
+              )!,
+            );
+          }
+          if (requested.has("naia")) {
+            levelConditions.push(eq(collegeUniverseAthleticPrograms.governingBody, "naia"));
+          }
+          if (requested.has("juco")) {
+            levelConditions.push(eq(collegeUniverseAthleticPrograms.governingBody, "njcaa"));
+          }
+          if (requested.has("cccaa")) {
+            levelConditions.push(eq(collegeUniverseAthleticPrograms.governingBody, "cccaa"));
+          }
+          if (levelConditions.length > 0) conditions.push(or(...levelConditions)!);
         }
         if (filters.conference) {
           conditions.push(eq(collegeUniverseAthleticPrograms.conference, filters.conference));

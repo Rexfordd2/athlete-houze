@@ -12,6 +12,7 @@ import { CarbonBackground } from "@/components/ui/CarbonBackground";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { GlowButton } from "@/components/ui/GlowButton";
 import {
+  clearAnonymousFootballSessionId,
   readAnonymousFootballSessionId,
   writeAnonymousFootballSessionId,
 } from "@/lib/football-lead-magnet/anonymous-store";
@@ -43,8 +44,10 @@ function FootballLeadMagnetContent({
   const [forceIntake, setForceIntake] = useState(false);
   const [builtSessionId, setBuiltSessionId] = useState<string | null>(null);
 
+  // A session built during this visit must outrank an older ?session= URL.
+  // Otherwise a completed new intake can appear to return the previous beta board.
   const sessionId =
-    querySession || builtSessionId || (forceIntake ? null : anonSessionId);
+    builtSessionId || (forceIntake ? null : querySession || anonSessionId);
   const phase: Phase = forceIntake ? "intake" : sessionId ? "result" : "landing";
 
   const { data, loading, error } = useFootballGamePlan(
@@ -63,6 +66,27 @@ function FootballLeadMagnetContent({
 
   function startIntake() {
     setForceIntake(true);
+  }
+
+  function startNewIntake() {
+    clearAnonymousFootballSessionId();
+    setBuiltSessionId(null);
+    setForceIntake(true);
+
+    // Remove only the resumed board identity before the new build. The completed
+    // intake remains client-side, avoiding the Worker RSC remount that can happen
+    // when the URL is rewritten during the result transition. After a reload,
+    // the newly written anonymous session is now authoritative.
+    if (typeof window !== "undefined" && querySession) {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.delete("session");
+      const search = nextUrl.searchParams.toString();
+      window.history.replaceState(
+        window.history.state,
+        "",
+        nextUrl.pathname + (search ? "?" + search : "") + nextUrl.hash,
+      );
+    }
   }
 
   function handleBuilt(nextSessionId: string) {
@@ -97,9 +121,9 @@ function FootballLeadMagnetContent({
                 Build Your Free Football Recruiting Game Plan
               </h1>
               <p className="mx-auto max-w-2xl text-base leading-relaxed text-muted md:text-lg">
-                Get a recruiting-stage diagnosis, a limited real-school preview when
-                public-source matches exist, proof gaps, and three immediate actions — before we
-                ask you to finish a full profile.
+                Build a personalized Best 25 from the current football-program universe,
+                then explore every matching program by state and level — before we ask you
+                to finish a full profile.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <GlowButton
@@ -124,7 +148,7 @@ function FootballLeadMagnetContent({
             >
               {[
                 "Recruiting-stage diagnosis",
-                "Limited safe school preview when public-source matcher results exist",
+                "Personalized Best 25 plus the full searchable program directory",
                 "Ready to Contact · Contact Carefully · Build First",
               ].map((item) => (
                 <li key={item}>· {item}</li>
@@ -172,7 +196,7 @@ function FootballLeadMagnetContent({
                 Could not load plan
               </p>
               <p className="text-sm text-white/90">{error}</p>
-              <GlowButton type="button" onClick={startIntake} className="px-4 py-2 text-xs">
+              <GlowButton type="button" onClick={startNewIntake} className="px-4 py-2 text-xs">
                 Start a new intake
               </GlowButton>
             </GlassPanel>
@@ -181,6 +205,7 @@ function FootballLeadMagnetContent({
             <FootballGamePlanResultView
               plan={data}
               allowSaveBoard={privateSavingEnabled}
+              onStartNewIntake={startNewIntake}
             />
           ) : null}
           <ManualBetaOnboardingCta context="football-result" />

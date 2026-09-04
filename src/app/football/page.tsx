@@ -5,7 +5,7 @@ import { isPrivateOnboardingLegalAllowed } from "@/lib/privacy/legal-documents";
 export const metadata: Metadata = {
   title: "Free Football Recruiting Game Plan | Athlete Houze",
   description:
-    "Build your free football recruiting game plan — stage diagnosis, limited real-school preview, proof gaps, and three immediate actions. Momentum, not magic.",
+    "Build a personalized football Best 25, explore every matching college program, identify proof gaps, and take the next three actions. Momentum, not magic.",
   alternates: {
     canonical: "/football",
   },

@@ -8,11 +8,15 @@ export type CollegeSearchFilters = {
   query?: string;
   city?: string;
   state?: string;
+  /** Multiple intake-selected states. Takes precedence over the single-state control. */
+  states?: string[];
   institutionType?: string;
   ownershipControl?: string;
   degreeLevel?: string;
   governingBody?: string;
   division?: string;
+  /** Intake level keys such as college_fbs, college_d2, naia, and juco. */
+  levels?: string[];
   conference?: string;
   sport?: string;
   intendedMajor?: string;
@@ -182,6 +186,33 @@ function programNameMatchesQuery(
     .includes(q);
 }
 
+export function footballProgramMatchesLevelFilters(
+  program: CollegeAthleticProgramRecord,
+  levels: readonly string[] | null | undefined,
+): boolean {
+  if (!levels || levels.length === 0) return true;
+  const requested = new Set(levels);
+  return (
+    (requested.has("college_fbs") &&
+      program.governingBody === "ncaa" &&
+      program.division === "I" &&
+      program.subdivision === "FBS") ||
+    (requested.has("college_fcs") &&
+      program.governingBody === "ncaa" &&
+      program.division === "I" &&
+      program.subdivision === "FCS") ||
+    (requested.has("college_d2") &&
+      program.governingBody === "ncaa" &&
+      program.division === "II") ||
+    (requested.has("college_d3") &&
+      program.governingBody === "ncaa" &&
+      program.division === "III") ||
+    (requested.has("naia") && program.governingBody === "naia") ||
+    (requested.has("juco") && program.governingBody === "njcaa") ||
+    (requested.has("cccaa") && program.governingBody === "cccaa")
+  );
+}
+
 function institutionMatchesFilters(
   institution: CollegeInstitutionRecord,
   instPrograms: CollegeAthleticProgramRecord[],
@@ -205,7 +236,20 @@ function institutionMatchesFilters(
   if (filters.city && (institution.city ?? "").toLowerCase() !== filters.city.toLowerCase()) {
     return { ok: false, distanceMiles: null, status };
   }
-  if (filters.state && institution.state !== filters.state.toUpperCase()) {
+  const selectedStates = Array.from(
+    new Set((filters.states ?? []).map((state) => state.trim().toUpperCase()).filter(Boolean)),
+  );
+  if (
+    selectedStates.length > 0 &&
+    (!institution.state || !selectedStates.includes(institution.state.toUpperCase()))
+  ) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  if (
+    selectedStates.length === 0 &&
+    filters.state &&
+    institution.state !== filters.state.toUpperCase()
+  ) {
     return { ok: false, distanceMiles: null, status };
   }
   if (filters.institutionType && institution.institutionType !== filters.institutionType) {
@@ -246,6 +290,14 @@ function institutionMatchesFilters(
     return { ok: false, distanceMiles: null, status };
   }
   if (filters.sport && !instPrograms.some((row) => row.sport === filters.sport)) {
+    return { ok: false, distanceMiles: null, status };
+  }
+  if (
+    filters.levels?.length &&
+    !instPrograms.some(
+      (row) => row.sport === "football" && footballProgramMatchesLevelFilters(row, filters.levels),
+    )
+  ) {
     return { ok: false, distanceMiles: null, status };
   }
   if (

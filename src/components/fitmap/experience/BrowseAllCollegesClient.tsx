@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { cn } from "@/lib/cn";
@@ -25,6 +25,16 @@ type Card = {
   division: string | null;
   subdivision?: string | null;
   conference: string | null;
+};
+
+const DIRECTORY_LEVEL_LABELS: Record<string, string> = {
+  college_fbs: "NCAA Division I FBS",
+  college_fcs: "NCAA Division I FCS",
+  college_d2: "NCAA Division II",
+  college_d3: "NCAA Division III",
+  naia: "NAIA",
+  juco: "NJCAA",
+  cccaa: "3C2A / CCCAA",
 };
 
 const FOOTBALL_STATUS_LABELS: Record<string, string> = {
@@ -76,6 +86,10 @@ export function BrowseAllCollegesClient() {
   const query = readParam(searchParams, "q");
   const scope = readParam(searchParams, "scope", "football");
   const state = readParam(searchParams, "state");
+  const statesParam = readParam(searchParams, "states");
+  const levelsParam = readParam(searchParams, "levels");
+  const intakeStates = statesParam.split(",").map((item) => item.trim()).filter(Boolean);
+  const intakeLevels = levelsParam.split(",").map((item) => item.trim()).filter(Boolean);
   const ownership = readParam(searchParams, "ownership");
   const footballStatus = readParam(searchParams, "footballStatus", "any");
   const governingBody = readParam(searchParams, "governingBody");
@@ -111,19 +125,22 @@ export function BrowseAllCollegesClient() {
     router.replace(pathname + "?" + next.toString(), { scroll: false });
   }, [exp.sessionId, pathname, router, scope]);
 
-  const searchUrl = useMemo(() => {
-    const params = new URLSearchParams();
-    if (query.trim()) params.set("q", query.trim());
-    if (scope === "football") params.set("sport", "football");
-    if (state.trim()) params.set("state", state.trim().toUpperCase());
-    if (ownership) params.set("ownership", ownership);
-    if (footballStatus) params.set("footballStatus", footballStatus);
-    if (governingBody) params.set("governingBody", governingBody);
-    if (includeNonDegree) params.set("includeNonDegree", "1");
-    params.set("page", String(page));
-    params.set("pageSize", String(pageSize));
-    return "/api/college-universe/search?" + params.toString();
-  }, [query, scope, state, ownership, footballStatus, governingBody, includeNonDegree, page]);
+  const searchParamsForRequest = new URLSearchParams();
+  if (query.trim()) searchParamsForRequest.set("q", query.trim());
+  if (scope === "football") searchParamsForRequest.set("sport", "football");
+  if (statesParam.trim()) {
+    searchParamsForRequest.set("states", statesParam.trim().toUpperCase());
+  } else if (state.trim()) {
+    searchParamsForRequest.set("state", state.trim().toUpperCase());
+  }
+  if (levelsParam.trim()) searchParamsForRequest.set("levels", levelsParam.trim());
+  if (ownership) searchParamsForRequest.set("ownership", ownership);
+  if (footballStatus) searchParamsForRequest.set("footballStatus", footballStatus);
+  if (governingBody) searchParamsForRequest.set("governingBody", governingBody);
+  if (includeNonDegree) searchParamsForRequest.set("includeNonDegree", "1");
+  searchParamsForRequest.set("page", String(page));
+  searchParamsForRequest.set("pageSize", String(pageSize));
+  const searchUrl = "/api/college-universe/search?" + searchParamsForRequest.toString();
 
   useEffect(() => {
     let cancelled = false;
@@ -241,6 +258,8 @@ export function BrowseAllCollegesClient() {
 
   const activeFilterCount = [
     state,
+    statesParam,
+    levelsParam,
     ownership,
     scope === "football" && footballStatus !== "any" ? footballStatus : "",
     scope === "football" ? governingBody : "",
@@ -344,6 +363,30 @@ export function BrowseAllCollegesClient() {
             </div>
           </form>
 
+          {scope === "football" && (intakeStates.length > 0 || intakeLevels.length > 0) ? (
+            <div className="mt-3 flex flex-col gap-3 rounded-lg border border-electric/25 bg-electric/[0.07] p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="font-hud text-[10px] uppercase tracking-[0.16em] text-electric">
+                  Applied from your intake
+                </p>
+                <p className="mt-1 text-sm text-white/80">
+                  {intakeStates.length > 0 ? intakeStates.join(", ") : "All states"}
+                  {" · "}
+                  {intakeLevels.length > 0
+                    ? intakeLevels.map((level) => DIRECTORY_LEVEL_LABELS[level] ?? level).join(", ")
+                    : "All college levels"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => replaceFilters({ states: null, levels: null, page: 1 })}
+                className="min-h-11 text-left text-sm text-white/65 underline-offset-4 hover:text-white hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/60 sm:text-right"
+              >
+                Show every football program
+              </button>
+            </div>
+          ) : null}
+
           <details className="group mt-3 rounded-lg border border-white/10 bg-black/15">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-sm text-white/65 focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/60 [&::-webkit-details-marker]:hidden">
               <span>
@@ -362,7 +405,13 @@ export function BrowseAllCollegesClient() {
                   value={state}
                   maxLength={2}
                   placeholder="CA"
-                  onChange={(event) => replaceFilters({ state: event.target.value, page: 1 })}
+                  onChange={(event) =>
+                    replaceFilters({
+                      state: event.target.value,
+                      states: null,
+                      page: 1,
+                    })
+                  }
                 />
               </label>
               <label className="text-sm text-white/60">

@@ -26,7 +26,7 @@ import {
 } from "./types";
 
 const SAVE_UNLOCKS = [
-  "Full recruiting board (beyond the limited preview)",
+  "Full searchable football-program directory alongside your Best 25",
   "Source verification workflow for each school",
   "Draft-only outreach messages you control — never auto-sent",
   "Weekly next-action plan and progressive profile asks",
@@ -35,6 +35,17 @@ const SAVE_UNLOCKS = [
 
 function asString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function asStringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return Array.from(
+    new Set(
+      value
+        .map((item) => asString(item))
+        .filter(Boolean),
+    ),
+  );
 }
 
 function asNumber(value: unknown): number {
@@ -132,7 +143,7 @@ export function diagnoseRecruitingStage(
       stageId: "shortlist_ready",
       label: "Targets available — proof still thin",
       summary:
-        "The public-source matcher produced a limited school preview. Adding public film or a public profile will improve readiness before you contact anyone.",
+        "The public-source matcher produced your Best 25 from the current program universe. Adding public film or a public profile will improve readiness before you contact anyone.",
     };
   }
 
@@ -355,9 +366,9 @@ export function buildImmediateActions(input: {
   } else {
     actions.push({
       id: "review_preview",
-      title: "Review your limited school preview",
+      title: "Review your personalized Best 25",
       detail:
-        "Read why each school may fit, check warnings, and note missing proof. This is a preview — not a bulk contact list.",
+        "Review why each program may fit, then open the full directory to inspect every program matching your selected states and levels.",
       effort: "5 minutes",
     });
   }
@@ -580,6 +591,11 @@ export function buildFootballGamePlan(
     engineError: mode === "engine_failed" ? asString(input.publicError) || "Engine build failed." : null,
     youthPath,
     saveUnlocks: privateSavingEnabled ? [...SAVE_UNLOCKS] : [],
+    directoryPreferences: {
+      states: asStringList(intake?.statesRegions).map((state) => state.toUpperCase()),
+      desiredLevels: asStringList(intake?.desiredLevels),
+      footballType: asString(intake?.footballType) || null,
+    },
     accountLinked: input.accountLinked === true,
   };
 }
