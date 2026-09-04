@@ -54,6 +54,7 @@ describe("createActionsFromPlan", () => {
       "training",
       "content",
       "recruiting",
+      "recruiting",
       "opportunity",
       "recovery",
       "parent",
@@ -66,10 +67,13 @@ describe("createActionsFromPlan", () => {
       ACTION_KEYS.training,
       ACTION_KEYS.content,
       ACTION_KEYS.recruiting,
+      ACTION_KEYS.fitmap,
       ACTION_KEYS.opportunity,
       ACTION_KEYS.recovery,
       ACTION_KEYS.parent,
     ]);
+    const fitMap = drafts.find((draft) => draft.actionKey === ACTION_KEYS.fitmap);
+    expect(fitMap?.instructions).toMatch(/Do not send email or SMS/i);
   });
 
   it("plan schema accepts alumniImpactUnlock", () => {

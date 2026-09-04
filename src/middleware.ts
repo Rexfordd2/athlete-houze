@@ -10,9 +10,10 @@
  * Public marketing, `/football`, investors, sign-in/up, and health stay public.
  * Explicit `/dashboard/demo` remains soft-gated (operator), not Clerk-owned athlete data.
  *
- * CPU note: high-frequency anonymous polls (`/api/football/*`, public recruiting
- * build) skip Clerk middleware entirely. The `/football` page still runs through
- * `clerkMiddleware()` for anonymous intake. Authenticated Save Board claim posts
+ * CPU note: high-frequency anonymous polls (`/api/football/*`) and session-only
+ * public preview utilities skip Clerk middleware. The durable recruiting build
+ * remains public but runs through `clerkMiddleware()` so a signed-in account can
+ * be attached at session creation. Authenticated Save Board claim posts
  * to `/api/ownership/claim-save` (Clerk context, ownership-only) to avoid
  * the heavy football Server Action module graph that previously caused Worker 503s.
  */
@@ -30,6 +31,9 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/dashboard",
   "/dashboard/setup(.*)",
   "/dashboard/recruiting-board(.*)",
+  "/dashboard/fitmap",
+  "/dashboard/fitmap/",
+  "/dashboard/recruiting-fitmap(.*)",
   "/dashboard/journey(.*)",
   "/dashboard/profile(.*)",
   "/dashboard/progress(.*)",
@@ -40,6 +44,8 @@ const isPrivateAthleteSurface = createRouteMatcher([
   // /claim-save, /build, /resume (those use UUID session segments).
   "/api/recruiting-board/:sessionId/build-status(.*)",
   "/api/recruiting-board/:sessionId/coach-review(.*)",
+  "/api/recruiting-board/:sessionId/fitmap(.*)",
+  "/api/recruiting-board/:sessionId/fitmap/evaluations(.*)",
   "/api/recruiting-board/:sessionId/messages(.*)",
   "/api/recruiting-board/:sessionId/retry(.*)",
   "/api/recruiting-board/:sessionId/target-status(.*)",
@@ -56,6 +62,10 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/api/agents/(.*)",
   "/api/autopilot-actions/(.*)",
   "/api/ai/(.*)",
+  "/api/college-universe/search(.*)",
+  "/api/college-universe/institutions(.*)",
+  "/api/college-universe/research-saves(.*)",
+  "/api/college-universe/verification-requests(.*)",
 ]);
 
 /**
@@ -67,8 +77,19 @@ const isRecruitingBoardClaimSave = createRouteMatcher([
   "/api/ownership/claim-save",
 ]);
 
+/** Operator FitMap research APIs — Clerk context without athlete-session protect(). */
+const isFitMapResearchOperatorApi = createRouteMatcher([
+  "/api/fitmap/research(.*)",
+]);
+
+/** Operator college-universe coverage — Clerk context without athlete protect(). */
+const isCollegeUniverseOperatorApi = createRouteMatcher([
+  "/api/college-universe/coverage(.*)",
+]);
+
 /**
- * Public create / session-only preview remain anonymous.
+ * Public create / session-only preview remain unprotected.
+ * The durable build still receives Clerk context when a user is already signed in.
  * `public-preview` MUST be listed here: `/api/recruiting-board/:sessionId`
  * would otherwise treat "public-preview" as a private session id and Clerk
  * auth.protect() rewrites signed-out POSTs to a 404 — which is the conversion
@@ -81,6 +102,11 @@ const isPublicRecruitingBuild = createRouteMatcher([
   "/api/recruiting-board/public-preview",
 ]);
 
+/** Durable build is public, but Clerk context links an already signed-in owner. */
+const isDurableRecruitingBuild = createRouteMatcher([
+  "/api/recruiting-board/build",
+]);
+
 /**
  * Public football page + server actions — Clerk runs; authentication not required
  * until Save Board.
@@ -90,8 +116,19 @@ const isPublicFootballPage = createRouteMatcher([
   "/football/(.*)",
 ]);
 
-/** High-frequency anonymous game-plan polls — stay off Clerk middleware CPU path. */
+/** Public football APIs that do not need account identity stay off Clerk CPU. */
 const isPublicFootballApi = createRouteMatcher(["/api/football/(.*)"]);
+
+/**
+ * The game-plan projection is public, but it must receive optional Clerk context
+ * so a signed-in owner can see the durable FitMap handoff and reload state.
+ */
+const isAccountAwareFootballGamePlan = createRouteMatcher([
+  "/api/football/game-plan/(.*)",
+]);
+
+/** Same-origin sign-in destination for unauthenticated dashboard HTML probes. */
+const DASHBOARD_UNAUTHENTICATED_ENTRY = "/sign-in";
 
 function requestHostname(request: NextRequest): string {
   return request.headers.get("host")?.split(":")[0]?.toLowerCase() ?? "";
@@ -136,7 +173,10 @@ function isClerkConfigured(): boolean {
 
 /** Surfaces that bypass Clerk entirely to preserve Worker CPU on anonymous polls. */
 function isClerkCpuBypassSurface(request: NextRequest): boolean {
-  return isPublicRecruitingBuild(request) || isPublicFootballApi(request);
+  return (
+    (isPublicRecruitingBuild(request) && !isDurableRecruitingBuild(request)) ||
+    (isPublicFootballApi(request) && !isAccountAwareFootballGamePlan(request))
+  );
 }
 
 const clerkEdgeMiddleware = clerkMiddleware(async (auth, request) => {
@@ -153,13 +193,44 @@ const clerkEdgeMiddleware = clerkMiddleware(async (auth, request) => {
     return nextWithBetaRobots(request);
   }
 
-  // Defense in depth — CPU bypass surfaces should not reach here.
+  if (isFitMapResearchOperatorApi(request) || isCollegeUniverseOperatorApi(request)) {
+    return nextWithBetaRobots(request);
+  }
+
+  // Public game-plan reads do not require sign-in. Clerk context is still
+  // required so the route can prove that this session belongs to the caller.
+  if (isAccountAwareFootballGamePlan(request)) {
+    return nextWithBetaRobots(request);
+  }
+
+  // Public recruiting endpoints do not require sign-in. The durable build
+  // intentionally reaches this callback so route-level auth() can observe an
+  // existing Clerk session and attach the public-only board to that account.
+  if (isPublicRecruitingBuild(request)) {
+    return nextWithBetaRobots(request);
+  }
+
+  // Defense in depth — remaining CPU bypass surfaces should not reach here.
   if (isClerkCpuBypassSurface(request)) {
     return nextWithBetaRobots(request);
   }
 
   if (isPrivateAthleteSurface(request)) {
-    await auth.protect();
+    const pathname = request.nextUrl.pathname;
+    // Dashboard HTML surfaces must redirect even for HEAD/curl probes that omit
+    // Accept: text/html. Clerk's default protect() treats those as non-page and
+    // rewrites to 404; APIs keep that not-found behavior.
+    if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
+      const returnPath = `${pathname}${request.nextUrl.search}`;
+      await auth.protect({
+        unauthenticatedUrl: new URL(
+          `${DASHBOARD_UNAUTHENTICATED_ENTRY}?redirect=${encodeURIComponent(returnPath)}`,
+          request.url,
+        ).href,
+      });
+    } else {
+      await auth.protect();
+    }
   }
 
   return nextWithBetaRobots(request);

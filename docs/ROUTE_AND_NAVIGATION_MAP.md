@@ -21,6 +21,7 @@ Rendered by `AthleteProductNav` in the dashboard header (`DashboardHeader`).
 | Overview | `/dashboard` | `live_beta` | Command Center |
 | Recruiting Board | `/dashboard/recruiting-board` | `live_beta` | Session-aware (`?session=`) |
 | Weekly Plan | `/dashboard/recruiting-board/plan` | `live_beta` | Session-aware |
+| Recruiting FitMap | `/dashboard/recruiting-fitmap` | `live_beta` | Session-aware. Guided readiness until persistence/ownership checks pass. Legacy `/dashboard/fitmap` redirects here. |
 | Passport | `/dashboard/passport` | `demo` | Mock / value UX |
 | Athlete Journey | `/dashboard/journey` | `live_beta` | Floor/Gap/Edge overview + Strategy Lab |
 

@@ -44,7 +44,7 @@ export async function POST(request: Request, context: RouteContext) {
 
   let access;
   try {
-    access = await requireApiOwnedSession(sessionId, "write");
+    access = await requireApiOwnedSession(sessionId, "write", request);
   } catch (error) {
     return ownershipErrorResponse(error);
   }

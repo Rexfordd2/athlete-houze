@@ -14,6 +14,7 @@ import {
   retryRecruitingBoardBuild,
   useRecruitingSession,
 } from "@/components/recruiting-board/useRecruitingSession";
+import { authorizedRecruitingBoardFetch } from "@/lib/recruiting-board/authorized-board-fetch";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import {
   buildReadyToActChecklist,
@@ -29,7 +30,6 @@ import {
 } from "@/lib/recruiting-board/session-resume-client";
 import type { SessionResumeSummary } from "@/lib/recruiting-board/session-resume-client";
 import { isRecruitingBuildSuccessStatus } from "@/lib/recruiting-board/types";
-import { createDefaultWeeklyTracker } from "@/lib/recruiting-board/weekly-tracker";
 
 function ResumeCheckingSkeleton() {
   return (
@@ -76,14 +76,40 @@ function RecruitingBoardStartContent() {
   } | null>(null);
 
   const resumeTargetId = sessionId || startFresh ? null : storedSessionId;
+
+  useEffect(() => {
+    if (sessionId || startFresh || storedSessionId) return;
+    let cancelled = false;
+    authorizedRecruitingBoardFetch("/api/recruiting-board/resume")
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return response.json() as Promise<{ sessionId?: string }>;
+      })
+      .then((body) => {
+        const recovered = body?.sessionId?.trim();
+        if (!recovered || cancelled) return;
+        writeStoredRecruitingSessionId(recovered);
+        router.replace(
+          `/dashboard/recruiting-board?session=${encodeURIComponent(recovered)}`,
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [router, sessionId, startFresh, storedSessionId]);
   const resumeLoadState: ResumeLoadState = !resumeTargetId
     ? "idle"
     : resumeFetch?.sessionId === resumeTargetId
       ? resumeFetch.state
       : "loading";
 
+  const sessionUnavailable = Boolean(
+    sessionId && sessionError && !data && !loading,
+  );
   const isBuilding =
     Boolean(sessionId) &&
+    !sessionUnavailable &&
     (!data || data.status === "pending" || data.status === "running");
   const isFailed = data?.status === "failed";
   const isCompleted = isRecruitingBuildSuccessStatus(data?.status);
@@ -91,9 +117,10 @@ function RecruitingBoardStartContent() {
   const primaryAction = useMemo(
     () =>
       decideRecruitingNextActionFromClientPackage(sessionId, data, {
-        sessionUnavailable: resumeLoadState === "unavailable",
+        sessionUnavailable:
+          sessionUnavailable || resumeLoadState === "unavailable",
       }),
-    [sessionId, data, resumeLoadState],
+    [sessionId, data, resumeLoadState, sessionUnavailable],
   );
 
   const readyChecklist = useMemo(
@@ -127,7 +154,7 @@ function RecruitingBoardStartContent() {
 
     async function loadResume() {
       try {
-        const res = await fetch(
+        const res = await authorizedRecruitingBoardFetch(
           `/api/recruiting-board/resume?sessionId=${encodeURIComponent(resumeSessionId)}`,
         );
         if (!res.ok) {
@@ -186,6 +213,7 @@ function RecruitingBoardStartContent() {
     setResumeSummary(null);
     setResumeFetch(null);
     setStartFresh(true);
+    router.replace("/dashboard/recruiting-board?new=1");
   }
 
   const showResumeChecking = resumeLoadState === "loading";
@@ -226,37 +254,44 @@ function RecruitingBoardStartContent() {
         />
       ) : null}
 
-      {(retryError || sessionError) && sessionId ? (
+      {sessionUnavailable ? (
         <GlassPanel>
-          <p className="text-sm text-amber-200">{retryError ?? sessionError}</p>
+          <div role="alert" aria-live="assertive">
+            <p className="text-sm text-amber-200">
+              This recruiting board is unavailable. It may not exist, or this
+              account cannot open it.
+            </p>
+            <button
+              type="button"
+              onClick={handleStartNewBoard}
+              className="mt-3 inline-flex min-h-11 items-center rounded-sm bg-electric/20 px-4 font-hud text-xs uppercase tracking-wider text-electric focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/60"
+            >
+              Start a new board
+            </button>
+          </div>
+        </GlassPanel>
+      ) : (retryError || sessionError) && sessionId ? (
+        <GlassPanel>
+          <p className="text-sm text-amber-200" role="status" aria-live="polite">
+            {retryError ?? sessionError}
+          </p>
         </GlassPanel>
       ) : null}
 
-      {sessionId && (loading || isBuilding || isFailed || isCompleted) && (
+      {sessionId &&
+        !sessionUnavailable &&
+        data &&
+        (isBuilding || isFailed || isCompleted) && (
         <BuildProgressPanel
-          data={
-            data ?? {
-              sessionId,
-              status: "running",
-              stage: "queued",
-              package: null,
-              verifications: [],
-              verificationProgress: { total: 0, verified: 0, allVerified: false },
-              weeklyTracker: createDefaultWeeklyTracker(),
-              targetStatuses: {},
-              targetStatusProgress: {
-                total: 0,
-                verified: 0,
-                draftReady: 0,
-                contactedManually: 0,
-                followUpNeeded: 0,
-                needsReview: 0,
-              },
-            }
-          }
+          data={data}
           onRetry={isFailed && !retryBusy ? handleRetry : undefined}
         />
       )}
+      {sessionId && !sessionUnavailable && loading && !data ? (
+        <p className="text-sm text-muted" role="status" aria-live="polite">
+          Loading your recruiting board…
+        </p>
+      ) : null}
 
       {showIntake && <RecruitingIntakeForm onBuilt={handleBuilt} />}
     </div>

@@ -76,6 +76,25 @@ describe("football lead magnet game plan", () => {
     expect(JSON.stringify(plan)).not.toMatch(/mailto:|parent_phone|@/);
   });
 
+  it("keeps authenticated public ownership separate from private legal setup", () => {
+    const plan = buildFootballGamePlan({
+      sessionId: "sess-account-linked",
+      status: "completed",
+      stage: "done",
+      targets: [{ ...baseTarget, verificationStatus: "verified_current", reviewFlags: ["stale"] }],
+      intake: { currentLevel: "high_school", gradYear: "2027", urgency: "medium" },
+      privateSavingEnabled: false,
+      accountLinked: true,
+    });
+
+    expect(plan.accountLinked).toBe(true);
+    expect(plan.saveUnlocks).toEqual([]);
+    expect(plan.improvementHints.join(" ")).toMatch(/saved to your account/i);
+    expect(plan.improvementHints.join(" ")).toMatch(/Passport.*locked/i);
+    expect(plan.targetPreview[0]?.verification).toBe("Needs recheck");
+    expect(plan.targetPreview[0]?.verification).not.toMatch(/verified_current/i);
+  });
+
   it("shows honest empty state without fictional schools", () => {
     const plan = buildFootballGamePlan({
       sessionId: "sess-empty",
@@ -111,7 +130,7 @@ describe("football lead magnet game plan", () => {
     expect(plan.readiness).toBe("Build First");
   });
 
-  it("rejects do-not-use and unsafe URL targets from preview", () => {
+  it("rejects do-not-use targets and keeps schools whose source URL lacks a scheme", () => {
     expect(
       coerceSafeRecruitingTarget({
         ...baseTarget,
@@ -119,12 +138,19 @@ describe("football lead magnet game plan", () => {
       }),
     ).toBeNull();
 
-    expect(
-      coerceSafeRecruitingTarget({
-        ...baseTarget,
-        bestContactUrl: "mailto:coach@example.edu",
-      }),
-    ).toBeNull();
+    const hostOnly = coerceSafeRecruitingTarget({
+      ...baseTarget,
+      bestContactUrl: "www.gatech.edu/",
+    });
+    expect(hostOnly?.organizationName).toBe(baseTarget.organizationName);
+    expect(hostOnly?.bestContactUrl).toBe("https://www.gatech.edu/");
+
+    const mailto = coerceSafeRecruitingTarget({
+      ...baseTarget,
+      bestContactUrl: "mailto:coach@example.edu",
+    });
+    expect(mailto?.organizationName).toBe(baseTarget.organizationName);
+    expect(mailto?.bestContactUrl).toBe("");
 
     expect(
       coerceSafeRecruitingTarget({
@@ -132,6 +158,30 @@ describe("football lead magnet game plan", () => {
         organizationName: "",
       }),
     ).toBeNull();
+  });
+
+  it("keeps all 25 matcher programs when some official websites omit https", () => {
+    const many = Array.from({ length: 25 }, (_, i) => ({
+      ...baseTarget,
+      id: `org-${i}`,
+      organizationId: `org-${i}`,
+      organizationName: `School ${i}`,
+      targetRank: i + 1,
+      bestContactUrl: i < 4 ? `www.school${i}.edu/` : `https://school${i}.edu/football`,
+    }));
+    const plan = buildFootballGamePlan({
+      sessionId: "sess-host-only-urls",
+      status: "completed",
+      stage: "done",
+      targets: many,
+      intake: {
+        currentLevel: "high_school",
+        gradYear: "2027",
+        urgency: "medium",
+      },
+    });
+    expect(plan.inspectableTargets).toHaveLength(25);
+    expect(plan.totalSafeTargetsKnown).toBe(25);
   });
 
   it("limits preview size even when many targets exist", () => {
@@ -155,6 +205,7 @@ describe("football lead magnet game plan", () => {
       },
     });
     expect(plan.targetPreview).toHaveLength(FOOTBALL_PUBLIC_PREVIEW_LIMIT);
+    expect(plan.inspectableTargets).toHaveLength(10);
     expect(plan.totalSafeTargetsKnown).toBe(10);
   });
 

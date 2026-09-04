@@ -1,14 +1,18 @@
 import "server-only";
 
+import { isOwnedAthleteUuid } from "@/lib/auth/owned-athlete-id";
+import { toClientBuildFailure } from "./build-failure";
 import type {
   AthleteFacingWeeklyPackage,
   ClientRecruitingPackage,
+  MissingProofItem,
   RecruitingJobStage,
   RecruitingJobStatus,
   RecruitingTarget,
   TargetStatusMap,
 } from "./types";
 import { resolveOwnedBoardReadiness } from "./owned-board-readiness";
+import { operatorSourceModeForBuild } from "./source-mode";
 import { createDefaultWeeklyTracker } from "./weekly-tracker";
 
 const PRIVATE_FIELD_KEYS = new Set([
@@ -57,8 +61,12 @@ export type OwnedBoardColdGateInput = {
   publicError: string | null;
   draftCount: number;
   best25Targets: RecruitingTarget[];
+  missingProof?: MissingProofItem[];
   targetStatuses: TargetStatusMap;
   optionalDegraded?: boolean;
+  athleteId?: string | null;
+  internalErrorCode?: string | null;
+  occurredAt?: string | null;
 };
 
 /**
@@ -69,6 +77,7 @@ export function gateOwnedBoardColdClient(
   input: OwnedBoardColdGateInput,
 ): ClientRecruitingPackage {
   const best25 = input.best25Targets.map(stripPrivateFields);
+  const missingProof = input.missingProof ?? [];
   const readiness = resolveOwnedBoardReadiness({
     status: input.status,
     best25Count: best25.length,
@@ -82,13 +91,14 @@ export function gateOwnedBoardColdClient(
   const pkg: AthleteFacingWeeklyPackage | null =
     readiness.hasDurableBoard ||
     best25.length > 0 ||
+    missingProof.length > 0 ||
     input.status === "failed"
       ? {
           parsedAt: new Date(0).toISOString(),
           best25Targets: best25,
           additional75Targets: [],
           outreachDrafts: [],
-          missingProof: [],
+          missingProof,
           pathwaySummary: null,
         }
       : null;
@@ -126,9 +136,28 @@ export function gateOwnedBoardColdClient(
     response.optionalDegraded = true;
   }
 
-  if (input.status === "failed" && input.publicError?.trim()) {
-    response.error = input.publicError.trim().slice(0, 240);
+  if (input.status === "failed") {
+    const failure = toClientBuildFailure({
+      internalErrorCode: input.internalErrorCode,
+      publicError: input.publicError,
+      failedStage: input.stage,
+      occurredAt: input.occurredAt,
+    });
+    response.failure = failure;
+    response.error = failure.userMessage;
   }
+
+  if (input.athleteId) {
+    response.boardKind = isOwnedAthleteUuid(input.athleteId)
+      ? "owned"
+      : "claim_limited";
+  }
+  response.sourceMode = operatorSourceModeForBuild({
+    ownedAthlete: response.boardKind === "owned",
+    engineUsed: false,
+    status: readiness.clientStatus,
+    targetCount: best25.length,
+  });
 
   return response;
 }

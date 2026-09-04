@@ -37,6 +37,26 @@ const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> = {
     title: "Weekly Plan",
     subtitle: "Simple steps for this week",
   },
+  "/dashboard/fitmap": {
+    title: "Recruiting FitMap",
+    subtitle: "School-fit shortlist and comparison — planning aid, not predictions",
+  },
+  "/dashboard/recruiting-fitmap": {
+    title: "Recruiting FitMap",
+    subtitle: "School-fit planning — not predictions",
+  },
+  "/dashboard/recruiting-fitmap/compare": {
+    title: "Compare programs",
+    subtitle: "Factor-level comparison of up to three programs",
+  },
+  "/dashboard/recruiting-fitmap/shortlist": {
+    title: "Recruiting FitMap shortlist",
+    subtitle: "Keep, compare, and stage programs from your board",
+  },
+  "/dashboard/fitmap-research": {
+    title: "Recruiting FitMap research",
+    subtitle: "Operator review of provider-backed program facts",
+  },
   "/dashboard/journey": {
     title: "Athlete Journey",
     subtitle: "Floor · Gap · Edge · Strategy Lab · recruiting-linked decisions",
@@ -55,7 +75,12 @@ const DEFAULT_ROUTE = ROUTE_TITLES["/dashboard"]!;
 
 export function DashboardHeader() {
   const pathname = usePathname();
-  const route = ROUTE_TITLES[pathname] ?? DEFAULT_ROUTE;
+  const route = pathname.startsWith("/dashboard/recruiting-fitmap/programs/")
+    ? {
+        title: "Program profile",
+        subtitle: "Eight research views — missing facts stay unknown",
+      }
+    : (ROUTE_TITLES[pathname] ?? DEFAULT_ROUTE);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {

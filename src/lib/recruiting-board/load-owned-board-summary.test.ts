@@ -64,6 +64,8 @@ function makeSummary(
       updatedAt: new Date().toISOString(),
     },
     optionalDegraded: false,
+    sourceType: "local_engine",
+    athleteId: "athlete-1",
     ...overrides,
   };
 }
@@ -80,7 +82,12 @@ describe("loadOwnedBoardSummary source contract", () => {
     expect(source).not.toMatch(
       /select\s+\*\s+from\s+recruiting_board_sessions/i,
     );
-    expect(source).not.toContain("intake_snapshot_json");
+    expect(source).toContain("intake_snapshot_json->>'filmLinkOptional'");
+    expect(source).toContain("intake_snapshot_json->>'profileLinkOptional'");
+    expect(source).not.toMatch(/^\s*intake_snapshot_json\s*(?:,|$)/m);
+    expect(source).not.toContain(
+      "intakeSnapshotJson: recruitingBoardSessions.intakeSnapshotJson,",
+    );
     // Gate may blank operator doc keys; SQL must never select the markdown columns.
     expect(source).toMatch(/package_summary_json->>'stage'/);
     expect(source).not.toMatch(

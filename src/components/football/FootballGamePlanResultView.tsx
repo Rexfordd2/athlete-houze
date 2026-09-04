@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { FootballSchoolCard } from "@/components/football/FootballSchoolCard";
 import { FootballSaveBoardPanel } from "@/components/football/FootballSaveBoardPanel";
@@ -77,7 +78,7 @@ export function FootballGamePlanResultView({
         <GlassPanel className="space-y-2 p-5" aria-busy="true">
           <p className="font-hud text-xs uppercase tracking-wider text-gold">Building</p>
           <p className="text-white">
-            Building from real engine data — no fictional schools while you wait.
+            Building from the public-source matcher — no fictional schools while you wait.
           </p>
           <p className="text-sm text-muted">Stage: {plan.stage}</p>
         </GlassPanel>
@@ -171,24 +172,24 @@ export function FootballGamePlanResultView({
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className="font-hud text-xs uppercase tracking-wider text-gold">
-              Limited safe target preview
+              Public-source matcher board
             </p>
             <h3 className="mt-1 font-display text-xl text-white">
-              Up to {plan.previewLimit} real schools
+              {plan.inspectableTargets?.length || plan.targetPreview.length} inspectable programs
             </h3>
             <p className="mt-1 max-w-2xl text-sm text-muted">
-              Real engine data only. No contact lake dump, no bulk outreach list, no
+              Public-source matcher only. No contact lake dump, no bulk outreach list, no
               private numbers.{" "}
-              {plan.totalSafeTargetsKnown > plan.previewLimit
-                ? `Engine found ${plan.totalSafeTargetsKnown} safe targets — preview shows ${plan.previewLimit}. Save to see the full board.`
+              {plan.totalSafeTargetsKnown > (plan.inspectableTargets?.length || plan.targetPreview.length)
+                ? `Matcher found ${plan.totalSafeTargetsKnown} qualifying programs.`
                 : null}
             </p>
           </div>
         </div>
 
-        {plan.targetPreview.length > 0 ? (
+        {(plan.inspectableTargets ?? plan.targetPreview).length > 0 ? (
           <div className="grid gap-4 lg:grid-cols-3">
-            {plan.targetPreview.map((card, index) => (
+            {(plan.inspectableTargets ?? plan.targetPreview).map((card, index) => (
               <div key={card.targetId} className="space-y-2">
                 <FootballSchoolCard card={card} index={index} />
                 {!firstSchoolNoted ? (
@@ -278,6 +279,23 @@ export function FootballGamePlanResultView({
         >
           <FootballSaveBoardPanel plan={plan} />
         </FootballResultSectionBoundary>
+      ) : plan.accountLinked ? (
+        <GlassPanel className="space-y-3 border border-emerald-400/25 bg-emerald-400/5 p-5">
+          <p className="font-hud text-xs uppercase tracking-[0.25em] text-emerald-200">
+            Public board saved
+          </p>
+          <p className="text-sm text-white/90">
+            This board is linked to your signed-in account and will remain available in
+            Recruiting FitMap. Private Passport, family notes, and Autopilot remain locked
+            until legal setup is complete.
+          </p>
+          <Link
+            href={`/dashboard/recruiting-fitmap?session=${encodeURIComponent(plan.sessionId)}`}
+            className="inline-flex min-h-11 items-center rounded-sm border border-electric/35 bg-electric/10 px-4 font-hud text-xs uppercase tracking-wider text-electric"
+          >
+            Open Recruiting FitMap
+          </Link>
+        </GlassPanel>
       ) : (
         <GlassPanel className="space-y-2 border border-white/15 p-5">
           <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">

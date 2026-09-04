@@ -42,7 +42,7 @@ export async function POST(request: Request, context: RouteContext) {
   const { sessionId } = await context.params;
 
   try {
-    await requireApiOwnedSession(sessionId, "write");
+    await requireApiOwnedSession(sessionId, "write", request);
   } catch (error) {
     return ownershipErrorResponse(error);
   }

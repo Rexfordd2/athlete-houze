@@ -73,16 +73,18 @@ describe("session NILRoster portfolio preview", () => {
     expect(lib).not.toMatch(/buildPublicPreview\(/);
   });
 
-  it("3. documented fixture still produces 80 scored and 25 displayed matches", () => {
+  it("3. documented fixture hard-filters TX matches and displays at most 25", () => {
     const snap = buildSessionSnapshot(DOCUMENTED_INTAKE_FIXTURE, {
       calculatedAt: "2026-08-09T00:00:00.000Z",
     });
     const portfolio = buildPortfolioPreview(snap);
     expect(PUBLIC_COLLEGE_OPPORTUNITIES.length).toBe(170);
-    expect(snap.matching?.totalMatches).toBe(80);
-    expect(snap.matching?.targets.length).toBe(25);
-    expect(portfolio.recruitingSummary.numberScored).toBe(80);
-    expect(portfolio.recruitingSummary.numberDisplayed).toBe(25);
+    expect(snap.matching?.totalMatches).toBeGreaterThan(0);
+    expect(snap.matching?.targets.length).toBe(
+      Math.min(PUBLIC_PREVIEW_TARGET_LIMIT, snap.matching?.totalMatches ?? 0),
+    );
+    expect(portfolio.recruitingSummary.numberScored).toBe(snap.matching?.totalMatches);
+    expect(portfolio.recruitingSummary.numberDisplayed).toBe(snap.matching?.targets.length);
     expect(portfolio.recruitingSummary.numberDisplayed).toBeLessThanOrEqual(
       PUBLIC_PREVIEW_TARGET_LIMIT,
     );
@@ -398,15 +400,16 @@ describe("session NILRoster portfolio preview", () => {
 
   it("28. existing session athlete tests remain intact (fixture contract)", () => {
     const sessionTests = read("src/lib/session-athlete/session-athlete.test.ts");
-    expect(sessionTests).toContain("80 scored matches and 25 displayed");
+    expect(sessionTests).toContain("hard-filters TX D2/FCS matches and displays at most 25");
     expect(sessionTests).not.toMatch(/\.skip\(|xit\(|xdescribe\(/);
   });
 
-  it("29. manual beta and Partner With Us destinations still resolve", () => {
+  it("29. manual beta and Create Beta Account destinations still resolve", () => {
     const href = buildManualBetaMailtoHref();
-    expect(href.startsWith("mailto:")).toBe(true);
+    expect(href.startsWith("/sign-up")).toBe(true);
+    expect(href).not.toMatch(/^mailto:/i);
     const chrome = read("src/components/athlete-houze/ProductChrome.tsx");
-    expect(chrome).toContain("Partner With Us");
+    expect(chrome).toContain("Create Beta Account");
     expect(chrome).toContain('href: "/portfolio-preview"');
     expect(chrome).toContain('label: "Portfolio Preview"');
     // Primary gold CTA remains Connected Experience, not portfolio.

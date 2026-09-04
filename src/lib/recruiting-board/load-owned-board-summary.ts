@@ -15,6 +15,7 @@ import {
   recruitingBoardWeeklyTasks,
 } from "@/db/schema/recruiting-board";
 import { gatePackageForClient } from "./safety-gates";
+import { mergeMissingPublicLinkProof } from "./proof-readiness";
 import { resolveOwnedBoardReadiness } from "./owned-board-readiness";
 import {
   draftRowToOutreachDraft,
@@ -61,6 +62,8 @@ export type OwnedBoardSummary = {
   /** Default empty tracker on board; populated for plan surface. */
   weeklyTracker: WeeklyRecruitingTracker;
   optionalDegraded: boolean;
+  sourceType: string | null;
+  athleteId: string | null;
 };
 
 type SlimSessionRow = {
@@ -71,6 +74,8 @@ type SlimSessionRow = {
   errorPublic: string | null;
   outputCountsJson: Record<string, unknown> | null;
   stage: string | null;
+  filmLinkOptional: string | null;
+  profileLinkOptional: string | null;
 };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -89,6 +94,7 @@ function parseStatus(value: unknown): RecruitingJobStatus {
     value === "pending" ||
     value === "running" ||
     value === "completed" ||
+    value === "completed_empty" ||
     value === "failed"
   ) {
     return value;
@@ -138,7 +144,9 @@ async function loadSlimSession(sessionId: string): Promise<SlimSessionRow | null
         engine_public_error,
         error_public,
         output_counts_json,
-        package_summary_json->>'stage' as stage
+        package_summary_json->>'stage' as stage,
+        intake_snapshot_json->>'filmLinkOptional' as film_link_optional,
+        intake_snapshot_json->>'profileLinkOptional' as profile_link_optional
       from recruiting_board_sessions
       where id = ${sessionId}
       limit 1
@@ -154,6 +162,10 @@ async function loadSlimSession(sessionId: string): Promise<SlimSessionRow | null
       errorPublic: row.error_public == null ? null : String(row.error_public),
       outputCountsJson: asRecord(row.output_counts_json),
       stage: row.stage == null ? null : String(row.stage),
+      filmLinkOptional:
+        row.film_link_optional == null ? null : String(row.film_link_optional),
+      profileLinkOptional:
+        row.profile_link_optional == null ? null : String(row.profile_link_optional),
     };
   }
 
@@ -166,6 +178,8 @@ async function loadSlimSession(sessionId: string): Promise<SlimSessionRow | null
       errorPublic: recruitingBoardSessions.errorPublic,
       outputCountsJson: recruitingBoardSessions.outputCountsJson,
       stage: sql<string | null>`${recruitingBoardSessions.packageSummaryJson}->>'stage'`,
+      filmLinkOptional: sql<string | null>`${recruitingBoardSessions.intakeSnapshotJson}->>'filmLinkOptional'`,
+      profileLinkOptional: sql<string | null>`${recruitingBoardSessions.intakeSnapshotJson}->>'profileLinkOptional'`,
     })
     .from(recruitingBoardSessions)
     .where(eq(recruitingBoardSessions.id, sessionId))
@@ -179,6 +193,8 @@ async function loadSlimSession(sessionId: string): Promise<SlimSessionRow | null
     errorPublic: row.errorPublic,
     outputCountsJson: asRecord(row.outputCountsJson),
     stage: row.stage,
+    filmLinkOptional: row.filmLinkOptional,
+    profileLinkOptional: row.profileLinkOptional,
   };
 }
 
@@ -465,6 +481,14 @@ export async function loadOwnedBoardSummary(
     optionalDegraded = true;
     missingProof = [];
   }
+  missingProof = mergeMissingPublicLinkProof({
+    stored: missingProof,
+    intake: {
+      filmLinkOptional: session.filmLinkOptional,
+      profileLinkOptional: session.profileLinkOptional,
+    },
+    athleteId: best25Targets[0]?.athleteId ?? null,
+  });
 
   try {
     verifications = await loadLatestVerifications(
@@ -508,6 +532,8 @@ export async function loadOwnedBoardSummary(
     outreachDrafts,
     weeklyTracker,
     optionalDegraded,
+    sourceType: session.sourceType,
+    athleteId: best25Targets[0]?.athleteId ?? null,
   };
 }
 
@@ -558,6 +584,10 @@ export function gateBoardSummaryForClient(
     summary.targetStatuses,
     summary.isDevDemo,
     summary.draftCount,
+    {
+      athleteId: summary.athleteId,
+      engineUsed: summary.sourceType === "external_engine",
+    },
   );
 
   if (readiness.state) {

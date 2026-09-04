@@ -101,6 +101,12 @@ async function listRecentSessionsFs(
       if (options.athleteId && session.intake.athleteId !== options.athleteId) {
         continue;
       }
+      if (
+        options.authenticatedOwnerUserId &&
+        session.authenticatedOwnerUserId !== options.authenticatedOwnerUserId
+      ) {
+        continue;
+      }
       if (!isSessionResumable(session)) continue;
       sessions.push(session);
     }
@@ -131,9 +137,10 @@ const filesystemCore: RecruitingSessionStoreCore = {
       weeklyTracker: createDefaultWeeklyTracker(),
       sourceType,
       isDevDemo: sourceType === "dev_seed" ? true : undefined,
-      engineMode: engineModeForSourceType(sourceType),
+        engineMode: engineModeForSourceType(sourceType),
       externalJobId: null,
       engineStatus: null,
+      authenticatedOwnerUserId: options?.authenticatedOwnerUserId ?? null,
     };
     await writeSessionFile(session.id, session);
     return session;

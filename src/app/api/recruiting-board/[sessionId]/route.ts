@@ -54,14 +54,14 @@ export async function GET(request: Request, context: RouteContext) {
     const surface = parseSurface(new URL(request.url).searchParams.get("surface"));
 
     if (surface === "board") {
-      const firstPaint = await getOwnedBoardFirstPaintColdSafe(sessionId);
+      const firstPaint = await getOwnedBoardFirstPaintColdSafe(sessionId, request);
       if (!firstPaint) {
         return NextResponse.json({ error: "Not found" }, { status: 404 });
       }
       return jsonClientResponse(firstPaint.client);
     }
 
-    await requireApiOwnedSession(sessionId, "read");
+    await requireApiOwnedSession(sessionId, "read", request);
     const summary = await loadOwnedBoardSummary(sessionId, { surface });
     if (!summary) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });

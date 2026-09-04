@@ -8,6 +8,9 @@
 
 import { buildAuthEntryHref } from "@/lib/auth/safe-redirect";
 
+/** Legacy monitored inbox used only by the separate Founding Athlete pilot. */
+export const MANUAL_BETA_CONTACT_EMAIL = "monstermasteryfb@gmail.com";
+
 export const MANUAL_BETA_CTA_LABEL = "Create Beta Account";
 
 export const MANUAL_BETA_HEADLINE = "Join the Athlete Houze Private Beta";

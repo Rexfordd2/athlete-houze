@@ -3,11 +3,13 @@ import "server-only";
 import { NextResponse } from "next/server";
 import {
   OwnershipAuthorizationError,
-  requireOwnedSessionAccess,
   getOwnershipStore,
   requireAthleteReadAccess,
   requireAthleteWriteAccess,
+  requireAuthenticatedOperator,
 } from "@/lib/auth";
+import { ClaimValidationError } from "./anonymous-claims";
+import { authorizeRecruitingBoardSession } from "./authorize-board-session";
 import { AuthenticationRequiredError, unauthorizedJsonResponse } from "@/lib/auth/identity";
 import { AccountDisabledError } from "@/lib/auth/internal-user";
 import { isSchemaNotReadyError } from "@/lib/db/schema-readiness";
@@ -38,9 +40,11 @@ export function ownershipErrorResponse(err: unknown): NextResponse {
   if (
     err instanceof AccountDisabledError ||
     err instanceof OwnershipAuthorizationError ||
+    err instanceof ClaimValidationError ||
     (err instanceof Error &&
       (err.name === "AccountDisabledError" ||
-        err.name === "OwnershipAuthorizationError"))
+        err.name === "OwnershipAuthorizationError" ||
+        err.name === "ClaimValidationError"))
   ) {
     return notFoundJsonResponse();
   }
@@ -50,8 +54,9 @@ export function ownershipErrorResponse(err: unknown): NextResponse {
 export async function requireApiOwnedSession(
   sessionId: string,
   mode: "read" | "write" = "read",
+  request?: Request,
 ) {
-  return requireOwnedSessionAccess(getOwnershipStore(), sessionId, mode);
+  return authorizeRecruitingBoardSession(sessionId, mode, request);
 }
 
 export async function requireApiAthleteRead(
@@ -66,4 +71,17 @@ export async function requireApiAthleteWrite(
   resource = "recruiting_board",
 ) {
   return requireAthleteWriteAccess(getOwnershipStore(), athleteId, resource);
+}
+
+/** Operator/founder APIs — Clerk identity plus the existing operator soft gate. */
+export async function requireApiOperator(request: Request) {
+  const url = new URL(request.url);
+  const token = url.searchParams.get("token");
+  const headerToken =
+    request.headers.get("x-operator-token") ??
+    request.headers.get("x-athlete-houze-operator-token");
+  return requireAuthenticatedOperator(getOwnershipStore(), {
+    token,
+    headerToken,
+  });
 }

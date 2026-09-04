@@ -37,12 +37,15 @@ import {
   DEFAULT_PROGRESSIVE_INTAKE_EXTRAS,
   FILM_STATUS_OPTIONS,
   GPA_BAND_OPTIONS,
+  persistGpaBandValue,
   PRIMARY_GOAL_OPTIONS,
+  resolveGpaReviewDisplay,
   toProgressiveExtrasPayload,
   type ProgressiveIntakeExtrasForm,
 } from "@/lib/progressive-profile/intake-extras";
 import { saveIntakeExtrasForSession } from "@/lib/progressive-profile/profile-store-client";
 import type { ClientRecruitingPackage } from "@/lib/recruiting-board/types";
+import { writeStoredRecruitingSessionId } from "@/lib/recruiting-board/session-resume-client";
 import { cn } from "@/lib/cn";
 
 const POSITION_SUGGESTIONS = ["QB", "RB", "WR", "TE", "OL", "DL", "LB", "CB", "S", "K", "P"];
@@ -310,6 +313,9 @@ export function RecruitingIntakeForm({
         json.sessionId,
         toProgressiveExtrasPayload(extras, values, new Date().toISOString()),
       );
+      if (json.authenticatedOwner) {
+        writeStoredRecruitingSessionId(json.sessionId);
+      }
       onBuilt(json.sessionId);
     } catch (err) {
       const message =
@@ -698,7 +704,7 @@ export function RecruitingIntakeForm({
                     onClick={() => {
                       updateExtra("gpaSeasonSkipped", false);
                       updateExtra("gpaBand", option.value);
-                      updateField("academicGpaOptional", "");
+                      updateField("academicGpaOptional", persistGpaBandValue(option.value));
                     }}
                   >
                     {option.label}
@@ -706,10 +712,11 @@ export function RecruitingIntakeForm({
                 ))}
                 <PresetChip
                   active={extras.gpaSeasonSkipped}
-                  onClick={() => {
-                    updateExtra("gpaSeasonSkipped", true);
-                    updateExtra("gpaBand", null);
-                  }}
+                    onClick={() => {
+                      updateExtra("gpaSeasonSkipped", true);
+                      updateExtra("gpaBand", null);
+                      updateField("academicGpaOptional", "");
+                    }}
                 >
                   Skip for now
                 </PresetChip>
@@ -813,6 +820,10 @@ export function RecruitingIntakeForm({
           <div className="space-y-4 text-sm">
             <SummarySection title="You as an athlete">
               <SummaryRow
+                label="Completed by"
+                value={extras.actorRole === "parent" ? "Parent / guardian" : "Athlete"}
+              />
+              <SummaryRow
                 label="Sport"
                 value={
                   FOOTBALL_TYPE_PRESETS.find((preset) => preset.value === values.footballType)
@@ -856,6 +867,13 @@ export function RecruitingIntakeForm({
 
             <SummarySection title="Your proof">
               <SummaryRow
+                label="Film status"
+                value={
+                  FILM_STATUS_OPTIONS.find((option) => option.value === extras.filmStatus)
+                    ?.label ?? "Not added"
+                }
+              />
+              <SummaryRow
                 label="Film link"
                 value={(values.filmLinkOptional ?? "").trim() || "Not added"}
               />
@@ -865,11 +883,19 @@ export function RecruitingIntakeForm({
               />
               <SummaryRow
                 label="GPA"
-                value={(values.academicGpaOptional ?? "").trim() || "Not added"}
+                value={resolveGpaReviewDisplay({
+                  academicGpaOptional: values.academicGpaOptional,
+                  gpaBand: extras.gpaBand,
+                  gpaSeasonSkipped: extras.gpaSeasonSkipped,
+                })}
               />
             </SummarySection>
 
             <SummarySection title="Fit preferences">
+              <SummaryRow
+                label="Primary goal"
+                value={extras.primaryGoal.trim() || "Not added"}
+              />
               <SummaryRow
                 label="Timeline"
                 value={urgencyPresetLabel(values.urgency)}

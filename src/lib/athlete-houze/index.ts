@@ -19,6 +19,7 @@ export * from "./route-map";
 export * from "./athlete-nav";
 export * from "./proof-package";
 export * from "./system-stack";
+export * from "./ecosystem-status";
 
 import {
   ATHLETE_TYPES,

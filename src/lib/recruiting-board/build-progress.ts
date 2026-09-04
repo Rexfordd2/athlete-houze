@@ -83,7 +83,7 @@ export function buildAthleteProgressSteps(
 }
 
 export function getAthleteBuildProgressView(
-  data: Pick<ClientRecruitingPackage, "status" | "stage">,
+  data: Pick<ClientRecruitingPackage, "status" | "stage" | "failure">,
 ): AthleteBuildProgressView {
   const activeStepIndex = resolveActiveAthleteStep(data.stage, data.status);
   const steps = buildAthleteProgressSteps(activeStepIndex, data.status);
@@ -101,7 +101,7 @@ export function getAthleteBuildProgressView(
         : "Your board is ready!";
   }
   if (isFailed) {
-    statusText = "We could not finish your board";
+    statusText = data.failure?.userMessage ?? "We could not finish your board";
   }
   if (isRunning && data.stage === "queued") {
     statusText = "Getting started…";

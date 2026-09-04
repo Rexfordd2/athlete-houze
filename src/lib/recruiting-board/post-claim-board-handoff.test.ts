@@ -73,7 +73,7 @@ describe("post-claim recruiting board handoff", () => {
   it("document GET remains format-check only (read-only)", () => {
     const page = read("src/app/dashboard/recruiting-board/board/page.tsx");
     expect(page).toContain("isRecruitingSessionIdFormat");
-    expect(page).toContain('redirect("/dashboard/setup")');
+    expect(page).toContain('redirect("/dashboard/recruiting-board")');
     expect(page).not.toMatch(/claimAnonymous|startBuild|createJob/i);
   });
 });

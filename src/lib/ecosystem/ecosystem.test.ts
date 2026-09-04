@@ -37,7 +37,7 @@ const REQUIRED_MODULE_NAMES = [
   "Iron Grid",
   "Alumni Impact Network",
   "Houze Wallet",
-  "FitMap",
+      "Recruiting FitMap",
   "Recruiting Board",
   "Demand Validation CRM",
 ];

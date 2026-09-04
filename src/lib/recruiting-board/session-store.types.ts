@@ -21,6 +21,7 @@ export type RecruitingBoardStorageBackend = RecruitingBoardSessionStoreMode;
 
 export interface CreateSessionOptions {
   sourceType?: RecruitingBoardSourceType;
+  authenticatedOwnerUserId?: string | null;
 }
 
 /**
@@ -65,6 +66,7 @@ export function engineModeForSourceType(
 
 export interface ListRecentSessionsOptions {
   athleteId?: string;
+  authenticatedOwnerUserId?: string;
   limit?: number;
 }
 
@@ -171,6 +173,7 @@ export interface PackageSummaryJson {
   pathwaySummary?: ParsedWeeklyPackage["pathwaySummary"];
   targetExpansionReportMd?: string;
   readmeWeeklyUseMd?: string;
+  authenticatedOwnerUserId?: string | null;
 }
 
 export interface OutputCountsJson {
@@ -222,6 +225,7 @@ export interface PackageSummaryJson {
   pathwaySummary?: ParsedWeeklyPackage["pathwaySummary"];
   targetExpansionReportMd?: string;
   readmeWeeklyUseMd?: string;
+  authenticatedOwnerUserId?: string | null;
 }
 
 export interface OutputCountsJson {

@@ -29,8 +29,12 @@ import {
 } from "@/lib/security/rate-limit";
 import {
   createAnonymousAthleteClaim,
+  resolveSignedInUserId,
   getOwnershipStore,
+  resolveAuthenticatedBoardOwner,
 } from "@/lib/auth";
+import { toClientBuildFailure } from "@/lib/recruiting-board/build-failure";
+import { validateClaimLimitedIntake } from "@/lib/recruiting-board/limited-claim-board";
 
 const bodySchema = recruitingIntakeSchema;
 
@@ -86,19 +90,39 @@ export async function POST(request: Request) {
       );
     }
 
-    const athleteId = buildAthleteIdFromIntake();
+    const owner = await resolveAuthenticatedBoardOwner();
+    const signedInUserId = owner?.userId ?? (await resolveSignedInUserId());
+    const athleteId = owner?.athleteId ?? buildAthleteIdFromIntake();
     const intake = toRecruitingIntakeInput(body, athleteId);
+    if (!owner) {
+      const limitedError = validateClaimLimitedIntake(intake);
+      if (limitedError) {
+        return NextResponse.json(
+          {
+            error: limitedError.public_error,
+            failure: toClientBuildFailure({
+              internalErrorCode: limitedError.internal_error_code,
+              publicError: limitedError.public_error,
+              failedStage: "queued",
+            }),
+          },
+          { status: 400 },
+        );
+      }
+    }
     const session = await withDbTimeout(
       createSession(intake, {
         sourceType: sourceTypeForEngineMode(engineMode),
+        authenticatedOwnerUserId: signedInUserId,
       }),
       8_000,
       "create recruiting board session",
     );
 
-    if (engineMode === "external") {
+    if (engineMode === "external" || !owner) {
       // Await job creation so the session has a durable external_job_id before
       // the client starts polling. Long-running completion still happens on GET.
+      // Claim-limited builds are in-process and must finish before the 202.
       await withDbTimeout(
         runRecruitingBoardBuild(session.id),
         12_000,
@@ -116,19 +140,20 @@ export async function POST(request: Request) {
       ).catch(() => null)) ?? session;
 
     let claimToken: string | undefined;
-    try {
-      const claim = await withDbTimeout(
-        createAnonymousAthleteClaim(getOwnershipStore(), {
-          recruitingSessionId: latest.id,
-          anonymousAthleteKey: athleteId,
-        }),
-        6_000,
-        "create anonymous athlete claim",
-      );
-      claimToken = claim.claimToken;
-    } catch {
-      // Claim issuance failure must not invent schools; fail closed on save later.
-      claimToken = undefined;
+    if (!owner && !signedInUserId) {
+      try {
+        const claim = await withDbTimeout(
+          createAnonymousAthleteClaim(getOwnershipStore(), {
+            recruitingSessionId: latest.id,
+            anonymousAthleteKey: athleteId,
+          }),
+          6_000,
+          "create anonymous athlete claim",
+        );
+        claimToken = claim.claimToken;
+      } catch {
+        claimToken = undefined;
+      }
     }
 
     return NextResponse.json(
@@ -142,7 +167,15 @@ export async function POST(request: Request) {
           latest.enginePublicError ?? latest.error,
           latest.weeklyTracker,
           latest.targetStatuses,
+          latest.isDevDemo,
+          undefined,
+          {
+            internalErrorCode: latest.engineInternalErrorCode,
+            occurredAt: latest.updatedAt,
+            athleteId: latest.intake.athleteId,
+          },
         ),
+        authenticatedOwner: Boolean(signedInUserId),
         ...(claimToken ? { claimToken } : {}),
       },
       { status: 202 },

@@ -147,7 +147,7 @@ export function listComparableTargets(
  */
 export function sanitizeComparisonSelectionIds(
   selectedIds: unknown,
-  safeTargets: RecruitingTarget[],
+  safeTargets: readonly Pick<RecruitingTarget, "id">[],
   max = SCHOOL_COMPARISON_MAX,
 ): string[] {
   if (!Array.isArray(selectedIds)) return [];
@@ -170,7 +170,7 @@ export function sanitizeComparisonSelectionIds(
 export function toggleComparisonSelection(
   selectedIds: string[],
   targetId: string,
-  safeTargets: RecruitingTarget[],
+  safeTargets: readonly Pick<RecruitingTarget, "id">[],
   max = SCHOOL_COMPARISON_MAX,
 ): string[] {
   const safe = sanitizeComparisonSelectionIds(selectedIds, safeTargets, max);
@@ -309,7 +309,7 @@ function assessSourceVerification(
   if (asTrimmed(target.verificationStatus) === "verified_current") {
     return cell(
       "Possible",
-      "Engine status is verified current; you have not confirmed the live page yet.",
+      "Public registry verification is current; you have not confirmed the live page yet.",
     );
   }
   if (isStaleTarget(target) || asTrimmed(target.verificationStatus) === "needs_recheck") {

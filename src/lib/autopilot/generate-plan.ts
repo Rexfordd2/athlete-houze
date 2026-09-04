@@ -19,6 +19,7 @@ import {
 import { runTypedAgent } from "@/lib/agents/run-typed-agent";
 import { runAgent } from "@/lib/agents/runner";
 import { createActionsFromPlan } from "./create-actions-from-plan";
+import { applyFitMapAutopilotOverlay } from "@/lib/fitmap/experience/autopilot";
 import {
   autopilotPlanOutputSchema,
   type AutopilotPlanOutput,
@@ -230,7 +231,8 @@ async function buildPlanFromGraph(
     confidences.reduce((a, b) => a + b, 0) / confidences.length;
 
   return {
-    plan: autopilotPlanOutputSchema.parse({
+    plan: applyFitMapAutopilotOverlay(
+      autopilotPlanOutputSchema.parse({
     focus: focusLabels[weakest] ?? "Balanced growth",
     trainingMission: {
       whatToTrain: training.output.trainingMission,
@@ -280,6 +282,7 @@ async function buildPlanFromGraph(
     reviewReason: reviewReasons.length > 0 ? reviewReasons.join("; ") : undefined,
     approvalStatus: needsReview ? "needs_review" : "draft",
     }),
+    ),
     agentRunIds: {
       training: training.runId,
       content: content.runId,

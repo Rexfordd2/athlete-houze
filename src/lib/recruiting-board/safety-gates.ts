@@ -1,4 +1,7 @@
 import { containsBannedClaim, redactUnsafeDemoText } from "@/lib/athlete-houze/safety";
+import { operatorSourceModeForBuild } from "./source-mode";
+import { isOwnedAthleteUuid } from "@/lib/auth/owned-athlete-id";
+import { toClientBuildFailure } from "./build-failure";
 import type {
   AthleteFacingWeeklyPackage,
   ClientRecruitingPackage,
@@ -110,6 +113,27 @@ export function isSafeHttpUrl(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+const HOST_LIKE_SOURCE =
+  /^(?:www\.)?[\w.-]+\.[a-z]{2,}(?:[/:?#].*)?$/i;
+
+/**
+ * Public matcher/source URLs must be http(s). IPEDS/Scorecard official
+ * websites sometimes omit the scheme (`www.gatech.edu/`). Normalize those
+ * to https:// so a missing scheme never drops a qualifying program.
+ * Blocked outreach schemes stay empty.
+ */
+export function normalizePublicSourceUrl(url: string): string {
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  if (isBlockedOutreachUrl(trimmed)) return "";
+  if (isSafeHttpUrl(trimmed)) return trimmed;
+  if (HOST_LIKE_SOURCE.test(trimmed)) {
+    const candidate = `https://${trimmed.replace(/^\/+/, "")}`;
+    return isSafeHttpUrl(candidate) ? candidate : "";
+  }
+  return "";
 }
 
 export function assertSafeSourceUrl(url: string): void {
@@ -246,6 +270,12 @@ export function gatePackageForClient(
   targetStatuses?: TargetStatusMap | null,
   isDevDemo?: boolean,
   draftCount?: number,
+  extras?: {
+    internalErrorCode?: string | null;
+    occurredAt?: string | null;
+    athleteId?: string | null;
+    engineUsed?: boolean;
+  },
 ): ClientRecruitingPackage {
   const safePackage = sanitizePackageForClient(pkg);
   const best25 = safePackage?.best25Targets ?? [];
@@ -277,7 +307,25 @@ export function gatePackageForClient(
   // Athlete-safe public error only — never attach internal codes, job ids, or stacks.
   if (status === "failed" && publicError?.trim()) {
     response.error = sanitizeDisplayText(publicError);
+    response.failure = toClientBuildFailure({
+      internalErrorCode: extras?.internalErrorCode,
+      publicError,
+      failedStage: stage,
+      occurredAt: extras?.occurredAt,
+    });
   }
+
+  if (extras?.athleteId) {
+    response.boardKind = isOwnedAthleteUuid(extras.athleteId)
+      ? "owned"
+      : "claim_limited";
+  }
+  response.sourceMode = operatorSourceModeForBuild({
+    ownedAthlete: response.boardKind === "owned",
+    engineUsed: extras?.engineUsed === true,
+    status,
+    targetCount: best25.length,
+  });
 
   if (isRecruitingBoardInternalDiagnosticsEnabled() && pkg) {
     response.diagnostics = {

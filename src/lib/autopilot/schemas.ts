@@ -45,6 +45,16 @@ export const opportunityMissionSchema = z.object({
     .optional(),
 });
 
+export const fitMapAutopilotActionSchema = z.object({
+  title: z.string(),
+  whyItMatters: z.string(),
+  destinationRoute: z.string(),
+  ctaLabel: z.string(),
+  actionKey: z.literal("recruiting-fitmap-review"),
+  draftOnly: z.literal(true),
+  autoContact: z.literal(false),
+});
+
 export const autopilotPlanOutputSchema = z.object({
   focus: z.string(),
   trainingMission: trainingMissionSchema,
@@ -59,6 +69,7 @@ export const autopilotPlanOutputSchema = z.object({
   reviewedAt: z.string().optional(),
   reviewedBy: z.string().optional(),
   approvalStatus: z.enum(["draft", "needs_review", "approved", "rejected"]),
+  fitMapAction: fitMapAutopilotActionSchema.optional(),
 });
 
 export type AutopilotPlanOutput = z.infer<typeof autopilotPlanOutputSchema>;

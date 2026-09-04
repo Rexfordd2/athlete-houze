@@ -19,6 +19,11 @@ export default function TermsPage() {
       <div className="mx-auto max-w-2xl space-y-6 text-sm leading-relaxed text-muted">
         <BetaStatusNote />
 
+        <p className="rounded-sm border border-gold/30 bg-gold/5 px-4 py-3 text-gold-light" role="status">
+          Pending legal review. Private youth onboarding and durable athlete-data features remain
+          fail-closed until approved document versions are configured.
+        </p>
+
         <section className="space-y-2">
           <h2 className="font-display text-xl text-white">Eligibility and guardian role</h2>
           <p>
@@ -91,7 +96,7 @@ export default function TermsPage() {
             without warranties. Nothing here limits rights that cannot lawfully be limited.
           </p>
           <p>
-            To the maximum extent permitted by law, Athlete Houze's aggregate liability for
+            To the maximum extent permitted by law, Athlete Houze&apos;s aggregate liability for
             claims related to the service is limited to the greater of $100 or the amount you
             paid Athlete Houze in the six months before the event giving rise to the claim.
           </p>

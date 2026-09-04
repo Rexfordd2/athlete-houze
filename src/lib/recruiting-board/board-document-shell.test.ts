@@ -82,7 +82,7 @@ describe("board document shell CPU contract", () => {
       read("src/app/dashboard/recruiting-board/board/page.tsx"),
     );
     expect(page).toContain("isRecruitingSessionIdFormat");
-    expect(page).toContain('redirect("/dashboard/setup")');
+    expect(page).toContain('redirect("/dashboard/recruiting-board")');
   });
 
   it("6. expensive overview private links disable prefetch", () => {

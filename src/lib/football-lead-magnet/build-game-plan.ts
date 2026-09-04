@@ -6,7 +6,10 @@ import {
   isDoNotUseTarget,
 } from "@/lib/recruiting-board/target-board";
 import type { RecruitingTarget } from "@/lib/recruiting-board/types";
-import { isSafeHttpUrl } from "@/lib/recruiting-board/safety-gates";
+import {
+  isSafeHttpUrl,
+  normalizePublicSourceUrl,
+} from "@/lib/recruiting-board/safety-gates";
 import type {
   BuildFootballGamePlanInput,
   FootballContactReadiness,
@@ -61,14 +64,11 @@ export function coerceSafeRecruitingTarget(
 ): RecruitingTarget | null {
   const organizationName = asString(raw.organizationName);
   const organizationId = asString(raw.organizationId) || organizationName;
-  const bestContactUrl = asString(raw.bestContactUrl);
+  const bestContactUrl = normalizePublicSourceUrl(asString(raw.bestContactUrl));
   const targetRank = asNumber(raw.targetRank);
   const id = asString(raw.id) || `${organizationId}-${targetRank || 0}`;
 
   if (!organizationName) return null;
-  // Public preview never exposes contact URLs. If a URL is present on the raw
-  // record it must be http(s); missing URL is allowed for card projection.
-  if (bestContactUrl && !isSafeHttpUrl(bestContactUrl)) return null;
 
   const target: RecruitingTarget = {
     id,
@@ -132,7 +132,7 @@ export function diagnoseRecruitingStage(
       stageId: "shortlist_ready",
       label: "Targets available — proof still thin",
       summary:
-        "Engine data produced a limited school preview. Adding public film or a public profile will improve readiness before you contact anyone.",
+        "The public-source matcher produced a limited school preview. Adding public film or a public profile will improve readiness before you contact anyone.",
     };
   }
 
@@ -224,8 +224,31 @@ function sourceQualityLabel(target: RecruitingTarget, verifiedAt: string | null)
     return "Fallback / general path";
   }
   if (verifiedAt) return "Source confirmed in session";
-  if (target.verificationStatus === "verified") return "Engine-marked verified";
+  if (
+    target.verificationStatus === "verified" ||
+    target.verificationStatus === "verified_current"
+  ) {
+    return "Public registry verified";
+  }
   return "Unverified public source";
+}
+
+function publicVerificationLabel(
+  target: RecruitingTarget,
+  verifiedAt: string | null,
+): string {
+  if (target.reviewFlags.includes("needs_manual_review")) return "Needs manual review";
+  if (target.reviewFlags.includes("stale") || target.verificationStatus === "needs_recheck") {
+    return "Needs recheck";
+  }
+  if (verifiedAt) return "Confirmed by athlete or family";
+  if (
+    target.verificationStatus === "verified" ||
+    target.verificationStatus === "verified_current"
+  ) {
+    return "Public registry verified";
+  }
+  return "Not yet verified";
 }
 
 function schoolCardReadiness(target: RecruitingTarget): FootballContactReadiness {
@@ -274,9 +297,7 @@ export function toPublicSchoolCard(
     fitTier: target.targetTier.trim() || target.expansionTier.trim() || "Engine ranked fit",
     sourceQuality: sourceQualityLabel(target, verifiedAt),
     contactPathType: target.bestContactPathType.trim() || "Public institutional path",
-    verification: verifiedAt
-      ? "Verified in session"
-      : target.verificationStatus.trim() || "Unverified",
+    verification: publicVerificationLabel(target, verifiedAt),
     lastVerified: verifiedAt || target.recheckAfter || "Not verified yet",
     readiness: schoolCardReadiness(target),
     missingProof: target.missingProof.trim() || "None listed",
@@ -402,6 +423,7 @@ function improvementHints(input: {
   safeTargetCount: number;
   pathwayNote: string;
   privateSavingEnabled: boolean;
+  accountLinked: boolean;
 }): string[] {
   const hints: string[] = [];
   if (input.safeTargetCount === 0) {
@@ -421,9 +443,11 @@ function improvementHints(input: {
     hints.push(input.pathwayNote);
   }
   hints.push(
-    input.privateSavingEnabled
-      ? "Saving unlocks the full board, weekly next actions, and progressive profile asks — still draft-only, still human-controlled."
-      : "Account-linked saving is unavailable in this beta, so copy anything you want to keep and request manual onboarding for a human-run board.",
+    input.accountLinked
+      ? "This public board is saved to your account and available in Recruiting FitMap. Private Passport, family notes, and Autopilot remain locked until legal setup is complete."
+      : input.privateSavingEnabled
+        ? "Saving unlocks the full board, weekly next actions, and progressive profile asks — still draft-only, still human-controlled."
+        : "Account-linked saving is unavailable in this beta, so copy anything you want to keep and request manual onboarding for a human-run board.",
   );
   return hints.slice(0, 5);
 }
@@ -478,10 +502,11 @@ export function buildFootballGamePlan(
     mode = "empty";
   }
 
-  const previewTargets = safeTargets.slice(0, FOOTBALL_PUBLIC_PREVIEW_LIMIT);
-  const cards = previewTargets.map((t) =>
+  const inspectableCards = safeTargets.map((t) =>
     toPublicSchoolCard(t, verificationByTarget.get(t.id) ?? null),
   );
+  const previewTargets = inspectableCards.slice(0, FOOTBALL_PUBLIC_PREVIEW_LIMIT);
+  const cards = previewTargets;
 
   const { strongest, gaps } = buildProofSignals(intake, input.missingProof);
   const hasCarefulTargets = cards.some(
@@ -520,9 +545,9 @@ export function buildFootballGamePlan(
 
   const emptyStateMessage =
     mode === "empty"
-      ? "No safe school matches are available from real engine data for these filters yet. We will not invent schools. Save your board to keep working, refine filters, or try again when coverage expands."
+      ? "No safe school matches are available from the public-source matcher for these filters yet. We will not invent schools. Save your board to keep working, refine filters, or try again when coverage expands."
       : mode === "engine_failed"
-        ? "The recruiting engine could not finish this build. Your intake is preserved in this session — try again later or save to resume on the Recruiting Board."
+        ? "The recruiting board could not finish this build. Your intake is preserved in this session — try again later or save to resume on the Recruiting Board."
         : null;
 
   return {
@@ -534,7 +559,7 @@ export function buildFootballGamePlan(
     readiness: mode === "building" ? "Build First" : finalReadiness,
     readinessExplanation:
       mode === "building"
-        ? "Your game plan is still building from real engine data. Results appear when the build completes — we will not show fictional schools while waiting."
+        ? "Your game plan is still building from the public-source matcher. Results appear when the build completes — we will not show fictional schools while waiting."
         : finalExplanation,
     improvementHints: improvementHints({
       readiness: finalReadiness,
@@ -542,16 +567,19 @@ export function buildFootballGamePlan(
       safeTargetCount: safeTargets.length,
       pathwayNote: asString(input.pathwaySummary?.summary),
       privateSavingEnabled,
+      accountLinked: input.accountLinked === true,
     }),
     strongestProof: strongest,
     proofGaps: gaps,
     immediateActions,
     targetPreview: mode === "preview" ? cards : [],
+    inspectableTargets: mode === "preview" ? inspectableCards : [],
     previewLimit: FOOTBALL_PUBLIC_PREVIEW_LIMIT,
     totalSafeTargetsKnown: safeTargets.length,
     emptyStateMessage,
     engineError: mode === "engine_failed" ? asString(input.publicError) || "Engine build failed." : null,
     youthPath,
     saveUnlocks: privateSavingEnabled ? [...SAVE_UNLOCKS] : [],
+    accountLinked: input.accountLinked === true,
   };
 }

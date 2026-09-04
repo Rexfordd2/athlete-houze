@@ -80,6 +80,19 @@ describe("school comparison selection client", () => {
     expect(readComparisonSelectionIds(sessionId)).toEqual(["b"]);
   });
 
+  it("accepts a deduplicated saved-program identity without a Best 25 target", () => {
+    stubWindow();
+    const savedCandidates = [{ id: "saved-program-public-key" }];
+    setComparisonSelectionIds(
+      "sess-saved-only",
+      ["saved-program-public-key"],
+      savedCandidates,
+    );
+    expect(
+      getComparisonSelectionSnapshot("sess-saved-only", savedCandidates),
+    ).toEqual(["saved-program-public-key"]);
+  });
+
   it("returns a referentially stable empty snapshot for useSyncExternalStore", () => {
     stubWindow();
     const targets = [makeTarget("a"), makeTarget("b")];

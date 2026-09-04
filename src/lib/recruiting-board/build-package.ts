@@ -10,6 +10,10 @@ import {
 } from "./recruiting-engine-external-adapter";
 import { sanitizeRecruitingJobLogLine } from "./safety-gates";
 import {
+  isClaimLimitedBoardSession,
+  buildLimitedClaimBoardPackage,
+} from "./limited-claim-board";
+import {
   appendJobLog,
   loadSession,
   markSessionCompleted,
@@ -195,8 +199,56 @@ async function runLocalOrDevSeedBuild(sessionId: string): Promise<void> {
   );
 }
 
+async function runLimitedClaimBoardBuild(sessionId: string): Promise<void> {
+  const session = await loadSession(sessionId);
+  if (!session) {
+    throw new Error("Session not found.");
+  }
+
+  await updateSessionStage(sessionId, "building_map", "running");
+  let catalog = undefined as
+    | import("@/lib/athlete-houze/football-opportunity-graph").FootballOpportunityPreview[]
+    | undefined;
+  try {
+    const { getCollegeUniverseStore } = await import("@/lib/college-universe/get-store");
+    const { resolveCollegeCandidateCatalog } = await import(
+      "@/lib/college-universe/matcher-adapter"
+    );
+    const resolved = await resolveCollegeCandidateCatalog(getCollegeUniverseStore());
+    catalog = [...resolved.catalog];
+  } catch {
+    catalog = undefined;
+  }
+  const outcome = buildLimitedClaimBoardPackage(session.intake, new Date(), catalog);
+  if (!outcome.ok) {
+    await failBuild(
+      sessionId,
+      outcome.error.public_error,
+      outcome.error.internal_error_code,
+    );
+    return;
+  }
+
+  await updateSessionStage(sessionId, "parsing_outputs", "running");
+  await markSessionCompleted(sessionId, outcome.package);
+  await appendJobLog(
+    sessionId,
+    sanitizeRecruitingJobLogLine(
+      outcome.empty
+        ? "Done. No matching public-registry targets for this limited board yet."
+        : `Done. ${outcome.package.best25Targets.length} limited public-registry targets ready for review.`,
+    ),
+  );
+}
+
 export async function runRecruitingBoardBuild(sessionId: string): Promise<void> {
   try {
+    const existing = await loadSession(sessionId);
+    if (existing && isClaimLimitedBoardSession(existing)) {
+      await runLimitedClaimBoardBuild(sessionId);
+      return;
+    }
+
     const mode = resolveRecruitingEngineMode();
     if (mode === "external") {
       await startExternalRecruitingBoardBuild(sessionId);

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  getExpectedMigrationHead,
+  getMigrationJournalTags,
+  journalIncludesTag,
+} from "./migration-journal";
+import {
   SchemaNotReadyError,
   isMissingSchemaError,
   isSchemaNotReadyError,
@@ -7,11 +12,22 @@ import {
 } from "./schema-readiness";
 
 /**
- * Production sits at migration 0014 while the build expects 0015-0020, and the
- * planned rollout configures Clerk before migrating. Requests in that window
- * must fail closed, never partially succeed.
+ * Schema readiness is fail-closed. Expected head is the drizzle journal tip,
+ * not a stale hard-coded production number.
  */
 describe("schema readiness detection", () => {
+  it("recognizes the FitMap family tag from the canonical journal", () => {
+    expect(journalIncludesTag("0024_recruiting_fitmap_family")).toBe(true);
+    expect(journalIncludesTag("0025_college_universe")).toBe(true);
+    expect(getMigrationJournalTags()).toContain("0024_recruiting_fitmap_family");
+    expect(getMigrationJournalTags()).toContain("0025_college_universe");
+    expect(getExpectedMigrationHead()).toBe(getMigrationJournalTags().at(-1));
+  });
+
+  it("does not treat an unapplied later tag as present when the journal lacks it", () => {
+    expect(journalIncludesTag("0099_does_not_exist")).toBe(false);
+  });
+
   it("recognizes undefined_table by SQLSTATE", () => {
     const error = Object.assign(new Error("boom"), { code: "42P01" });
     expect(isMissingSchemaError(error)).toBe(true);

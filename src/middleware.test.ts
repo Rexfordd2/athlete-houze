@@ -100,6 +100,28 @@ describe("Clerk middleware coverage for public football flow", () => {
     expect(source).toContain("/api/football/(.*)");
   });
 
+  it("keeps account-linked game-plan reads public but auth-aware", () => {
+    const cpuBypassBody = extractFunctionBody(source, "isClerkCpuBypassSurface");
+    expect(source).toContain("isAccountAwareFootballGamePlan");
+    expect(source).toContain('"/api/football/game-plan/(.*)"');
+    expect(cpuBypassBody).toContain("!isAccountAwareFootballGamePlan(request)");
+    expect(clerkCallbackBody).toMatch(
+      /if \(isAccountAwareFootballGamePlan\(request\)\) \{\s*return nextWithBetaRobots\(request\);\s*\}/,
+    );
+
+    const gamePlanRoute = readFileSync(
+      path.join(
+        repoRoot,
+        "src/app/api/football/game-plan/[sessionId]/route.ts",
+      ),
+      "utf8",
+    );
+    expect(gamePlanRoute).toContain("resolveSignedInUserId");
+    expect(gamePlanRoute).toContain(
+      "session.authenticatedOwnerUserId === signedInUserId",
+    );
+  });
+
   it("allows Save Board claim API to reach auth() via Clerk context", () => {
     const claimCore = readFileSync(
       path.join(repoRoot, "src/lib/auth/claim-and-save-board.ts"),
@@ -163,9 +185,13 @@ describe("Clerk middleware coverage for public football flow", () => {
   it("keeps /sign-in and /sign-up on the Clerk middleware path without protect", () => {
     expect(defaultMiddlewareBody).not.toContain("/sign-in");
     expect(defaultMiddlewareBody).not.toContain("/sign-up");
-    expect(clerkCallbackBody).not.toMatch(
-      /if \(isPrivateAthleteSurface\(request\)\)[\s\S]*\/sign-in/,
+    const privateMatcher = source.slice(
+      source.indexOf("const isPrivateAthleteSurface"),
+      source.indexOf("const isRecruitingBoardClaimSave"),
     );
+    expect(privateMatcher).not.toContain("/sign-in");
+    expect(privateMatcher).not.toContain("/sign-up");
+    expect(clerkCallbackBody).toContain("DASHBOARD_UNAUTHENTICATED_ENTRY");
     const signIn = readFileSync(
       path.join(repoRoot, "src/app/sign-in/[[...sign-in]]/page.tsx"),
       "utf8",
@@ -185,10 +211,14 @@ describe("Clerk middleware coverage for public football flow", () => {
 
   it("protects private dashboard routes", () => {
     expect(source).toContain("/dashboard/recruiting-board");
+    expect(source).toContain("/dashboard/fitmap");
+    expect(source).toContain("/dashboard/recruiting-fitmap");
     expect(source).toContain("/dashboard/auth-check");
-    expect(clerkCallbackBody).toMatch(
-      /if \(isPrivateAthleteSurface\(request\)\) \{\s*await auth\.protect\(\);/,
-    );
+    expect(clerkCallbackBody).toContain("isPrivateAthleteSurface(request)");
+    expect(clerkCallbackBody).toContain('pathname.startsWith("/dashboard/")');
+    expect(clerkCallbackBody).toContain("unauthenticatedUrl");
+    expect(clerkCallbackBody).toContain("await auth.protect()");
+    expect(clerkCallbackBody).not.toMatch(/\bawait auth\(\)/);
   });
 
   it("excludes static assets from matcher", () => {
@@ -236,6 +266,24 @@ describe("Clerk middleware coverage for public football flow", () => {
     expect(cpuBypassBody).not.toContain("isPublicFootballPage");
     expect(source).not.toContain("isPublicFootballLeadMagnet");
     expect(source).not.toContain("isAnonymousPublicSurface");
+  });
+
+  it("keeps durable builds public but auth-aware for account ownership", () => {
+    const cpuBypassBody = extractFunctionBody(source, "isClerkCpuBypassSurface");
+    expect(source).toContain("isDurableRecruitingBuild");
+    expect(source).toContain('"/api/recruiting-board/build"');
+    expect(cpuBypassBody).toContain("!isDurableRecruitingBuild(request)");
+    expect(clerkCallbackBody).toMatch(
+      /if \(isPublicRecruitingBuild\(request\)\) \{\s*return nextWithBetaRobots\(request\);\s*\}/,
+    );
+
+    const buildRoute = readFileSync(
+      path.join(repoRoot, "src/app/api/recruiting-board/build/route.ts"),
+      "utf8",
+    );
+    expect(buildRoute).toContain("resolveSignedInUserId");
+    expect(buildRoute).toContain("authenticatedOwnerUserId: signedInUserId");
+    expect(buildRoute).toContain("authenticatedOwner: Boolean(signedInUserId)");
   });
 
   it("public-preview API bypasses Clerk protect so signed-out intake can match", () => {

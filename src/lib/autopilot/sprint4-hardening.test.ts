@@ -53,6 +53,7 @@ describe("createActionsFromPlan", () => {
       ACTION_KEYS.training,
       ACTION_KEYS.content,
       ACTION_KEYS.recruiting,
+      ACTION_KEYS.fitmap,
       ACTION_KEYS.opportunity,
       ACTION_KEYS.recovery,
       ACTION_KEYS.parent,

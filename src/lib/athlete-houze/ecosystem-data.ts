@@ -225,17 +225,18 @@ export const ECOSYSTEM_MODULES: EcosystemModule[] = [
   },
   {
     id: "fitmap",
-    name: "FitMap",
+    name: "Recruiting FitMap",
+    aliases: ["FitMap"],
     description:
-      "Program and school fit intelligence — maps athlete proof to program needs without outcome guarantees.",
+      "Guided / beta school-fit shortlist and comparison from the current Recruiting Board — planning aid, not offer predictions. Not a live prediction workflow.",
     users: ["Athletes", "Parents", "Coaches"],
     useCases: [
-      "School-fit scoring",
+      "School-fit factor readings",
       "Program comparison views",
-      "Fit tier organization",
-      "Decision support documentation",
+      "Shortlist labels on existing board schools",
+      "Family decision documentation",
     ],
-    status: "near-term",
+    status: "mvp",
     accentColor: "#38bdf8",
   },
   {
@@ -894,6 +895,8 @@ export const TIMELINE_BUCKETS: TimelineBucket[] = [
       "Momentum Score",
       "Autopilot Actions",
       "Athlete Passport",
+      "Recruiting Board (private beta)",
+      "Recruiting FitMap (guided / beta planning aid)",
       "Demo Dashboard",
       "Investor Package",
       "Pilot Proof",

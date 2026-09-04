@@ -47,6 +47,7 @@ export const FEATURE_READINESS: Record<string, ReadinessLabel> = {
   "proof-checklist": "usable-now",
   "parent-coach-summary": "usable-now",
   "recruiter-map-starter": "guided-demo",
+  fitmap: "guided-demo",
   "athlete-graph-snapshot": "guided-demo",
   "momentum-scores": "guided-demo",
   "demand-crm-pipeline": "mock-data",

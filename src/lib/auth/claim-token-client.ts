@@ -1,7 +1,11 @@
+import { RECRUITING_BOARD_CLAIM_HEADER } from "./claim-header";
+
 /**
  * Client-only claim token cache (sessionStorage).
  * Possession of the token is not authorization — the server validates hash + auth.
  */
+export { RECRUITING_BOARD_CLAIM_HEADER };
+
 const CLAIM_TOKEN_KEY_PREFIX = "athlete-houze-claim-token:";
 
 export function writeClaimTokenForSession(

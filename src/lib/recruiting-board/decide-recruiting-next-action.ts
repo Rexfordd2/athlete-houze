@@ -3,10 +3,11 @@
  * Exactly one action from session state — no AI, no workflow framework.
  */
 
+import type { ClientBuildFailure } from "./build-failure";
 import { buildCollegeFitShortlist } from "./college-fit-shortlist";
 import { countTop5VerificationProgress } from "./next-recruiting-action";
 import { buildProofChecklist } from "./proof-checklist";
-import { isSafeHttpUrl } from "./safety-gates";
+import { assessProofLinkReadiness } from "./proof-readiness";
 import { isDoNotUseTarget } from "./target-board";
 import type {
   AthleteFacingWeeklyPackage,
@@ -35,7 +36,8 @@ export type RecruitingPrimaryActionKey =
   | "draft_requires_personalization"
   | "first_outreach_ready"
   | "follow_up_due"
-  | "continue_outreach_wave";
+  | "continue_outreach_wave"
+  | "review_top_programs";
 
 export interface RecruitingPrimaryAction {
   actionKey: RecruitingPrimaryActionKey;
@@ -90,6 +92,7 @@ export interface DecideRecruitingNextActionInput {
    * board first-paint package.
    */
   draftCount?: number | null;
+  failure?: ClientBuildFailure | null;
 }
 
 function sessionQuery(sessionId: string): string {
@@ -117,11 +120,6 @@ function routeFor(
 
 function asTrimmed(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
-}
-
-function hasUsablePublicLink(value: unknown): boolean {
-  const link = asTrimmed(value);
-  return link.length > 0 && isSafeHttpUrl(link);
 }
 
 /** Required public intake fields for a usable athlete recruiting profile. */
@@ -247,14 +245,38 @@ export function decideRecruitingNextAction(
 
   // 5. Build failed
   if (status === "failed") {
+    const failure = input.failure;
+    if (failure?.nextStep === "adjust_intake") {
+      return action({
+        actionKey: "build_failed",
+        title: "Adjust your level selection",
+        whyItMatters: failure.userMessage,
+        estimatedEffort: "5 minutes",
+        destinationRoute: "/dashboard/recruiting-board?new=1",
+        ctaLabel: "Start a new board",
+        blocking: true,
+      });
+    }
+    if (failure?.nextStep === "use_public_preview" || failure?.nextStep === "contact_operator") {
+      return action({
+        actionKey: "build_failed",
+        title: "Use the public football preview",
+        whyItMatters: failure.userMessage,
+        estimatedEffort: "5 minutes",
+        destinationRoute: "/football",
+        ctaLabel: "Open public preview",
+        blocking: true,
+      });
+    }
     return action({
       actionKey: "build_failed",
-      title: "Retry your board build",
+      title: failure?.retryable === false ? "This board cannot be retried" : "Retry your board build",
       whyItMatters:
+        failure?.userMessage ??
         "The last build did not finish. Retry from setup or ask a coach to review the failure before outreach.",
       estimatedEffort: "5 minutes",
       destinationRoute: routeFor("start", sessionId),
-      ctaLabel: "Retry build",
+      ctaLabel: failure?.retryable === false ? "Start a new board" : "Retry build",
       blocking: true,
     });
   }
@@ -462,18 +484,9 @@ export function buildReadyToActChecklist(
       })
     : [];
 
-  const filmMet = input.intake
-    ? hasUsablePublicLink(input.intake.filmLinkOptional)
-    : Boolean(
-        pkg?.missingProof &&
-          !pkg.missingProof.some((item) => /film/i.test(item.proofItem)),
-      );
-  const profileMet = input.intake
-    ? hasUsablePublicLink(input.intake.profileLinkOptional)
-    : Boolean(
-        pkg?.missingProof &&
-          !pkg.missingProof.some((item) => /profile|resume/i.test(item.proofItem)),
-      );
+  const proof = assessProofLinkReadiness({ intake: input.intake ?? null });
+  const filmMet = proof.filmLinkWorks;
+  const profileMet = proof.profileLinkWorks;
 
   return [
     {
@@ -546,6 +559,7 @@ export function decideRecruitingNextActionFromClientPackage(
     targetStatuses: data?.targetStatuses ?? null,
     targetStatusProgress: data?.targetStatusProgress ?? null,
     draftCount: data?.draftCount,
+    failure: data?.failure ?? null,
     intake: options?.intake,
     personalizationComplete: options?.personalizationComplete,
     parentOrCoachReviewed: options?.parentOrCoachReviewed,

@@ -56,6 +56,10 @@ export function parsePackageSummaryJson(
         : "",
     readmeWeeklyUseMd:
       typeof value?.readmeWeeklyUseMd === "string" ? value.readmeWeeklyUseMd : "",
+    authenticatedOwnerUserId:
+      typeof value?.authenticatedOwnerUserId === "string"
+        ? value.authenticatedOwnerUserId
+        : null,
   };
 }
 
@@ -80,6 +84,7 @@ export function buildPackageSummaryFromSession(
     pathwaySummary: session.package?.pathwaySummary ?? null,
     targetExpansionReportMd: session.package?.targetExpansionReportMd ?? "",
     readmeWeeklyUseMd: session.package?.readmeWeeklyUseMd ?? "",
+    authenticatedOwnerUserId: session.authenticatedOwnerUserId ?? null,
   };
 }
 
@@ -115,6 +120,23 @@ export function scopeRecruitingBoardRowId(sessionId: string, localId: string): s
   const prefix = `${sessionId}:`;
   if (localId.startsWith(prefix)) return localId;
   return `${prefix}${localId}`;
+}
+
+/** Strip a same-session `${sessionId}:` prefix. Leave other-session ids intact. */
+export function unscopeRecruitingBoardRowId(
+  sessionId: string | null | undefined,
+  id: string,
+): string {
+  const trimmed = id.trim();
+  const session = sessionId?.trim() ?? "";
+  if (!session) return trimmed;
+  const prefix = `${session}:`;
+  if (trimmed.startsWith(prefix)) return trimmed.slice(prefix.length);
+  const lowerPrefix = `${session.toLowerCase()}:`;
+  if (trimmed.toLowerCase().startsWith(lowerPrefix)) {
+    return trimmed.slice(session.length + 1);
+  }
+  return trimmed;
 }
 
 export function recruitingTargetToRow(
@@ -392,6 +414,8 @@ export function assembleSessionFromRows(input: {
     nextPollAfter: input.session.nextPollAfter?.toISOString() ?? null,
     enginePublicError: input.session.enginePublicError ?? null,
     engineInternalErrorCode: input.session.engineInternalErrorCode ?? null,
+    authenticatedOwnerUserId:
+      input.session.authenticatedOwnerUserId ?? summary.authenticatedOwnerUserId ?? null,
   };
 }
 
@@ -458,5 +482,6 @@ export function sessionToSessionRow(
     nextPollAfter: session.nextPollAfter ? new Date(session.nextPollAfter) : null,
     enginePublicError: session.enginePublicError ?? null,
     engineInternalErrorCode: session.engineInternalErrorCode ?? null,
+    authenticatedOwnerUserId: session.authenticatedOwnerUserId ?? null,
   };
 }

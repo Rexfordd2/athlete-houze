@@ -27,12 +27,14 @@ import {
   PUBLIC_PREVIEW_TARGET_LIMIT,
 } from "./public-preview-match";
 import {
-  MANUAL_BETA_CONTACT_EMAIL,
   MANUAL_BETA_CTA_LABEL,
-  MANUAL_BETA_FORBIDDEN_KEYS,
-  MANUAL_BETA_SUBJECT,
+  MANUAL_BETA_EXPLAINER,
+  MANUAL_BETA_HEADLINE,
+  MANUAL_BETA_MINOR_NOTICE,
+  MANUAL_BETA_PRIVACY_NOTICE,
   buildManualBetaMailtoHref,
 } from "./manual-beta-onboarding";
+import { buildAuthEntryHref } from "@/lib/auth/safe-redirect";
 import {
   PLACEHOLDER_PRIVACY_VERSION,
   PLACEHOLDER_TERMS_VERSION,
@@ -283,40 +285,46 @@ describe("blocked saving funnel is absent while the gate is closed", () => {
     }
   });
 
-  it("board copy states plainly that account-linked saving is unavailable", () => {
+  it("board copy states plainly that signed-out saving stays on this device", () => {
     expect(PUBLIC_BOARD_COPY.savingUnavailable).toMatch(
-      /not available during this beta|not available in this beta/i,
+      /signed-out answers stay on this device only/i,
     );
-    expect(PUBLIC_BOARD_COPY.savingUnavailable).toMatch(/session only/i);
+    expect(PUBLIC_BOARD_COPY.authenticatedPublicBoard).toMatch(/passport/i);
     expect(PUBLIC_BOARD_COPY.sessionOnly).toMatch(/session only/i);
     expect(PUBLIC_BOARD_COPY.manualBeta).not.toMatch(/durable/i);
   });
 });
 
 describe("manual beta onboarding conversion", () => {
-  it("targets the monitored operator inbox with the required subject", () => {
+  it("routes into the same-origin beta account sign-up flow", () => {
     const href = buildManualBetaMailtoHref();
-    expect(href.startsWith(`mailto:${MANUAL_BETA_CONTACT_EMAIL}`)).toBe(true);
-    expect(decodeURIComponent(href)).toContain(MANUAL_BETA_SUBJECT);
-    expect(MANUAL_BETA_CTA_LABEL).toBe("Request Manual Beta Onboarding");
+    const expected = buildAuthEntryHref("sign-up", "/football");
+    expect(href).toBe(expected);
+    expect(href.startsWith("/sign-up")).toBe(true);
+    expect(href).not.toMatch(/^mailto:/i);
+    expect(MANUAL_BETA_CTA_LABEL).toBe("Create Beta Account");
+    expect(MANUAL_BETA_HEADLINE).toMatch(/Private Beta/i);
+    expect(MANUAL_BETA_EXPLAINER).toMatch(/Create an account/i);
   });
 
-  it("carries no intake or private data in the link", () => {
+  it("carries no intake, email address, or private data in the link", () => {
     const href = decodeURIComponent(buildManualBetaMailtoHref());
-    for (const key of MANUAL_BETA_FORBIDDEN_KEYS) {
-      expect(href).not.toContain(key);
-    }
+    expect(href).not.toMatch(/@/);
+    expect(href).not.toMatch(/mailto:/i);
     expect(href).not.toMatch(/\b\d{3}[-.\s]?\d{3}[-.\s]?\d{4}\b/);
     expect(href).not.toMatch(/gpa\s*[:=]\s*\d/i);
     expect(href).not.toMatch(/hudl|maxpreps/i);
+    expect(href).not.toMatch(
+      /athleteName|academicGpa|filmLink|profileLink|phone|address/i,
+    );
+    expect(MANUAL_BETA_PRIVACY_NOTICE).toMatch(/No intake answers/i);
   });
 
   it("tells minors to involve a parent or guardian", () => {
-    const source = read("src/lib/recruiting-board/manual-beta-onboarding.ts");
-    expect(source).toMatch(/parent or guardian should/i);
+    expect(MANUAL_BETA_MINOR_NOTICE).toMatch(/parent or legal guardian/i);
   });
 
-  it("the CTA component builds its href from the fixed template only", () => {
+  it("the CTA component builds its href from the fixed helper only", () => {
     const source = read(
       "src/components/recruiting-board/public/ManualBetaOnboardingCta.tsx",
     );

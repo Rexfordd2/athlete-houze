@@ -118,7 +118,7 @@ export const USER_JOURNEY_FLOW: UserJourneyNode[] = [
     label: "Target Opportunities",
     summary: "Map fit to programs, sponsors, and outreach targets.",
     icon: "◎",
-    modules: ["Recruiting Board", "FitMap", "NILRoster"],
+    modules: ["Recruiting Board", "Recruiting FitMap", "NILRoster"],
   },
   {
     id: "engage",
@@ -212,7 +212,7 @@ export const ROADMAP_ITEMS: RoadmapItem[] = [
   { id: "passport", label: "Athlete Passport", phase: "now", moduleId: "command-center" },
   { id: "recruiter-map", label: "Recruiting Board", phase: "now", moduleId: "recruiter-map" },
   { id: "demand-crm", label: "Demand Validation CRM", phase: "future-state", moduleId: "demand-crm" },
-  { id: "fitmap", label: "FitMap", phase: "near-term", moduleId: "fitmap" },
+  { id: "fitmap", label: "Recruiting FitMap", phase: "now", moduleId: "fitmap" },
   { id: "nilroster", label: "NILRoster", phase: "near-term", moduleId: "nilroster" },
   {
     id: "secrets",

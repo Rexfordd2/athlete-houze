@@ -98,7 +98,7 @@ function FootballLeadMagnetContent({
               </h1>
               <p className="mx-auto max-w-2xl text-base leading-relaxed text-muted md:text-lg">
                 Get a recruiting-stage diagnosis, a limited real-school preview when
-                engine data exists, proof gaps, and three immediate actions — before we
+                public-source matches exist, proof gaps, and three immediate actions — before we
                 ask you to finish a full profile.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-3">
@@ -124,7 +124,7 @@ function FootballLeadMagnetContent({
             >
               {[
                 "Recruiting-stage diagnosis",
-                "Limited safe school preview when engine data exists",
+                "Limited safe school preview when public-source matcher results exist",
                 "Ready to Contact · Contact Carefully · Build First",
               ].map((item) => (
                 <li key={item}>· {item}</li>

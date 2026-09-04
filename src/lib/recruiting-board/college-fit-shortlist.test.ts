@@ -166,7 +166,7 @@ describe("confidence labels and evidence", () => {
     ];
     const item = buildCollegeFitShortlistItem(target, verifications);
     expect(item.fitConfidence).toBe("Strong starting fit");
-    expect(item.sourceVerification).toBe("Confirmed on this board");
+    expect(item.sourceVerification).toMatch(/family or athlete confirmed/i);
     expect(item.lastVerifiedDate).not.toBe("Not recorded");
     expect(item.confirmedEvidence.some((line) => line.includes("Board fit notes"))).toBe(
       true,

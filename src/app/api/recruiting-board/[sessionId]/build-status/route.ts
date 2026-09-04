@@ -60,7 +60,7 @@ export async function POST(request: Request, context: RouteContext) {
       return invalidSessionResponse();
     }
 
-    await requireApiOwnedSession(sessionId, "write");
+    await requireApiOwnedSession(sessionId, "write", request);
 
     const synced = await withDbTimeout(
       syncExternalEngineSessionIfNeeded(sessionId),
@@ -90,6 +90,12 @@ export async function POST(request: Request, context: RouteContext) {
         latest.weeklyTracker,
         latest.targetStatuses,
         latest.isDevDemo,
+        undefined,
+        {
+          internalErrorCode: latest.engineInternalErrorCode,
+          occurredAt: latest.updatedAt,
+          athleteId: latest.intake.athleteId,
+        },
       ),
     );
   } catch (error) {

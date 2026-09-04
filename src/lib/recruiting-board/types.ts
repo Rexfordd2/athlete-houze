@@ -277,6 +277,8 @@ export interface RecruitingBoardSession {
   enginePublicError?: string | null;
   /** Server-only diagnostic code — never sent to athlete clients. */
   engineInternalErrorCode?: string | null;
+  /** Signed-in owner of a public-only board when athlete_self does not exist. */
+  authenticatedOwnerUserId?: string | null;
 }
 
 export interface ClientRecruitingPackage {
@@ -327,6 +329,14 @@ export interface ClientRecruitingPackage {
     readmeWeeklyUseMd: string;
   };
   error?: string;
+  /** Structured athlete-safe failure. Never includes stacks, tokens, or IDs. */
+  failure?: import("./build-failure").ClientBuildFailure;
+  /** Claim-authorized boards are limited public-registry packages. */
+  boardKind?: "owned" | "claim_limited";
+  /** Safe source mode for operator diagnostics and user-facing copy. */
+  sourceMode?: "public_matcher" | "external_engine" | "completed_empty" | "failed";
+  /** True when this public board is durably linked to the current signed-in account. */
+  authenticatedOwner?: boolean;
 }
 
 export interface SessionResumeSummary {

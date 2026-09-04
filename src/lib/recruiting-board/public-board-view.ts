@@ -49,11 +49,13 @@ export const PUBLIC_BOARD_COPY = {
   manualBeta:
     "Private beta onboarding is manual and human-reviewed. Request onboarding below when you are ready.",
   savingUnavailable:
-    "Your answers are being used for this session only. Private profile saving is not available during this beta — results are not stored to an account and will not persist across devices. Copy anything you want to keep.",
+    "Signed-out answers stay on this device only. Create an account to keep public board results, research saves, and your shortlist.",
+  authenticatedPublicBoard:
+    "This public-source board is saved to your signed-in account. Passport, private family notes, and athlete-owned Autopilot stay locked until legal setup and athlete ownership are complete.",
   buildsUnavailable:
     "Personalized preview matching is temporarily unavailable in this beta environment. You can still browse public-source opportunities below and request manual beta onboarding.",
   sessionOnly:
-    "Your answers are being used for this session only. Private profile saving is not available during this beta.",
+    "Signed-out answers are used for this browser session only. Sign in to keep this public board on your account.",
 } as const;
 
 export const PUBLIC_BOARD_LEVEL_OPTIONS: {

@@ -148,6 +148,69 @@
       "when": 1784000000020,
       "tag": "0020_intelligence_spine",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1784000000021,
+      "tag": "0021_recruiting_fitmap",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1784000000022,
+      "tag": "0022_recruiting_fitmap_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1784000000023,
+      "tag": "0023_recruiting_fitmap_research",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1784000000024,
+      "tag": "0024_recruiting_fitmap_family",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1784000000025,
+      "tag": "0025_college_universe",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1784000000026,
+      "tag": "0026_college_universe_coverage",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1784000000027,
+      "tag": "0027_fitmap_workflow_correction",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1784000000028,
+      "tag": "0028_college_football_program_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1784000000029,
+      "tag": "0029_college_football_program_sources",
+      "breakpoints": true
     }
   ]
 }

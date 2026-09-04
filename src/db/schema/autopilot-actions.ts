@@ -28,6 +28,7 @@ export const ACTION_KEYS = {
   training: "training-primary",
   content: "content-capture",
   recruiting: "recruiting-outreach",
+  fitmap: "recruiting-fitmap-review",
   opportunity: "opportunity-unlock",
   recovery: "recovery-support",
   parent: "parent-review",

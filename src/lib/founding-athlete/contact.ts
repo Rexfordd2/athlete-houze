@@ -1,9 +1,8 @@
 /**
  * Founding Athlete Pilot conversion destination.
  *
- * Reuses the validated Partner With Us operator inbox. Mailto subject and body
- * are fixed templates — never intake answers, names, schools, DOB, phone, or
- * other athlete fields.
+ * This human-guided pilot keeps the existing monitored inbox. Public beta
+ * conversion remains the separate same-origin account flow.
  */
 
 import { MANUAL_BETA_CONTACT_EMAIL } from "@/lib/recruiting-board/manual-beta-onboarding";
@@ -70,7 +69,7 @@ export function buildFoundingPilotMailtoHref(
   const resolved = resolveFoundingPilotContactEmail(email);
   if (!resolved) {
     throw new Error(
-      "Founding Athlete Pilot contact destination is not configured. Set the approved Partner With Us operator inbox before enabling this CTA.",
+      "Founding Athlete Pilot contact destination is not configured. Set the approved operator inbox before enabling this CTA.",
     );
   }
   const subject = encodeURIComponent(FOUNDING_PILOT_SUBJECT);

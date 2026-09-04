@@ -12,6 +12,12 @@ import {
   targetWarningScore,
 } from "./target-board";
 import { getDefaultTargetStatus } from "./target-status";
+import {
+  sourceRecordEvidenceLine,
+  sourceVerificationLabel,
+  type OperatorSourceMode,
+} from "./source-mode";
+import { buildTargetProvenance, evidenceQualityMayBeAligned, provenanceEvidenceState } from "@/lib/fitmap/experience/provenance";
 import type {
   RecruitingTarget,
   TargetStatusMap,
@@ -66,6 +72,8 @@ export interface BuildCollegeFitShortlistInput {
   targets: RecruitingTarget[] | null | undefined;
   verifications?: UrlVerification[] | null | undefined;
   targetStatuses?: TargetStatusMap | null | undefined;
+  sourceMode?: OperatorSourceMode | null;
+  athleteGpa?: string | null;
   /** Cap between 3–5 unless fewer eligible targets exist. */
   limit?: number;
 }
@@ -230,6 +238,7 @@ function collectWarnings(target: RecruitingTarget): string[] {
 function collectConfirmedEvidence(
   target: RecruitingTarget,
   userVerified: boolean,
+  sourceMode: OperatorSourceMode,
 ): string[] {
   const evidence: string[] = [];
 
@@ -258,7 +267,7 @@ function collectConfirmedEvidence(
   }
 
   if (asTrimmedString(target.verificationStatus) === "verified_current") {
-    evidence.push("Engine verification status recorded as verified current.");
+    evidence.push(sourceRecordEvidenceLine(sourceMode, target.verificationStatus));
   }
 
   if (userVerified) {
@@ -268,11 +277,17 @@ function collectConfirmedEvidence(
   return evidence;
 }
 
-function collectUnknowns(target: RecruitingTarget, userVerified: boolean): string[] {
+function collectUnknowns(
+  target: RecruitingTarget,
+  userVerified: boolean,
+  athleteGpa?: string | null,
+): string[] {
   const unknowns: string[] = [];
 
-  if (!hasAcademicSignal(target)) {
+  if (!hasAcademicSignal(target) && !athleteGpa?.trim()) {
     unknowns.push("Academic fit (GPA, admissions, and eligibility expectations) is not recorded on this board target.");
+  } else if (!hasAcademicSignal(target) && athleteGpa?.trim()) {
+    unknowns.push(`Athlete GPA band ${athleteGpa.trim()} is stored. School admissions and eligibility expectations are not recorded on this target.`);
   }
   if (!hasAthleticSignal(target)) {
     unknowns.push("Athletic fit details beyond the board listing are not recorded.");
@@ -318,8 +333,17 @@ function assessAthleticFit(target: RecruitingTarget): FitCategoryAssessment {
   };
 }
 
-function assessAcademicFit(target: RecruitingTarget): FitCategoryAssessment {
-  if (!hasAcademicSignal(target)) {
+function assessAcademicFit(
+  target: RecruitingTarget,
+  athleteGpa?: string | null,
+): FitCategoryAssessment {
+  if (athleteGpa?.trim() && !hasAcademicSignal(target)) {
+    return {
+      status: "Needs checking",
+      explanation: `Athlete GPA band ${athleteGpa.trim()} is stored. School admissions evidence and eligibility expectations are not stored on this target.`,
+    };
+  }
+  if (!hasAcademicSignal(target) && !athleteGpa?.trim()) {
     return {
       status: "Not enough information",
       explanation: "No academic admissions or GPA signals are stored on this board target.",
@@ -327,7 +351,9 @@ function assessAcademicFit(target: RecruitingTarget): FitCategoryAssessment {
   }
   return {
     status: "Needs checking",
-    explanation: "Board text mentions academics — verify current admissions requirements on the official school site.",
+    explanation: athleteGpa?.trim()
+      ? `Athlete GPA band ${athleteGpa.trim()} is stored. Verify current admissions requirements on the official school site.`
+      : "Board text mentions academics — verify current admissions requirements on the official school site.",
   };
 }
 
@@ -395,23 +421,29 @@ function assessOpportunityPathFit(target: RecruitingTarget): FitCategoryAssessme
 function assessEvidenceQuality(
   target: RecruitingTarget,
   userVerified: boolean,
+  sourceMode: OperatorSourceMode,
 ): FitCategoryAssessment {
+  const state = provenanceEvidenceState({
+    target,
+    verifiedDate: target.recheckAfter,
+    recheckAfter: target.recheckAfter,
+  });
   if (!hasUsableSourceUrl(target)) {
     return {
       status: "Needs checking",
       explanation: "No safe public URL is stored, so evidence cannot be re-checked from the board.",
     };
   }
-  if (targetIsStale(target) || safeReviewFlags(target).includes("needs_manual_review")) {
+  if (!evidenceQualityMayBeAligned(state) || targetIsStale(target) || safeReviewFlags(target).includes("needs_manual_review")) {
     return {
       status: "Needs checking",
-      explanation: "Review flags indicate stale or manual-review evidence.",
+      explanation: "Review flags or missing verification dates mean this evidence is not aligned.",
     };
   }
   if (userVerified && asTrimmedString(target.verificationStatus) === "verified_current") {
     return {
       status: "Good match",
-      explanation: "Engine status is verified current and you confirmed the source on this board.",
+      explanation: `${sourceVerificationLabel(sourceMode, target.verificationStatus)} You also confirmed the source on this board.`,
     };
   }
   if (userVerified || asTrimmedString(target.verificationStatus) === "verified_current") {
@@ -419,7 +451,7 @@ function assessEvidenceQuality(
       status: "Possible match",
       explanation: userVerified
         ? "You confirmed the source; keep monitoring for roster and staff changes."
-        : "Engine marked verified current; you still need to confirm the live page.",
+        : sourceRecordEvidenceLine(sourceMode, target.verificationStatus),
     };
   }
   return {
@@ -430,47 +462,25 @@ function assessEvidenceQuality(
 
 function formatSourceVerification(
   target: RecruitingTarget,
-  userVerified: boolean,
+  verifications: UrlVerification[],
+  sourceMode: OperatorSourceMode,
 ): string {
   if (!hasUsableSourceUrl(target)) {
     return "No safe source URL — cannot verify from board";
   }
-  if (userVerified) {
-    return "Confirmed on this board";
-  }
-  const status = asTrimmedString(target.verificationStatus);
-  if (status === "verified_current") {
-    return "Engine: verified current (not yet confirmed by you)";
-  }
-  if (status === "needs_recheck") {
-    return "Engine: needs recheck";
-  }
-  if (status === "fallback_only") {
-    return "Engine: fallback-only path";
-  }
-  if (status === "manual_review") {
-    return "Engine: manual review required";
-  }
-  if (status) {
-    return `Engine: ${status.replace(/_/g, " ")}`;
-  }
-  return "Not verified yet";
+  return buildTargetProvenance({
+    target,
+    verifications,
+    sourceMode,
+  }).sourceVerification;
 }
 
 function formatLastVerifiedDate(
   target: RecruitingTarget,
   verifications: UrlVerification[],
 ): string {
-  const match = verifications.find((v) => v?.targetId === target.id);
-  const raw = asTrimmedString(match?.verifiedAt);
-  if (!raw) return "Not recorded";
-  const parsed = Date.parse(raw);
-  if (Number.isNaN(parsed)) return "Not recorded";
-  try {
-    return new Date(parsed).toLocaleDateString();
-  } catch {
-    return "Not recorded";
-  }
+  const provenance = buildTargetProvenance({ target, verifications });
+  return provenance.lastVerifiedDisplay;
 }
 
 function recommendedNextAction(
@@ -610,6 +620,8 @@ export function buildCollegeFitShortlistItem(
   target: RecruitingTarget,
   verifications: UrlVerification[] = [],
   targetStatuses?: TargetStatusMap | null,
+  sourceMode: OperatorSourceMode = "public_matcher",
+  athleteGpa?: string | null,
 ): CollegeFitShortlistItem {
   const safeVerifications = Array.isArray(verifications) ? verifications : [];
   const userVerified = safeVerifications.some((v) => v?.targetId === target.id);
@@ -622,14 +634,14 @@ export function buildCollegeFitShortlistItem(
     location: locationLabel(target),
     fitConfidence: resolveFitConfidence(target, userVerified),
     athleticFit: assessAthleticFit(target),
-    academicFit: assessAcademicFit(target),
+    academicFit: assessAcademicFit(target, athleteGpa),
     geographicFit: assessGeographicFit(target),
     opportunityPathFit: assessOpportunityPathFit(target),
-    evidenceQuality: assessEvidenceQuality(target, userVerified),
-    confirmedEvidence: collectConfirmedEvidence(target, userVerified),
-    unknowns: collectUnknowns(target, userVerified),
+    evidenceQuality: assessEvidenceQuality(target, userVerified, sourceMode),
+    confirmedEvidence: collectConfirmedEvidence(target, userVerified, sourceMode),
+    unknowns: collectUnknowns(target, userVerified, athleteGpa),
     warnings: collectWarnings(target),
-    sourceVerification: formatSourceVerification(target, userVerified),
+    sourceVerification: formatSourceVerification(target, safeVerifications, sourceMode),
     lastVerifiedDate: formatLastVerifiedDate(target, safeVerifications),
     recommendedNextAction: recommendedNextAction(target, userVerified, workflowStatus),
     targetRank: typeof target.targetRank === "number" && Number.isFinite(target.targetRank)
@@ -648,8 +660,14 @@ export function buildCollegeFitShortlist(
     input.targetStatuses,
     input.limit ?? COLLEGE_FIT_SHORTLIST_MAX,
   );
-
+  const sourceMode = input.sourceMode ?? "public_matcher";
   return selected.map((target) =>
-    buildCollegeFitShortlistItem(target, verifications, input.targetStatuses),
+    buildCollegeFitShortlistItem(
+      target,
+      verifications,
+      input.targetStatuses,
+      sourceMode,
+      input.athleteGpa,
+    ),
   );
 }

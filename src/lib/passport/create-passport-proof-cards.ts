@@ -2,6 +2,12 @@ import { and, eq, isNull } from "drizzle-orm";
 import type { DbClient, DbExecutor } from "@/db/client";
 import { passportProofCards } from "@/db/schema";
 import { assertDemoMutationAllowed } from "@/lib/dev/mvp-guards";
+import {
+  buildApprovedFitMapPassportEvidence,
+  type ApprovedFitMapFactInput,
+} from "@/lib/fitmap/experience/passport-evidence";
+import type { FitMapDecisionRecord } from "@/lib/fitmap/decisions";
+import type { FitMapEvaluationSnapshot } from "@/lib/fitmap/engine/types";
 import { buildPassportContext } from "./build-passport-context";
 import { sanitizePassportLanguage } from "./sanitize-passport-language";
 import type { ProofCardGenerationResult } from "./types";
@@ -9,6 +15,11 @@ import type { ProofCardGenerationResult } from "./types";
 export interface CreatePassportProofCardsInput {
   athleteId: string;
   passportId?: string;
+  fitMapEvidence?: {
+    facts?: ApprovedFitMapFactInput[] | null;
+    snapshots?: FitMapEvaluationSnapshot[] | null;
+    decisions?: FitMapDecisionRecord[] | null;
+  };
 }
 
 interface ProofCardDraft {
@@ -121,6 +132,19 @@ export async function createPassportProofCards(
       summary: ctx.alumniImpactStatus.unlockCondition,
       metricLabel: "Credits",
       metricValue: String(ctx.alumniImpactStatus.currentCredits),
+    });
+  }
+
+  for (const evidence of buildApprovedFitMapPassportEvidence(input.fitMapEvidence ?? {})) {
+    drafts.push({
+      proofKey: evidence.proofKey,
+      proofType: evidence.proofType,
+      sourceType: evidence.sourceType,
+      sourceId: evidence.sourceId,
+      title: evidence.title,
+      summary: evidence.summary,
+      metricLabel: evidence.metricLabel,
+      metricValue: evidence.metricValue,
     });
   }
 
