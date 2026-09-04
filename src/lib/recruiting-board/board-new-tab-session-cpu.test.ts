@@ -103,6 +103,7 @@ function makeSummary(
     publicError: null,
     draftCount: 0,
     best25Targets: [makeTarget(1), makeTarget(2), makeTarget(3)],
+    missingProof: [],
     targetStatuses: {},
     ...overrides,
   };
