@@ -42,6 +42,8 @@ describe("football universe navigation", () => {
       "builtSessionId || (forceIntake ? null : querySession || anonSessionId)",
     );
     expect(source).toContain("clearAnonymousFootballSessionId()");
+    expect(source).toContain('nextUrl.searchParams.delete("session")');
+    expect(source).toContain("window.history.replaceState(");
     expect(source).toContain("onStartNewIntake={startNewIntake}");
   });
 
