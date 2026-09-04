@@ -228,7 +228,10 @@ export function RecruitingIntakeForm({
   }
 
   function handleNext() {
-    if (!runStepValidation(step)) return;
+    if (!runStepValidation(step)) {
+      setSubmitError("Please fix the highlighted field before continuing.");
+      return;
+    }
     setStep((s) => Math.min(s + 1, WIZARD_TOTAL_STEPS));
     setSubmitError(null);
   }
@@ -721,6 +724,7 @@ export function RecruitingIntakeForm({
                   Skip for now
                 </PresetChip>
               </div>
+              <FieldError message={fieldErrors.academicGpaOptional} />
             </fieldset>
           </div>
         )}
@@ -918,7 +922,11 @@ export function RecruitingIntakeForm({
         )}
       </GlassPanel>
 
-      {submitError && <p className="text-sm text-red-300">{submitError}</p>}
+      {submitError && (
+        <p role="alert" className="text-sm text-red-300">
+          {submitError}
+        </p>
+      )}
 
       <div className="hidden flex-col-reverse gap-3 sm:flex sm:flex-row sm:items-center sm:justify-between">
         {step > 1 ? (

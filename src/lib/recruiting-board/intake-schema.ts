@@ -90,7 +90,11 @@ export const recruitingIntakeSchema = z
       FOOTBALL_TYPE_OPTIONS.map((o) => o.value) as [string, ...string[]],
     ),
     radiusMiles: z.coerce.number().int().min(0).max(3000).optional(),
-    academicGpaOptional: z.string().max(6).optional().or(z.literal("")),
+    academicGpaOptional: z
+      .string()
+      .max(16, "Choose a GPA range or skip this question.")
+      .optional()
+      .or(z.literal("")),
     filmLinkOptional: z
       .string()
       .url("Film link must be a full web link (https://...).")

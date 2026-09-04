@@ -6,6 +6,7 @@ import {
   validateFullIntake,
   validateWizardStep,
 } from "./intake-wizard";
+import { GPA_BAND_OPTIONS, persistGpaBandValue } from "@/lib/progressive-profile/intake-extras";
 
 const validIntake = {
   ...RECRUITING_INTAKE_DEFAULTS,
@@ -47,6 +48,16 @@ describe("intake wizard", () => {
 
   it("allows empty optional proof fields on step 3", () => {
     expect(validateWizardStep(3, validIntake)).toBe(true);
+  });
+
+  it("accepts every displayed GPA band on step 3", () => {
+    for (const option of GPA_BAND_OPTIONS) {
+      const academicGpaOptional = persistGpaBandValue(option.value);
+      const values = { ...validIntake, academicGpaOptional };
+
+      expect(getWizardStepFieldErrors(3, values)).toEqual({});
+      expect(validateWizardStep(3, values)).toBe(true);
+    }
   });
 
   it("blocks private data in notes on step 4", () => {
