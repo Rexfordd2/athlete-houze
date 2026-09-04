@@ -70,6 +70,12 @@ export type FootballResultMode =
   | "engine_failed"
   | "unavailable";
 
+export interface FootballDirectoryPreferences {
+  states: string[];
+  desiredLevels: string[];
+  footballType: string | null;
+}
+
 export interface FootballGamePlanResult {
   sessionId: string;
   status: RecruitingJobStatus;
@@ -90,6 +96,8 @@ export interface FootballGamePlanResult {
   engineError: string | null;
   youthPath: boolean;
   saveUnlocks: string[];
+  /** Public, non-sensitive filters used to build this board and seed the full directory. */
+  directoryPreferences: FootballDirectoryPreferences;
   /** Public board is durably linked to the current signed-in account. */
   accountLinked: boolean;
 }
@@ -153,6 +161,7 @@ export interface BuildFootballGamePlanInput {
     profileLinkOptional?: string;
     academicGpaOptional?: string;
     desiredLevels?: string[];
+    statesRegions?: string[];
     footballType?: string;
   } | null;
   publicError?: string | null;
