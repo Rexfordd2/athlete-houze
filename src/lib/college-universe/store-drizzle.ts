@@ -364,7 +364,12 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
           eq(collegeUniverseAthleticPrograms.sport, filters.sport ?? "football"),
           eq(collegeUniverseInstitutions.isPublished, true),
         ];
-        if (filters.state?.trim()) {
+        const selectedProgramStates = Array.from(
+          new Set((filters.states ?? []).map((state) => state.trim().toUpperCase()).filter(Boolean)),
+        );
+        if (selectedProgramStates.length > 0) {
+          conditions.push(inArray(collegeUniverseInstitutions.state, selectedProgramStates));
+        } else if (filters.state?.trim()) {
           conditions.push(eq(collegeUniverseInstitutions.state, filters.state.trim().toUpperCase()));
         }
         if (filters.city?.trim()) {
