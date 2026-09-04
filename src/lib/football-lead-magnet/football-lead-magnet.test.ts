@@ -54,6 +54,7 @@ describe("football lead magnet game plan", () => {
         filmLinkOptional: "https://hudl.com/example",
         profileLinkOptional: "",
         desiredLevels: ["college_d2"],
+        statesRegions: ["TX", "CA"],
         footballType: "tackle",
       },
     });
@@ -71,6 +72,11 @@ describe("football lead magnet game plan", () => {
     );
     expect(plan.improvementHints.length).toBeGreaterThan(0);
     expect(plan.targetPreview[0]?.organization).toBe("State Technical University");
+    expect(plan.directoryPreferences).toEqual({
+      states: ["TX", "CA"],
+      desiredLevels: ["college_d2"],
+      footballType: "tackle",
+    });
     // Never expose raw contact URL on public cards
     expect(JSON.stringify(plan.targetPreview)).not.toContain("bestContactUrl");
     expect(JSON.stringify(plan)).not.toMatch(/mailto:|parent_phone|@/);
