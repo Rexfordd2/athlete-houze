@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { cn } from "@/lib/cn";
@@ -125,32 +125,22 @@ export function BrowseAllCollegesClient() {
     router.replace(pathname + "?" + next.toString(), { scroll: false });
   }, [exp.sessionId, pathname, router, scope]);
 
-  const searchUrl = useMemo(() => {
-    const params = new URLSearchParams();
-    if (query.trim()) params.set("q", query.trim());
-    if (scope === "football") params.set("sport", "football");
-    if (statesParam.trim()) params.set("states", statesParam.trim().toUpperCase());
-    else if (state.trim()) params.set("state", state.trim().toUpperCase());
-    if (levelsParam.trim()) params.set("levels", levelsParam.trim());
-    if (ownership) params.set("ownership", ownership);
-    if (footballStatus) params.set("footballStatus", footballStatus);
-    if (governingBody) params.set("governingBody", governingBody);
-    if (includeNonDegree) params.set("includeNonDegree", "1");
-    params.set("page", String(page));
-    params.set("pageSize", String(pageSize));
-    return "/api/college-universe/search?" + params.toString();
-  }, [
-    query,
-    scope,
-    state,
-    statesParam,
-    levelsParam,
-    ownership,
-    footballStatus,
-    governingBody,
-    includeNonDegree,
-    page,
-  ]);
+  const searchParamsForRequest = new URLSearchParams();
+  if (query.trim()) searchParamsForRequest.set("q", query.trim());
+  if (scope === "football") searchParamsForRequest.set("sport", "football");
+  if (statesParam.trim()) {
+    searchParamsForRequest.set("states", statesParam.trim().toUpperCase());
+  } else if (state.trim()) {
+    searchParamsForRequest.set("state", state.trim().toUpperCase());
+  }
+  if (levelsParam.trim()) searchParamsForRequest.set("levels", levelsParam.trim());
+  if (ownership) searchParamsForRequest.set("ownership", ownership);
+  if (footballStatus) searchParamsForRequest.set("footballStatus", footballStatus);
+  if (governingBody) searchParamsForRequest.set("governingBody", governingBody);
+  if (includeNonDegree) searchParamsForRequest.set("includeNonDegree", "1");
+  searchParamsForRequest.set("page", String(page));
+  searchParamsForRequest.set("pageSize", String(pageSize));
+  const searchUrl = "/api/college-universe/search?" + searchParamsForRequest.toString();
 
   useEffect(() => {
     let cancelled = false;
