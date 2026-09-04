@@ -11,6 +11,14 @@ import type { CollegeSearchFilters } from "@/lib/college-universe/search";
 
 export const dynamic = "force-dynamic";
 
+function readList(value: string | null, maxItems = 50): string[] | undefined {
+  if (!value) return undefined;
+  const items = Array.from(
+    new Set(value.split(",").map((item) => item.trim()).filter(Boolean)),
+  ).slice(0, maxItems);
+  return items.length > 0 ? items : undefined;
+}
+
 function readNumber(value: string | null): number | undefined {
   if (!value) return undefined;
   const parsed = Number(value);
@@ -30,11 +38,13 @@ export async function GET(request: Request) {
       query: url.searchParams.get("q") ?? undefined,
       city: url.searchParams.get("city") ?? undefined,
       state: url.searchParams.get("state") ?? undefined,
+      states: readList(url.searchParams.get("states")),
       institutionType: url.searchParams.get("institutionType") ?? undefined,
       ownershipControl: url.searchParams.get("ownership") ?? undefined,
       degreeLevel: url.searchParams.get("degreeLevel") ?? undefined,
       governingBody: url.searchParams.get("governingBody") ?? undefined,
       division: url.searchParams.get("division") ?? undefined,
+      levels: readList(url.searchParams.get("levels")),
       conference: url.searchParams.get("conference") ?? undefined,
       sport: url.searchParams.get("sport") ?? undefined,
       intendedMajor: url.searchParams.get("major") ?? undefined,
