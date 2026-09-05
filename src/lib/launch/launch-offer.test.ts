@@ -6,6 +6,7 @@ import {
   PRICE_TEST_GATE,
   PROOF_SPRINT,
   PROHIBITED_PROMISES,
+  buildProofSprintReservationHref,
   resolveProofSprintCheckoutHref,
 } from "@/lib/launch";
 
@@ -62,6 +63,17 @@ describe("launch offer contract", () => {
     expect(resolveProofSprintCheckoutHref("https://buy.stripe.com/test")).toBe(
       "https://buy.stripe.com/test",
     );
+  });
+
+  it("uses Proof Sprint language in the manual reservation fallback", () => {
+    const href = decodeURIComponent(
+      buildProofSprintReservationHref("operator@example.com"),
+    );
+    expect(href).toContain("Founding Athlete Proof Sprint Reservation");
+    expect(href).toContain("$149 Founding Athlete Proof Sprint slot");
+    expect(href).toContain("secure hosted checkout link");
+    expect(href).not.toContain("Founding Athlete Pilot Conversation");
+    expect(href).not.toMatch(/athlete name|date of birth|graduation year|position:|school:/i);
   });
 
   it("keeps the $199 test behind all three evidence gates", () => {
