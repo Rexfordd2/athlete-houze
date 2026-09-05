@@ -65,6 +65,17 @@ describe("launch offer contract", () => {
     );
   });
 
+  it("pins the production release to manual checkout without dropping live vars", () => {
+    const wrangler = read("wrangler.jsonc");
+    const workflow = read(".github/workflows/deploy-production.yml");
+
+    expect(wrangler).toContain('"keep_vars": true');
+    expect(wrangler).toMatch(/"PROOF_SPRINT_CHECKOUT_URL"\s*:\s*""/);
+    expect(workflow).toContain('PROOF_SPRINT_CHECKOUT_URL: ""');
+    expect(workflow).toContain('data-proof-sprint-checkout="manual"');
+    expect(workflow).not.toContain("secrets.PROOF_SPRINT_CHECKOUT_URL");
+  });
+
   it("uses Proof Sprint language in the manual reservation fallback", () => {
     const href = decodeURIComponent(
       buildProofSprintReservationHref("operator@example.com"),
