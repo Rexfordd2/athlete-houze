@@ -99,7 +99,7 @@ export type ReadinessLabel =
   | "Ready"
   | "Information needed"
   | "Pending guardian action"
-  | "Pending legal approval"
+  | "Pending approved policy documents"
   | "Disabled"
   | "Not connected";
 

@@ -7,10 +7,19 @@
  */
 
 import {
+  CANONICAL_PRIVACY_POLICY_BODY,
+  CANONICAL_PRIVACY_POLICY_SHA256,
+  CANONICAL_PRIVACY_POLICY_VERSION,
+  CANONICAL_TERMS_OF_USE_BODY,
+  CANONICAL_TERMS_OF_USE_SHA256,
+  CANONICAL_TERMS_OF_USE_VERSION,
+} from "@/legal/canonical-bodies.generated";
+import {
   LEGAL_CONFIGURATION_ERROR_CODE,
   LegalConfigurationError,
   type LegalConfigurationReasonCode,
 } from "./legal-configuration-error";
+import { hashPolicyBody } from "./hash-policy-body";
 
 export const POLICY_PUBLIC_PATHS = {
   privacy: "/privacy",
@@ -40,6 +49,7 @@ export type PolicyConfigurationEnv = {
   LEGAL_TERMS_CONTENT_HASH?: string;
   LEGAL_PRIVACY_DOCUMENT_ID?: string;
   LEGAL_TERMS_DOCUMENT_ID?: string;
+  LEGAL_APPROVAL_BASIS?: string;
 };
 
 export type PolicyConfiguration =
@@ -86,6 +96,7 @@ export const TEST_CONFIGURED_LEGAL_ENV: Required<
     | "LEGAL_TERMS_CONTENT_HASH"
     | "LEGAL_PRIVACY_DOCUMENT_ID"
     | "LEGAL_TERMS_DOCUMENT_ID"
+    | "LEGAL_APPROVAL_BASIS"
   >
 > = {
   NODE_ENV: "production",
@@ -98,7 +109,11 @@ export const TEST_CONFIGURED_LEGAL_ENV: Required<
   LEGAL_TERMS_CONTENT_HASH: TEST_POLICY_CONTENT_HASH,
   LEGAL_PRIVACY_DOCUMENT_ID: "privacy",
   LEGAL_TERMS_DOCUMENT_ID: "terms",
+  LEGAL_APPROVAL_BASIS: "founder_operator",
 };
+
+/** Production approval basis. Not a claim of attorney review. */
+export const LEGAL_APPROVAL_BASIS_FOUNDER_OPERATOR = "founder_operator" as const;
 
 export function applyTestConfiguredLegalEnv(
   stubEnv: (name: string, value: string) => void,
@@ -162,6 +177,7 @@ export function readPolicyConfiguration(
   const termsHash = trimEnv(env.LEGAL_TERMS_CONTENT_HASH);
   const privacyId = trimEnv(env.LEGAL_PRIVACY_DOCUMENT_ID) || "privacy";
   const termsId = trimEnv(env.LEGAL_TERMS_DOCUMENT_ID) || "terms";
+  const approvalBasis = trimEnv(env.LEGAL_APPROVAL_BASIS);
 
   const missing: string[] = [];
   const reasonCodes: LegalConfigurationReasonCode[] = [];
@@ -184,6 +200,14 @@ export function readPolicyConfiguration(
     reasonCodes.push("legal_effective_date_in_future");
   }
 
+  if (!approvalBasis) {
+    missing.push("LEGAL_APPROVAL_BASIS");
+    reasonCodes.push("legal_approval_basis_invalid");
+  } else if (approvalBasis !== LEGAL_APPROVAL_BASIS_FOUNDER_OPERATOR) {
+    missing.push("LEGAL_APPROVAL_BASIS");
+    reasonCodes.push("legal_approval_basis_invalid");
+  }
+
   if (!privacyHash) {
     missing.push("LEGAL_PRIVACY_CONTENT_HASH");
     reasonCodes.push("legal_hash_missing");
@@ -197,6 +221,44 @@ export function readPolicyConfiguration(
   } else if (!SHA256_HEX.test(termsHash)) {
     missing.push("LEGAL_TERMS_CONTENT_HASH");
     reasonCodes.push("legal_hash_invalid");
+  }
+
+  const privacyHashNormalized = privacyHash.toLowerCase();
+  const termsHashNormalized = termsHash.toLowerCase();
+  const requiresCanonicalPrivacy =
+    privacyVersion === CANONICAL_PRIVACY_POLICY_VERSION ||
+    privacyHashNormalized === CANONICAL_PRIVACY_POLICY_SHA256;
+  const requiresCanonicalTerms =
+    termsVersion === CANONICAL_TERMS_OF_USE_VERSION ||
+    termsHashNormalized === CANONICAL_TERMS_OF_USE_SHA256;
+
+  if (requiresCanonicalPrivacy) {
+    if (privacyVersion !== CANONICAL_PRIVACY_POLICY_VERSION) {
+      missing.push("LEGAL_PRIVACY_VERSION");
+      reasonCodes.push("legal_hash_mismatch");
+    }
+    if (
+      !SHA256_HEX.test(privacyHash) ||
+      privacyHashNormalized !== CANONICAL_PRIVACY_POLICY_SHA256 ||
+      hashPolicyBody(CANONICAL_PRIVACY_POLICY_BODY) !== CANONICAL_PRIVACY_POLICY_SHA256
+    ) {
+      missing.push("LEGAL_PRIVACY_CONTENT_HASH");
+      reasonCodes.push("legal_hash_mismatch");
+    }
+  }
+  if (requiresCanonicalTerms) {
+    if (termsVersion !== CANONICAL_TERMS_OF_USE_VERSION) {
+      missing.push("LEGAL_TERMS_VERSION");
+      reasonCodes.push("legal_hash_mismatch");
+    }
+    if (
+      !SHA256_HEX.test(termsHash) ||
+      termsHashNormalized !== CANONICAL_TERMS_OF_USE_SHA256 ||
+      hashPolicyBody(CANONICAL_TERMS_OF_USE_BODY) !== CANONICAL_TERMS_OF_USE_SHA256
+    ) {
+      missing.push("LEGAL_TERMS_CONTENT_HASH");
+      reasonCodes.push("legal_hash_mismatch");
+    }
   }
 
   if (privacyVersion && isPlaceholderPolicyVersion(privacyVersion)) {
@@ -249,15 +311,23 @@ export function readPolicyConfiguration(
   };
 }
 
-/** Health/diagnostic view — env names and reason codes only. No secrets. */
-export function toLegalConfigurationHealthView(
-  env: PolicyConfigurationEnv = process.env,
-): {
+export type LegalConfigurationHealthView = {
   ready: boolean;
   privateOnboardingAllowed: boolean;
   reasonCodes: string[];
   missing: string[];
-} {
+  privacyVersion?: string;
+  termsVersion?: string;
+  privacyContentHash?: string;
+  termsContentHash?: string;
+  approvalBasis?: string;
+  documentsEffectiveAt?: string;
+};
+
+/** Health/diagnostic view — env names, versions, and hashes only. No approved-by. */
+export function toLegalConfigurationHealthView(
+  env: PolicyConfigurationEnv = process.env,
+): LegalConfigurationHealthView {
   const config = readPolicyConfiguration(env);
   const privateOnboardingAllowed = config.ready || !isProductionLegalEnv(env);
   if (config.ready) {
@@ -266,6 +336,12 @@ export function toLegalConfigurationHealthView(
       privateOnboardingAllowed: true,
       reasonCodes: [],
       missing: [],
+      privacyVersion: config.privacy.version,
+      termsVersion: config.terms.version,
+      privacyContentHash: config.privacy.contentHash,
+      termsContentHash: config.terms.contentHash,
+      approvalBasis: LEGAL_APPROVAL_BASIS_FOUNDER_OPERATOR,
+      documentsEffectiveAt: config.privacy.effectiveDate,
     };
   }
   return {

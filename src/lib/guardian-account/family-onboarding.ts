@@ -191,7 +191,7 @@ export async function recordGuardianStorageApproval(input: {
   if (!legal.ready) {
     return {
       ok: false,
-      reason: "Required legal documents are not configured or not counsel-approved.",
+      reason: "Required legal documents are not configured or not operator-approved.",
       recovery: legal.explanation,
     };
   }

@@ -33,6 +33,7 @@ describe("legal documents readiness", () => {
       expect(status.missing).toContain("LEGAL_TERMS_VERSION");
       expect(status.missing).toContain("LEGAL_APPROVED_AT");
       expect(status.missing).toContain("LEGAL_APPROVED_BY");
+      expect(status.missing).toContain("LEGAL_APPROVAL_BASIS");
     }
     expect(status.privacyVersion).toBe("");
     expect(status.termsVersion).toBe("");
@@ -172,7 +173,8 @@ describe("legal documents readiness", () => {
       readLegalDocumentsStatus({ NODE_ENV: "development" }),
     );
     expect(view.pendingLegalReview).toBe(true);
-    expect(view.message).toMatch(/pending legal review/i);
+    expect(view.message).toMatch(/operator-approved policy documents/i);
+    expect(view.message.toLowerCase()).not.toMatch(/pending legal review/);
     expect(JSON.stringify(view).toLowerCase()).not.toMatch(
       /legally approved|compliant|coppa/,
     );

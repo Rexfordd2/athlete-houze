@@ -41,8 +41,8 @@ export function PrivacyRequestForm() {
     <GlassPanel className="mx-auto max-w-xl space-y-4 p-6">
       <p className="text-sm text-muted">
         Requests enter an <strong className="text-white">operator-reviewed queue</strong>.
-        Submitting does not automatically delete or export data. Identity verification and
-        fulfillment timelines are pending counsel guidance.
+        Submitting does not automatically delete or export data. Identity and authority
+        verification are required before a request is fulfilled.
       </p>
       <form onSubmit={onSubmit} className="space-y-4">
         <label className="block space-y-1 text-sm">

@@ -1,0 +1,4 @@
+# Canonical legal bodies must remain byte-stable for SHA-256 of UTF-8.
+src/legal/*.txt text eol=lf
+legal_activation/*.txt text eol=lf
+legal_activation/*.env text eol=lf

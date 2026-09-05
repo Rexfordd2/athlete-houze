@@ -10,6 +10,8 @@ export type LegalConfigurationReasonCode =
   | "legal_placeholder_rejected"
   | "legal_hash_missing"
   | "legal_hash_invalid"
+  | "legal_hash_mismatch"
+  | "legal_approval_basis_invalid"
   | "legal_effective_date_invalid"
   | "legal_effective_date_in_future";
 

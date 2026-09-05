@@ -242,7 +242,7 @@ describe("security posture source checks", () => {
     expect(source).toContain("Operator contact lake export");
   });
 
-  it("privacy and terms pages label pending legal review when unconfigured", () => {
+  it("privacy and terms pages render canonical operator-approved bodies", () => {
     const privacy = readFileSync(
       path.join(process.cwd(), "src/app/privacy/page.tsx"),
       "utf8",
@@ -251,10 +251,14 @@ describe("security posture source checks", () => {
       path.join(process.cwd(), "src/app/terms/page.tsx"),
       "utf8",
     );
-    expect(privacy).toMatch(/pending legal review/i);
-    expect(terms).toMatch(/pending legal review/i);
-    expect(privacy).not.toMatch(/legally approved|COPPA compliant/i);
-    expect(terms).not.toMatch(/legally approved|COPPA compliant/i);
+    expect(privacy).toContain("CANONICAL_PRIVACY_POLICY_BODY");
+    expect(terms).toContain("CANONICAL_TERMS_OF_USE_BODY");
+    expect(privacy).toContain("CanonicalLegalBody");
+    expect(terms).toContain("CanonicalLegalBody");
+    expect(privacy).not.toMatch(/pending legal review/i);
+    expect(terms).not.toMatch(/pending legal review/i);
+    expect(privacy).not.toMatch(/legally approved|COPPA compliant|counsel-approved/i);
+    expect(terms).not.toMatch(/legally approved|COPPA compliant|counsel-approved/i);
     expect(privacy).not.toContain("docs/LEGAL_REVIEW_QUEUE.md");
   });
 

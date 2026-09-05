@@ -673,7 +673,7 @@ describe("guardian-controlled account foundation", () => {
     expect(view.privateSavingEligibility.label).toBe("Disabled");
     expect(view.sharingStatus.label).toBe("Disabled");
     expect(view.remainingRequirements.length).toBeGreaterThan(0);
-    expect(view.legalDocumentReadiness.label).toBe("Pending legal approval");
+    expect(view.legalDocumentReadiness.label).toBe("Pending approved policy documents");
     expect(SUPPORT_ACCESS_POLICY.supportImpersonationEnabled).toBe(false);
   });
 

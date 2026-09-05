@@ -423,9 +423,9 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
         ) : null}
         {pendingLegalReview ? (
           <p className="rounded-sm border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-50">
-            Privacy and Terms notices are pending legal review. Private profile saving stays
-            closed in production until operator-configured document versions are set. This is
-            not a compliance claim.
+            Approved Privacy and Terms documents are not configured for this deployment.
+            Private profile saving stays closed in production until operator-approved policy
+            documents are available. This is not a compliance claim.
           </p>
         ) : null}
         {serverStatus?.state === "action_required" &&

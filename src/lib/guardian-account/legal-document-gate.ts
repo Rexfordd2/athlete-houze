@@ -173,7 +173,7 @@ export function readGuardianLegalDocumentGate(
         ? Array.from(new Set(reasonCodes))
         : ["legal_documents_not_configured"],
       explanation:
-        "Required Terms, Privacy, and guardian-approval documents are not configured with counsel-approved versions and content hashes. Saved private profiles stay closed. Session-only tools remain available.",
+        "Required Terms, Privacy, and guardian-approval documents are not configured with operator-approved versions and content hashes. Saved private profiles stay closed. Session-only tools remain available.",
     };
   }
 
@@ -213,4 +213,4 @@ export function matchesDocumentHash(
 }
 
 export const GUARDIAN_LEGAL_GATE_EXPLANATION =
-  "Private profile saving requires counsel-approved Terms, Privacy, and guardian-approval documents with version IDs, effective dates, and content hashes. Those records are not configured for this deployment.";
+  "Private profile saving requires operator-approved Terms, Privacy, and guardian-approval documents with version IDs, effective dates, and content hashes. Those records are not configured for this deployment.";

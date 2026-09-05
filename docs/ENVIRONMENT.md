@@ -80,8 +80,9 @@ Required in `NODE_ENV=production` before **private** athlete profile / board sav
 |----------|---------|
 | `LEGAL_PRIVACY_VERSION` | Non-placeholder Privacy document version string |
 | `LEGAL_TERMS_VERSION` | Non-placeholder Terms document version string |
-| `LEGAL_APPROVED_AT` | ISO-8601 timestamp when counsel-supplied docs were configured |
-| `LEGAL_APPROVED_BY` | Operator/counsel contact label (internal gate only — never shown as “legally approved”) |
+| `LEGAL_APPROVED_AT` | ISO-8601 timestamp when operator-approved docs were configured |
+| `LEGAL_APPROVED_BY` | Operator contact label (internal gate only — never shown as “legally approved”) |
+| `LEGAL_APPROVAL_BASIS` | Required `founder_operator`. Not a claim of attorney review. |
 | `LEGAL_DOCUMENTS_EFFECTIVE_AT` | ISO-8601 effective date (falls back to `LEGAL_APPROVED_AT` if unset) |
 | `LEGAL_PRIVACY_CONTENT_HASH` | SHA-256 hex of the approved Privacy document body |
 | `LEGAL_TERMS_CONTENT_HASH` | SHA-256 hex of the approved Terms document body |

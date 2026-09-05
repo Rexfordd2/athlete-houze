@@ -83,8 +83,8 @@ function legalLabel(
   unapproved: boolean,
 ): ReadinessLabel {
   if (ready) return "Ready";
-  if (unapproved) return "Pending legal approval";
-  return "Pending legal approval";
+  if (unapproved) return "Pending approved policy documents";
+  return "Pending approved policy documents";
 }
 
 export function buildAccountReadinessView(

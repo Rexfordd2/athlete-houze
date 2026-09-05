@@ -286,7 +286,7 @@ export function toPublicLegalDocumentsView(
     pendingLegalReview,
     privateOnboardingAllowed: status.ready || !isProductionLegalEnv(env),
     message: pendingLegalReview
-      ? "Privacy and Terms notices are pending legal review. Private profile saving stays closed until those notices are available."
+      ? "Approved Privacy and Terms documents are not configured for this deployment. Private profile saving stays closed until operator-approved policy documents are available."
       : "Current Privacy and Terms notices apply to this account.",
     privacyPublicUrl: status.ready ? status.privacyPublicUrl : undefined,
     termsPublicUrl: status.ready ? status.termsPublicUrl : undefined,

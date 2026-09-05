@@ -247,6 +247,12 @@ export interface PublicHealthSafe {
     privateOnboardingAllowed: boolean;
     reasonCodes: string[];
     missing: string[];
+    privacyVersion?: string;
+    termsVersion?: string;
+    privacyContentHash?: string;
+    termsContentHash?: string;
+    approvalBasis?: string;
+    documentsEffectiveAt?: string;
   };
   /** True only after production authenticated-workflow validation. */
   authenticatedWorkflowReady: boolean;
