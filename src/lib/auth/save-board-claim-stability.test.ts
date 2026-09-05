@@ -41,6 +41,7 @@ vi.mock("@/lib/privacy/legal-documents", async () => {
   return {
     ...actual,
     assertPrivateOnboardingLegalReady: () => ({
+      ready: true,
       privacyVersion: "privacy-test-v1",
       termsVersion: "terms-test-v1",
       mode: "configured",

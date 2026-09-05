@@ -6,15 +6,20 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 export const consentSources = [
   "football_save",
   "progressive_guardian",
   "privacy_page",
   "privacy_request",
+  "participant_setup",
 ] as const;
+
+export const consentDocumentTypes = ["privacy", "terms"] as const;
 
 export const ageGateValues = [
   "thirteen_plus",
@@ -43,11 +48,14 @@ export const consentRecords = pgTable(
   "consent_records",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id"),
     athleteId: uuid("athlete_id"),
     sessionId: text("session_id"),
     source: consentSourceEnum("source").notNull(),
     version: text("version").notNull(),
     policyVersion: text("policy_version").notNull(),
+    termsVersion: text("terms_version"),
+    documentType: text("document_type").$type<(typeof consentDocumentTypes)[number]>(),
     youthPath: boolean("youth_path").notNull().default(false),
     guardianAcknowledged: boolean("guardian_acknowledged")
       .notNull()
@@ -61,7 +69,11 @@ export const consentRecords = pgTable(
   (table) => [
     index("consent_records_session_id_idx").on(table.sessionId),
     index("consent_records_athlete_id_idx").on(table.athleteId),
+    index("consent_records_user_id_idx").on(table.userId),
     index("consent_records_created_at_idx").on(table.createdAt),
+    uniqueIndex("consent_records_user_document_version_unique")
+      .on(table.userId, table.documentType, table.policyVersion)
+      .where(sql`${table.userId} is not null and ${table.documentType} is not null`),
   ],
 );
 

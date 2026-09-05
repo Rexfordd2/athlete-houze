@@ -20,6 +20,7 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import type { NextFetchEvent, NextRequest } from "next/server";
+import { applyPrivateNoStoreHeaders } from "@/lib/http/private-no-store";
 
 const APEX_HOST = "athletehouze.com";
 const WWW_HOST = `www.${APEX_HOST}`;
@@ -30,6 +31,10 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/dashboard/auth-check(.*)",
   "/dashboard",
   "/dashboard/setup(.*)",
+  "/dashboard/athlete-graph(.*)",
+  "/dashboard/autopilot(.*)",
+  "/dashboard/settings(.*)",
+  "/dashboard/access-denied(.*)",
   "/dashboard/recruiting-board(.*)",
   "/dashboard/fitmap",
   "/dashboard/fitmap/",
@@ -61,6 +66,7 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/api/orchestration/run(.*)",
   "/api/agents/(.*)",
   "/api/autopilot-actions/(.*)",
+  "/api/athlete-context(.*)",
   "/api/ai/(.*)",
   "/api/college-universe/search(.*)",
   "/api/college-universe/institutions(.*)",
@@ -150,7 +156,11 @@ function withBetaRobotsTag(
 }
 
 function nextWithBetaRobots(request: NextRequest): NextResponse {
-  return withBetaRobotsTag(request, NextResponse.next());
+  const response = withBetaRobotsTag(request, NextResponse.next());
+  if (isPrivateAthleteSurface(request) || isRecruitingBoardClaimSave(request)) {
+    applyPrivateNoStoreHeaders(response.headers);
+  }
+  return response;
 }
 
 function wwwApexRedirect(request: NextRequest): NextResponse | null {
@@ -242,6 +252,16 @@ function legacyMiddleware(request: NextRequest): NextResponse {
   return nextWithBetaRobots(request);
 }
 
+function attachPrivateNoStoreIfNeeded(
+  request: NextRequest,
+  response: Response,
+): Response {
+  if (isPrivateAthleteSurface(request) || isRecruitingBoardClaimSave(request)) {
+    applyPrivateNoStoreHeaders(response.headers);
+  }
+  return response;
+}
+
 /**
  * When Clerk public config is absent (ordinary production builds without
  * preview env), keep www→apex behavior only. Preview builds load keys via
@@ -259,7 +279,12 @@ export default function middleware(request: NextRequest, event: NextFetchEvent) 
     return nextWithBetaRobots(request);
   }
 
-  return clerkEdgeMiddleware(request, event);
+  const result = clerkEdgeMiddleware(request, event);
+  return Promise.resolve(result).then((response) => {
+    const nextResponse = response ?? NextResponse.next();
+    attachPrivateNoStoreIfNeeded(request, nextResponse);
+    return withBetaRobotsTag(request, nextResponse as NextResponse);
+  });
 }
 
 export const config = {

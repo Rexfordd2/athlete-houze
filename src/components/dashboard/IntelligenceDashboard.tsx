@@ -389,18 +389,14 @@ export function IntelligenceDashboard({
 
       <p className="text-xs text-muted">
         <Link href="/dashboard" className="text-gold underline">
-          Overview
+          Home
         </Link>
         {" · "}
         <Link
-          href="/dashboard/recruiting-board"
+          href="/dashboard/recruiting-fitmap"
           className="text-gold underline"
         >
-          Recruiting Board
-        </Link>
-        {" · "}
-        <Link href="/dashboard/passport" className="text-gold underline">
-          Passport
+          Recruiting FitMap
         </Link>
       </p>
     </div>

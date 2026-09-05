@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { db, withDbTimeout } from "@/db/client";
+import { AthleteSurfaceState } from "@/components/athlete-houze/AthleteSurfaceState";
+import { RetrySurfaceButton } from "@/components/athlete-houze/RetrySurfaceButton";
 import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import { isMissingSchemaError, SchemaNotReadyError } from "@/lib/db/schema-readiness";
@@ -10,6 +12,7 @@ import {
   STAKEHOLDER_ROLES,
 } from "@/lib/intelligence-spine";
 import { IntelligenceDashboard } from "@/components/dashboard/IntelligenceDashboard";
+import { RECRUITING_FITMAP_PATH } from "@/lib/athlete-houze/athlete-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -41,34 +44,30 @@ async function safeAssemble(
 }
 
 function FailureState({
+  kind,
   title,
   body,
 }: {
+  kind: "empty" | "server-error";
   title: string;
   body: string;
 }) {
   return (
-    <div className="space-y-4 overflow-x-hidden" role="alert">
-      <h1 className="font-display text-2xl text-white">Intelligence</h1>
-      <div className="glass-hud rounded-sm border border-white/10 p-4 sm:p-6">
-        <p className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
-          {title}
-        </p>
-        <p className="mt-2 text-sm text-muted">{body}</p>
-        <p className="mt-4 text-sm text-muted">
-          <Link href="/dashboard" className="text-gold underline">
-            Back to overview
-          </Link>
-          {" · "}
-          <Link
-            href="/dashboard/recruiting-board"
-            className="text-gold underline"
-          >
-            Recruiting Board
-          </Link>
-        </p>
-      </div>
-    </div>
+    <AthleteSurfaceState kind={kind} title={title} body={body}>
+      {kind === "server-error" ? <RetrySurfaceButton /> : null}
+      <Link
+        href="/dashboard"
+        className="inline-flex min-h-11 items-center rounded-sm border border-white/20 px-4 py-2 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+      >
+        Back to Home
+      </Link>
+      <Link
+        href={RECRUITING_FITMAP_PATH}
+        className="inline-flex min-h-11 items-center rounded-sm border border-gold/40 bg-gold/10 px-4 py-2 font-hud text-xs uppercase tracking-wider text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+      >
+        Open Recruiting FitMap
+      </Link>
+    </AthleteSurfaceState>
   );
 }
 
@@ -79,7 +78,7 @@ export default async function IntelligencePage({
 }) {
   const access = await requirePageAthleteAccess({ resource: "journey" });
   if (access.athleteId === DEMO_ATHLETE_ID) {
-    redirect("/dashboard/setup");
+    redirect("/dashboard/access-denied");
   }
 
   const params = await searchParams;
@@ -94,16 +93,18 @@ export default async function IntelligencePage({
     if (outcome.kind === "schema_not_ready") {
       return (
         <FailureState
-          title="Unavailable"
-          body="Intelligence storage is not fully configured on this environment yet. Recruiting Board and session tools are unchanged. No private evidence was fabricated."
+          kind="empty"
+          title="Intelligence is not ready yet"
+          body="This module has nothing to show yet. Recruiting FitMap and your saved work are unchanged. No private evidence was fabricated."
         />
       );
     }
     return (
-      <FailureState
-        title="Temporary problem"
-        body="Intelligence could not load right now. Your Recruiting Board and profile are unchanged — retry shortly."
-      />
+        <FailureState
+          kind="server-error"
+          title="Intelligence could not load"
+          body="This is a temporary problem, not a missing profile. Your Recruiting FitMap and profile are unchanged — retry shortly."
+        />
     );
   }
 

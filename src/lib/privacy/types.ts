@@ -3,9 +3,9 @@ import {
   PLACEHOLDER_TERMS_VERSION,
 } from "./legal-documents";
 
-/** @deprecated Prefer getCurrentLegalDocumentVersions() — kept for non-prod placeholder fallback. */
+/** Rejected identifier — never treat as an approved Privacy version. */
 export const PRIVACY_POLICY_VERSION = PLACEHOLDER_PRIVACY_VERSION;
-/** @deprecated Prefer getCurrentLegalDocumentVersions() — kept for non-prod placeholder fallback. */
+/** Rejected identifier — never treat as an approved Terms version. */
 export const TERMS_POLICY_VERSION = PLACEHOLDER_TERMS_VERSION;
 
 export const CONSENT_RECORD_VERSION = "consent-v1" as const;

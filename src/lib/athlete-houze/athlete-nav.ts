@@ -21,17 +21,104 @@ export interface AthleteNavItem {
   sessionAware?: boolean;
 }
 
-/** Athlete-facing destinations that are live enough to show in product nav. */
-export const ATHLETE_PRODUCT_NAV: readonly AthleteNavItem[] = [
+export interface AthleteNavGroup {
+  id: string;
+  label: string;
+  items: readonly AthleteNavItem[];
+}
+
+/**
+ * Production athlete hamburger IA.
+ * Only live, customer-ready destinations. Demo / operator / unfinished modules stay off this list.
+ */
+export const ATHLETE_NAV_GROUPS: readonly AthleteNavGroup[] = [
   {
-    id: "overview",
-    label: "Overview",
-    href: "/dashboard",
-    status: "live_beta",
+    id: "home",
+    label: "Home",
+    items: [
+      {
+        id: "home",
+        label: "Home",
+        href: "/dashboard",
+        status: "live_beta",
+      },
+    ],
   },
   {
+    id: "my-athlete",
+    label: "My Athlete",
+    items: [
+      {
+        id: "profile",
+        label: "Profile",
+        href: "/dashboard/profile",
+        status: "live_beta",
+      },
+      {
+        id: "athlete-graph",
+        label: "Athlete Graph",
+        href: "/dashboard/athlete-graph",
+        status: "live_beta",
+      },
+    ],
+  },
+  {
+    id: "development",
+    label: "Development",
+    items: [
+      {
+        id: "autopilot",
+        label: "Autopilot",
+        href: "/dashboard/autopilot",
+        status: "live_beta",
+      },
+      {
+        id: "intelligence",
+        label: "Intelligence",
+        href: "/dashboard/intelligence",
+        status: "live_beta",
+      },
+    ],
+  },
+  {
+    id: "recruiting",
+    label: "Recruiting",
+    items: [
+      {
+        id: "fitmap",
+        label: "Recruiting FitMap",
+        href: FITMAP_PATH,
+        status: "live_beta",
+        sessionAware: true,
+      },
+    ],
+  },
+  {
+    id: "settings",
+    label: "Settings",
+    items: [
+      {
+        id: "settings",
+        label: "Settings",
+        href: "/dashboard/settings",
+        status: "live_beta",
+      },
+    ],
+  },
+] as const;
+
+/** Flat list used by the hamburger and session-aware href helper. */
+export const ATHLETE_PRODUCT_NAV: readonly AthleteNavItem[] =
+  ATHLETE_NAV_GROUPS.flatMap((group) => group.items);
+
+/**
+ * Working athlete surfaces kept live for bookmarks / FitMap features.
+ * Hidden from production navigation — not deleted.
+ */
+export const ATHLETE_NAV_PRESERVED: readonly AthleteNavItem[] = [
+  {
     id: "recruiting-board",
-    label: "Recruiting Board",
+    label: "Build board",
     href: RECRUITING_BOARD_START_PATH,
     status: "live_beta",
     sessionAware: true,
@@ -44,9 +131,9 @@ export const ATHLETE_PRODUCT_NAV: readonly AthleteNavItem[] = [
     sessionAware: true,
   },
   {
-    id: "fitmap",
-    label: "Recruiting FitMap",
-    href: FITMAP_PATH,
+    id: "best-25",
+    label: "Best 25",
+    href: "/dashboard/recruiting-board/board",
     status: "live_beta",
     sessionAware: true,
   },
@@ -55,18 +142,6 @@ export const ATHLETE_PRODUCT_NAV: readonly AthleteNavItem[] = [
     label: "Progress",
     href: "/dashboard/progress",
     status: "live_beta",
-  },
-  {
-    id: "intelligence",
-    label: "Intelligence",
-    href: "/dashboard/intelligence",
-    status: "live_beta",
-  },
-  {
-    id: "passport",
-    label: "Passport",
-    href: "/dashboard/passport",
-    status: "demo",
   },
   {
     id: "athlete-journey",
@@ -79,6 +154,12 @@ export const ATHLETE_PRODUCT_NAV: readonly AthleteNavItem[] = [
     label: "Support Team",
     href: "/dashboard/support-team",
     status: "live_beta",
+  },
+  {
+    id: "passport",
+    label: "Passport",
+    href: "/dashboard/passport",
+    status: "demo",
   },
 ] as const;
 
@@ -167,4 +248,20 @@ export function buildFitMapAliasTarget(
 export function athleteNavHref(item: AthleteNavItem, sessionId: string | null): string {
   if (!item.sessionAware || !sessionId) return item.href;
   return `${item.href}?session=${encodeURIComponent(sessionId)}`;
+}
+
+/** Current-route highlighting for the hamburger (exact Home, prefix otherwise). */
+export function isAthleteNavPathActive(item: AthleteNavItem, pathname: string): boolean {
+  if (item.id === "home") return pathname === "/dashboard";
+  if (item.id === "fitmap") {
+    return (
+      pathname === "/dashboard/fitmap" ||
+      pathname.startsWith("/dashboard/fitmap/") ||
+      pathname === RECRUITING_FITMAP_PATH ||
+      pathname.startsWith(`${RECRUITING_FITMAP_PATH}/`) ||
+      pathname === RECRUITING_BOARD_START_PATH ||
+      pathname.startsWith(`${RECRUITING_BOARD_START_PATH}/`)
+    );
+  }
+  return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }

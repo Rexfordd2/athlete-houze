@@ -81,9 +81,14 @@ Required in `NODE_ENV=production` before **private** athlete profile / board sav
 | `LEGAL_PRIVACY_VERSION` | Non-placeholder Privacy document version string |
 | `LEGAL_TERMS_VERSION` | Non-placeholder Terms document version string |
 | `LEGAL_APPROVED_AT` | ISO-8601 timestamp when counsel-supplied docs were configured |
-| `LEGAL_APPROVED_BY` | Operator/counsel contact label (internal gate only — not shown as “legally approved”) |
+| `LEGAL_APPROVED_BY` | Operator/counsel contact label (internal gate only — never shown as “legally approved”) |
+| `LEGAL_DOCUMENTS_EFFECTIVE_AT` | ISO-8601 effective date (falls back to `LEGAL_APPROVED_AT` if unset) |
+| `LEGAL_PRIVACY_CONTENT_HASH` | SHA-256 hex of the approved Privacy document body |
+| `LEGAL_TERMS_CONTENT_HASH` | SHA-256 hex of the approved Terms document body |
+| `LEGAL_PRIVACY_DOCUMENT_ID` | Optional Privacy document id (defaults to `privacy`) |
+| `LEGAL_TERMS_DOCUMENT_ID` | Optional Terms document id (defaults to `terms`) |
 
-Do **not** set versions to `placeholder-v1` / `terms-placeholder-v1` (or other `placeholder*` values) — those keep private onboarding fail-closed. This gate is **not** a COPPA/compliance claim.
+Public URLs are `SITE_URL` + `/privacy` and `SITE_URL` + `/terms`. Do **not** set versions to `placeholder-v1` / `terms-placeholder-v1` (or other `placeholder*` values) — those keep private onboarding fail-closed. Missing configuration surfaces as typed `LEGAL_CONFIGURATION_ERROR`, not as a missing athlete profile. This gate is **not** a COPPA/compliance claim. Do not set `AUTHENTICATED_WORKFLOW_READY=true` until authenticated workflow tests pass.
 
 ## Secret Handling Rules
 

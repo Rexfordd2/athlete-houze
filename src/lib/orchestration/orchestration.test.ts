@@ -91,6 +91,10 @@ function mockOrchestrationContext(
       gradYear: 2027,
       createdAt: new Date(),
       updatedAt: new Date(),
+      classification: "adult",
+      primarySport: "football",
+      positionCode: null,
+      homeState: null,
     },
     athleteGraph: {
       athleteId: "athlete-1",
@@ -113,6 +117,10 @@ function mockOrchestrationContext(
         gradYear: 2027,
         createdAt: new Date(),
         updatedAt: new Date(),
+        classification: "adult",
+        primarySport: "football",
+        positionCode: null,
+        homeState: null,
       },
       profile: null,
       brand: null,
@@ -742,13 +750,13 @@ describe("createNotificationDrafts invariants", () => {
 });
 
 describe("dashboard render does not run orchestration automatically", () => {
-  it("page.tsx only reads orchestration data via getLatestOrchestration", () => {
+  it("page.tsx does not run or load orchestration on Home", () => {
     const pageSource = readFileSync(
       path.join(process.cwd(), "src/app/dashboard/page.tsx"),
       "utf8",
     );
 
-    expect(pageSource).toContain("getLatestOrchestration");
+    expect(pageSource).not.toContain("getLatestOrchestration");
     expect(pageSource).not.toContain("runHouzeGmOrchestration");
     expect(pageSource).not.toContain("runManualOrchestrationAction");
   });

@@ -17,14 +17,9 @@ import {
 } from "./legal-onboarding-status";
 import { GET as legalStatusGet } from "@/app/api/football/legal-status/route";
 import { getLegalOnboardingStatusAction } from "@/app/actions/legal-status-action";
+import { TEST_CONFIGURED_LEGAL_ENV, applyTestConfiguredLegalEnv } from "./policy-configuration";
 
-const CONFIGURED_ENV = {
-  NODE_ENV: "production",
-  LEGAL_PRIVACY_VERSION: "privacy-2026-07-14",
-  LEGAL_TERMS_VERSION: "terms-2026-07-14",
-  LEGAL_APPROVED_AT: "2026-07-14T12:00:00.000Z",
-  LEGAL_APPROVED_BY: "ops@example.com",
-} as const;
+const CONFIGURED_ENV = TEST_CONFIGURED_LEGAL_ENV;
 
 const completeForm: SaveBoardFormLegalInput = {
   ageGate: "thirteen_plus",
@@ -49,11 +44,7 @@ describe("legal-status CPU regression — contract", () => {
   });
 
   it("1. authenticated legal-status request returns a terminal result", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("LEGAL_PRIVACY_VERSION", CONFIGURED_ENV.LEGAL_PRIVACY_VERSION);
-    vi.stubEnv("LEGAL_TERMS_VERSION", CONFIGURED_ENV.LEGAL_TERMS_VERSION);
-    vi.stubEnv("LEGAL_APPROVED_AT", CONFIGURED_ENV.LEGAL_APPROVED_AT);
-    vi.stubEnv("LEGAL_APPROVED_BY", CONFIGURED_ENV.LEGAL_APPROVED_BY);
+    applyTestConfiguredLegalEnv((name, value) => vi.stubEnv(name, value));
 
     const response = await legalStatusGet(
       new Request("https://preview.test/api/football/legal-status"),
@@ -149,11 +140,7 @@ describe("legal-status CPU regression — contract", () => {
   });
 
   it("18. action/route response remains small and serializable", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("LEGAL_PRIVACY_VERSION", CONFIGURED_ENV.LEGAL_PRIVACY_VERSION);
-    vi.stubEnv("LEGAL_TERMS_VERSION", CONFIGURED_ENV.LEGAL_TERMS_VERSION);
-    vi.stubEnv("LEGAL_APPROVED_AT", CONFIGURED_ENV.LEGAL_APPROVED_AT);
-    vi.stubEnv("LEGAL_APPROVED_BY", CONFIGURED_ENV.LEGAL_APPROVED_BY);
+    applyTestConfiguredLegalEnv((name, value) => vi.stubEnv(name, value));
 
     const actionResult = await getLegalOnboardingStatusAction();
     const json = JSON.stringify(actionResult);

@@ -12,6 +12,9 @@ import { PUBLIC_COLLEGE_OPPORTUNITIES } from "@/lib/athlete-houze/public-college
 import { countRecruitingRelevantInstitutions } from "./recruiting-relevant";
 import { footballProgramDedupeKey } from "./football-import-gates";
 import { isEligibleTop25Program } from "./matcher-adapter";
+import { authenticatedWorkflowReadyFromEnvironment } from "@/lib/deployment/authenticated-workflow-ready";
+
+export { authenticatedWorkflowReadyFromEnvironment };
 
 export type CollegeCoverageReport = {
   sourceVersions: {
@@ -80,12 +83,6 @@ export type CollegeCoverageReport = {
 function bump(map: Record<string, number>, key: string | null | undefined): void {
   const next = key?.trim() || "unknown";
   map[next] = (map[next] ?? 0) + 1;
-}
-
-export function authenticatedWorkflowReadyFromEnvironment(
-  raw = process.env.AUTHENTICATED_WORKFLOW_READY,
-): boolean {
-  return raw?.trim().toLowerCase() === "true";
 }
 
 function sampleCannotAuthorize(manifests: CoverageManifestRecord[]): boolean {

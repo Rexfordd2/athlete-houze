@@ -90,10 +90,13 @@ describe("board document shell CPU contract", () => {
       "src/components/athlete-houze/AthleteOverviewHome.tsx",
     );
     const prefetchFalse = overview.match(/prefetch=\{false\}/g)?.length ?? 0;
-    expect(prefetchFalse).toBeGreaterThanOrEqual(8);
-    expect(overview).toContain('href="/dashboard/passport"');
-    expect(overview).toContain('href="/dashboard/journey"');
-    expect(overview).toContain('href="/dashboard/support-team"');
+    const linkCount = overview.match(/<Link\b/g)?.length ?? 0;
+    expect(prefetchFalse).toBe(linkCount);
+    expect(prefetchFalse).toBeGreaterThanOrEqual(4);
+    expect(overview).toContain("RECRUITING_FITMAP_PATH");
+    expect(overview).toContain("/dashboard/athlete-graph");
+    expect(overview).toContain("/dashboard/autopilot");
+    expect(overview).not.toContain("/dashboard/passport");
   });
 
   it("7. athlete + recruiting nav keep prefetch disabled", () => {
@@ -104,7 +107,7 @@ describe("board document shell CPU contract", () => {
       "src/components/recruiting-board/RecruitingBoardNav.tsx",
     );
     expect(athleteNav.match(/prefetch=\{false\}/g)?.length ?? 0).toBeGreaterThanOrEqual(
-      2,
+      1,
     );
     expect(boardNav.match(/prefetch=\{false\}/g)?.length ?? 0).toBeGreaterThanOrEqual(
       2,

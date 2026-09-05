@@ -12,6 +12,9 @@ export type SessionIntakeForClaim = {
   sessionId: string;
   athleteNameOptional?: string;
   gradYear?: string | number;
+  position?: string;
+  currentLevel?: string;
+  statesRegions?: string[];
 };
 
 /**
@@ -68,6 +71,20 @@ export async function loadSessionIntakeForClaim(
     typeof intake.gradYear === "string" || typeof intake.gradYear === "number"
       ? intake.gradYear
       : undefined;
+  const position =
+    typeof intake.position === "string" ? intake.position : undefined;
+  const currentLevel =
+    typeof intake.currentLevel === "string" ? intake.currentLevel : undefined;
+  const statesRegions = Array.isArray(intake.statesRegions)
+    ? intake.statesRegions.filter((value): value is string => typeof value === "string")
+    : undefined;
 
-  return { sessionId: id, athleteNameOptional, gradYear };
+  return {
+    sessionId: id,
+    athleteNameOptional,
+    gradYear,
+    position,
+    currentLevel,
+    statesRegions,
+  };
 }

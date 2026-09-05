@@ -742,7 +742,7 @@ describe("dashboard read-only contract", () => {
       path.join(process.cwd(), "src/app/dashboard/page.tsx"),
       "utf8",
     );
-    expect(page).toContain("getPilotProofSummary");
+    expect(page).not.toContain("getPilotProofSummary");
     expect(page).not.toContain("seedDemoPilotProof");
   });
 });

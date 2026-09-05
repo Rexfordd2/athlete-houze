@@ -11,7 +11,7 @@ export default async function RecruitingBoardDraftsRoutePage({
 }) {
   const params = await searchParams;
   const sessionId = params.session?.trim();
-  if (!sessionId) redirect("/dashboard/setup");
+  if (!sessionId) redirect("/dashboard/recruiting-fitmap");
   await requirePageSessionAccess(sessionId);
   return <RecruitingDraftsPage />;
 }

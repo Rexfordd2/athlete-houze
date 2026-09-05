@@ -10,6 +10,7 @@ import {
   type SaveBoardFormLegalInput,
 } from "./legal-onboarding-status";
 import { getLegalOnboardingStatusAction } from "@/app/actions/legal-status-action";
+import { applyTestConfiguredLegalEnv, TEST_CONFIGURED_LEGAL_ENV } from "./policy-configuration";
 
 const completeForm: SaveBoardFormLegalInput = {
   ageGate: "thirteen_plus",
@@ -46,11 +47,7 @@ describe("claim / legal gate", () => {
   });
 
   it("getLegalOnboardingStatusAction always resolves a serializable statusLoaded result", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("LEGAL_PRIVACY_VERSION", "privacy-2026-07-14");
-    vi.stubEnv("LEGAL_TERMS_VERSION", "terms-2026-07-14");
-    vi.stubEnv("LEGAL_APPROVED_AT", "2026-07-14T12:00:00.000Z");
-    vi.stubEnv("LEGAL_APPROVED_BY", "ops@example.com");
+    applyTestConfiguredLegalEnv((name, value) => vi.stubEnv(name, value));
 
     const result = await getLegalOnboardingStatusAction();
     expect(result.statusLoaded).toBe(true);
@@ -76,18 +73,10 @@ describe("claim / legal gate", () => {
 
   it("existing completed legal status remains durable after refresh-equivalent rebuild", () => {
     const first = buildLegalOnboardingStatusResult({
-      NODE_ENV: "production",
-      LEGAL_PRIVACY_VERSION: "privacy-2026-07-14",
-      LEGAL_TERMS_VERSION: "terms-2026-07-14",
-      LEGAL_APPROVED_AT: "2026-07-14T12:00:00.000Z",
-      LEGAL_APPROVED_BY: "ops@example.com",
+      ...TEST_CONFIGURED_LEGAL_ENV,
     });
     const second = buildLegalOnboardingStatusResult({
-      NODE_ENV: "production",
-      LEGAL_PRIVACY_VERSION: "privacy-2026-07-14",
-      LEGAL_TERMS_VERSION: "terms-2026-07-14",
-      LEGAL_APPROVED_AT: "2026-07-14T12:00:00.000Z",
-      LEGAL_APPROVED_BY: "ops@example.com",
+      ...TEST_CONFIGURED_LEGAL_ENV,
     });
     expect(first).toEqual(second);
     expect(first.state).toBe("ready");

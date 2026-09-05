@@ -2,6 +2,7 @@ import "server-only";
 
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
+import { applyPrivateNoStoreHeaders } from "@/lib/http/private-no-store";
 
 /**
  * Server-only authenticated identity for the Clerk foundation phase.
@@ -76,7 +77,9 @@ export async function requireAuthenticatedIdentity(): Promise<AuthenticatedIdent
 
 /** Generic fail-closed 401 for protected APIs — no provider details. */
 export function unauthorizedJsonResponse(): NextResponse {
-  return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const response = NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  applyPrivateNoStoreHeaders(response.headers);
+  return response;
 }
 
 /** Public canary payload — never include subject, email, or tokens. */

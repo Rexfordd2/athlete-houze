@@ -241,6 +241,15 @@ export interface PublicHealthSafe {
   blockersCount: number;
   /** Full Git SHA baked at build time, or null when unavailable. */
   releaseSha: string | null;
+  /** Operator diagnostic — env names and reason codes only. No secrets. */
+  legalConfiguration: {
+    ready: boolean;
+    privateOnboardingAllowed: boolean;
+    reasonCodes: string[];
+    missing: string[];
+  };
+  /** True only after production authenticated-workflow validation. */
+  authenticatedWorkflowReady: boolean;
 }
 
 export function toLegacyModuleStatus(phase: ModulePhase): ModuleStatus {

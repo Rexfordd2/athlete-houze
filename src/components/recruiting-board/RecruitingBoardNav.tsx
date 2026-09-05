@@ -6,12 +6,11 @@ import { isCoachReviewEnabledClient } from "@/lib/recruiting-board/coach-review-
 import { cn } from "@/lib/cn";
 
 const LINKS = [
-  { href: "/dashboard/recruiting-board", label: "Start", sessionAware: true },
+  { href: "/dashboard/recruiting-fitmap", label: "Recruiting FitMap", sessionAware: true },
+  { href: "/dashboard/recruiting-board", label: "Build board", sessionAware: true },
   { href: "/dashboard/recruiting-board/board", label: "Best 25 Board", sessionAware: true },
   { href: "/dashboard/recruiting-board/drafts", label: "Message Studio", sessionAware: true },
   { href: "/dashboard/recruiting-board/plan", label: "Weekly Plan", sessionAware: true },
-  { href: "/dashboard/recruiting-fitmap", label: "Recruiting FitMap", sessionAware: true },
-  { href: "/dashboard/intelligence", label: "Intelligence", sessionAware: false },
 ] as const;
 
 export function RecruitingBoardNav() {
@@ -42,19 +41,18 @@ export function RecruitingBoardNav() {
             ? `${link.href}?session=${encodeURIComponent(sessionId)}`
             : link.href;
         const active =
-          link.href === "/dashboard/intelligence"
-            ? pathname.startsWith("/dashboard/intelligence")
-            : link.href === "/dashboard/recruiting-fitmap"
-              ? pathname === "/dashboard/fitmap" ||
-                pathname.startsWith("/dashboard/fitmap/") ||
-                pathname === "/dashboard/recruiting-fitmap" ||
-                pathname.startsWith("/dashboard/recruiting-fitmap/")
-              : pathname === link.href;
+          link.href === "/dashboard/recruiting-fitmap"
+            ? pathname === "/dashboard/fitmap" ||
+              pathname.startsWith("/dashboard/fitmap/") ||
+              pathname === "/dashboard/recruiting-fitmap" ||
+              pathname.startsWith("/dashboard/recruiting-fitmap/")
+            : pathname === link.href;
         return (
           <Link
             key={link.href}
             href={href}
             prefetch={false}
+            aria-current={active ? "page" : undefined}
             className={linkClassName(active)}
           >
             {link.label}
@@ -65,6 +63,9 @@ export function RecruitingBoardNav() {
         <Link
           href={`/dashboard/recruiting-board/review/${encodeURIComponent(sessionId)}`}
           prefetch={false}
+          aria-current={
+            pathname.startsWith("/dashboard/recruiting-board/review") ? "page" : undefined
+          }
           className={linkClassName(pathname.startsWith("/dashboard/recruiting-board/review"), true)}
         >
           Coach review

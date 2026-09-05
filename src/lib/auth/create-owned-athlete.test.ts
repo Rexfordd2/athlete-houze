@@ -49,6 +49,10 @@ describe("createOwnedAthleteProfile", () => {
     const athlete = await store.findAthleteById(result.athleteId);
     expect(athlete?.displayName).toBe("Jordan Pilot");
     expect(athlete?.gradYear).toBe(2027);
+    expect(athlete?.classification).toBe("adult");
+    expect(athlete?.primarySport).toBe("football");
+    expect(athlete?.positionCode).toBe("WR");
+    expect(athlete?.homeState).toBe("TX");
   });
 
   it("is idempotent on duplicate setup submission", async () => {
@@ -87,24 +91,44 @@ describe("createOwnedAthleteProfile", () => {
     expect(athletes).toHaveLength(1);
   });
 
-  it("rejects parent intent instead of writing incorrect ownership", async () => {
+  it("creates guardian ownership for parent or guardian setup", async () => {
+    const store = createMemoryOwnershipStore();
+    useOwnershipStoreForTests(store);
+
+    const result = await createOwnedAthleteProfile(store, {
+      displayName: "Parent Name",
+      gradYear: 2027,
+      relationshipIntent: "parent_or_guardian",
+      classification: "high_school",
+      legalAcknowledged: true,
+      privacyVersion: "privacy-v-test",
+      termsVersion: "terms-v-test",
+    });
+
+    expect(result.alreadyOwned).toBe(false);
+    const rels = await store.listActiveRelationshipsForUser(result.userId);
+    expect(rels).toHaveLength(1);
+    expect(rels[0]?.relationshipType).toBe("guardian");
+    expect(rels[0]?.relationshipType).not.toBe("athlete_self");
+  });
+
+  it("rejects high-school self-registration without guardian acknowledgment", async () => {
     const store = createMemoryOwnershipStore();
     useOwnershipStoreForTests(store);
 
     await expect(
       createOwnedAthleteProfile(store, {
-        displayName: "Parent Name",
-        gradYear: 2027,
-        relationshipIntent: "guardian" as "athlete_self",
-        classification: "adult",
+        displayName: "Young Athlete",
+        gradYear: 2028,
+        relationshipIntent: "athlete_self",
+        classification: "high_school",
         legalAcknowledged: true,
         privacyVersion: "privacy-v-test",
         termsVersion: "terms-v-test",
       }),
-    ).rejects.toThrow(/Parent or guardian onboarding is not available/i);
+    ).rejects.toThrow(/parent\/guardian path/i);
 
     const users = await store.findUserByClerkSubject("user_setup_1");
-    // User may exist from auth resolution, but no athlete_self relationship.
     if (users) {
       const rels = await store.listActiveRelationshipsForUser(users.id);
       expect(rels).toHaveLength(0);
@@ -165,17 +189,22 @@ describe("auth onboarding surface contracts", () => {
       path.join(process.cwd(), "src/app/dashboard/setup/page.tsx"),
       "utf8",
     );
-    expect(setup).toContain("ParticipantSetupPanel");
+    expect(setup).toContain("CanonicalSetupForm");
     expect(setup).not.toContain("Auth status");
     expect(setup).toContain("Welcome to Athlete Houze");
   });
 
-  it("dashboard gates operator tools behind isOperatorUiEnabled", () => {
+  it("home does not render operator tools; operator pages stay gated", () => {
     const dashboard = readFileSync(
       path.join(process.cwd(), "src/app/dashboard/page.tsx"),
       "utf8",
     );
-    expect(dashboard).toContain("isOperatorUiEnabled");
-    expect(dashboard).toContain("showOperatorTools");
+    expect(dashboard).not.toContain("isOperatorUiEnabled");
+    expect(dashboard).not.toContain("showOperatorTools");
+    const demo = readFileSync(
+      path.join(process.cwd(), "src/app/dashboard/demo/page.tsx"),
+      "utf8",
+    );
+    expect(demo).toContain("requireOperatorUiPage");
   });
 });

@@ -583,7 +583,7 @@ describe("dashboard read-only contract", () => {
       path.join(process.cwd(), "src/app/dashboard/page.tsx"),
       "utf8",
     );
-    expect(page).toContain("getGtmProofSummary");
+    expect(page).not.toContain("getGtmProofSummary");
     expect(page).not.toContain("seedDemoGtmProof");
   });
 

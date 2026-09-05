@@ -70,17 +70,6 @@ export async function POST(request: Request) {
       notificationDraftIds: result.notificationDraftIds,
     });
   } catch (error) {
-    if (
-      error instanceof Error &&
-      (error.name === "OwnershipAuthorizationError" ||
-        error.name === "AuthenticationRequiredError" ||
-        error.name === "AccountDisabledError")
-    ) {
-      return ownershipErrorResponse(error);
-    }
-    return NextResponse.json(
-      { error: redactErrorForClient(error, "Orchestration run failed") },
-      { status: 500 },
-    );
+    return ownershipErrorResponse(error, request);
   }
 }

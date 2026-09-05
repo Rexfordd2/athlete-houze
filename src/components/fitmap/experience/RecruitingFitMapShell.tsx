@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { RecruitingBoardNav } from "@/components/recruiting-board/RecruitingBoardNav";
 import { SafetyBanner } from "@/components/recruiting-board/SafetyBanner";
 import { cn } from "@/lib/cn";
 import { FITMAP_DISCLAIMER } from "@/lib/fitmap/copy";
@@ -35,8 +34,6 @@ export function RecruitingFitMapShell({
 
   return (
     <div className="space-y-5 overflow-x-hidden">
-      <RecruitingBoardNav />
-
       <header className="relative overflow-hidden rounded-lg border border-white/10 bg-gradient-to-br from-graphite via-graphite to-electric/[0.08] p-4 shadow-[0_18px_60px_rgba(0,0,0,0.22)] sm:p-6">
         <div className="pointer-events-none absolute inset-0 grid-overlay opacity-50" aria-hidden="true" />
         <div className="relative flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -45,9 +42,6 @@ export function RecruitingFitMapShell({
               <p className="font-hud text-xs uppercase tracking-[0.22em] text-electric">
                 Recruiting FitMap
               </p>
-              <span className="rounded-full border border-gold/30 bg-gold/10 px-2.5 py-1 font-hud text-[10px] uppercase tracking-[0.16em] text-gold-light">
-                Guided beta
-              </span>
             </div>
             <h1 className="font-display text-2xl leading-tight text-white sm:text-3xl">
               Build a college list your family can explain.

@@ -52,40 +52,40 @@ export function withFitMapSession(path: string, sessionId?: string | null): stri
 
 export const FITMAP_RELATED_LINKS = [
   {
-    id: "athlete-graph",
-    label: "Athlete Graph",
-    href: "/dashboard",
-    detail: "Proof and relationship context already on your overview.",
+    id: "best-25",
+    label: "Best 25",
+    href: "/dashboard/recruiting-board/board",
+    detail: "Verify source links on the ranked board Recruiting FitMap uses.",
   },
   {
-    id: "passport",
-    label: "Passport",
-    href: "/dashboard/passport",
-    detail: "Share-safe proof card — not a recruiting prediction.",
+    id: "weekly-plan",
+    label: "Weekly Plan",
+    href: "/dashboard/recruiting-board/plan",
+    detail: "Simple recruiting steps for this week.",
+  },
+  {
+    id: "message-studio",
+    label: "Message Studio",
+    href: "/dashboard/recruiting-board/drafts",
+    detail: "Write and copy one school message at a time. Draft only.",
+  },
+  {
+    id: "build-board",
+    label: "Build board",
+    href: RECRUITING_BOARD_START_PATH,
+    detail: "Create or refresh the board that feeds Recruiting FitMap. FitMap does not re-rank it.",
+  },
+  {
+    id: "athlete-graph",
+    label: "Athlete Graph",
+    href: "/dashboard/athlete-graph",
+    detail: "Proof and relationship context for this athlete.",
   },
   {
     id: "autopilot",
-    label: "Autopilot / weekly next action",
-    href: "/dashboard",
-    detail: "Autopilot carries the Recruiting FitMap next planning step — draft-only, no automatic contact.",
-  },
-  {
-    id: "recruiting-board",
-    label: "Recruiting Board",
-    href: RECRUITING_BOARD_START_PATH,
-    detail: "Source of Recruiting FitMap targets. Recruiting FitMap does not duplicate or re-rank board order.",
-  },
-  {
-    id: "opportunity-graph",
-    label: "Opportunity Graph",
-    href: "/dashboard/journey",
-    detail: "Journey pathways for keeping playing options open.",
-  },
-  {
-    id: "parent-coach-summary",
-    label: "Parent / coach summary",
-    href: FITMAP_SHORTLIST_PATH,
-    detail: "Family Decision Center can print a parent/coach-safe summary.",
+    label: "Autopilot",
+    href: "/dashboard/autopilot",
+    detail: "Weekly next actions — draft-only, no automatic contact.",
   },
 ] as const;
 

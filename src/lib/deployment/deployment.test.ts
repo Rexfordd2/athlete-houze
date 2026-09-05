@@ -149,6 +149,8 @@ describe("healthz public payload", () => {
       "warningsCount",
       "blockersCount",
       "releaseSha",
+      "legalConfiguration",
+      "authenticatedWorkflowReady",
     ]);
     for (const key of Object.keys(staticPayload)) {
       expect(allowedKeys.has(key), `unexpected key: ${key}`).toBe(true);
@@ -262,7 +264,7 @@ describe("deployment dashboard read-only render", () => {
       "utf8",
     );
     expect(source).not.toContain("assertDemoMutationAllowed");
-    expect(source).toContain("Promise.all");
+    expect(source).not.toContain("Promise.all");
   });
 });
 
@@ -311,6 +313,7 @@ describe("healthz route file", () => {
     );
     expect(source).toContain("buildStaticHealthPayload");
     expect(source).toContain("buildPublicHealthPayload");
+    expect(source).toContain("authenticatedWorkflowReady");
     expect(source).not.toContain("process.env.DATABASE_URL");
   });
 });

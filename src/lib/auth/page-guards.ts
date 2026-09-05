@@ -3,88 +3,109 @@ import "server-only";
 import { redirect } from "next/navigation";
 import {
   getOwnershipStore,
-  getOrCreateAuthenticatedUser,
-  OwnershipAuthorizationError,
   resolveOwnedAthleteAccessForSession,
   requireAthleteReadAccess,
   type AthleteAccessContext,
 } from "@/lib/auth";
 import { AuthenticationRequiredError } from "@/lib/auth/identity";
-import { AccountDisabledError } from "@/lib/auth/internal-user";
+import { AccountDisabledError, OwnershipAuthorizationError } from "@/lib/auth/internal-user";
+import { isPrivateOnboardingLegalAllowed } from "@/lib/privacy/legal-documents";
+import { LEGAL_CONFIGURATION_ERROR_CODE } from "@/lib/privacy/legal-configuration-error";
+import {
+  AthleteGatewayError,
+  accessContextFromReady,
+  resolveActiveAthleteContext,
+} from "./active-athlete-context";
+import { CANONICAL_SETUP_ROUTE } from "./canonical-setup-schema";
+import { sanitizeReturnPath } from "./safe-redirect";
+
+export { resolveActiveAthleteContext } from "./active-athlete-context";
 
 /**
- * Resolve the signed-in user's primary owned athlete (athlete_self), if any.
- * Never falls back to DEMO_ATHLETE_ID.
+ * Active athlete id from the server gateway.
+ * Auth/server failures throw — they are never returned as "no athlete".
  */
 export async function resolvePrimaryOwnedAthleteId(): Promise<string | null> {
-  const store = getOwnershipStore();
-  try {
-    const user = await getOrCreateAuthenticatedUser(store);
-    const relationships = await store.listActiveRelationshipsForUser(user.id);
-    const self = relationships.find((r) => r.relationshipType === "athlete_self");
-    return self?.athleteId ?? relationships[0]?.athleteId ?? null;
-  } catch (err) {
-    if (
-      err instanceof AuthenticationRequiredError ||
-      err instanceof AccountDisabledError
-    ) {
-      return null;
-    }
-    throw err;
+  const context = await resolveActiveAthleteContext();
+  if (context.status === "SIGNED_OUT") {
+    throw new AuthenticationRequiredError();
   }
+  if (context.status === "SERVER_ERROR") {
+    throw new AthleteGatewayError(context.reasonCode, context.correlationId);
+  }
+  if (context.status === "FORBIDDEN") {
+    throw new OwnershipAuthorizationError();
+  }
+  if (
+    context.status === "READY" ||
+    context.status === "PROFILE_INCOMPLETE" ||
+    context.status === "CONSENT_UPDATE_REQUIRED"
+  ) {
+    return context.activeAthleteId;
+  }
+  return null;
 }
 
 export async function requirePrimaryOwnedAthleteRead(
   resource = "journey",
 ): Promise<AthleteAccessContext & { athleteId: string }> {
-  const athleteId = await resolvePrimaryOwnedAthleteId();
-  if (!athleteId) {
+  const context = await resolveActiveAthleteContext({ resource });
+  if (context.status === "SIGNED_OUT") {
+    throw new AuthenticationRequiredError();
+  }
+  if (context.status === "SERVER_ERROR") {
+    throw new AthleteGatewayError(context.reasonCode, context.correlationId);
+  }
+  if (context.status === "FORBIDDEN") {
     throw new OwnershipAuthorizationError();
   }
-  const access = await requireAthleteReadAccess(
-    getOwnershipStore(),
-    athleteId,
-    resource,
-  );
-  return { ...access, athleteId };
+  if (context.status !== "READY" || !context.activeAthleteId) {
+    throw new OwnershipAuthorizationError();
+  }
+  return accessContextFromReady(context);
 }
 
-/** Page helper — redirect to sign-in or honest empty setup state. */
+function setupUrl(reason?: string): string {
+  if (!reason) return CANONICAL_SETUP_ROUTE;
+  return `${CANONICAL_SETUP_ROUTE}?reason=${encodeURIComponent(reason)}`;
+}
+
+/** Page helper — maps gateway states to sign-in, Setup, access-denied, or Retry. */
 export async function requirePageAthleteAccess(opts?: {
   resource?: string;
   signInRedirect?: string;
   setupPath?: string;
 }): Promise<AthleteAccessContext & { athleteId: string }> {
-  const store = getOwnershipStore();
-  try {
-    await getOrCreateAuthenticatedUser(store);
-  } catch (err) {
-    if (
-      err instanceof AuthenticationRequiredError ||
-      err instanceof AccountDisabledError
-    ) {
+  const setupPath = opts?.setupPath ?? CANONICAL_SETUP_ROUTE;
+  const context = await resolveActiveAthleteContext({
+    resource: opts?.resource ?? "journey",
+  });
+
+  switch (context.status) {
+    case "SIGNED_OUT":
       redirect(opts?.signInRedirect ?? "/sign-in");
-    }
-    throw err;
-  }
-
-  const athleteId = await resolvePrimaryOwnedAthleteId();
-  if (!athleteId) {
-    redirect(opts?.setupPath ?? "/dashboard/setup");
-  }
-
-  try {
-    const access = await requireAthleteReadAccess(
-      store,
-      athleteId,
-      opts?.resource ?? "journey",
-    );
-    return { ...access, athleteId };
-  } catch (err) {
-    if (err instanceof OwnershipAuthorizationError) {
-      redirect(opts?.setupPath ?? "/dashboard/setup");
-    }
-    throw err;
+      break;
+    case "NO_ATHLETE_LINK":
+      if (!isPrivateOnboardingLegalAllowed()) {
+        redirect(setupUrl(LEGAL_CONFIGURATION_ERROR_CODE));
+      }
+      redirect(setupPath);
+      break;
+    case "PROFILE_INCOMPLETE":
+      redirect(setupUrl("PROFILE_INCOMPLETE"));
+      break;
+    case "CONSENT_UPDATE_REQUIRED":
+      redirect(setupUrl("POLICY_UPDATE"));
+      break;
+    case "SERVER_ERROR":
+      throw new AthleteGatewayError(context.reasonCode, context.correlationId);
+    case "FORBIDDEN":
+      redirect("/dashboard/access-denied");
+      break;
+    case "READY":
+      return accessContextFromReady(context);
+    default:
+      throw new AthleteGatewayError("db_unavailable", context.correlationId);
   }
 }
 
@@ -93,21 +114,42 @@ export async function requirePageSessionAccess(sessionId: string): Promise<{
   userId: string;
 }> {
   const store = getOwnershipStore();
+  const context = await resolveActiveAthleteContext({
+    resource: "recruiting_board",
+  });
+  if (context.status === "SIGNED_OUT") {
+    redirect("/sign-in");
+  }
+  if (context.status === "SERVER_ERROR") {
+    throw new AthleteGatewayError(context.reasonCode, context.correlationId);
+  }
+  if (context.status === "NO_ATHLETE_LINK") {
+    redirect(CANONICAL_SETUP_ROUTE);
+  }
+  if (context.status === "PROFILE_INCOMPLETE") {
+    redirect(setupUrl("PROFILE_INCOMPLETE"));
+  }
+  if (context.status === "CONSENT_UPDATE_REQUIRED") {
+    redirect(setupUrl("POLICY_UPDATE"));
+  }
+  if (context.status === "FORBIDDEN" || !context.user) {
+    redirect("/dashboard/access-denied");
+  }
+
   try {
-    const user = await getOrCreateAuthenticatedUser(store);
     const resolved = await resolveOwnedAthleteAccessForSession(
       store,
       sessionId,
-      user.id,
+      context.user.id,
     );
     if (!resolved) {
-      redirect("/dashboard/setup");
+      redirect("/dashboard/access-denied");
     }
     await requireAthleteReadAccess(store, resolved.athleteId, "recruiting_board", {
-      user,
+      user: context.user,
       relationship: resolved.relationship,
     });
-    return { athleteId: resolved.athleteId, userId: user.id };
+    return { athleteId: resolved.athleteId, userId: context.user.id };
   } catch (err) {
     if (
       err instanceof AuthenticationRequiredError ||
@@ -116,8 +158,12 @@ export async function requirePageSessionAccess(sessionId: string): Promise<{
       redirect("/sign-in");
     }
     if (err instanceof OwnershipAuthorizationError) {
-      redirect("/dashboard/setup");
+      redirect("/dashboard/access-denied");
     }
     throw err;
   }
+}
+
+export function deepLinkAfterAuth(requestedPath: string | null | undefined): string {
+  return sanitizeReturnPath(requestedPath) ?? "/dashboard";
 }

@@ -33,7 +33,7 @@ describe("safe-redirect", () => {
     expect(sanitizeReturnPath("/investors")).toBeNull();
   });
 
-  it("prioritizes pending Save Board, then requested route, then setup", () => {
+  it("prioritizes pending Save Board, then requested route, then dashboard", () => {
     expect(
       resolvePostAuthRedirect({
         hasPendingSaveBoard: true,
@@ -59,7 +59,7 @@ describe("safe-redirect", () => {
       "/sign-up?redirect=%2Ffootball",
     );
     expect(buildAuthEntryHref("sign-in", "https://evil.test")).toBe("/sign-in");
-    expect(buildAuthEntryHref("sign-up", "/dashboard/setup")).toBe("/sign-up");
+    expect(buildAuthEntryHref("sign-up", "/dashboard")).toBe("/sign-up");
   });
 
   it("reads redirect search params", () => {

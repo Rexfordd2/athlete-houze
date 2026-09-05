@@ -20,8 +20,9 @@ import {
 import type { FootballGamePlanResult } from "@/lib/football-lead-magnet/types";
 import type { AgeGateValue } from "@/lib/privacy/types";
 import {
-  PLACEHOLDER_PRIVACY_VERSION,
-  PLACEHOLDER_TERMS_VERSION,
+  LEGAL_CONFIGURATION_ERROR_CODE,
+} from "@/lib/privacy/legal-configuration-error";
+import {
   PRIVATE_ONBOARDING_LEGAL_BLOCKED_MESSAGE,
   type LegalDocumentsStatus,
 } from "@/lib/privacy/legal-documents";
@@ -140,11 +141,11 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
 
   const privacyVersion =
     ui.phase === "loading" || ui.phase === "retryable_error"
-      ? PLACEHOLDER_PRIVACY_VERSION
+      ? ""
       : ui.privacyVersion;
   const termsVersion =
     ui.phase === "loading" || ui.phase === "retryable_error"
-      ? PLACEHOLDER_TERMS_VERSION
+      ? ""
       : ui.termsVersion;
   const pendingLegalReview =
     ui.phase === "loading" || ui.phase === "retryable_error"
@@ -163,17 +164,18 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
           approvedAt: "configured",
           approvedBy: "configured",
         }
-      : serverStatus
+        : serverStatus
         ? {
             ready: false,
             mode: "pending_legal_review",
-            privacyVersion: PLACEHOLDER_PRIVACY_VERSION,
-            termsVersion: PLACEHOLDER_TERMS_VERSION,
+            privacyVersion: "",
+            termsVersion: "",
             missing: [],
             reason:
               serverStatus.state === "retryable_error"
                 ? serverStatus.message
                 : serverStatus.message,
+            code: LEGAL_CONFIGURATION_ERROR_CODE,
           }
         : null;
 
@@ -220,10 +222,11 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
         ({
           ready: false,
           mode: "pending_legal_review",
-          privacyVersion: PLACEHOLDER_PRIVACY_VERSION,
-          termsVersion: PLACEHOLDER_TERMS_VERSION,
+          privacyVersion: "",
+          termsVersion: "",
           missing: [],
           reason: "Legal status loading",
+          code: LEGAL_CONFIGURATION_ERROR_CODE,
         } satisfies LegalDocumentsStatus),
       isProduction: !legalReady,
     });
@@ -385,12 +388,12 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
           Your anonymous game-plan preview stays available without saving. See{" "}
           <Link href="/privacy" className="text-electric hover:underline">
             Privacy
-          </Link>{" "}
-          ({privacyVersion}) and{" "}
+          </Link>
+          {privacyVersion ? ` (${privacyVersion})` : ""} and{" "}
           <Link href="/terms" className="text-electric hover:underline">
             Terms
-          </Link>{" "}
-          ({termsVersion}).
+          </Link>
+          {termsVersion ? ` (${termsVersion})` : ""}.
         </p>
         {isLoaded && !isSignedIn ? (
           <div className="space-y-3 rounded-sm border border-electric/30 bg-electric/10 p-3 text-sm text-white/90">
@@ -499,7 +502,7 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
           <Link href="/privacy" className="text-electric hover:underline">
             Privacy notice
           </Link>{" "}
-          (version {privacyVersion}).
+          {privacyVersion ? ` (version ${privacyVersion})` : ""}.
         </span>
       </label>
 
@@ -515,7 +518,7 @@ export function FootballSaveBoardPanel({ plan }: FootballSaveBoardPanelProps) {
           <Link href="/terms" className="text-electric hover:underline">
             Terms
           </Link>{" "}
-          (version {termsVersion}).
+          {termsVersion ? ` (version ${termsVersion})` : ""}.
         </span>
       </label>
 

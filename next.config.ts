@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import path from "path";
+import { PRIVATE_NO_STORE_HEADERS } from "./src/lib/http/private-no-store";
 
 const SECURITY_HEADERS = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -14,6 +15,10 @@ const NOINDEX_HEADERS = [
   { key: "X-Robots-Tag", value: "noindex, nofollow" },
   ...SECURITY_HEADERS,
 ];
+
+const AUTHENTICATED_NO_STORE_HEADERS = Object.entries(
+  PRIVATE_NO_STORE_HEADERS,
+).map(([key, value]) => ({ key, value }));
 
 function shouldExcludeOpenAiSdk(): boolean {
   const provider = process.env.AI_PROVIDER?.trim().toLowerCase();
@@ -63,6 +68,46 @@ const nextConfig: NextConfig = {
         destination: "/investors",
         permanent: true,
       },
+      {
+        source: "/onboarding",
+        destination: "/dashboard/setup",
+        permanent: false,
+      },
+      {
+        source: "/intake",
+        destination: "/dashboard/setup",
+        permanent: false,
+      },
+      {
+        source: "/setup",
+        destination: "/dashboard/setup",
+        permanent: false,
+      },
+      {
+        source: "/dashboard/onboarding",
+        destination: "/dashboard/setup",
+        permanent: false,
+      },
+      {
+        source: "/dashboard/intake",
+        destination: "/dashboard/setup",
+        permanent: false,
+      },
+      {
+        source: "/welcome",
+        destination: "/dashboard/setup",
+        permanent: false,
+      },
+      {
+        source: "/get-started",
+        destination: "/dashboard/setup",
+        permanent: false,
+      },
+      {
+        source: "/account/onboarding",
+        destination: "/dashboard/setup",
+        permanent: false,
+      },
     ];
   },
   async headers() {
@@ -85,7 +130,35 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/dashboard/:path*",
-        headers: NOINDEX_HEADERS,
+        headers: [...NOINDEX_HEADERS, ...AUTHENTICATED_NO_STORE_HEADERS],
+      },
+      {
+        source: "/api/ownership/:path*",
+        headers: AUTHENTICATED_NO_STORE_HEADERS,
+      },
+      {
+        source: "/api/athletes/:path*",
+        headers: AUTHENTICATED_NO_STORE_HEADERS,
+      },
+      {
+        source: "/api/athlete-context",
+        headers: AUTHENTICATED_NO_STORE_HEADERS,
+      },
+      {
+        source: "/api/orchestration/:path*",
+        headers: AUTHENTICATED_NO_STORE_HEADERS,
+      },
+      {
+        source: "/api/autopilot-actions/:path*",
+        headers: AUTHENTICATED_NO_STORE_HEADERS,
+      },
+      {
+        source: "/api/agents/:path*",
+        headers: AUTHENTICATED_NO_STORE_HEADERS,
+      },
+      {
+        source: "/api/passport/:path*",
+        headers: AUTHENTICATED_NO_STORE_HEADERS,
       },
       {
         source: "/passport/share/:path*",

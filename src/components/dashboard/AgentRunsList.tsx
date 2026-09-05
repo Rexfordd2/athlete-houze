@@ -31,10 +31,10 @@ export function AgentRunsList({ runs }: AgentRunsListProps) {
               messages once your profile has enough to work with.
             </p>
             <Link
-              href="/dashboard/setup"
+              href="/dashboard/recruiting-fitmap"
               className="focus-ring inline-block rounded-sm text-gold underline"
             >
-              Finish your setup to start the first run
+              Open Recruiting FitMap
             </Link>
           </li>
         ) : (

@@ -12,14 +12,10 @@ import {
   readLegalDocumentsStatus,
   toPublicLegalDocumentsView,
 } from "./legal-documents";
+import { LEGAL_CONFIGURATION_ERROR_CODE } from "./legal-configuration-error";
+import { TEST_CONFIGURED_LEGAL_ENV } from "./policy-configuration";
 
-const CONFIGURED_ENV = {
-  NODE_ENV: "production",
-  LEGAL_PRIVACY_VERSION: "privacy-2026-07-14",
-  LEGAL_TERMS_VERSION: "terms-2026-07-14",
-  LEGAL_APPROVED_AT: "2026-07-14T12:00:00.000Z",
-  LEGAL_APPROVED_BY: "ops@example.com",
-} as const;
+const CONFIGURED_ENV = TEST_CONFIGURED_LEGAL_ENV;
 
 describe("legal documents readiness", () => {
   afterEach(() => {
@@ -38,8 +34,11 @@ describe("legal documents readiness", () => {
       expect(status.missing).toContain("LEGAL_APPROVED_AT");
       expect(status.missing).toContain("LEGAL_APPROVED_BY");
     }
-    expect(status.privacyVersion).toBe(PLACEHOLDER_PRIVACY_VERSION);
-    expect(status.termsVersion).toBe(PLACEHOLDER_TERMS_VERSION);
+    expect(status.privacyVersion).toBe("");
+    expect(status.termsVersion).toBe("");
+    if (!status.ready) {
+      expect(status.code).toBe(LEGAL_CONFIGURATION_ERROR_CODE);
+    }
   });
 
   it("rejects placeholder LEGAL_* values as configured", () => {
@@ -182,7 +181,8 @@ describe("legal documents readiness", () => {
       readLegalDocumentsStatus(CONFIGURED_ENV),
     );
     expect(configuredView.pendingLegalReview).toBe(false);
-    expect(configuredView.message).toMatch(/operator configuration/i);
+    expect(configuredView.message).toMatch(/Privacy and Terms/i);
+    expect(configuredView.message.toLowerCase()).not.toMatch(/operator configuration/);
     expect(configuredView.message.toLowerCase()).not.toMatch(
       /legally approved|compliant/,
     );

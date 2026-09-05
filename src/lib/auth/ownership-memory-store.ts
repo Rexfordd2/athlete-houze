@@ -9,9 +9,11 @@ import type {
   CreateAthleteInput,
   CreateClaimInput,
   CreateRelationshipInput,
+  InsertPolicyAcknowledgementsInput,
   InternalUserRecord,
   OwnershipAuditRecord,
   OwnershipStore,
+  PolicyAcknowledgementRecord,
 } from "./ownership-types";
 
 function cloneScope(scope: { read: string[]; write: string[] }) {
@@ -28,6 +30,60 @@ export function createMemoryOwnershipStore(): OwnershipStore {
   const claimsByHash = new Map<string, string>();
   const sessionAthlete = new Map<string, string>();
   const audits: OwnershipAuditRecord[] = [];
+  const profiles = new Set<string>();
+  const acknowledgements: PolicyAcknowledgementRecord[] = [];
+
+  function snapshotState() {
+    return {
+      users: new Map(
+        [...users.entries()].map(([id, row]) => [id, { ...row }]),
+      ),
+      usersBySubject: new Map(usersBySubject),
+      athletes: new Map(
+        [...athletes.entries()].map(([id, row]) => [id, { ...row }]),
+      ),
+      relationships: new Map(
+        [...relationships.entries()].map(([id, row]) => [
+          id,
+          { ...row, permissionScope: cloneScope(row.permissionScope) },
+        ]),
+      ),
+      claims: new Map(
+        [...claims.entries()].map(([id, row]) => [
+          id,
+          { ...row, metadata: { ...row.metadata } },
+        ]),
+      ),
+      claimsByHash: new Map(claimsByHash),
+      sessionAthlete: new Map(sessionAthlete),
+      audits: audits.map((row) => ({ ...row, metadata: { ...row.metadata } })),
+      profiles: new Set(profiles),
+      acknowledgements: acknowledgements.map((row) => ({ ...row })),
+    };
+  }
+
+  function restoreState(snap: ReturnType<typeof snapshotState>) {
+    users.clear();
+    for (const [id, row] of snap.users) users.set(id, row);
+    usersBySubject.clear();
+    for (const [k, v] of snap.usersBySubject) usersBySubject.set(k, v);
+    athletes.clear();
+    for (const [id, row] of snap.athletes) athletes.set(id, row);
+    relationships.clear();
+    for (const [id, row] of snap.relationships) relationships.set(id, row);
+    claims.clear();
+    for (const [id, row] of snap.claims) claims.set(id, row);
+    claimsByHash.clear();
+    for (const [k, v] of snap.claimsByHash) claimsByHash.set(k, v);
+    sessionAthlete.clear();
+    for (const [k, v] of snap.sessionAthlete) sessionAthlete.set(k, v);
+    audits.length = 0;
+    audits.push(...snap.audits);
+    profiles.clear();
+    for (const id of snap.profiles) profiles.add(id);
+    acknowledgements.length = 0;
+    acknowledgements.push(...snap.acknowledgements);
+  }
 
   const store: OwnershipStore = {
     async findUserById(id) {
@@ -49,6 +105,7 @@ export function createMemoryOwnershipStore(): OwnershipStore {
         role: input.role ?? "athlete",
         clerkSubject: input.clerkSubject,
         accountStatus: "active",
+        activeAthleteId: null,
         createdAt: now,
         updatedAt: now,
       };
@@ -85,11 +142,35 @@ export function createMemoryOwnershipStore(): OwnershipStore {
         userId: input.userId,
         displayName: input.displayName,
         gradYear: input.gradYear,
+        classification: input.classification ?? "adult",
+        primarySport: input.primarySport ?? "football",
+        positionCode: input.positionCode ?? null,
+        homeState: input.homeState ?? null,
         createdAt: now,
         updatedAt: now,
       };
       athletes.set(row.id, row);
       return { ...row };
+    },
+    async updateAthlete(id, patch) {
+      const existing = athletes.get(id);
+      if (!existing) throw new Error("athlete_not_found");
+      const next: AthleteRecord = {
+        ...existing,
+        displayName: patch.displayName ?? existing.displayName,
+        gradYear: patch.gradYear ?? existing.gradYear,
+        classification: patch.classification ?? existing.classification,
+        primarySport: patch.primarySport ?? existing.primarySport,
+        positionCode:
+          patch.positionCode !== undefined
+            ? patch.positionCode
+            : existing.positionCode,
+        homeState:
+          patch.homeState !== undefined ? patch.homeState : existing.homeState,
+        updatedAt: new Date(),
+      };
+      athletes.set(id, next);
+      return { ...next };
     },
     async updateRecruitingSessionAthleteId(sessionId, athleteId) {
       sessionAthlete.set(sessionId, athleteId);
@@ -228,8 +309,64 @@ export function createMemoryOwnershipStore(): OwnershipStore {
       audits.push(row);
       return { ...row, metadata: { ...row.metadata } };
     },
+    async setActiveAthleteId(userId, athleteId) {
+      const existing = users.get(userId);
+      if (!existing) throw new Error("user_not_found");
+      users.set(userId, {
+        ...existing,
+        activeAthleteId: athleteId,
+        updatedAt: new Date(),
+      });
+    },
+    async ensureAthleteProfile(athleteId) {
+      if (!athletes.has(athleteId)) throw new Error("athlete_not_found");
+      profiles.add(athleteId);
+    },
+    async insertPolicyAcknowledgements(input: InsertPolicyAcknowledgementsInput) {
+      const acceptedAt = input.acceptedAt;
+      const results: PolicyAcknowledgementRecord[] = [];
+      for (const documentType of ["privacy", "terms"] as const) {
+        const version =
+          documentType === "privacy" ? input.privacyVersion : input.termsVersion;
+        if (!version.trim()) {
+          continue;
+        }
+        const existing = acknowledgements.find(
+          (row) =>
+            row.userId === input.userId &&
+            row.documentType === documentType &&
+            row.version === version,
+        );
+        if (existing) {
+          results.push({ ...existing });
+          continue;
+        }
+        const row: PolicyAcknowledgementRecord = {
+          id: randomUUID(),
+          userId: input.userId,
+          athleteId: input.athleteId,
+          documentType,
+          version,
+          acceptedAt,
+        };
+        acknowledgements.push(row);
+        results.push({ ...row });
+      }
+      return results;
+    },
+    async listPolicyAcknowledgementsForUser(userId) {
+      return acknowledgements
+        .filter((row) => row.userId === userId)
+        .map((row) => ({ ...row }));
+    },
     async runInTransaction(fn) {
-      return fn(store);
+      const snap = snapshotState();
+      try {
+        return await fn(store);
+      } catch (err) {
+        restoreState(snap);
+        throw err;
+      }
     },
   };
 

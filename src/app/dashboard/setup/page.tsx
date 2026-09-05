@@ -1,43 +1,77 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { GlassPanel } from "@/components/ui/GlassPanel";
-import { ParticipantSetupPanel } from "@/components/auth/ParticipantSetupPanel";
-import { requireCurrentInternalUser, getOwnershipStore } from "@/lib/auth";
-import { AuthenticationRequiredError } from "@/lib/auth/identity";
-import { AccountDisabledError } from "@/lib/auth/internal-user";
-import { readLegalDocumentsStatus } from "@/lib/privacy/legal-documents";
+import { CanonicalSetupForm } from "@/components/auth/CanonicalSetupForm";
+import {
+  AthleteGatewayError,
+  resolveActiveAthleteContext,
+} from "@/lib/auth/active-athlete-context";
+import {
+  DEFAULT_CANONICAL_PREFILL,
+  type CanonicalSetupPrefill,
+} from "@/lib/auth/canonical-setup-schema";
+import { sanitizeReturnPath } from "@/lib/auth/safe-redirect";
+import {
+  isPrivateOnboardingLegalAllowed,
+  readLegalDocumentsStatus,
+  toPublicLegalDocumentsView,
+} from "@/lib/privacy/legal-documents";
+import { LEGAL_CONFIGURATION_ERROR_CODE } from "@/lib/privacy/legal-configuration-error";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Participant onboarding when a signed-in user has no owned athlete yet.
- * Never falls back to DEMO_ATHLETE_ID. Auth-check remains diagnostic-only.
+ * Canonical Setup: create, edit (prefilled), or short consent-update.
+ * Uses the same active-athlete gateway as Autopilot, Graph, and Intelligence.
  */
-export default async function DashboardSetupPage() {
-  const store = getOwnershipStore();
-  try {
-    await requireCurrentInternalUser(store);
-  } catch (err) {
-    if (
-      err instanceof AuthenticationRequiredError ||
-      err instanceof AccountDisabledError
-    ) {
-      redirect("/sign-in?redirect=%2Fdashboard%2Fsetup");
-    }
-    throw err;
+export default async function DashboardSetupPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reason?: string; redirect?: string }>;
+}) {
+  const params = await searchParams;
+  const context = await resolveActiveAthleteContext({ resource: "journey" });
+
+  if (context.status === "SIGNED_OUT") {
+    redirect("/sign-in?redirect=%2Fdashboard%2Fsetup");
+  }
+  if (context.status === "SERVER_ERROR") {
+    throw new AthleteGatewayError(context.reasonCode, context.correlationId);
+  }
+  if (context.status === "FORBIDDEN") {
+    redirect("/dashboard/access-denied");
   }
 
-  const user = await requireCurrentInternalUser(store);
-  const relationships = await store.listActiveRelationshipsForUser(user.id);
-  const hasOwnedAthlete = relationships.some(
-    (r) => r.relationshipType === "athlete_self",
-  );
-  if (hasOwnedAthlete) {
-    redirect("/dashboard");
+  const requestedContinue = sanitizeReturnPath(params.redirect) ?? "/dashboard";
+  const continuePath =
+    requestedContinue === "/dashboard/setup" ||
+    requestedContinue.startsWith("/dashboard/setup?")
+      ? "/dashboard"
+      : requestedContinue;
+
+  if (context.status === "READY") {
+    redirect(continuePath);
   }
 
   const legal = readLegalDocumentsStatus();
+  const publicLegal = toPublicLegalDocumentsView(legal);
+  const legalConfigurationError =
+    !isPrivateOnboardingLegalAllowed() ||
+    params.reason === LEGAL_CONFIGURATION_ERROR_CODE;
+
+  const mode =
+    context.status === "CONSENT_UPDATE_REQUIRED"
+      ? "consent_update"
+      : context.status === "NO_ATHLETE_LINK"
+        ? "create"
+        : "edit";
+
+  const athletePrefill: CanonicalSetupPrefill =
+    context.prefill ?? {
+      ...DEFAULT_CANONICAL_PREFILL,
+      displayName: context.user?.fullName?.trim() || "",
+    };
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-10">
@@ -58,11 +92,15 @@ export default async function DashboardSetupPage() {
             </div>
           }
         >
-          <ParticipantSetupPanel
-            privacyVersion={legal.privacyVersion}
-            termsVersion={legal.termsVersion}
+          <CanonicalSetupForm
+            mode={mode}
+            prefill={athletePrefill}
+            continuePath={continuePath}
+            privacyVersion={publicLegal.privacyVersion}
+            termsVersion={publicLegal.termsVersion}
             legalReady={legal.ready}
-            hasOwnedAthlete={false}
+            privateOnboardingAllowed={publicLegal.privateOnboardingAllowed}
+            legalConfigurationError={legalConfigurationError}
           />
         </Suspense>
       </GlassPanel>

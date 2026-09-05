@@ -12,30 +12,73 @@ import { ClaimValidationError } from "./anonymous-claims";
 import { authorizeRecruitingBoardSession } from "./authorize-board-session";
 import { AuthenticationRequiredError, unauthorizedJsonResponse } from "@/lib/auth/identity";
 import { AccountDisabledError } from "@/lib/auth/internal-user";
+import { AthleteGatewayError } from "./active-athlete-context";
 import { isSchemaNotReadyError } from "@/lib/db/schema-readiness";
+import { applyPrivateApiResponseHeaders } from "@/lib/http/private-no-store";
+import { readOrCreateCorrelationId } from "@/lib/http/correlation-id";
 
-/** Existence-hiding denial for private APIs. */
-export function notFoundJsonResponse(): NextResponse {
-  return NextResponse.json({ error: "Not found" }, { status: 404 });
+function withPrivateHeaders(
+  response: NextResponse,
+  request?: Request,
+  correlationId?: string,
+): NextResponse {
+  applyPrivateApiResponseHeaders(response.headers, request, correlationId);
+  return response;
 }
 
-/** Required migrations are missing — retryable, and never accompanied by data. */
-export function schemaNotReadyJsonResponse(): NextResponse {
-  return NextResponse.json(
-    { error: "Service unavailable", code: "SCHEMA_NOT_READY" },
-    { status: 503, headers: { "Retry-After": "300" } },
+/** Existence-hiding denial for private APIs. */
+export function notFoundJsonResponse(request?: Request): NextResponse {
+  const correlationId = readOrCreateCorrelationId(request?.headers);
+  return withPrivateHeaders(
+    NextResponse.json({ error: "Not found" }, { status: 404 }),
+    request,
+    correlationId,
   );
 }
 
-export function ownershipErrorResponse(err: unknown): NextResponse {
+/** Required migrations are missing — retryable, and never accompanied by data. */
+export function schemaNotReadyJsonResponse(request?: Request): NextResponse {
+  const correlationId = readOrCreateCorrelationId(request?.headers);
+  return withPrivateHeaders(
+    NextResponse.json(
+      { error: "Service unavailable", code: "SCHEMA_NOT_READY", correlationId },
+      { status: 503, headers: { "Retry-After": "60" } },
+    ),
+    request,
+    correlationId,
+  );
+}
+
+export function serverErrorJsonResponse(
+  request?: Request,
+  correlationId?: string,
+): NextResponse {
+  const id = correlationId ?? readOrCreateCorrelationId(request?.headers);
+  return withPrivateHeaders(
+    NextResponse.json(
+      { error: "Service unavailable", code: "SERVER_ERROR", correlationId: id },
+      { status: 503, headers: { "Retry-After": "15" } },
+    ),
+    request,
+    id,
+  );
+}
+
+export function ownershipErrorResponse(err: unknown, request?: Request): NextResponse {
+  const correlationId = readOrCreateCorrelationId(request?.headers);
   if (
     err instanceof AuthenticationRequiredError ||
     (err instanceof Error && err.name === "AuthenticationRequiredError")
   ) {
-    return unauthorizedJsonResponse();
+    const response = unauthorizedJsonResponse();
+    applyPrivateApiResponseHeaders(response.headers, request, correlationId);
+    return response;
   }
   if (isSchemaNotReadyError(err)) {
-    return schemaNotReadyJsonResponse();
+    return schemaNotReadyJsonResponse(request);
+  }
+  if (err instanceof AthleteGatewayError) {
+    return serverErrorJsonResponse(request, err.correlationId);
   }
   if (
     err instanceof AccountDisabledError ||
@@ -46,9 +89,9 @@ export function ownershipErrorResponse(err: unknown): NextResponse {
         err.name === "OwnershipAuthorizationError" ||
         err.name === "ClaimValidationError"))
   ) {
-    return notFoundJsonResponse();
+    return notFoundJsonResponse(request);
   }
-  return NextResponse.json({ error: "Not found" }, { status: 404 });
+  return serverErrorJsonResponse(request, correlationId);
 }
 
 export async function requireApiOwnedSession(

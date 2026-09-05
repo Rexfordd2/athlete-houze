@@ -555,15 +555,23 @@ describe("runTypedAgent", () => {
 
 describe("dashboard page render", () => {
   it("does not trigger plan or action mutations during render", () => {
-    const source = readFileSync(
+    const home = readFileSync(
       path.join(process.cwd(), "src/app/dashboard/page.tsx"),
       "utf8",
     );
+    const autopilot = readFileSync(
+      path.join(process.cwd(), "src/app/dashboard/autopilot/page.tsx"),
+      "utf8",
+    );
 
-    expect(source).not.toMatch(/generateAutopilotPlanAction/);
-    expect(source).not.toMatch(/createActionsFromPlan/);
-    expect(source).not.toMatch(/generateAutopilotPlan\(/);
-    expect(source).toMatch(/getTodaysActionsForAthlete/);
-    expect(source).toMatch(/DashboardActions/);
+    expect(home).not.toMatch(/generateAutopilotPlanAction/);
+    expect(home).not.toMatch(/createActionsFromPlan/);
+    expect(home).not.toMatch(/generateAutopilotPlan\(/);
+    expect(home).not.toMatch(/getTodaysActionsForAthlete/);
+    expect(autopilot).not.toMatch(/generateAutopilotPlanAction/);
+    expect(autopilot).not.toMatch(/createActionsFromPlan/);
+    expect(autopilot).not.toMatch(/generateAutopilotPlan\(/);
+    expect(autopilot).toMatch(/getTodaysActionsForAthlete/);
+    expect(autopilot).toMatch(/TodaysAutopilotActions/);
   });
 });

@@ -27,6 +27,8 @@ export const users = pgTable("users", {
   accountStatus: accountStatusEnum("account_status")
     .notNull()
     .default("active"),
+  /** Selected athlete for authenticated product context. */
+  activeAthleteId: uuid("active_athlete_id"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
@@ -92,6 +94,11 @@ export const athletes = pgTable("athletes", {
   positionId: uuid("position_id").references(() => positions.id),
   gradYear: integer("grad_year").notNull(),
   displayName: text("display_name").notNull(),
+  /** Canonical Setup classification: adult | high_school. */
+  classification: text("classification").notNull().default("adult"),
+  primarySport: text("primary_sport").notNull().default("football"),
+  positionCode: text("position_code"),
+  homeState: text("home_state"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),

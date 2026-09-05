@@ -14,14 +14,17 @@ import {
 import { getOwnershipStore } from "@/lib/auth/ownership-store";
 import { logClaimDiagnostic } from "@/lib/auth/claim-diagnostics";
 import { loadSessionIntakeForClaim } from "@/lib/recruiting-board/load-session-intake-for-claim";
+import { mapLegacyIntakeToCanonical } from "@/lib/auth/canonical-setup-schema";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { redactProductionError } from "@/lib/dev/mvp-guards";
 import { evaluateAgeGate, isYouthGuardianRequired } from "@/lib/privacy/age-gate";
 import {
   assertPrivateOnboardingLegalReady,
   hasCurrentLegalAcknowledgement,
+  isPlaceholderPolicyVersion,
   PrivateOnboardingLegalBlockedError,
 } from "@/lib/privacy/legal-documents";
+import { LEGAL_CONFIGURATION_ERROR_CODE } from "@/lib/privacy/legal-configuration-error";
 import { recordConsentEventMemory } from "@/lib/privacy/consent-record-memory";
 import type { AgeGateValue } from "@/lib/privacy/types";
 
@@ -34,8 +37,8 @@ const claimAndSaveSchema = z.object({
   termsAcknowledged: z.boolean(),
   privacyNoticeAcknowledged: z.boolean(),
   ageGate: z.enum(["thirteen_plus", "under_thirteen", "prefer_not"]),
-  privacyVersion: z.string().min(1).max(120),
-  termsVersion: z.string().min(1).max(120),
+  privacyVersion: z.string().max(120),
+  termsVersion: z.string().max(120),
   // Ignored — never trusted for identity
   userId: z.string().optional(),
   athleteId: z.string().optional(),
@@ -48,11 +51,13 @@ export type ClaimAndSaveFootballBoardResult =
       privacyVersion: string;
       termsVersion: string;
       owned: true;
+      activeAthleteId: string;
     }
   | {
       success: false;
       error: string;
       requiresAuth?: true;
+      code?: typeof LEGAL_CONFIGURATION_ERROR_CODE;
     };
 
 /**
@@ -89,7 +94,11 @@ export async function claimAndSaveFootballBoard(
       legalStatus = assertPrivateOnboardingLegalReady();
     } catch (err) {
       if (err instanceof PrivateOnboardingLegalBlockedError) {
-        return { success: false, error: err.message };
+        return {
+          success: false,
+          error: err.message,
+          code: LEGAL_CONFIGURATION_ERROR_CODE,
+        };
       }
       throw err;
     }
@@ -129,18 +138,31 @@ export async function claimAndSaveFootballBoard(
     }
 
     if (
-      !hasCurrentLegalAcknowledgement({
-        acknowledgedPrivacyVersion: data.privacyVersion,
-        acknowledgedTermsVersion: data.termsVersion,
-        currentPrivacyVersion: legalStatus.privacyVersion,
-        currentTermsVersion: legalStatus.termsVersion,
-      })
+      isPlaceholderPolicyVersion(data.privacyVersion) ||
+      isPlaceholderPolicyVersion(data.termsVersion)
     ) {
       return {
         success: false,
-        error:
-          "Privacy or Terms versions changed. Review the current notices and renew acknowledgement before saving.",
+        error: "Placeholder Privacy or Terms versions cannot be recorded as approved.",
+        code: LEGAL_CONFIGURATION_ERROR_CODE,
       };
+    }
+
+    if (legalStatus.ready) {
+      if (
+        !hasCurrentLegalAcknowledgement({
+          acknowledgedPrivacyVersion: data.privacyVersion,
+          acknowledgedTermsVersion: data.termsVersion,
+          currentPrivacyVersion: legalStatus.privacyVersion,
+          currentTermsVersion: legalStatus.termsVersion,
+        })
+      ) {
+        return {
+          success: false,
+          error:
+            "Privacy or Terms versions changed. Review the current notices and renew acknowledgement before saving.",
+        };
+      }
     }
 
     const store = getOwnershipStore();
@@ -160,6 +182,35 @@ export async function claimAndSaveFootballBoard(
     });
 
     try {
+      await store.setActiveAthleteId(verifiedUser.id, claimed.athleteId);
+      await store.ensureAthleteProfile(claimed.athleteId);
+      if (!claimed.alreadyOwned) {
+        const mapped = mapLegacyIntakeToCanonical(intake);
+        await store.updateAthlete(claimed.athleteId, {
+          classification: mapped.classification,
+          primarySport: mapped.primarySport,
+          positionCode: mapped.position,
+          homeState: mapped.state,
+        });
+      }
+      if (
+        legalStatus.ready &&
+        legalStatus.privacyVersion &&
+        legalStatus.termsVersion &&
+        !isPlaceholderPolicyVersion(legalStatus.privacyVersion) &&
+        !isPlaceholderPolicyVersion(legalStatus.termsVersion)
+      ) {
+        await store.insertPolicyAcknowledgements({
+          userId: verifiedUser.id,
+          athleteId: claimed.athleteId,
+          source: "football_save",
+          privacyVersion: legalStatus.privacyVersion,
+          termsVersion: legalStatus.termsVersion,
+          acceptedAt: new Date(),
+          youthPath: data.youthPath,
+          guardianAcknowledged: data.guardianAcknowledged,
+        });
+      }
       recordConsentEventMemory({
         source: "football_save",
         sessionId: data.sessionId,
@@ -207,6 +258,7 @@ export async function claimAndSaveFootballBoard(
       privacyVersion: legalStatus.privacyVersion,
       termsVersion: legalStatus.termsVersion,
       owned: true,
+      activeAthleteId: claimed.athleteId,
     };
   } catch (err) {
     if (err instanceof AuthenticationRequiredError) {

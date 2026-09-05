@@ -103,11 +103,12 @@ describe("public Recruiting Board contracts", () => {
     expect(source).toContain("onResetFilters");
   });
 
-  it("dashboard overview ends with a Recruiting Board CTA", () => {
+  it("dashboard Home ends with Recruiting FitMap shortcuts", () => {
     const source = read(
       "src/components/athlete-houze/AthleteOverviewHome.tsx",
     );
-    expect(source).toContain('href="/dashboard/recruiting-board"');
-    expect(source).toContain("Recruiting Board");
+    expect(source).toContain("RECRUITING_FITMAP_PATH");
+    expect(source).toContain("Recruiting FitMap");
+    expect(source).not.toContain("Recruiting Board");
   });
 });

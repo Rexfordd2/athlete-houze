@@ -107,7 +107,7 @@ export default function TermsPage() {
           <p>
             We may update these terms as the beta changes. Material changes apply prospectively
             after notice. Questions or legal notices may be sent to{" "}
-            <a className="text-electric hover:underline" href="mailto:monstermasteryfb@gmail.com">
+            <a className="text-electric underline underline-offset-2" href="mailto:monstermasteryfb@gmail.com">
               monstermasteryfb@gmail.com
             </a>.
           </p>

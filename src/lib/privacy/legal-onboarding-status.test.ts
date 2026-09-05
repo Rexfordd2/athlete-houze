@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { TEST_CONFIGURED_LEGAL_ENV } from "./policy-configuration";
 import {
   PRIVATE_ONBOARDING_LEGAL_BLOCKED_MESSAGE,
   PLACEHOLDER_PRIVACY_VERSION,
@@ -15,13 +16,7 @@ import {
   type SaveBoardFormLegalInput,
 } from "./legal-onboarding-status";
 
-const CONFIGURED_ENV = {
-  NODE_ENV: "production",
-  LEGAL_PRIVACY_VERSION: "privacy-2026-07-14",
-  LEGAL_TERMS_VERSION: "terms-2026-07-14",
-  LEGAL_APPROVED_AT: "2026-07-14T12:00:00.000Z",
-  LEGAL_APPROVED_BY: "ops@example.com",
-} as const;
+const CONFIGURED_ENV = TEST_CONFIGURED_LEGAL_ENV;
 
 const completeForm: SaveBoardFormLegalInput = {
   ageGate: "thirteen_plus",

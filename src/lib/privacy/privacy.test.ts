@@ -22,6 +22,7 @@ import {
   PRIVATE_ONBOARDING_LEGAL_BLOCKED_MESSAGE,
   readLegalDocumentsStatus,
 } from "./legal-documents";
+import { applyTestConfiguredLegalEnv, TEST_CONFIGURED_LEGAL_ENV } from "./policy-configuration";
 
 describe("privacy age gate", () => {
   it("blocks under-thirteen", () => {
@@ -49,8 +50,8 @@ describe("privacy store", () => {
       ageGate: "thirteen_plus",
     });
     expect(row.id).toBeTruthy();
-    expect(row.policyVersion).toBe(PLACEHOLDER_PRIVACY_VERSION);
-    expect(row.termsVersion).toBe(PLACEHOLDER_TERMS_VERSION);
+    expect(row.policyVersion).toBe("");
+    expect(row.termsVersion).toBe("");
     expect(row.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(row.metadata.acknowledgedAt).toBe(row.createdAt);
     expect(JSON.stringify(row).toLowerCase()).not.toMatch(
@@ -59,10 +60,7 @@ describe("privacy store", () => {
   });
 
   it("stores configured policy versions on consent durability", () => {
-    vi.stubEnv("LEGAL_PRIVACY_VERSION", "privacy-2026-07-14");
-    vi.stubEnv("LEGAL_TERMS_VERSION", "terms-2026-07-14");
-    vi.stubEnv("LEGAL_APPROVED_AT", "2026-07-14T12:00:00.000Z");
-    vi.stubEnv("LEGAL_APPROVED_BY", "ops@example.com");
+    applyTestConfiguredLegalEnv((name, value) => vi.stubEnv(name, value));
 
     const row = recordConsentEvent({
       source: "football_save",
@@ -128,13 +126,7 @@ describe("private save legal gates via football board", () => {
   it("allows anonymous-preview posture without durable save acknowledgements", () => {
     // Anonymous preview does not call canSaveFootballBoard; durable save does.
     // Missing legal ack must not save.
-    const configured = readLegalDocumentsStatus({
-      NODE_ENV: "production",
-      LEGAL_PRIVACY_VERSION: "privacy-2026-07-14",
-      LEGAL_TERMS_VERSION: "terms-2026-07-14",
-      LEGAL_APPROVED_AT: "2026-07-14T12:00:00.000Z",
-      LEGAL_APPROVED_BY: "ops@example.com",
-    });
+    const configured = readLegalDocumentsStatus(TEST_CONFIGURED_LEGAL_ENV);
     const gate = canSaveFootballBoard({
       unlockAcknowledged: true,
       youthPath: false,
@@ -149,13 +141,7 @@ describe("private save legal gates via football board", () => {
   });
 
   it("requires renewed acknowledgement after version change", () => {
-    const configured = readLegalDocumentsStatus({
-      NODE_ENV: "production",
-      LEGAL_PRIVACY_VERSION: "privacy-2026-07-14",
-      LEGAL_TERMS_VERSION: "terms-2026-07-14",
-      LEGAL_APPROVED_AT: "2026-07-14T12:00:00.000Z",
-      LEGAL_APPROVED_BY: "ops@example.com",
-    });
+    const configured = readLegalDocumentsStatus(TEST_CONFIGURED_LEGAL_ENV);
     const gate = canSaveFootballBoard({
       unlockAcknowledged: true,
       youthPath: true,
@@ -175,13 +161,7 @@ describe("private save legal gates via football board", () => {
   });
 
   it("allows configured legal documents with guardian ack on youth path", () => {
-    const configured = readLegalDocumentsStatus({
-      NODE_ENV: "production",
-      LEGAL_PRIVACY_VERSION: "privacy-2026-07-14",
-      LEGAL_TERMS_VERSION: "terms-2026-07-14",
-      LEGAL_APPROVED_AT: "2026-07-14T12:00:00.000Z",
-      LEGAL_APPROVED_BY: "ops@example.com",
-    });
+    const configured = readLegalDocumentsStatus(TEST_CONFIGURED_LEGAL_ENV);
     const gate = canSaveFootballBoard({
       unlockAcknowledged: true,
       youthPath: true,

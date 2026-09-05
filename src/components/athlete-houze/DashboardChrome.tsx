@@ -40,7 +40,7 @@ function MinimalBoardDocumentHeader() {
           prefetch={false}
           className="hidden shrink-0 font-hud text-[10px] uppercase tracking-wider text-muted transition hover:text-gold sm:inline"
         >
-          Overview
+          Home
         </Link>
       </div>
     </header>
@@ -94,11 +94,11 @@ export function DashboardChrome({ children }: { children: ReactNode }) {
               Data request
             </Link>
             <Link
-              href="/demo"
+              href="/dashboard/settings"
               prefetch={false}
               className="hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
             >
-              Experience
+              Settings
             </Link>
           </div>
         </div>

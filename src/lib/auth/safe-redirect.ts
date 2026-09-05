@@ -3,7 +3,8 @@
  * Rejects external, protocol-relative, javascript:, and malformed values.
  */
 
-export const DEFAULT_POST_AUTH_PATH = "/dashboard/setup";
+/** Landing after sign-in; the athlete gateway then sends NO_ATHLETE_LINK to Setup. */
+export const DEFAULT_POST_AUTH_PATH = "/dashboard";
 
 /** Athlete-facing routes allowed as post-auth return destinations. */
 const ATHLETE_FACING_PREFIXES = [
@@ -90,7 +91,7 @@ export type ResolvePostAuthRedirectInput = {
  * Priority:
  * 1. Valid pending Save Board / claim destination
  * 2. Valid requested athlete-facing route
- * 3. /dashboard/setup
+ * 3. /dashboard (gateway maps missing profile to Setup)
  */
 export function resolvePostAuthRedirect(
   input: ResolvePostAuthRedirectInput = {},

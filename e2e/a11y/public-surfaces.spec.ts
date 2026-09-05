@@ -235,6 +235,26 @@ test("investors page does not issue failing Clerk CORS RSC prefetches", async ({
   await assertNoAccountsCorsPrefetch(page, "/investors");
 });
 
+test("obsolete intake URLs redirect toward canonical Setup", async ({
+  page,
+}) => {
+  const response = await page.goto("/onboarding", { waitUntil: "load" });
+  expect(response?.status(), "/onboarding HTTP status").toBeLessThan(400);
+  expect(page.url()).toMatch(/dashboard\/setup|sign-in/i);
+});
+
+test("anonymous /dashboard/setup does not render the intake form", async ({
+  page,
+}) => {
+  test.skip(
+    !process.env.CLERK_SECRET_KEY?.trim(),
+    "CLERK_SECRET_KEY required for Clerk auth.protect() redirects",
+  );
+  await page.goto("/dashboard/setup", { waitUntil: "load" });
+  await expect(page).toHaveURL(/sign-in/i);
+  await expect(page.getByTestId("canonical-setup-form")).toHaveCount(0);
+});
+
 test("protected public links remain keyboard reachable and clickable", async ({
   page,
 }) => {

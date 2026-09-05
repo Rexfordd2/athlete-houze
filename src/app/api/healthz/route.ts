@@ -58,6 +58,13 @@ export async function GET() {
         warningsCount: 0,
         blockersCount: 0,
         releaseSha: null,
+        legalConfiguration: {
+          ready: false,
+          privateOnboardingAllowed: process.env.NODE_ENV !== "production",
+          reasonCodes: ["legal_documents_not_configured"],
+          missing: [],
+        },
+        authenticatedWorkflowReady: false,
       },
       { status: 200 },
     );

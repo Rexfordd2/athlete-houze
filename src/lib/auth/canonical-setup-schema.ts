@@ -1,0 +1,308 @@
+import { z } from "zod";
+
+/** Presentation order for the canonical Athlete Houze Setup form. */
+export const CANONICAL_SETUP_FIELD_ORDER = [
+  "relationshipIntent",
+  "classification",
+  "primarySport",
+  "position",
+  "gradYear",
+  "state",
+  "legalAcknowledged",
+] as const;
+
+export const CANONICAL_SETUP_ROUTE = "/dashboard/setup" as const;
+
+/** Obsolete intake URLs — compatibility redirects only. */
+export const OBSOLETE_INTAKE_PATHS = [
+  "/onboarding",
+  "/intake",
+  "/setup",
+  "/dashboard/onboarding",
+  "/dashboard/intake",
+  "/welcome",
+  "/get-started",
+  "/account/onboarding",
+] as const;
+
+export const RELATIONSHIP_INTENT_OPTIONS = [
+  { value: "athlete_self", label: "I am the athlete" },
+  { value: "parent_or_guardian", label: "I am the parent or guardian" },
+] as const;
+
+export const CLASSIFICATION_OPTIONS = [
+  { value: "adult", label: "Adult athlete (18+)" },
+  { value: "high_school", label: "High school athlete (13–17)" },
+] as const;
+
+export const PRIMARY_SPORT_OPTIONS = [
+  { value: "football", label: "Football" },
+  { value: "other", label: "Other" },
+] as const;
+
+export const US_STATE_OPTIONS = [
+  "AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA",
+  "KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ",
+  "NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT",
+  "VA","WA","WV","WI","WY","DC",
+] as const;
+
+export const FOOTBALL_POSITION_OPTIONS = [
+  { value: "QB", label: "QB" },
+  { value: "RB", label: "RB" },
+  { value: "FB", label: "FB" },
+  { value: "WR", label: "WR" },
+  { value: "TE", label: "TE" },
+  { value: "OT", label: "OT" },
+  { value: "IOL", label: "IOL" },
+  { value: "OL", label: "OL" },
+  { value: "DE", label: "DE" },
+  { value: "DT", label: "DT" },
+  { value: "DL", label: "DL" },
+  { value: "EDGE", label: "EDGE" },
+  { value: "LB", label: "LB" },
+  { value: "ILB", label: "ILB" },
+  { value: "OLB", label: "OLB" },
+  { value: "CB", label: "CB" },
+  { value: "S", label: "S" },
+  { value: "FS", label: "FS" },
+  { value: "SS", label: "SS" },
+  { value: "NB", label: "NB" },
+  { value: "K", label: "K" },
+  { value: "P", label: "P" },
+  { value: "LS", label: "LS" },
+  { value: "ATH", label: "ATH" },
+] as const;
+
+export type RelationshipIntent = (typeof RELATIONSHIP_INTENT_OPTIONS)[number]["value"];
+export type SetupClassification = (typeof CLASSIFICATION_OPTIONS)[number]["value"];
+export type PrimarySport = (typeof PRIMARY_SPORT_OPTIONS)[number]["value"];
+export type CanonicalSetupIntent = "save_profile" | "consent_update";
+
+export type CanonicalSetupPrefill = {
+  displayName: string;
+  relationshipIntent: RelationshipIntent;
+  classification: SetupClassification;
+  primarySport: PrimarySport;
+  position: string | null;
+  gradYear: number;
+  state: string | null;
+};
+
+function emptyToNull(value: unknown): string | null {
+  if (value == null) return null;
+  const trimmed = String(value).trim();
+  return trimmed ? trimmed : null;
+}
+
+/** Optional Setup fields are never treated as incomplete when blank. */
+export function isCanonicalOptionalFieldIncomplete(
+  _field: "position" | "state",
+  value: string | null | undefined,
+): boolean {
+  void value;
+  return false;
+}
+
+/** Required canonical Setup fields only — optional position/state never count. */
+export function isCanonicalProfileComplete(input: {
+  classification?: string | null;
+  primarySport?: string | null;
+  gradYear?: number | null;
+}): boolean {
+  const classification =
+    input.classification === "adult" || input.classification === "high_school";
+  const sport =
+    input.primarySport === "football" || input.primarySport === "other";
+  const year =
+    typeof input.gradYear === "number" &&
+    Number.isFinite(input.gradYear) &&
+    input.gradYear >= 2000 &&
+    input.gradYear <= 2040;
+  return classification && sport && year;
+}
+
+export function positionsForSport(
+  sport: PrimarySport | string,
+): ReadonlyArray<{ value: string; label: string }> {
+  return sport === "football" ? FOOTBALL_POSITION_OPTIONS : [];
+}
+
+const optionalPosition = z.preprocess(emptyToNull, z.union([z.null(), z.string().max(12)]));
+
+const optionalState = z.preprocess(
+  emptyToNull,
+  z.union([
+    z.null(),
+    z
+      .string()
+      .regex(/^[A-Za-z]{2}$/, "Use a two-letter state code.")
+      .transform((v) => v.toUpperCase()),
+  ]),
+);
+
+export const canonicalProfileFieldsSchema = z.object({
+  relationshipIntent: z.enum(["athlete_self", "parent_or_guardian"]),
+  classification: z.enum(["adult", "high_school"]),
+  primarySport: z.enum(["football", "other"]),
+  position: optionalPosition,
+  gradYear: z.coerce.number().int().min(2000).max(2040),
+  state: optionalState,
+  guardianAcknowledged: z.boolean().optional().default(false),
+  displayName: z
+    .string()
+    .trim()
+    .max(120)
+    .optional()
+    .transform((v) => v || undefined),
+});
+
+export const canonicalSaveProfileSchema = canonicalProfileFieldsSchema.extend({
+  intent: z.literal("save_profile"),
+  legalAcknowledged: z.boolean().optional().default(false),
+});
+
+export const canonicalConsentUpdateSchema = z.object({
+  intent: z.literal("consent_update"),
+  legalAcknowledged: z.literal(true),
+});
+
+export const canonicalSetupPayloadSchema = z.discriminatedUnion("intent", [
+  canonicalSaveProfileSchema,
+  canonicalConsentUpdateSchema,
+]);
+
+export type CanonicalSaveProfileInput = z.infer<typeof canonicalSaveProfileSchema>;
+export type CanonicalConsentUpdateInput = z.infer<typeof canonicalConsentUpdateSchema>;
+export type CanonicalSetupPayload = z.infer<typeof canonicalSetupPayloadSchema>;
+
+export function normalizeCanonicalSetupInput(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const rec = { ...(raw as Record<string, unknown>) };
+  if (rec.intent !== "save_profile" && rec.intent !== "consent_update") {
+    rec.intent = "save_profile";
+  }
+  if (rec.position == null && rec.footballPosition != null) {
+    rec.position = rec.footballPosition;
+  }
+  return rec;
+}
+
+export function validateCanonicalSetupPayload(raw: unknown) {
+  return canonicalSetupPayloadSchema.safeParse(normalizeCanonicalSetupInput(raw));
+}
+
+export function setupValidationMessage(error: z.ZodError): string {
+  const issue = error.issues[0];
+  return issue?.message?.trim() || "Check your profile details and try again.";
+}
+
+export function acknowledgementsMatchCurrentPolicies(input: {
+  legalReady: boolean;
+  acknowledgements: ReadonlyArray<{ documentType: string; version: string }>;
+  currentPrivacyVersion: string;
+  currentTermsVersion: string;
+}): boolean {
+  if (!input.legalReady) return true;
+  const privacyOk = input.acknowledgements.some(
+    (row) =>
+      row.documentType === "privacy" &&
+      row.version === input.currentPrivacyVersion,
+  );
+  const termsOk = input.acknowledgements.some(
+    (row) =>
+      row.documentType === "terms" && row.version === input.currentTermsVersion,
+  );
+  return privacyOk && termsOk;
+}
+
+/**
+ * Adult/minor + guardian product safeguards (not a legal determination).
+ */
+export function evaluateCanonicalSetupSafeguards(input: {
+  relationshipIntent: RelationshipIntent;
+  classification: SetupClassification;
+  guardianAcknowledged?: boolean;
+}): { ok: true } | { ok: false; reason: string } {
+  if (
+    input.classification === "high_school" &&
+    input.relationshipIntent === "athlete_self" &&
+    !input.guardianAcknowledged
+  ) {
+    return {
+      ok: false,
+      reason:
+        "High-school athletes need a parent/guardian path acknowledgment before creating a durable profile. Under-13 self-service is not available.",
+    };
+  }
+  return { ok: true };
+}
+
+export type LegacyRecruitingIntakeLike = {
+  athleteNameOptional?: string | null;
+  position?: string | null;
+  gradYear?: string | number | null;
+  currentLevel?: string | null;
+  statesRegions?: string[] | null;
+  footballType?: string | null;
+};
+
+/**
+ * Map recruiting-session intake onto the canonical Setup model.
+ * Does not delete or rewrite the stored recruiting snapshot.
+ */
+export function mapLegacyIntakeToCanonical(
+  intake: LegacyRecruitingIntakeLike | null | undefined,
+  fallback?: Partial<CanonicalSetupPrefill>,
+): CanonicalSetupPrefill {
+  const yearRaw = intake?.gradYear;
+  const year =
+    typeof yearRaw === "number"
+      ? yearRaw
+      : Number.parseInt(String(yearRaw ?? "").trim(), 10);
+  const current = new Date().getUTCFullYear();
+  const gradYear =
+    Number.isFinite(year) && year >= 2000 && year <= 2040 ? year : fallback?.gradYear ?? current + 1;
+
+  const level = (intake?.currentLevel ?? "").trim().toLowerCase();
+  const classification: SetupClassification =
+    level === "high_school" ? "high_school" : "adult";
+
+  const positionRaw = emptyToNull(intake?.position);
+  const allowed = new Set<string>(FOOTBALL_POSITION_OPTIONS.map((p) => p.value));
+  const positionCode = positionRaw ? positionRaw.toUpperCase() : null;
+  const position =
+    positionCode && allowed.has(positionCode)
+      ? positionCode
+      : positionCode
+        ? positionCode.slice(0, 12)
+        : fallback?.position ?? null;
+
+  const stateRaw = intake?.statesRegions?.[0];
+  const stateCode = emptyToNull(stateRaw)?.toUpperCase() ?? null;
+  const state =
+    stateCode && (US_STATE_OPTIONS as readonly string[]).includes(stateCode)
+      ? stateCode
+      : fallback?.state ?? null;
+
+  return {
+    displayName:
+      emptyToNull(intake?.athleteNameOptional) || fallback?.displayName || "Athlete",
+    relationshipIntent: fallback?.relationshipIntent ?? "athlete_self",
+    classification: fallback?.classification ?? classification,
+    primarySport: fallback?.primarySport ?? "football",
+    position,
+    gradYear,
+    state,
+  };
+}
+
+export const DEFAULT_CANONICAL_PREFILL: CanonicalSetupPrefill = {
+  displayName: "",
+  relationshipIntent: "athlete_self",
+  classification: "adult",
+  primarySport: "football",
+  position: null,
+  gradYear: new Date().getUTCFullYear() + 1,
+  state: null,
+};

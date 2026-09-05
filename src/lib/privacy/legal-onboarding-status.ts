@@ -5,8 +5,6 @@
  */
 
 import {
-  PLACEHOLDER_PRIVACY_VERSION,
-  PLACEHOLDER_TERMS_VERSION,
   PRIVATE_ONBOARDING_LEGAL_BLOCKED_MESSAGE,
   readLegalDocumentsStatus,
   toPublicLegalDocumentsView,
@@ -147,13 +145,9 @@ export function normalizeLegalOnboardingStatusResult(
       return retryableLegalStatusError("legal_status_invalid_payload");
     }
     const privacyVersion =
-      typeof value.privacyVersion === "string" && value.privacyVersion.trim()
-        ? value.privacyVersion
-        : PLACEHOLDER_PRIVACY_VERSION;
+      typeof value.privacyVersion === "string" ? value.privacyVersion.trim() : "";
     const termsVersion =
-      typeof value.termsVersion === "string" && value.termsVersion.trim()
-        ? value.termsVersion
-        : PLACEHOLDER_TERMS_VERSION;
+      typeof value.termsVersion === "string" ? value.termsVersion.trim() : "";
     return {
       ok: true,
       state: "ready",
@@ -166,7 +160,7 @@ export function normalizeLegalOnboardingStatusResult(
       message:
         typeof value.message === "string" && value.message.trim()
           ? value.message
-          : "Document versions are configured for this deployment.",
+          : "Privacy and Terms notices are in place.",
     };
   }
   if (value.state === "action_required" && value.ok === true) {
@@ -186,13 +180,9 @@ export function normalizeLegalOnboardingStatusResult(
       requiredStep,
       mode: value.mode === "configured" ? "configured" : "pending_legal_review",
       privacyVersion:
-        typeof value.privacyVersion === "string" && value.privacyVersion.trim()
-          ? value.privacyVersion
-          : PLACEHOLDER_PRIVACY_VERSION,
+        typeof value.privacyVersion === "string" ? value.privacyVersion.trim() : "",
       termsVersion:
-        typeof value.termsVersion === "string" && value.termsVersion.trim()
-          ? value.termsVersion
-          : PLACEHOLDER_TERMS_VERSION,
+        typeof value.termsVersion === "string" ? value.termsVersion.trim() : "",
       pendingLegalReview: Boolean(value.pendingLegalReview),
       privateOnboardingAllowed: false,
       message:

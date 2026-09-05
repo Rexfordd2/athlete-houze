@@ -47,6 +47,7 @@ export const RELATIONSHIP_PERMISSION_CEILINGS: Record<
       "progressive_profile",
       "consent",
     ],
+    // Journey read lets a linked parent open the same dashboard surfaces.
     write: [
       "athlete_and_guardian",
       "recruiting_board",

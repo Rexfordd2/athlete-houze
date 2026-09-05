@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach } from "vitest";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
-import { ATHLETE_PRODUCT_NAV } from "@/lib/athlete-houze/athlete-nav";
+import { ATHLETE_NAV_PRESERVED, ATHLETE_PRODUCT_NAV } from "@/lib/athlete-houze/athlete-nav";
 import { buildFootballGamePlan } from "@/lib/football-lead-magnet/build-game-plan";
 import { canSaveFootballBoard } from "@/lib/football-lead-magnet/anonymous-store";
 import { createEmptyProfileState } from "@/lib/progressive-profile/profile-state";
@@ -138,6 +138,10 @@ function minimalPassportContext(): PassportContext {
       gradYear: 2027,
       createdAt: new Date(),
       updatedAt: new Date(),
+      classification: "adult",
+      primarySport: "football",
+      positionCode: null,
+      homeState: null,
     },
     athleteGraph: {
       athleteId: "athlete-e2e",
@@ -416,7 +420,7 @@ describe("football athlete experience funnel e2e", () => {
     const readiness = computePassportReadiness(minimalPassportContext());
     expect(readiness.overallScore).toBeGreaterThanOrEqual(0);
     expect(readiness.overallScore).toBeLessThanOrEqual(100);
-    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "passport")?.status).toBe("demo");
+    expect(ATHLETE_NAV_PRESERVED.find((i) => i.id === "passport")?.status).toBe("demo");
     expect(existsSync(path.join(rootDir, "src/app/dashboard/passport/page.tsx"))).toBe(
       true,
     );
@@ -492,13 +496,21 @@ describe("football athlete experience funnel e2e", () => {
     expect(progress.empty).toBe(false);
 
     const navIds = ATHLETE_PRODUCT_NAV.map((i) => i.id);
-    expect(navIds).toContain("overview");
-    expect(navIds).toContain("recruiting-board");
-    expect(navIds).toContain("weekly-plan");
-    expect(navIds).toContain("progress");
-    expect(navIds).toContain("athlete-journey");
-    expect(navIds).toContain("support-team");
-    expect(navIds).toContain("passport");
+    expect(navIds).toContain("home");
+    expect(navIds).toContain("profile");
+    expect(navIds).toContain("athlete-graph");
+    expect(navIds).toContain("autopilot");
+    expect(navIds).toContain("intelligence");
+    expect(navIds).toContain("fitmap");
+    expect(navIds).toContain("settings");
+    expect(navIds).not.toContain("passport");
+    const preservedIds = ATHLETE_NAV_PRESERVED.map((i) => i.id);
+    expect(preservedIds).toContain("recruiting-board");
+    expect(preservedIds).toContain("weekly-plan");
+    expect(preservedIds).toContain("progress");
+    expect(preservedIds).toContain("athlete-journey");
+    expect(preservedIds).toContain("support-team");
+    expect(preservedIds).toContain("passport");
     expect(existsSync(path.join(rootDir, "src/app/dashboard/progress/page.tsx"))).toBe(
       true,
     );

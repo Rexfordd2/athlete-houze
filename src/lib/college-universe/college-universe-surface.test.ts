@@ -23,7 +23,7 @@ describe("college universe surface contracts", () => {
     expect(sql).toMatch(/Do not run on production without review/);
     expect(sql).not.toContain("DROP TABLE");
     expect(getMigrationJournalTags()).toContain("0025_college_universe");
-    expect(getExpectedMigrationHead()).toBe("0029_college_football_program_sources");
+    expect(getExpectedMigrationHead()).toBe("0032_authenticated_athlete_link_backfill");
     const coverageSql = read("src/db/migrations/0026_college_universe_coverage.sql");
     expect(coverageSql).toContain("college_universe_coverage_manifests");
     expect(coverageSql).toContain("DROP INDEX IF EXISTS \"college_universe_institutions_opeid_uidx\"");
@@ -45,6 +45,18 @@ describe("college universe surface contracts", () => {
     expect(footballSourcesSql).toContain("athletic_program_id");
     expect(footballSourcesSql).not.toContain("DROP TABLE");
     expect(getMigrationJournalTags()).toContain("0029_college_football_program_sources");
+    const backfillSql = read("src/db/migrations/0032_authenticated_athlete_link_backfill.sql");
+    expect(backfillSql).toContain("backfill_0032_before");
+    expect(backfillSql).toContain("backfill_0032_after");
+    expect(backfillSql).toContain("INSERT INTO athlete_user_relationships");
+    expect(backfillSql).toContain("NOT EXISTS");
+    expect(backfillSql).toMatch(/RAISE NOTICE 'backfill_0032_before users=%/);
+    expect(backfillSql).not.toContain("DROP TABLE");
+    expect(backfillSql).not.toMatch(/DELETE FROM\s+(athletes|users)/i);
+    expect(backfillSql).not.toContain("college-football-universe-import");
+    expect(backfillSql).not.toContain("INSERT INTO college_universe_athletic_programs");
+    expect(backfillSql).not.toContain("INSERT INTO college_universe_athletic_program_sources");
+    expect(getMigrationJournalTags()).toContain("0032_authenticated_athlete_link_backfill");
   });
 
   it("ships Browse All Colleges inside the FitMap shell", () => {

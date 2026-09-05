@@ -86,7 +86,7 @@ export default function PrivacyPage() {
             safeguards, but no system is completely secure.
           </p>
           <p>
-            You may request access, correction, export, or deletion through the operator-reviewed
+            You may request access, correction, export, or deletion through the
             request form. We may verify identity and authority before acting. Requests do not
             automatically delete or export data.
           </p>
@@ -101,7 +101,7 @@ export default function PrivacyPage() {
           </p>
           <p>
             Privacy questions may be sent to{" "}
-            <a className="text-electric hover:underline" href="mailto:monstermasteryfb@gmail.com">
+            <a className="text-electric underline underline-offset-2" href="mailto:monstermasteryfb@gmail.com">
               monstermasteryfb@gmail.com
             </a>.
           </p>

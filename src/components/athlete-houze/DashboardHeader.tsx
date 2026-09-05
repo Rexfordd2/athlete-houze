@@ -14,23 +14,35 @@ const CLERK_CONFIGURED = isClerkPublishableKeyConfigured();
 
 const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> = {
   "/dashboard": {
-    title: "Overview",
-    subtitle: "Athlete Graph · Momentum · Autopilot — live context",
+    title: "Home",
+    subtitle: "What to do next",
+  },
+  "/dashboard/profile": {
+    title: "Profile",
+    subtitle: "Your athlete profile",
+  },
+  "/dashboard/athlete-graph": {
+    title: "Athlete Graph",
+    subtitle: "Proof, relationships, and momentum",
+  },
+  "/dashboard/autopilot": {
+    title: "Autopilot",
+    subtitle: "Today’s plan and next actions",
   },
   "/dashboard/passport": {
     title: "Athlete Passport",
-    subtitle: "Proof artifact · momentum ring · share-safe profile · Demo",
+    subtitle: "Share-safe proof card",
   },
   "/dashboard/recruiting-board": {
-    title: "Recruiting Board",
-    subtitle: "Build your weekly targets · verify links · copy drafts",
+    title: "Build your board",
+    subtitle: "Create the list Recruiting FitMap uses",
   },
   "/dashboard/recruiting-board/board": {
     title: "Best 25 Board",
     subtitle: "Verify every source link before outreach",
   },
   "/dashboard/recruiting-board/drafts": {
-    title: "Recruiting Message Studio",
+    title: "Message Studio",
     subtitle: "Write, review, and copy one school message at a time",
   },
   "/dashboard/recruiting-board/plan": {
@@ -39,7 +51,7 @@ const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> = {
   },
   "/dashboard/fitmap": {
     title: "Recruiting FitMap",
-    subtitle: "School-fit shortlist and comparison — planning aid, not predictions",
+    subtitle: "School-fit planning — not predictions",
   },
   "/dashboard/recruiting-fitmap": {
     title: "Recruiting FitMap",
@@ -53,13 +65,21 @@ const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> = {
     title: "Recruiting FitMap shortlist",
     subtitle: "Keep, compare, and stage programs from your board",
   },
-  "/dashboard/fitmap-research": {
-    title: "Recruiting FitMap research",
-    subtitle: "Operator review of provider-backed program facts",
+  "/dashboard/recruiting-fitmap/colleges": {
+    title: "Explore colleges",
+    subtitle: "Search the football program universe",
   },
   "/dashboard/journey": {
     title: "Athlete Journey",
-    subtitle: "Floor · Gap · Edge · Strategy Lab · recruiting-linked decisions",
+    subtitle: "Floor · Gap · Edge · recruiting-linked decisions",
+  },
+  "/dashboard/progress": {
+    title: "Progress",
+    subtitle: "Recent recruiting and training activity",
+  },
+  "/dashboard/support-team": {
+    title: "Support Team",
+    subtitle: "Parents, coaches, and trainers on this athlete",
   },
   "/dashboard/setup": {
     title: "Setup",
@@ -67,7 +87,15 @@ const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> = {
   },
   "/dashboard/intelligence": {
     title: "Intelligence",
-    subtitle: "Vanta · NIL Roster · Graph · Momentum · Autopilot",
+    subtitle: "Signals from your graph, plan, and recruiting work",
+  },
+  "/dashboard/settings": {
+    title: "Settings",
+    subtitle: "Account, privacy, and sign-out",
+  },
+  "/dashboard/access-denied": {
+    title: "Access denied",
+    subtitle: "This workspace is not available on this account",
   },
 };
 
@@ -80,6 +108,11 @@ export function DashboardHeader() {
         title: "Program profile",
         subtitle: "Eight research views — missing facts stay unknown",
       }
+    : pathname.startsWith("/dashboard/recruiting-fitmap/colleges/")
+      ? {
+          title: "College profile",
+          subtitle: "Football program in the live college universe",
+        }
     : (ROUTE_TITLES[pathname] ?? DEFAULT_ROUTE);
   const [scrolled, setScrolled] = useState(false);
 
@@ -116,7 +149,7 @@ export function DashboardHeader() {
             <p className="mt-0.5 text-xs text-muted">{route.subtitle}</p>
           </div>
         </div>
-        <div className="flex flex-col gap-3 sm:items-end">
+        <div className="flex items-center gap-3">
           {pathname !== "/dashboard/setup" ? <AthleteProductNav /> : null}
           {CLERK_CONFIGURED ? (
             <div className="flex items-center gap-3">

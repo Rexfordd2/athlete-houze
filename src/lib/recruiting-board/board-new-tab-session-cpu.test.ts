@@ -196,7 +196,7 @@ describe("board document new-tab session-query CPU contract", () => {
       "src/components/recruiting-board/RecruitingBoardNav.tsx",
     );
     expect(athleteNav.match(/prefetch=\{false\}/g)?.length ?? 0).toBeGreaterThanOrEqual(
-      2,
+      1,
     );
     expect(boardNav.match(/prefetch=\{false\}/g)?.length ?? 0).toBeGreaterThanOrEqual(
       2,

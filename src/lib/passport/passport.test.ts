@@ -77,6 +77,10 @@ function mockPassportContext(
       gradYear: 2027,
       createdAt: new Date(),
       updatedAt: new Date(),
+      classification: "adult",
+      primarySport: "football",
+      positionCode: null,
+      homeState: null,
     },
     athleteGraph: {
       athleteId: "athlete-1",

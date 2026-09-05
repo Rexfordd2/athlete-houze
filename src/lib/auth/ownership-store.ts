@@ -10,21 +10,26 @@ import {
 } from "@/db/client";
 import {
   anonymousAthleteClaims,
+  athleteProfiles,
   athleteUserRelationships,
   athletes,
+  consentRecords,
   ownershipAuditEvents,
   recruitingBoardSessions,
   users,
 } from "@/db/schema";
+import { CONSENT_RECORD_VERSION } from "@/lib/privacy/types";
 import type {
   AthleteRecord,
   AtomicClaimOwnershipInput,
   CreateAthleteInput,
   CreateClaimInput,
   CreateRelationshipInput,
+  InsertPolicyAcknowledgementsInput,
   InternalUserRecord,
   OwnershipAuditRecord,
   OwnershipStore,
+  PolicyAcknowledgementRecord,
 } from "./ownership-types";
 import { redactOwnershipAuditMetadata } from "./ownership-memory-store";
 
@@ -38,6 +43,7 @@ function mapUser(
     role: row.role,
     clerkSubject: row.clerkSubject ?? null,
     accountStatus: row.accountStatus,
+    activeAthleteId: row.activeAthleteId ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -49,6 +55,10 @@ function mapAthlete(row: typeof athletes.$inferSelect): AthleteRecord {
     userId: row.userId,
     displayName: row.displayName,
     gradYear: row.gradYear,
+    classification: row.classification ?? "adult",
+    primarySport: row.primarySport ?? "football",
+    positionCode: row.positionCode ?? null,
+    homeState: row.homeState ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -215,6 +225,10 @@ async function consumeOpenClaimWithOwnershipOnNeon(
       userId: row.athlete_user_id,
       displayName: row.display_name,
       gradYear: Number(row.grad_year),
+      classification: "adult",
+      primarySport: "football",
+      positionCode: null,
+      homeState: null,
       createdAt: new Date(row.athlete_created_at),
       updatedAt: new Date(row.athlete_updated_at),
     },
@@ -304,9 +318,38 @@ export function createDrizzleOwnershipStore(
           userId: input.userId,
           displayName: input.displayName,
           gradYear: input.gradYear,
+          classification: input.classification ?? "adult",
+          primarySport: input.primarySport ?? "football",
+          positionCode: input.positionCode ?? null,
+          homeState: input.homeState ?? null,
         })
         .returning();
       if (!row) throw new Error("insert_athlete_failed");
+      return mapAthlete(row);
+    },
+    async updateAthlete(id, patch) {
+      const [row] = await executor
+        .update(athletes)
+        .set({
+          ...(patch.displayName !== undefined
+            ? { displayName: patch.displayName }
+            : {}),
+          ...(patch.gradYear !== undefined ? { gradYear: patch.gradYear } : {}),
+          ...(patch.classification !== undefined
+            ? { classification: patch.classification }
+            : {}),
+          ...(patch.primarySport !== undefined
+            ? { primarySport: patch.primarySport }
+            : {}),
+          ...(patch.positionCode !== undefined
+            ? { positionCode: patch.positionCode }
+            : {}),
+          ...(patch.homeState !== undefined ? { homeState: patch.homeState } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(athletes.id, id))
+        .returning();
+      if (!row) throw new Error("athlete_not_found");
       return mapAthlete(row);
     },
     async updateRecruitingSessionAthleteId(sessionId, athleteId) {
@@ -481,6 +524,154 @@ export function createDrizzleOwnershipStore(
         metadata: row.metadata,
         createdAt: row.createdAt,
       } satisfies OwnershipAuditRecord;
+    },
+    async setActiveAthleteId(userId, athleteId) {
+      const [row] = await executor
+        .update(users)
+        .set({ activeAthleteId: athleteId, updatedAt: new Date() })
+        .where(eq(users.id, userId))
+        .returning({ id: users.id });
+      if (!row) throw new Error("user_not_found");
+    },
+    async ensureAthleteProfile(athleteId) {
+      await executor
+        .insert(athleteProfiles)
+        .values({
+          athleteId,
+          archetype: "unspecified",
+          brandLane: "unspecified",
+          goals: [],
+          strengths: [],
+          weaknesses: [],
+        })
+        .onConflictDoNothing({
+          target: athleteProfiles.athleteId,
+        });
+    },
+    async insertPolicyAcknowledgements(input: InsertPolicyAcknowledgementsInput) {
+      const acceptedAt = input.acceptedAt;
+      const results: PolicyAcknowledgementRecord[] = [];
+      for (const documentType of ["privacy", "terms"] as const) {
+        const version =
+          documentType === "privacy" ? input.privacyVersion : input.termsVersion;
+        if (!version.trim()) {
+          continue;
+        }
+        const [existing] = await executor
+          .select({
+            id: consentRecords.id,
+            userId: consentRecords.userId,
+            athleteId: consentRecords.athleteId,
+            documentType: consentRecords.documentType,
+            policyVersion: consentRecords.policyVersion,
+            createdAt: consentRecords.createdAt,
+          })
+          .from(consentRecords)
+          .where(
+            and(
+              eq(consentRecords.userId, input.userId),
+              eq(consentRecords.documentType, documentType),
+              eq(consentRecords.policyVersion, version),
+            ),
+          )
+          .limit(1);
+        if (existing?.id && existing.userId) {
+          results.push({
+            id: existing.id,
+            userId: existing.userId,
+            athleteId: existing.athleteId ?? null,
+            documentType,
+            version,
+            acceptedAt: existing.createdAt,
+          });
+          continue;
+        }
+        try {
+          const [row] = await executor
+            .insert(consentRecords)
+            .values({
+              userId: input.userId,
+              athleteId: input.athleteId,
+              source: input.source,
+              version: CONSENT_RECORD_VERSION,
+              policyVersion: version,
+              termsVersion: input.termsVersion,
+              documentType,
+              youthPath: Boolean(input.youthPath),
+              guardianAcknowledged: Boolean(input.guardianAcknowledged),
+              metadata: redactOwnershipAuditMetadata({
+                ...(input.metadata ?? {}),
+                privacyVersion: input.privacyVersion,
+                termsVersion: input.termsVersion,
+                acknowledgedAt: acceptedAt.toISOString(),
+                persistence: "postgres",
+              }),
+              createdAt: acceptedAt,
+            })
+            .returning();
+          if (!row) throw new Error("insert_consent_failed");
+          results.push({
+            id: row.id,
+            userId: input.userId,
+            athleteId: input.athleteId,
+            documentType,
+            version,
+            acceptedAt: row.createdAt,
+          });
+        } catch (err) {
+          const [raced] = await executor
+            .select({
+              id: consentRecords.id,
+              userId: consentRecords.userId,
+              athleteId: consentRecords.athleteId,
+              documentType: consentRecords.documentType,
+              policyVersion: consentRecords.policyVersion,
+              createdAt: consentRecords.createdAt,
+            })
+            .from(consentRecords)
+            .where(
+              and(
+                eq(consentRecords.userId, input.userId),
+                eq(consentRecords.documentType, documentType),
+                eq(consentRecords.policyVersion, version),
+              ),
+            )
+            .limit(1);
+          if (raced?.id && raced.userId) {
+            results.push({
+              id: raced.id,
+              userId: raced.userId,
+              athleteId: raced.athleteId ?? null,
+              documentType,
+              version,
+              acceptedAt: raced.createdAt,
+            });
+            continue;
+          }
+          throw err;
+        }
+      }
+      return results;
+    },
+    async listPolicyAcknowledgementsForUser(userId) {
+      const rows = await executor
+        .select()
+        .from(consentRecords)
+        .where(eq(consentRecords.userId, userId));
+      return rows
+        .filter(
+          (row): row is typeof row & { userId: string; documentType: "privacy" | "terms" } =>
+            Boolean(row.userId) &&
+            (row.documentType === "privacy" || row.documentType === "terms"),
+        )
+        .map((row) => ({
+          id: row.id,
+          userId: row.userId,
+          athleteId: row.athleteId ?? null,
+          documentType: row.documentType,
+          version: row.policyVersion,
+          acceptedAt: row.createdAt,
+        }));
     },
     async runInTransaction(fn) {
       // Neon HTTP (Cloudflare Workers) cannot run Drizzle transactions.

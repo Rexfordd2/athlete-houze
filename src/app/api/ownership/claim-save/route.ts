@@ -4,6 +4,7 @@ import {
   checkRateLimit,
   clientKeyFromRequest,
 } from "@/lib/security/rate-limit";
+import { PRIVATE_NO_STORE_HEADERS } from "@/lib/http/private-no-store";
 
 export const runtime = "nodejs";
 
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
     if (!limited.ok) {
       return NextResponse.json(
         { success: false as const, error: "Too many requests." },
-        { status: 429 },
+        { status: 429, headers: PRIVATE_NO_STORE_HEADERS },
       );
     }
 
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
     } catch {
       return NextResponse.json(
         { success: false as const, error: "Invalid save payload." },
-        { status: 400 },
+        { status: 400, headers: PRIVATE_NO_STORE_HEADERS },
       );
     }
 
@@ -49,25 +50,25 @@ export async function POST(request: Request) {
     if (result.success) {
       return NextResponse.json(result, {
         status: 200,
-        headers: { "Cache-Control": "no-store" },
+        headers: PRIVATE_NO_STORE_HEADERS,
       });
     }
 
     if (result.requiresAuth) {
       return NextResponse.json(result, {
         status: 401,
-        headers: { "Cache-Control": "no-store" },
+        headers: PRIVATE_NO_STORE_HEADERS,
       });
     }
 
     // Soft application failures stay JSON 200/400 — never platform 503 mapping.
     const clientError =
-      /invalid|acknowledge|confirm|expired|already|linked|not found|unavailable|too many|sign in|under-13|age attestation|parent\/guardian|versions changed/i.test(
+      /invalid|acknowledge|confirm|expired|already|linked|not found|unavailable|too many|sign in|under-13|age attestation|parent\/guardian|versions changed|legal configuration|placeholder/i.test(
         result.error,
       );
     return NextResponse.json(result, {
       status: clientError ? 400 : 200,
-      headers: { "Cache-Control": "no-store" },
+      headers: PRIVATE_NO_STORE_HEADERS,
     });
   } catch {
     return NextResponse.json(
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
       },
       {
         status: 200,
-        headers: { "Cache-Control": "no-store" },
+        headers: PRIVATE_NO_STORE_HEADERS,
       },
     );
   }

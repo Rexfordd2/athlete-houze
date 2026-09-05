@@ -21,6 +21,7 @@ export type InternalUserRecord = {
   role: "athlete" | "guardian" | "admin";
   clerkSubject: string | null;
   accountStatus: AccountStatus;
+  activeAthleteId: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -30,6 +31,10 @@ export type AthleteRecord = {
   userId: string;
   displayName: string;
   gradYear: number;
+  classification: string;
+  primarySport: string;
+  positionCode: string | null;
+  homeState: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -50,6 +55,10 @@ export type CreateAthleteInput = {
   userId: string;
   displayName: string;
   gradYear: number;
+  classification?: string;
+  primarySport?: string;
+  positionCode?: string | null;
+  homeState?: string | null;
 };
 
 export type CreateRelationshipInput = {
@@ -91,6 +100,27 @@ export type AtomicClaimOwnershipResult = {
   relationship: AthleteUserRelationshipRow;
 };
 
+export type PolicyAcknowledgementRecord = {
+  id: string;
+  userId: string;
+  athleteId: string | null;
+  documentType: "privacy" | "terms";
+  version: string;
+  acceptedAt: Date;
+};
+
+export type InsertPolicyAcknowledgementsInput = {
+  userId: string;
+  athleteId: string | null;
+  source: "participant_setup" | "football_save";
+  privacyVersion: string;
+  termsVersion: string;
+  acceptedAt: Date;
+  youthPath?: boolean;
+  guardianAcknowledged?: boolean;
+  metadata?: Record<string, unknown>;
+};
+
 /**
  * Repository boundary so authorization logic is testable without Postgres
  * while production uses the Drizzle-backed store.
@@ -115,6 +145,17 @@ export interface OwnershipStore {
 
   findAthleteById(id: string): Promise<AthleteRecord | null>;
   insertAthlete(input: CreateAthleteInput): Promise<AthleteRecord>;
+  updateAthlete(
+    id: string,
+    patch: {
+      displayName?: string;
+      gradYear?: number;
+      classification?: string;
+      primarySport?: string;
+      positionCode?: string | null;
+      homeState?: string | null;
+    },
+  ): Promise<AthleteRecord>;
   updateRecruitingSessionAthleteId(
     sessionId: string,
     athleteId: string,
@@ -174,6 +215,15 @@ export interface OwnershipStore {
     summary?: string | null;
     metadata?: Record<string, unknown>;
   }): Promise<OwnershipAuditRecord>;
+
+  setActiveAthleteId(userId: string, athleteId: string): Promise<void>;
+  ensureAthleteProfile(athleteId: string): Promise<void>;
+  insertPolicyAcknowledgements(
+    input: InsertPolicyAcknowledgementsInput,
+  ): Promise<PolicyAcknowledgementRecord[]>;
+  listPolicyAcknowledgementsForUser(
+    userId: string,
+  ): Promise<PolicyAcknowledgementRecord[]>;
 
   /** Atomic claim consumption when a transactional backend is available. */
   runInTransaction?<T>(fn: (store: OwnershipStore) => Promise<T>): Promise<T>;

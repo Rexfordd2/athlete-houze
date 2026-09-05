@@ -61,9 +61,8 @@ describe("Clerk middleware coverage for public football flow", () => {
   it("exports clerkMiddleware as the interception entry point", () => {
     expect(source).toContain("clerkMiddleware");
     expect(source).toMatch(/export default function middleware/);
-    expect(defaultMiddlewareBody).toContain(
-      "return clerkEdgeMiddleware(request, event)",
-    );
+    expect(defaultMiddlewareBody).toContain("clerkEdgeMiddleware(request, event)");
+    expect(defaultMiddlewareBody).toContain("attachPrivateNoStoreIfNeeded");
   });
 
   it("routes anonymous GET /football through Clerk middleware", () => {
@@ -136,9 +135,8 @@ describe("Clerk middleware coverage for public football flow", () => {
     expect(claimRoute).toContain("claimAndSaveFootballBoard");
     expect(source).toContain("isRecruitingBoardClaimSave");
     expect(source).toContain("/api/ownership/claim-save");
-    expect(defaultMiddlewareBody).toContain(
-      "return clerkEdgeMiddleware(request, event)",
-    );
+    expect(defaultMiddlewareBody).toContain("clerkEdgeMiddleware(request, event)");
+    expect(defaultMiddlewareBody).toContain("attachPrivateNoStoreIfNeeded");
     expect(defaultMiddlewareBody).not.toMatch(
       /isPublicFootballPage[\s\S]*NextResponse\.next\(\)/,
     );
@@ -174,9 +172,8 @@ describe("Clerk middleware coverage for public football flow", () => {
 
   it("covers /football server-action POST requests via default middleware path", () => {
     expect(source).toContain('"/football"');
-    expect(defaultMiddlewareBody).toContain(
-      "return clerkEdgeMiddleware(request, event)",
-    );
+    expect(defaultMiddlewareBody).toContain("clerkEdgeMiddleware(request, event)");
+    expect(defaultMiddlewareBody).toContain("attachPrivateNoStoreIfNeeded");
     expect(defaultMiddlewareBody).not.toMatch(
       /isPublicFootballPage[\s\S]*NextResponse\.next\(\)/,
     );
@@ -213,12 +210,29 @@ describe("Clerk middleware coverage for public football flow", () => {
     expect(source).toContain("/dashboard/recruiting-board");
     expect(source).toContain("/dashboard/fitmap");
     expect(source).toContain("/dashboard/recruiting-fitmap");
+    expect(source).toContain("/dashboard/athlete-graph");
+    expect(source).toContain("/dashboard/autopilot");
+    expect(source).toContain("/dashboard/settings");
     expect(source).toContain("/dashboard/auth-check");
     expect(clerkCallbackBody).toContain("isPrivateAthleteSurface(request)");
     expect(clerkCallbackBody).toContain('pathname.startsWith("/dashboard/")');
     expect(clerkCallbackBody).toContain("unauthenticatedUrl");
     expect(clerkCallbackBody).toContain("await auth.protect()");
     expect(clerkCallbackBody).not.toMatch(/\bawait auth\(\)/);
+  });
+
+  it("applies private no-store headers on authenticated athlete surfaces", () => {
+    expect(source).toContain("applyPrivateNoStoreHeaders");
+    const headers = readFileSync(
+      path.join(repoRoot, "src/lib/http/private-no-store.ts"),
+      "utf8",
+    );
+    expect(headers).toContain("private, no-store");
+    expect(headers).toContain("CDN-Cache-Control");
+    expect(headers).toContain("Cloudflare-CDN-Cache-Control");
+    expect(defaultMiddlewareBody).toContain("nextWithBetaRobots");
+    expect(defaultMiddlewareBody).toContain("attachPrivateNoStoreIfNeeded");
+    expect(defaultMiddlewareBody).toContain("clerkEdgeMiddleware(request, event)");
   });
 
   it("excludes static assets from matcher", () => {

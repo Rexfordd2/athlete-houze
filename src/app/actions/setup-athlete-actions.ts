@@ -1,10 +1,11 @@
 "use server";
 
-import { z } from "zod";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import {
-  createOwnedAthleteProfile,
+  persistCanonicalAthleteSetup,
   isSetupAuthError,
+  type CreateOwnedAthleteProfileResult,
 } from "@/lib/auth/create-owned-athlete";
 import { getOwnershipStore } from "@/lib/auth/ownership-store";
 import { OwnershipAuthorizationError } from "@/lib/auth/internal-user";
@@ -12,36 +13,32 @@ import {
   assertPrivateOnboardingLegalReady,
   PrivateOnboardingLegalBlockedError,
 } from "@/lib/privacy/legal-documents";
-import { recordConsentEventMemory } from "@/lib/privacy/consent-record-memory";
+import {
+  LEGAL_CONFIGURATION_ERROR_CODE,
+  isLegalConfigurationError,
+} from "@/lib/privacy/legal-configuration-error";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { redactProductionError } from "@/lib/dev/mvp-guards";
-
-const setupSchema = z.object({
-  displayName: z.string().trim().min(1).max(120),
-  relationshipIntent: z.literal("athlete_self"),
-  classification: z.literal("adult"),
-  primarySport: z.enum(["football", "other"]),
-  footballPosition: z.string().trim().max(40).optional().nullable(),
-  gradYear: z.coerce.number().int().min(2000).max(2040),
-  state: z
-    .string()
-    .trim()
-    .max(2)
-    .regex(/^[A-Za-z]{2}$/)
-    .optional()
-    .nullable(),
-  legalAcknowledged: z.literal(true),
-});
+import {
+  setupValidationMessage,
+  validateCanonicalSetupPayload,
+} from "@/lib/auth/canonical-setup-schema";
 
 export type CreateAthleteProfileActionResult =
-  | { success: true; athleteId: string; alreadyOwned: boolean }
-  | { success: false; error: string; requiresAuth?: true };
+  | ({ success: true } & CreateOwnedAthleteProfileResult)
+  | {
+      success: false;
+      error: string;
+      requiresAuth?: true;
+      code?: typeof LEGAL_CONFIGURATION_ERROR_CODE;
+      reasonCodes?: string[];
+    };
 
 /**
- * Adult athlete self-registration for /dashboard/setup.
- * Parent/guardian creation is intentionally rejected in this preview path.
+ * Canonical Setup persistence — one payload, one endpoint.
+ * Client imports validation from canonical-setup-schema, not this file.
  */
-export async function createAthleteProfileAction(
+export async function persistAthleteSetupAction(
   raw: unknown,
 ): Promise<CreateAthleteProfileActionResult> {
   const limited = checkRateLimit("ownership:setup-create", {
@@ -56,70 +53,70 @@ export async function createAthleteProfileAction(
   try {
     legalStatus = assertPrivateOnboardingLegalReady();
   } catch (err) {
-    if (err instanceof PrivateOnboardingLegalBlockedError) {
-      return { success: false, error: err.message };
+    if (err instanceof PrivateOnboardingLegalBlockedError || isLegalConfigurationError(err)) {
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : "Legal configuration required.",
+        code: LEGAL_CONFIGURATION_ERROR_CODE,
+        reasonCodes: isLegalConfigurationError(err)
+          ? err.reasonCodes
+          : ["legal_documents_not_configured"],
+      };
     }
     throw err;
   }
 
-  const parsed = setupSchema.safeParse(raw);
-  if (!parsed.success) {
+  if (!legalStatus.ready && process.env.NODE_ENV === "production") {
     return {
       success: false,
       error:
-        "Check your profile details. Adult athletes can create a profile here; parent onboarding is coming next.",
+        "Privacy and Terms notices are not configured for private profile saving on this deployment.",
+      code: LEGAL_CONFIGURATION_ERROR_CODE,
+      reasonCodes: legalStatus.reasonCodes ?? ["legal_documents_not_configured"],
+    };
+  }
+
+  const parsed = validateCanonicalSetupPayload(raw);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: setupValidationMessage(parsed.error),
     };
   }
 
   const data = parsed.data;
-  if (data.relationshipIntent !== "athlete_self" || data.classification !== "adult") {
-    return {
-      success: false,
-      error:
-        "This preview supports adult athlete self-registration only. Parent or guardian onboarding is coming next.",
-    };
-  }
 
   try {
-    const result = await createOwnedAthleteProfile(getOwnershipStore(), {
-      displayName: data.displayName,
-      gradYear: data.gradYear,
-      relationshipIntent: "athlete_self",
-      classification: "adult",
-      primarySport: data.primarySport,
-      footballPosition:
-        data.primarySport === "football"
-          ? data.footballPosition?.trim() || null
-          : null,
-      state: data.state?.toUpperCase() ?? null,
-      legalAcknowledged: true,
-      privacyVersion: legalStatus.privacyVersion,
-      termsVersion: legalStatus.termsVersion,
-    });
+    const result =
+      data.intent === "consent_update"
+        ? await persistCanonicalAthleteSetup(getOwnershipStore(), {
+            consentUpdateOnly: true,
+            legalAcknowledged: true,
+            privacyVersion: legalStatus.privacyVersion,
+            termsVersion: legalStatus.termsVersion,
+          })
+        : await persistCanonicalAthleteSetup(getOwnershipStore(), {
+            displayName: data.displayName,
+            gradYear: data.gradYear,
+            relationshipIntent: data.relationshipIntent,
+            classification: data.classification,
+            primarySport: data.primarySport,
+            position: data.primarySport === "football" ? data.position : null,
+            state: data.state,
+            guardianAcknowledged: data.guardianAcknowledged,
+            legalAcknowledged: data.legalAcknowledged,
+            privacyVersion: legalStatus.privacyVersion,
+            termsVersion: legalStatus.termsVersion,
+          });
 
-    try {
-      recordConsentEventMemory({
-        athleteId: result.athleteId,
-        source: "participant_setup",
-        youthPath: false,
-        guardianAcknowledged: false,
-        policyVersion: legalStatus.privacyVersion,
-        termsVersion: legalStatus.termsVersion,
-        metadata: {
-          termsAcknowledged: true,
-          privacyNoticeAcknowledged: true,
-          ownershipCreated: true,
-          alreadyOwned: result.alreadyOwned,
-        },
-      });
-    } catch {
-      // Consent audit must not block ownership success.
-    }
+    revalidatePath("/dashboard", "layout");
+    revalidatePath("/dashboard/setup");
+    revalidatePath("/dashboard/intelligence");
+    revalidatePath("/api/athlete-context");
 
     return {
       success: true,
-      athleteId: result.athleteId,
-      alreadyOwned: result.alreadyOwned,
+      ...result,
     };
   } catch (err) {
     if (isSetupAuthError(err)) {
@@ -132,6 +129,14 @@ export async function createAthleteProfileAction(
     if (err instanceof OwnershipAuthorizationError) {
       return { success: false, error: err.message };
     }
+    if (isLegalConfigurationError(err)) {
+      return {
+        success: false,
+        error: err.message,
+        code: LEGAL_CONFIGURATION_ERROR_CODE,
+        reasonCodes: err.reasonCodes,
+      };
+    }
     return {
       success: false,
       error: redactProductionError(err, "Could not create athlete profile."),
@@ -139,11 +144,18 @@ export async function createAthleteProfileAction(
   }
 }
 
+/** Same persistence endpoint — kept for existing callers and tests. */
+export async function createAthleteProfileAction(
+  raw: unknown,
+): Promise<CreateAthleteProfileActionResult> {
+  return persistAthleteSetupAction(raw);
+}
+
 /** Server action used by setup form — redirects on success. */
 export async function createAthleteProfileAndRedirectAction(
   raw: unknown,
 ): Promise<CreateAthleteProfileActionResult> {
-  const result = await createAthleteProfileAction(raw);
+  const result = await persistAthleteSetupAction(raw);
   if (result.success) {
     redirect("/dashboard");
   }

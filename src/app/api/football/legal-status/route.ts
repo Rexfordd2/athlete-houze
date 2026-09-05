@@ -8,6 +8,7 @@ import {
   checkRateLimit,
   clientKeyFromRequest,
 } from "@/lib/security/rate-limit";
+import { PRIVATE_NO_STORE_HEADERS } from "@/lib/http/private-no-store";
 
 /**
  * Lightweight authenticated-or-anonymous legal document status for Save Board.
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
     if (!limited.ok) {
       return NextResponse.json(
         retryableLegalStatusError("legal_status_unavailable"),
-        { status: 429 },
+        { status: 429, headers: PRIVATE_NO_STORE_HEADERS },
       );
     }
 
@@ -39,14 +40,12 @@ export async function GET(request: Request) {
     );
     return NextResponse.json(result, {
       status: 200,
-      headers: {
-        "Cache-Control": "no-store",
-      },
+      headers: PRIVATE_NO_STORE_HEADERS,
     });
   } catch {
     return NextResponse.json(
       retryableLegalStatusError("legal_status_unavailable"),
-      { status: 200 },
+      { status: 200, headers: PRIVATE_NO_STORE_HEADERS },
     );
   }
 }

@@ -309,7 +309,7 @@ describe("dashboard read-only", () => {
       path.join(process.cwd(), "src/app/dashboard/page.tsx"),
       "utf8",
     );
-    expect(pageSource).toContain("getDemoReadinessSummary");
+    expect(pageSource).not.toContain("getDemoReadinessSummary");
     expect(pageSource).not.toContain("prepareDemo");
     expect(pageSource).not.toContain("resetDemoData");
   });

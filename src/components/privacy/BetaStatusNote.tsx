@@ -8,9 +8,8 @@ export function BetaStatusNote({ className }: { className?: string }) {
       }
       role="status"
     >
-      Athlete Houze is in private beta. Preview tools may be available; durable private
-      athlete profiles require current Terms and Privacy acknowledgement when document
-      versions are configured for this deployment.
+      Athlete Houze is in private beta. Preview tools may be available. Durable private
+      athlete profiles require current Privacy and Terms acknowledgement.
     </p>
   );
 }

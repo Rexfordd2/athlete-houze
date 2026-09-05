@@ -82,11 +82,20 @@ export {
 } from "./permission-scopes";
 
 export {
+  persistCanonicalAthleteSetup,
   createOwnedAthleteProfile,
   isSetupAuthError,
   type CreateOwnedAthleteProfileInput,
   type CreateOwnedAthleteProfileResult,
 } from "./create-owned-athlete";
+
+export {
+  resolveActiveAthleteContext,
+  toPublicAthleteContext,
+  AthleteGatewayError,
+  type ActiveAthleteContext,
+  type AthleteContextStatus,
+} from "./active-athlete-context";
 
 export {
   DEFAULT_POST_AUTH_PATH,
