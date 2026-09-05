@@ -4,6 +4,7 @@ import { PageShell } from "@/components/athlete-houze/PageShell";
 import { BetaStatusNote } from "@/components/privacy/BetaStatusNote";
 import { CanonicalLegalBody } from "@/components/privacy/CanonicalLegalBody";
 import { CANONICAL_PRIVACY_POLICY_BODY } from "@/legal/canonical-bodies.generated";
+import { assertCanonicalLegalBodies } from "@/lib/privacy/assert-canonical-legal-bodies";
 
 export const metadata: Metadata = {
   title: "Privacy Policy | Athlete Houze",
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default function PrivacyPage() {
+  assertCanonicalLegalBodies();
   return (
     <PageShell
       label="Privacy · Operator-approved policy"

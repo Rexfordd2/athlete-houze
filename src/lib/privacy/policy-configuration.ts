@@ -7,10 +7,8 @@
  */
 
 import {
-  CANONICAL_PRIVACY_POLICY_BODY,
   CANONICAL_PRIVACY_POLICY_SHA256,
   CANONICAL_PRIVACY_POLICY_VERSION,
-  CANONICAL_TERMS_OF_USE_BODY,
   CANONICAL_TERMS_OF_USE_SHA256,
   CANONICAL_TERMS_OF_USE_VERSION,
 } from "@/legal/canonical-bodies.generated";
@@ -19,7 +17,6 @@ import {
   LegalConfigurationError,
   type LegalConfigurationReasonCode,
 } from "./legal-configuration-error";
-import { hashPolicyBody } from "./hash-policy-body";
 
 export const POLICY_PUBLIC_PATHS = {
   privacy: "/privacy",
@@ -239,8 +236,7 @@ export function readPolicyConfiguration(
     }
     if (
       !SHA256_HEX.test(privacyHash) ||
-      privacyHashNormalized !== CANONICAL_PRIVACY_POLICY_SHA256 ||
-      hashPolicyBody(CANONICAL_PRIVACY_POLICY_BODY) !== CANONICAL_PRIVACY_POLICY_SHA256
+      privacyHashNormalized !== CANONICAL_PRIVACY_POLICY_SHA256
     ) {
       missing.push("LEGAL_PRIVACY_CONTENT_HASH");
       reasonCodes.push("legal_hash_mismatch");
@@ -253,8 +249,7 @@ export function readPolicyConfiguration(
     }
     if (
       !SHA256_HEX.test(termsHash) ||
-      termsHashNormalized !== CANONICAL_TERMS_OF_USE_SHA256 ||
-      hashPolicyBody(CANONICAL_TERMS_OF_USE_BODY) !== CANONICAL_TERMS_OF_USE_SHA256
+      termsHashNormalized !== CANONICAL_TERMS_OF_USE_SHA256
     ) {
       missing.push("LEGAL_TERMS_CONTENT_HASH");
       reasonCodes.push("legal_hash_mismatch");

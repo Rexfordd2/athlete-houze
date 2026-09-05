@@ -4,6 +4,7 @@ import { PageShell } from "@/components/athlete-houze/PageShell";
 import { BetaStatusNote } from "@/components/privacy/BetaStatusNote";
 import { CanonicalLegalBody } from "@/components/privacy/CanonicalLegalBody";
 import { CANONICAL_TERMS_OF_USE_BODY } from "@/legal/canonical-bodies.generated";
+import { assertCanonicalLegalBodies } from "@/lib/privacy/assert-canonical-legal-bodies";
 
 export const metadata: Metadata = {
   title: "Terms of Use | Athlete Houze",
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default function TermsPage() {
+  assertCanonicalLegalBodies();
   return (
     <PageShell
       label="Terms · Operator-approved policy"
