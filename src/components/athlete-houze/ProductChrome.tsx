@@ -12,6 +12,11 @@ import { buildManualBetaMailtoHref } from "@/lib/recruiting-board/manual-beta-on
 const PRODUCT_LINKS = [
   { href: "/opportunity-scan", label: "Opportunity Scan", prefetch: true, alwaysVisible: true },
   { href: "/proof-sprint", label: "Proof Sprint", prefetch: true, alwaysVisible: true },
+  { href: "/recruiting-board", label: "Recruiting Board", prefetch: true, alwaysVisible: false },
+  { href: "/experience", label: "Connected Experience", prefetch: true, alwaysVisible: false },
+  { href: "/portfolio-preview", label: "Portfolio Preview", prefetch: true, alwaysVisible: false },
+  { href: "/investor-deck", label: "Investor experience", prefetch: true, alwaysVisible: false },
+  { href: "/dashboard/passport", label: "Passport", prefetch: false, alwaysVisible: false },
 ] as const;
 
 const ACCOUNT_HREF = buildManualBetaMailtoHref();
@@ -58,7 +63,7 @@ export function ProductChrome({ children }: ProductChromeProps) {
           </PrefetchSafeLink>
 
           <nav className="flex min-w-0 items-center gap-3 sm:gap-5" aria-label="Primary navigation">
-            {PRODUCT_LINKS.map((link) => (
+            {PRODUCT_LINKS.filter((link) => link.alwaysVisible).map((link) => (
               <PrefetchSafeLink
                 key={link.href}
                 href={link.href}
@@ -120,6 +125,12 @@ export function ProductChrome({ children }: ProductChromeProps) {
             </PrefetchSafeLink>
             <PrefetchSafeLink href="/recruiting-board" className="text-muted transition hover:text-gold">
               Recruiting Board
+            </PrefetchSafeLink>
+            <PrefetchSafeLink href="/portfolio-preview" className="text-muted transition hover:text-gold">
+              Portfolio Preview
+            </PrefetchSafeLink>
+            <PrefetchSafeLink href="/investor-deck" className="text-muted transition hover:text-gold">
+              Investor experience
             </PrefetchSafeLink>
             <PrefetchSafeLink
               href="/founding-athlete"
