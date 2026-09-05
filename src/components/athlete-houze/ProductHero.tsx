@@ -130,6 +130,12 @@ export function ProductLandingPage() {
           <p className="mt-4 max-w-2xl text-sm text-muted">
             Destination domains—not claimed live integrations: {ECOSYSTEM_SUMMARY.join(" · ")}.
           </p>
+          <PrefetchSafeLink
+            href="/recruiting-board"
+            className="mt-5 inline-flex font-hud text-xs uppercase tracking-wider text-electric transition hover:text-white focus-ring rounded-sm"
+          >
+            Open Recruiting Board
+          </PrefetchSafeLink>
           <div className="mt-10">
             <SystemStackNodes />
           </div>
@@ -166,4 +172,3 @@ export function ProductLandingPage() {
     </ProductChrome>
   );
 }
-
