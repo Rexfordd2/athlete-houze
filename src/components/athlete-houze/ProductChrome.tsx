@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { AHMonogram } from "@/components/brand/Logo";
-import { AuthEntryLinks } from "@/components/auth/AuthEntryLinks";
 import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { cn } from "@/lib/cn";
 import { FOUNDER_TOOLS_LINK } from "./SystemNav";
@@ -77,25 +76,6 @@ export function ProductChrome({ children }: ProductChromeProps) {
               </PrefetchSafeLink>
             ))}
             <PrefetchSafeLink
-              href="/dashboard"
-              prefetch={false}
-              className="hidden font-hud text-xs uppercase tracking-wider text-muted transition hover:text-white lg:inline"
-            >
-              Account
-            </PrefetchSafeLink>
-            <a
-              href={ACCOUNT_HREF}
-              className="hidden rounded-sm font-hud text-xs uppercase tracking-wider text-gold transition hover:text-white focus-ring xl:inline"
-            >
-              Create Beta Account
-            </a>
-            <AuthEntryLinks
-              returnTo="/football"
-              variant="header"
-              showContinueSetup={false}
-              className="hidden shrink-0 lg:flex"
-            />
-            <PrefetchSafeLink
               href="/opportunity-scan"
               className="hidden rounded-lg bg-gradient-to-r from-gold to-gold-dark px-4 py-2 font-hud text-[10px] uppercase tracking-wider text-carbon transition hover:shadow-[0_0_24px_rgba(201,169,98,0.45)] focus-ring sm:inline-flex"
             >
@@ -120,6 +100,16 @@ export function ProductChrome({ children }: ProductChromeProps) {
             <PrefetchSafeLink href="/terms" className="text-muted transition hover:text-gold">
               Terms
             </PrefetchSafeLink>
+            <PrefetchSafeLink
+              href="/dashboard"
+              prefetch={false}
+              className="text-muted transition hover:text-gold"
+            >
+              Account
+            </PrefetchSafeLink>
+            <a href={ACCOUNT_HREF} className="text-muted transition hover:text-gold">
+              Create Beta Account
+            </a>
             <PrefetchSafeLink href="/experience" className="text-muted transition hover:text-gold">
               Enter experience
             </PrefetchSafeLink>
