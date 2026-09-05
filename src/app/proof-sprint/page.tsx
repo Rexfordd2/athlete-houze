@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { ProofSprintPage } from "@/components/launch/ProofSprintPage";
-import { resolveProofSprintCheckoutHref } from "@/lib/launch";
-import { tryBuildFoundingPilotMailtoHref } from "@/lib/founding-athlete";
+import {
+  resolveProofSprintCheckoutHref,
+  tryBuildProofSprintReservationHref,
+} from "@/lib/launch";
 
 export const dynamic = "force-dynamic";
 
@@ -13,9 +15,8 @@ export const metadata: Metadata = {
 
 export default function FoundingAthleteProofSprintRoute() {
   const checkoutHref = resolveProofSprintCheckoutHref();
-  const contact = tryBuildFoundingPilotMailtoHref();
+  const contact = tryBuildProofSprintReservationHref();
   const reservationHref = "href" in contact ? contact.href : null;
 
   return <ProofSprintPage checkoutHref={checkoutHref} reservationHref={reservationHref} />;
 }
-
