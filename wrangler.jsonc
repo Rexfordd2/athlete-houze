@@ -5,6 +5,7 @@
   "compatibility_date": "2025-06-20",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  "keep_vars": true,
   "routes": [
     { "pattern": "athletehouze.com", "custom_domain": true },
     { "pattern": "www.athletehouze.com", "custom_domain": true }
@@ -14,6 +15,7 @@
     "binding": "ASSETS"
   },
   "vars": {
-    "SITE_URL": "https://athletehouze.com"
+    "SITE_URL": "https://athletehouze.com",
+    "PROOF_SPRINT_CHECKOUT_URL": ""
   }
 }
