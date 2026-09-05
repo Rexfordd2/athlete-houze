@@ -1,0 +1,108 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  OPPORTUNITY_SCAN,
+  PRICE_TEST_GATE,
+  PROOF_SPRINT,
+  PROHIBITED_PROMISES,
+  buildProofSprintReservationHref,
+  resolveProofSprintCheckoutHref,
+} from "@/lib/launch";
+
+const root = process.cwd();
+const read = (relativePath: string) => readFileSync(path.join(root, relativePath), "utf8");
+
+describe("launch offer contract", () => {
+  it("keeps the free scan focused and fast", () => {
+    expect(OPPORTUNITY_SCAN.priceCents).toBe(0);
+    expect(OPPORTUNITY_SCAN.durationMinutes).toBe("3–5");
+    expect(OPPORTUNITY_SCAN.route).toBe("/opportunity-scan");
+    const page = read("src/components/launch/OpportunityScanPage.tsx");
+    expect(page).toContain("Start the free scan");
+    expect(page).toContain("session-based");
+    expect(page).not.toMatch(/<form[\s>]/i);
+  });
+
+  it("locks the founding sprint price, SLA, and six deliverables", () => {
+    expect(PROOF_SPRINT.priceCents).toBe(14_900);
+    expect(PROOF_SPRINT.priceLabel).toBe("$149 one-time");
+    expect(PROOF_SPRINT.deliveryHours).toBe(72);
+    expect(PROOF_SPRINT.deliverables).toHaveLength(6);
+    expect(PROOF_SPRINT.deliverables).toEqual(
+      expect.arrayContaining([
+        "One persistent Athlete Graph",
+        "A manually checked recruiting FitMap and shortlist",
+        "A 14-day action plan",
+        "A recruiting-proof and content checklist",
+        "A parent summary",
+        "A 20-minute review",
+      ]),
+    );
+  });
+
+  it("states every prohibited outcome promise", () => {
+    expect(PROHIBITED_PROMISES).toEqual([
+      "Scholarships",
+      "Roster spots",
+      "Coach contact",
+      "NIL deals",
+      "Athletic improvement",
+      "Income",
+    ]);
+    const page = read("src/components/launch/ProofSprintPage.tsx");
+    expect(page).toContain("PROHIBITED_PROMISES");
+    expect(page).toContain("does not promise results");
+  });
+
+  it("fails checkout closed unless the URL is Stripe-hosted HTTPS", () => {
+    expect(resolveProofSprintCheckoutHref(undefined)).toBeNull();
+    expect(resolveProofSprintCheckoutHref("http://buy.stripe.com/test")).toBeNull();
+    expect(resolveProofSprintCheckoutHref("https://example.com/checkout")).toBeNull();
+    expect(resolveProofSprintCheckoutHref("not-a-url")).toBeNull();
+    expect(resolveProofSprintCheckoutHref("https://buy.stripe.com/test")).toBe(
+      "https://buy.stripe.com/test",
+    );
+  });
+
+  it("pins the production release to manual checkout without dropping live vars", () => {
+    const wrangler = read("wrangler.jsonc");
+    const workflow = read(".github/workflows/deploy-production.yml");
+
+    expect(wrangler).toContain('"keep_vars": true');
+    expect(wrangler).toMatch(/"PROOF_SPRINT_CHECKOUT_URL"\s*:\s*""/);
+    expect(workflow).toContain('PROOF_SPRINT_CHECKOUT_URL: ""');
+    expect(workflow).toContain('data-proof-sprint-checkout="manual"');
+    expect(workflow).not.toContain("secrets.PROOF_SPRINT_CHECKOUT_URL");
+  });
+
+  it("uses Proof Sprint language in the manual reservation fallback", () => {
+    const href = decodeURIComponent(
+      buildProofSprintReservationHref("operator@example.com"),
+    );
+    expect(href).toContain("Founding Athlete Proof Sprint Reservation");
+    expect(href).toContain("$149 Founding Athlete Proof Sprint slot");
+    expect(href).toContain("secure hosted checkout link");
+    expect(href).not.toContain("Founding Athlete Pilot Conversation");
+    expect(href).not.toMatch(/athlete name|date of birth|graduation year|position:|school:/i);
+  });
+
+  it("keeps the $199 test behind all three evidence gates", () => {
+    expect(PRICE_TEST_GATE).toEqual({
+      currentPriceCents: 14_900,
+      nextPriceCents: 19_900,
+      minimumPaidAthletes: 25,
+      refundRateMustBeBelow: 0.07,
+      requiredOnTimeDeliveryRate: 1,
+    });
+  });
+
+  it("makes the launch funnel primary on the homepage", () => {
+    const hero = read("src/components/athlete-houze/ProductHero.tsx");
+    const chrome = read("src/components/athlete-houze/ProductChrome.tsx");
+    expect(hero).toContain('href="/opportunity-scan"');
+    expect(hero).toContain('href="/proof-sprint"');
+    expect(chrome).toContain('href: "/opportunity-scan"');
+    expect(chrome).toContain('href: "/proof-sprint"');
+  });
+});
