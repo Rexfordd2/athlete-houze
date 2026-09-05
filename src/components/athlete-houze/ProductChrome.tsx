@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { AHMonogram } from "@/components/brand/Logo";
+import { AuthEntryLinks } from "@/components/auth/AuthEntryLinks";
 import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { cn } from "@/lib/cn";
 import { FOUNDER_TOOLS_LINK } from "./SystemNav";
@@ -110,6 +111,12 @@ export function ProductChrome({ children }: ProductChromeProps) {
             <a href={ACCOUNT_HREF} className="text-muted transition hover:text-gold">
               Create Beta Account
             </a>
+            <AuthEntryLinks
+              returnTo="/football"
+              variant="inline"
+              showContinueSetup={false}
+              className="contents"
+            />
             <PrefetchSafeLink href="/experience" className="text-muted transition hover:text-gold">
               Enter experience
             </PrefetchSafeLink>
