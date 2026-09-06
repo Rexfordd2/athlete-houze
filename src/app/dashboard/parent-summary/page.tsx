@@ -38,7 +38,7 @@ export default async function ParentSummaryPage() {
   });
 
   return (
-    <div className="space-y-6 print:text-black">
+    <div className="space-y-6 print:text-black" data-lifecycle={model.lifecycleLabel}>
       <header className="space-y-2">
         <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold print:text-black">
           Authorized family summary

@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { GlassPanel } from "@/components/ui/GlassPanel";
-import { requireOperatorUiPage } from "@/lib/dev/require-operator-ui";
+import { requireOperatorCredentialPage } from "@/lib/dev/require-operator-ui";
 import { getOwnershipStore } from "@/lib/auth";
 import { listProofSprintCases } from "@/lib/launch-fulfillment/store";
 import { COMPLIMENTARY_TEAM_ACCESS, PROOF_SPRINT } from "@/lib/launch";
 import { DELIVERABLE_KEYS, isManuallyChecked } from "@/lib/launch-fulfillment/lifecycle";
+import { buildFourteenDayPlan } from "@/lib/launch-fulfillment/plan";
+import { buildParentSummaryModel } from "@/lib/launch-fulfillment/parent-summary";
+import { endOperatorSessionAction } from "@/app/actions/operator-unlock-actions";
 import {
   OperatorAcceptButton,
   OperatorApproveButton,
@@ -23,12 +26,8 @@ const DELIVERABLE_LABEL: Record<(typeof DELIVERABLE_KEYS)[number], string> = {
   review: "20-minute review",
 };
 
-export default async function ProofSprintCasesPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ token?: string }>;
-}) {
-  await requireOperatorUiPage(await searchParams);
+export default async function ProofSprintCasesPage() {
+  await requireOperatorCredentialPage();
   let cases: Awaited<ReturnType<typeof listProofSprintCases>> = [];
   try {
     cases = await listProofSprintCases();
@@ -45,9 +44,19 @@ export default async function ProofSprintCasesPage({
         <p className="max-w-3xl text-sm text-muted">
           {COMPLIMENTARY_TEAM_ACCESS.clockTrigger} Drafts stay drafts until you approve them.
         </p>
-        <Link href="/dashboard" className="font-hud text-xs uppercase tracking-wider text-muted hover:text-gold">
-          ← Dashboard
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link href="/dashboard" className="font-hud text-xs uppercase tracking-wider text-muted hover:text-gold">
+            ← Dashboard
+          </Link>
+          <form action={endOperatorSessionAction}>
+            <button
+              type="submit"
+              className="font-hud text-xs uppercase tracking-wider text-muted hover:text-gold"
+            >
+              End operator session
+            </button>
+          </form>
+        </div>
       </header>
 
       {cases.length === 0 ? (
@@ -61,8 +70,20 @@ export default async function ProofSprintCasesPage({
         {await Promise.all(
           cases.map(async (entry) => {
             const athlete = await store.findAthleteById(entry.athleteId);
+            const plan = buildFourteenDayPlan([]);
+            const summary = buildParentSummaryModel({
+              athleteDisplayName: athlete?.displayName ?? "Athlete",
+              state: entry.state,
+              planTasks: plan,
+            });
             return (
-              <GlassPanel key={entry.packageId} className="space-y-4 p-5">
+              <div
+                key={entry.packageId}
+                data-athlete-id={entry.athleteId}
+                data-lifecycle={entry.lifecycle}
+                data-due-at={entry.state.dueAt ?? ""}
+              >
+              <GlassPanel className="space-y-4 p-5">
                 <div>
                   <p className="font-display text-xl text-white">
                     {athlete?.displayName ?? "Athlete"}
@@ -93,6 +114,57 @@ export default async function ProofSprintCasesPage({
                     <dd>{entry.state.reviewScheduling.status.replaceAll("_", " ")}</dd>
                   </div>
                 </dl>
+                <details className="rounded-sm border border-white/10 p-3 text-sm">
+                  <summary className="cursor-pointer font-hud text-xs uppercase tracking-wider text-gold">
+                    Inspect FitMap, plan, checklist, and parent summary
+                  </summary>
+                  <div className="mt-3 space-y-3 text-white/90">
+                    <section>
+                      <h3 className="font-display text-lg text-white">FitMap</h3>
+                      <p>
+                        {summary.fitmapManuallyChecked
+                          ? "Manually checked."
+                          : "Draft until approved."}{" "}
+                        {summary.shortlistRationale}
+                      </p>
+                      {entry.state.recruitingSessionId ? (
+                        <p className="text-xs text-muted">
+                          Saved recruiting session is attached to this case.
+                        </p>
+                      ) : (
+                        <p className="text-xs text-muted">No recruiting session id on this case.</p>
+                      )}
+                    </section>
+                    <section>
+                      <h3 className="font-display text-lg text-white">14-day plan</h3>
+                      <ul className="list-disc space-y-1 pl-5">
+                        {plan.map((task) => (
+                          <li key={task.id}>
+                            Day {task.day}: {task.title}
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                    <section>
+                      <h3 className="font-display text-lg text-white">Checklist</h3>
+                      <ul className="list-disc space-y-1 pl-5">
+                        {plan.map((task) => (
+                          <li key={`check-${task.id}`}>
+                            {task.title}:{" "}
+                            {entry.state.taskCompletion[task.id] ? "Complete" : "Open"}
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                    <section>
+                      <h3 className="font-display text-lg text-white">Parent summary</h3>
+                      <p>{summary.situation}</p>
+                      {summary.generatedDraftNotice ? (
+                        <p className="text-orange-100">{summary.generatedDraftNotice}</p>
+                      ) : null}
+                    </section>
+                  </div>
+                </details>
                 {entry.lifecycle === "awaiting_acceptance" ? (
                   <OperatorAcceptButton athleteId={entry.athleteId} />
                 ) : null}
@@ -121,6 +193,7 @@ export default async function ProofSprintCasesPage({
                   <OperatorScheduleForm athleteId={entry.athleteId} />
                 ) : null}
               </GlassPanel>
+              </div>
             );
           }),
         )}

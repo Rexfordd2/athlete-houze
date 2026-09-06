@@ -47,7 +47,11 @@ export default async function ProofSprintFamilyPage() {
   const tasks = buildFourteenDayPlan([]);
 
   return (
-    <div className="space-y-6">
+    <div
+      className="space-y-6"
+      data-athlete-id={access.athleteId}
+      data-lifecycle={lifecycle}
+    >
       <header className="space-y-2">
         <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">Guided beta</p>
         <h1 className="font-display text-3xl text-white">{PROOF_SPRINT.name}</h1>

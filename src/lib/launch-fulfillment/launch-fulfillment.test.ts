@@ -43,6 +43,34 @@ describe("proof sprint complimentary lifecycle", () => {
     expect(deriveLifecycle(accepted)).toBe("in_review");
   });
 
+  it("does not accept a case before intake and consent are complete", () => {
+    const incomplete = createInitialCaseState({ athleteId: "athlete-1" });
+    expect(deriveLifecycle(incomplete)).toBe("intake_incomplete");
+    expect(canOperatorAccept(incomplete)).toBe(false);
+    expect(
+      acceptComplimentaryCase(incomplete, {
+        acceptedAt: new Date("2026-09-06T13:00:00.000Z"),
+      }),
+    ).toBe(incomplete);
+  });
+
+  it("does not reset the 72-hour deadline on repeated acceptance", () => {
+    const accepted = acceptComplimentaryCase(
+      createInitialCaseState({
+        athleteId: "athlete-1",
+        intakeCompletedAt: "2026-09-06T12:00:00.000Z",
+        consentCompletedAt: "2026-09-06T12:05:00.000Z",
+      }),
+      { acceptedAt: new Date("2026-09-06T13:00:00.000Z") },
+    );
+    const again = acceptComplimentaryCase(accepted, {
+      acceptedAt: new Date("2026-09-10T13:00:00.000Z"),
+    });
+    expect(again).toBe(accepted);
+    expect(again.dueAt).toBe("2026-09-09T13:00:00.000Z");
+    expect(again.operatorAcceptedAt).toBe("2026-09-06T13:00:00.000Z");
+  });
+
   it("does not use payment as the complimentary clock trigger", () => {
     expect(COMPLIMENTARY_TEAM_ACCESS.paymentRequired).toBe(false);
     expect(COMPLIMENTARY_TEAM_ACCESS.clockTrigger).toMatch(/operator accepts/i);
@@ -124,5 +152,32 @@ describe("proof sprint complimentary lifecycle", () => {
     expect(actions).toContain("requireAuthenticatedOperator");
     expect(actions).toContain("requireAthleteWriteAccess");
     expect(actions).not.toContain("assertDemoMutationAllowed");
+    expect(actions).not.toContain("searchParams");
+  });
+
+  it("proof sprint queue requires operator credentials, not the feature flag gate", () => {
+    const casesPage = readFileSync(
+      path.join(process.cwd(), "src/app/dashboard/proof-sprint-cases/page.tsx"),
+      "utf8",
+    );
+    const unlockPage = readFileSync(
+      path.join(
+        process.cwd(),
+        "src/app/dashboard/proof-sprint-cases/unlock/page.tsx",
+      ),
+      "utf8",
+    );
+    const auth = readFileSync(
+      path.join(process.cwd(), "src/lib/auth/athlete-authorization.ts"),
+      "utf8",
+    );
+    expect(casesPage).toContain("requireOperatorCredentialPage");
+    expect(casesPage).not.toContain("requireOperatorUiPage");
+    expect(casesPage).not.toContain("searchParams");
+    expect(unlockPage).toContain("unlockOperatorSessionAction");
+    expect(unlockPage).toContain('type="password"');
+    expect(auth).toContain("assertOperatorCredentialPresented");
+    expect(auth).toContain("hasValidOperatorSession");
+    expect(auth).not.toContain("assertOperatorUiEnabled");
   });
 });

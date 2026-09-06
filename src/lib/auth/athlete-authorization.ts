@@ -1,7 +1,8 @@
 import "server-only";
 
 import type { AthleteRelationshipType } from "@/db/schema";
-import { assertOperatorUiEnabled } from "@/lib/dev/mvp-guards";
+import { assertOperatorCredentialPresented } from "@/lib/dev/mvp-guards";
+import { hasValidOperatorSession } from "@/lib/dev/operator-session";
 import {
   AccountDisabledError,
   OwnershipAuthorizationError,
@@ -274,16 +275,21 @@ export async function requireSupportRole(
 }
 
 /**
- * Operator requires Clerk authentication plus the existing operator soft gate.
- * Holding a user record alone is insufficient.
+ * Operator requires Clerk authentication plus a valid operator credential.
+ * ENABLE_OPERATOR_UI=true is not sufficient. Holding a user record alone is
+ * insufficient.
  */
 export async function requireAuthenticatedOperator(
   store: OwnershipStore,
   opts?: { token?: string | null; headerToken?: string | null },
 ): Promise<InternalUserRecord> {
   const user = await requireCurrentInternalUser(store);
+  const subject = user.clerkSubject?.trim() ?? "";
+  if (subject && (await hasValidOperatorSession(subject))) {
+    return user;
+  }
   try {
-    assertOperatorUiEnabled({
+    assertOperatorCredentialPresented({
       token: opts?.token ?? undefined,
       headerToken: opts?.headerToken ?? undefined,
     });

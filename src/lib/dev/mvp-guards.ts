@@ -133,13 +133,17 @@ export function isOperatorUiEnabled(opts?: {
   if (isReadonlyDemoAppEnv()) return false;
   if (process.env.ENABLE_OPERATOR_UI === "true") return true;
   if (process.env.ENABLE_OPERATOR_UI === "false") {
-    return operatorTokenMatches(opts?.token, opts?.headerToken);
+    return operatorAccessTokenMatches(opts?.token, opts?.headerToken);
   }
   if (!isProduction()) return true;
-  return operatorTokenMatches(opts?.token, opts?.headerToken);
+  return operatorAccessTokenMatches(opts?.token, opts?.headerToken);
 }
 
-function operatorTokenMatches(
+/**
+ * Credential check only — never treats ENABLE_OPERATOR_UI as authorization.
+ * Use for privileged queue reads and operator mutations.
+ */
+export function operatorAccessTokenMatches(
   queryToken?: string | null,
   headerToken?: string | null,
 ): boolean {
@@ -153,6 +157,15 @@ function operatorTokenMatches(
     mismatch |= expected.charCodeAt(i) ^ provided.charCodeAt(i);
   }
   return mismatch === 0;
+}
+
+export function assertOperatorCredentialPresented(opts?: {
+  token?: string | null;
+  headerToken?: string | null;
+}): void {
+  if (!operatorAccessTokenMatches(opts?.token, opts?.headerToken)) {
+    throw new OperatorUiBlockedError();
+  }
 }
 
 /** Parse on-disk engine packages — blocked in production / readonly unless explicitly enabled. */

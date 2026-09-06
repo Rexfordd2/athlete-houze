@@ -164,6 +164,7 @@ describe("auth identity helpers", () => {
       "utf8",
     );
     expect(operatorGate).toContain("assertOperatorUiEnabled");
+    expect(operatorGate).toContain("requireOperatorCredentialPage");
     expect(operatorGate).not.toContain("@clerk/nextjs");
   });
 

@@ -16,7 +16,7 @@ export function OperatorAcceptButton({ athleteId }: { athleteId: string }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" data-operator-action="accept">
       <GlowButton
         type="button"
         disabled={pending}
@@ -45,6 +45,7 @@ export function OperatorApproveButton({
 }) {
   const [pending, start] = useTransition();
   return (
+    <span data-operator-action={`approve-${deliverable}`}>
     <GlowButton
       type="button"
       variant="ghost"
@@ -57,12 +58,14 @@ export function OperatorApproveButton({
     >
       Approve {label}
     </GlowButton>
+    </span>
   );
 }
 
 export function OperatorDeliverButton({ athleteId }: { athleteId: string }) {
   const [pending, start] = useTransition();
   return (
+    <div data-operator-action="deliver">
     <GlowButton
       type="button"
       disabled={pending}
@@ -70,6 +73,7 @@ export function OperatorDeliverButton({ athleteId }: { athleteId: string }) {
     >
       Mark delivered
     </GlowButton>
+    </div>
   );
 }
 
@@ -80,6 +84,7 @@ export function OperatorScheduleForm({ athleteId }: { athleteId: string }) {
   return (
     <form
       className="space-y-2"
+      data-operator-action="schedule"
       onSubmit={(event) => {
         event.preventDefault();
         start(async () => {

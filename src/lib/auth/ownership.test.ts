@@ -40,6 +40,13 @@ vi.mock("@clerk/nextjs/server", () => ({
   currentUser: () => currentUserMock(),
 }));
 
+const operatorSessionValid = vi.fn(async (_clerkSubject: string) => false);
+
+vi.mock("@/lib/dev/operator-session", () => ({
+  hasValidOperatorSession: (clerkSubject: string) =>
+    operatorSessionValid(clerkSubject),
+}));
+
 vi.mock("@/lib/dev/mvp-guards", async () => {
   const actual = await vi.importActual<typeof import("@/lib/dev/mvp-guards")>(
     "@/lib/dev/mvp-guards",
@@ -50,6 +57,12 @@ vi.mock("@/lib/dev/mvp-guards", async () => {
       if (opts?.token === "valid-op" || opts?.headerToken === "valid-op") return;
       throw new actual.OperatorUiBlockedError();
     }),
+    assertOperatorCredentialPresented: vi.fn(
+      (opts?: { token?: string; headerToken?: string }) => {
+        if (opts?.token === "valid-op" || opts?.headerToken === "valid-op") return;
+        throw new actual.OperatorUiBlockedError();
+      },
+    ),
   };
 });
 
@@ -58,6 +71,8 @@ describe("authenticated athlete ownership", () => {
     authMock.mockReset();
     currentUserMock.mockReset();
     currentUserMock.mockResolvedValue(null);
+    operatorSessionValid.mockReset();
+    operatorSessionValid.mockResolvedValue(false);
     const mem = createMemoryOwnershipStore();
     useOwnershipStoreForTests(mem);
   });
@@ -257,6 +272,25 @@ describe("authenticated athlete ownership", () => {
     );
     const ok = await requireAuthenticatedOperator(s, { token: "valid-op" });
     expect(ok.clerkSubject).toBe("user_op");
+  });
+
+  it("ENABLE_OPERATOR_UI does not authorize operator mutations", async () => {
+    vi.stubEnv("ENABLE_OPERATOR_UI", "true");
+    authMock.mockResolvedValue({ userId: "user_op_flag" });
+    const s = store();
+    await getOrCreateAuthenticatedUser(s);
+    await expect(requireAuthenticatedOperator(s)).rejects.toBeInstanceOf(
+      OwnershipAuthorizationError,
+    );
+  });
+
+  it("operator session bound to the signed-in user authorizes without presenting the token again", async () => {
+    authMock.mockResolvedValue({ userId: "user_op_sess" });
+    operatorSessionValid.mockResolvedValue(true);
+    const s = store();
+    const ok = await requireAuthenticatedOperator(s);
+    expect(ok.clerkSubject).toBe("user_op_sess");
+    expect(operatorSessionValid).toHaveBeenCalledWith("user_op_sess");
   });
 
   it("cross-user athlete read denied", async () => {

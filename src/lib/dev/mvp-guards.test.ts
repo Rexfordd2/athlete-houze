@@ -7,6 +7,7 @@ import {
   assertDemoResetAllowed,
   assertDevHealthEnabled,
   assertOperatorUiEnabled,
+  assertOperatorCredentialPresented,
   assertParseExistingEnabled,
   assertRecruitingBoardAthleteMutationsAllowed,
   assertRecruitingBoardBuildsAllowed,
@@ -241,6 +242,19 @@ describe("mvp-guards", () => {
     expect(
       isOperatorUiEnabled({ headerToken: "secret-op-token" }),
     ).toBe(true);
+  });
+
+  it("does not treat ENABLE_OPERATOR_UI as an operator credential", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("ENABLE_OPERATOR_UI", "true");
+    vi.stubEnv("OPERATOR_ACCESS_TOKEN", "secret-op-token");
+    expect(isOperatorUiEnabled()).toBe(true);
+    expect(() => assertOperatorCredentialPresented()).toThrow(
+      OperatorUiBlockedError,
+    );
+    expect(() =>
+      assertOperatorCredentialPresented({ token: "secret-op-token" }),
+    ).not.toThrow();
   });
 
   it("blocks parse-existing in production unless enabled", () => {
