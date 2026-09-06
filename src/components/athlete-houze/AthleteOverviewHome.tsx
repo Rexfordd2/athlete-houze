@@ -11,9 +11,11 @@ interface AthleteOverviewHomeProps {
 const MODULE_LINKS = [
   { href: "/dashboard/profile", label: "Profile" },
   { href: "/dashboard/athlete-graph", label: "Athlete Graph" },
+  { href: "/dashboard/parent-summary", label: "Parent summary" },
   { href: "/dashboard/autopilot", label: "Autopilot" },
   { href: "/dashboard/intelligence", label: "Intelligence" },
   { href: RECRUITING_FITMAP_PATH, label: "Recruiting FitMap" },
+  { href: "/dashboard/proof-sprint", label: "Proof Sprint" },
   { href: "/dashboard/settings", label: "Settings" },
 ] as const;
 

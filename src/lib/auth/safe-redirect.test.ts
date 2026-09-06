@@ -14,6 +14,7 @@ describe("safe-redirect", () => {
       "/dashboard/recruiting-board/board?session=abc",
     );
     expect(sanitizeReturnPath("/football")).toBe("/football");
+    expect(sanitizeReturnPath("/opportunity-scan")).toBe("/opportunity-scan");
   });
 
   it("rejects external, protocol-relative, and javascript URLs", () => {

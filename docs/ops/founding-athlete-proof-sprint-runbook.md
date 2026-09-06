@@ -3,8 +3,9 @@
 ## Launch contract
 
 - Free entry: Athlete Opportunity Scan, 3–5 minutes.
-- Paid offer: Founding Athlete Proof Sprint, $149 one-time.
-- Delivery promise: within 72 hours after both payment confirmation and complete intake.
+- First-team access: complimentary Proof Sprint using existing ownership plus `paymentStatus: comped`. Payment does not block that approved cohort.
+- Future commercial offer: Founding Athlete Proof Sprint, $149 one-time, preserved separately and not the first-team onboarding path.
+- Delivery promise: within 72 hours after required intake and consent are complete **and** an operator accepts the case into available capacity.
 - Operating label: **guided beta**. The customer experience is partially manual and human checked.
 - Do not promise scholarships, roster spots, coach contact, NIL deals, athletic improvement, or income.
 - Do not add another module until repeated paid-customer evidence identifies the need.
@@ -24,14 +25,17 @@ Set `PROOF_SPRINT_CHECKOUT_URL` to an HTTPS Stripe Payment Link (`buy.stripe.com
 
 ## Intake-complete definition
 
-The delivery clock starts only when payment is confirmed and all required intake items are usable:
+The delivery clock starts only when required intake and consent are complete and an operator accepts the complimentary team case into available capacity:
 
 - athlete/guardian account is verified;
 - guardian relationship is confirmed for a minor;
 - sport, position/event, graduation year, academic ranges, geography, and current proof links are supplied;
-- the family has acknowledged the guided-beta and no-outcome-guarantee boundaries.
+- the family has acknowledged the guided-beta and no-outcome-guarantee boundaries;
+- an authorized operator has accepted the case (`operator_accepted_at`).
 
-Record `payment_confirmed_at`, `intake_completed_at`, and `due_at`. Calculate `due_at` as 72 hours after the later of the first two timestamps. Send the family the due time in writing.
+Record `intake_completed_at`, `consent_completed_at`, `operator_accepted_at`, and `due_at`. Calculate `due_at` as 72 hours after operator acceptance, and only if intake and consent are already complete. Send the family the due time in writing. Do not use payment confirmation as the complimentary-case clock trigger.
+
+Operator surface: `/dashboard/proof-sprint-cases` (existing operator UI gate).
 
 ## Required delivery package
 

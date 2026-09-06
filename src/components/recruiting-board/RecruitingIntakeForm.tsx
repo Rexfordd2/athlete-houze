@@ -352,7 +352,7 @@ export function RecruitingIntakeForm({
           </h2>
           {step === 1 && (
             <p className="mt-1 text-sm text-muted">
-              About a minute. We will ask for deeper profile details only when they improve
+              About 3–5 minutes. Optional film, GPA, and goals can be skipped. We will ask for deeper profile details only when they improve
               your next step.
             </p>
           )}

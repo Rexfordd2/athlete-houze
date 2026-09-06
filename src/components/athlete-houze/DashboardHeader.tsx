@@ -89,6 +89,18 @@ const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> = {
     title: "Intelligence",
     subtitle: "Signals from your graph, plan, and recruiting work",
   },
+  "/dashboard/proof-sprint": {
+    title: "Proof Sprint",
+    subtitle: "Guided beta deliverables and 14-day plan",
+  },
+  "/dashboard/proof-sprint-cases": {
+    title: "Proof Sprint cases",
+    subtitle: "Operator acceptance, review, and delivery",
+  },
+  "/dashboard/parent-summary": {
+    title: "Parent summary",
+    subtitle: "Authorized family snapshot — not a public link",
+  },
   "/dashboard/settings": {
     title: "Settings",
     subtitle: "Account, privacy, and sign-out",

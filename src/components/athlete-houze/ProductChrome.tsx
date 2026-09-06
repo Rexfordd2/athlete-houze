@@ -76,12 +76,12 @@ export function ProductChrome({ children }: ProductChromeProps) {
                 {link.label}
               </PrefetchSafeLink>
             ))}
-            <PrefetchSafeLink
-              href="/opportunity-scan"
-              className="hidden rounded-lg bg-gradient-to-r from-gold to-gold-dark px-4 py-2 font-hud text-[10px] uppercase tracking-wider text-carbon transition hover:shadow-[0_0_24px_rgba(201,169,98,0.45)] focus-ring sm:inline-flex"
-            >
-              Free scan
-            </PrefetchSafeLink>
+            <AuthEntryLinks
+              returnTo="/opportunity-scan"
+              variant="header"
+              showContinueSetup={false}
+              className="hidden sm:flex"
+            />
           </nav>
         </div>
       </header>
@@ -112,11 +112,18 @@ export function ProductChrome({ children }: ProductChromeProps) {
               Create Beta Account
             </a>
             <AuthEntryLinks
-              returnTo="/football"
+              returnTo="/opportunity-scan"
               variant="inline"
               showContinueSetup={false}
               className="contents"
             />
+          </div>
+        </div>
+        <div className="mx-auto max-w-7xl px-4 pb-8 sm:px-6">
+          <p className="font-hud text-[10px] uppercase tracking-[0.2em] text-white/40">
+            Ecosystem and future capabilities
+          </p>
+          <div className="mt-3 flex flex-wrap gap-4 font-hud text-[10px] uppercase tracking-wider">
             <PrefetchSafeLink href="/experience" className="text-muted transition hover:text-gold">
               Enter experience
             </PrefetchSafeLink>

@@ -10,6 +10,7 @@ export const DEFAULT_POST_AUTH_PATH = "/dashboard";
 const ATHLETE_FACING_PREFIXES = [
   "/dashboard",
   "/football",
+  "/opportunity-scan",
 ] as const;
 
 const BLOCKED_EXACT = new Set([

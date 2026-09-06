@@ -245,6 +245,20 @@ export async function claimAndSaveFootballBoard(
       // Consent is non-authoritative for ownership; never undo a completed claim.
     }
 
+    try {
+      const { ensureComplimentaryProofSprintCase } = await import(
+        "@/lib/launch-fulfillment/store"
+      );
+      await ensureComplimentaryProofSprintCase({
+        athleteId: claimed.athleteId,
+        recruitingSessionId: claimed.sessionId,
+        intakeCompletedAt: new Date().toISOString(),
+        consentCompletedAt: new Date().toISOString(),
+      });
+    } catch {
+      // Case creation is additive; never undo a completed claim.
+    }
+
     logClaimDiagnostic({
       stage: "action_success",
       classification: claimed.alreadyOwned ? "duplicate_owned" : "success",

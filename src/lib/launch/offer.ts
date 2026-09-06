@@ -3,7 +3,14 @@ export const OPPORTUNITY_SCAN = {
   priceCents: 0,
   durationMinutes: "3–5",
   route: "/opportunity-scan",
-  startRoute: "/football",
+  startRoute: "/opportunity-scan",
+  footballOnly: true,
+  requiredInputs: [
+    "Football position",
+    "Graduation year",
+    "Geography and level preferences",
+  ],
+  optionalInputs: ["Film status", "GPA range", "Recruiting goals"],
 } as const;
 
 export const PROOF_SPRINT = {
@@ -12,6 +19,7 @@ export const PROOF_SPRINT = {
   priceLabel: "$149 one-time",
   deliveryHours: 72,
   route: "/proof-sprint",
+  packageKey: "founding-athlete-proof-sprint",
   deliverables: [
     "One persistent Athlete Graph",
     "A manually checked recruiting FitMap and shortlist",
@@ -20,6 +28,15 @@ export const PROOF_SPRINT = {
     "A parent summary",
     "A 20-minute review",
   ],
+} as const;
+
+/** First-team cohort uses existing access control with complimentary (comped) payment status. */
+export const COMPLIMENTARY_TEAM_ACCESS = {
+  label: "Complimentary team case",
+  paymentStatus: "comped",
+  paymentRequired: false,
+  clockTrigger:
+    "The 72-hour clock starts when required intake and consent are complete and an operator accepts the complimentary team case into available capacity.",
 } as const;
 
 export const PROHIBITED_PROMISES = [

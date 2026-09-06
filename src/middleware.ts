@@ -45,6 +45,8 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/dashboard/support-team(.*)",
   "/dashboard/passport(.*)",
   "/dashboard/intelligence(.*)",
+  "/dashboard/proof-sprint(.*)",
+  "/dashboard/parent-summary(.*)",
   // Session-scoped board APIs only — do not match static siblings like
   // /claim-save, /build, /resume (those use UUID session segments).
   "/api/recruiting-board/:sessionId/build-status(.*)",
@@ -120,6 +122,8 @@ const isDurableRecruitingBuild = createRouteMatcher([
 const isPublicFootballPage = createRouteMatcher([
   "/football",
   "/football/(.*)",
+  "/opportunity-scan",
+  "/opportunity-scan/(.*)",
 ]);
 
 /** Public football APIs that do not need account identity stay off Clerk CPU. */

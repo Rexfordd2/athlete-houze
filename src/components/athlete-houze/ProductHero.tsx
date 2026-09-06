@@ -53,9 +53,9 @@ export function ProductHero() {
             </h1>
 
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-muted md:text-base">
-              Start with a free 3–5 minute Athlete Opportunity Scan. When you want hands-on help,
-              the $149 Founding Athlete Proof Sprint delivers a checked proof package within 72
-              hours.
+              Start with a free 3–5 minute Athlete Opportunity Scan. The founder’s current team
+              and participating parents use a complimentary guided Proof Sprint. Payment does not
+              block that approved cohort.
             </p>
 
             <div className="mt-4">
@@ -73,7 +73,7 @@ export function ProductHero() {
                 href="/proof-sprint"
                 className="rounded-lg border border-electric/40 bg-electric/10 px-6 py-2.5 font-hud text-xs uppercase tracking-wider text-electric transition hover:bg-electric/20 focus-ring"
               >
-                See the $149 Proof Sprint
+                See the complimentary Proof Sprint
               </PrefetchSafeLink>
             </div>
 
@@ -124,8 +124,8 @@ export function ProductLandingPage() {
             One athlete record can support a larger growth system.
           </h2>
           <p className="mt-2 max-w-2xl text-sm text-muted">
-            Athlete Graph is the spine. Additional workflow modules are introduced only after paid
-            customers repeatedly prove they need them.
+            Athlete Graph is the spine. Additional workflow modules stay in the ecosystem
+            vision until they are ready. They are not live integrations.
           </p>
           <p className="mt-4 max-w-2xl text-sm text-muted">
             Destination domains—not claimed live integrations: {ECOSYSTEM_SUMMARY.join(" · ")}.

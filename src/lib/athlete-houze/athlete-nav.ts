@@ -60,6 +60,12 @@ export const ATHLETE_NAV_GROUPS: readonly AthleteNavGroup[] = [
         href: "/dashboard/athlete-graph",
         status: "live_beta",
       },
+      {
+        id: "parent-summary",
+        label: "Parent summary",
+        href: "/dashboard/parent-summary",
+        status: "live_beta",
+      },
     ],
   },
   {
@@ -90,6 +96,12 @@ export const ATHLETE_NAV_GROUPS: readonly AthleteNavGroup[] = [
         href: FITMAP_PATH,
         status: "live_beta",
         sessionAware: true,
+      },
+      {
+        id: "proof-sprint",
+        label: "Proof Sprint",
+        href: "/dashboard/proof-sprint",
+        status: "live_beta",
       },
     ],
   },

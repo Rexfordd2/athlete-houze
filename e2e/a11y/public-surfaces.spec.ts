@@ -12,6 +12,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 const PUBLIC_ROUTES = [
   { path: "/", name: "homepage" },
+  { path: "/opportunity-scan", name: "opportunity scan" },
+  { path: "/proof-sprint", name: "proof sprint" },
   { path: "/football", name: "football lead magnet" },
   { path: "/recruiting-board", name: "recruiting board" },
   { path: "/experience", name: "session command center" },

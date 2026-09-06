@@ -7,6 +7,7 @@ import {
   PROOF_SPRINT,
   PROHIBITED_PROMISES,
   buildProofSprintReservationHref,
+  buildProofSprintComplimentaryHref,
   resolveProofSprintCheckoutHref,
 } from "@/lib/launch";
 
@@ -21,6 +22,8 @@ describe("launch offer contract", () => {
     const page = read("src/components/launch/OpportunityScanPage.tsx");
     expect(page).toContain("Start the free scan");
     expect(page).toContain("session-based");
+    expect(page).toContain("payment is");
+    expect(page).not.toMatch(/eligible paid sprint/i);
     expect(page).not.toMatch(/<form[\s>]/i);
   });
 
@@ -85,6 +88,13 @@ describe("launch offer contract", () => {
     expect(href).toContain("secure hosted checkout link");
     expect(href).not.toContain("Founding Athlete Pilot Conversation");
     expect(href).not.toMatch(/athlete name|date of birth|graduation year|position:|school:/i);
+
+    const complimentary = decodeURIComponent(
+      buildProofSprintComplimentaryHref("operator@example.com"),
+    );
+    expect(complimentary).toContain("complimentary Proof Sprint case");
+    expect(complimentary).toMatch(/operator accepts/i);
+    expect(complimentary).not.toMatch(/clock starts after confirmed payment/i);
   });
 
   it("keeps the $199 test behind all three evidence gates", () => {

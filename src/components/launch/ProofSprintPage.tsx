@@ -2,6 +2,7 @@ import { ProductChrome } from "@/components/athlete-houze/ProductChrome";
 import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import {
+  COMPLIMENTARY_TEAM_ACCESS,
   GUIDED_BETA_LABEL,
   OPPORTUNITY_SCAN,
   PRICE_TEST_GATE,
@@ -12,18 +13,23 @@ import {
 interface ProofSprintPageProps {
   checkoutHref: string | null;
   reservationHref: string | null;
+  complimentaryHref: string | null;
 }
 
 const DELIVERY_STEPS = [
-  ["01", "Complete intake", "The 72-hour clock starts after payment is confirmed and the required intake is complete."],
-  ["02", "Human quality check", "A guided-beta operator reviews the FitMap, shortlist, proof gaps, and family-facing language."],
-  ["03", "Receive and review", "The family receives the sprint package and a 20-minute review within the delivery window."],
+  ["01", "Complete intake and consent", COMPLIMENTARY_TEAM_ACCESS.clockTrigger],
+  ["02", "Human quality check", "A guided-beta operator reviews the FitMap, shortlist, proof gaps, and family-facing language. Drafts are not labeled manually checked until that approval."],
+  ["03", "Receive and review", "The family receives the sprint package and a 20-minute review within the delivery window. Scheduling is requested, never faked."],
 ] as const;
 
-export function ProofSprintPage({ checkoutHref, reservationHref }: ProofSprintPageProps) {
-  const primaryHref = checkoutHref ?? reservationHref;
-  const primaryLabel = checkoutHref
-    ? `Buy the ${PROOF_SPRINT.priceLabel} sprint`
+export function ProofSprintPage({
+  checkoutHref,
+  reservationHref,
+  complimentaryHref,
+}: ProofSprintPageProps) {
+  const primaryHref = complimentaryHref ?? reservationHref;
+  const primaryLabel = complimentaryHref
+    ? "Request a complimentary team case"
     : "Request a founding slot";
 
   return (
@@ -31,18 +37,18 @@ export function ProofSprintPage({ checkoutHref, reservationHref }: ProofSprintPa
       <div className="mx-auto max-w-6xl space-y-8 overflow-x-hidden px-4 py-28 sm:px-6">
         <header className="space-y-5">
           <div className="flex flex-wrap gap-2 font-hud text-[10px] uppercase tracking-[0.2em]">
-            <span className="rounded-sm border border-gold/40 bg-gold/10 px-3 py-1 text-gold">
-              {PROOF_SPRINT.priceLabel}
+            <span className="rounded-sm border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-emerald-200">
+              {COMPLIMENTARY_TEAM_ACCESS.label}
             </span>
             <span className="rounded-sm border border-electric/40 bg-electric/10 px-3 py-1 text-electric">
-              Delivered within {PROOF_SPRINT.deliveryHours} hours
+              Delivered within {PROOF_SPRINT.deliveryHours} hours after acceptance
             </span>
             <span className="rounded-sm border border-white/20 px-3 py-1 text-white/80">
               {GUIDED_BETA_LABEL}
             </span>
           </div>
           <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
-            Athlete Houze · Founding offer
+            Athlete Houze · First-team cohort
           </p>
           <h1 className="max-w-4xl font-display text-4xl leading-tight text-white md:text-6xl">
             {PROOF_SPRINT.name}
@@ -50,7 +56,9 @@ export function ProofSprintPage({ checkoutHref, reservationHref }: ProofSprintPa
           <p className="max-w-3xl text-base leading-relaxed text-muted md:text-lg">
             A focused, partially manual sprint that turns recruiting information into checked proof,
             a practical shortlist, and the next 14 days of action. It is not an automated recruiting
-            service and does not promise results.
+            service and does not promise results. The founder’s current team and
+            participating parents use the complimentary access path. Payment does not block saving
+            or deliverables for that approved cohort.
           </p>
           <div className="flex flex-wrap gap-3">
             {primaryHref ? (
@@ -74,10 +82,10 @@ export function ProofSprintPage({ checkoutHref, reservationHref }: ProofSprintPa
             </PrefetchSafeLink>
           </div>
           <p className="max-w-3xl text-xs leading-relaxed text-white/65">
-            For athletes ages 13–17, a parent or legal guardian must initiate, purchase, and
-            participate. The current sprint is unavailable for athletes under 13. Hosted checkout is
-            used only when configured; otherwise an operator confirms capacity before sending a
-            payment link.
+            For athletes ages 13–17, a parent or legal guardian must initiate and participate.
+            The current sprint is unavailable for athletes under 13. Hosted checkout stays off for
+            this release. The {PROOF_SPRINT.priceLabel} commercial offer remains available later
+            and is not the first-team onboarding path.
           </p>
         </header>
 
@@ -121,16 +129,24 @@ export function ProofSprintPage({ checkoutHref, reservationHref }: ProofSprintPa
         </GlassPanel>
 
         <GlassPanel className="space-y-4 p-6">
-          <h2 className="font-display text-2xl text-white">Founding-price rule</h2>
+          <h2 className="font-display text-2xl text-white">Future commercial offer</h2>
           <p className="max-w-3xl text-sm leading-relaxed text-muted">
-            The price remains {PROOF_SPRINT.priceLabel}. Athlete Houze will test $199 only after at
-            least {PRICE_TEST_GATE.minimumPaidAthletes} paid athletes, a refund rate below 7%, and
-            100% on-time delivery. New modules are added only when paid-customer evidence shows a
-            repeated need.
+            The later paid price remains {PROOF_SPRINT.priceLabel}. Athlete Houze will test $199
+            only after at least {PRICE_TEST_GATE.minimumPaidAthletes} paid athletes, a refund rate
+            below 7%, and 100% on-time delivery. That commercial path is preserved separately and
+            is not required for the approved first-team cohort.
           </p>
+          {checkoutHref ? (
+            <a href={checkoutHref} className="inline-flex min-h-11 items-center font-hud text-xs uppercase tracking-wider text-gold">
+              Open hosted checkout
+            </a>
+          ) : reservationHref && complimentaryHref ? (
+            <a href={reservationHref} className="inline-flex min-h-11 items-center font-hud text-xs uppercase tracking-wider text-white/70 hover:text-gold">
+              Request the future paid slot instead
+            </a>
+          ) : null}
         </GlassPanel>
       </div>
     </ProductChrome>
   );
 }
-

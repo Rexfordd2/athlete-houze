@@ -8,6 +8,7 @@ import { useFootballGamePlan } from "@/components/football/useFootballGamePlan";
 import { RecruitingIntakeForm } from "@/components/recruiting-board/RecruitingIntakeForm";
 import { ManualBetaOnboardingCta } from "@/components/recruiting-board/public/ManualBetaOnboardingCta";
 import { ProductChrome } from "@/components/athlete-houze/ProductChrome";
+import { OpportunityScanPage } from "@/components/launch/OpportunityScanPage";
 import { CarbonBackground } from "@/components/ui/CarbonBackground";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { GlowButton } from "@/components/ui/GlowButton";
@@ -30,8 +31,10 @@ function subscribeAnonymousSession(onStoreChange: () => void): () => void {
 
 function FootballLeadMagnetContent({
   privateSavingEnabled,
+  experience = "football",
 }: {
   privateSavingEnabled: boolean;
+  experience?: "football" | "opportunity-scan";
 }) {
   const searchParams = useSearchParams();
   const reduced = useReducedMotion();
@@ -103,7 +106,11 @@ function FootballLeadMagnetContent({
 
   return (
     <ProductChrome>
-      {phase === "landing" ? (
+      {phase === "landing" && experience === "opportunity-scan" ? (
+        <OpportunityScanPage onStart={startIntake} />
+      ) : null}
+
+      {phase === "landing" && experience === "football" ? (
         <CarbonBackground className="relative min-h-[100svh] overflow-hidden pt-20">
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_40%_10%,rgba(201,169,98,0.14),transparent_50%)]" />
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_80%_80%,rgba(0,180,255,0.1),transparent_45%)]" />
@@ -162,14 +169,17 @@ function FootballLeadMagnetContent({
         <div className="mx-auto max-w-3xl space-y-6 px-4 py-24 sm:px-6">
           <div className="space-y-2">
             <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
-              About a minute
+              {experience === "opportunity-scan" ? "3–5 minutes · football only" : "3–5 minutes"}
             </p>
             <h1 className="font-display text-3xl text-white">
-              Build Your Free Football Recruiting Game Plan
+              {experience === "opportunity-scan"
+                ? "Athlete Opportunity Scan"
+                : "Build Your Free Football Recruiting Game Plan"}
             </h1>
             <p className="text-sm text-muted">
-              Public recruiting info only. You’ll see value immediately after this intake —
-              full profile enrichment comes later, one ask at a time.
+              Public recruiting info only. Position, graduation year, and geography are required.
+              Film, GPA, and goals are optional. Answers stay on this device if you go back or hit
+              a recoverable error.
             </p>
           </div>
           <RecruitingIntakeForm
@@ -217,9 +227,11 @@ function FootballLeadMagnetContent({
 
 export function FootballLeadMagnetPage({
   privateSavingEnabled,
+  experience = "football",
 }: {
   /** Resolved server-side from the legal-document gate. */
   privateSavingEnabled: boolean;
+  experience?: "football" | "opportunity-scan";
 }) {
   return (
     <Suspense
@@ -231,7 +243,10 @@ export function FootballLeadMagnetPage({
         </ProductChrome>
       }
     >
-      <FootballLeadMagnetContent privateSavingEnabled={privateSavingEnabled} />
+      <FootballLeadMagnetContent
+        privateSavingEnabled={privateSavingEnabled}
+        experience={experience}
+      />
     </Suspense>
   );
 }
