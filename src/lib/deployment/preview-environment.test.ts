@@ -17,6 +17,7 @@ import {
   previewDatabaseAssertionAccepted,
   summarizeChecks,
   toolsDirWouldBePackaged,
+  gitHeadMatchesRemoteTip,
   validatePreviewRuntimeEnv,
   validatePreviewWranglerIsolation,
 } from "./preview-environment";
@@ -125,13 +126,29 @@ describe("football-beta preview environment isolation", () => {
       "utf8",
     );
     for (const script of [buildScript, deployScript]) {
-      // Production scripts use the wider artifact guard; the preview scripts
-      // keep the original tools-only scrub.
       expect(script).toContain("scrubForbiddenArtifactPaths");
       expect(script).toContain("scanArtifactForForbiddenPaths");
       expect(script).toContain("process.exit(1)");
       expect(script).not.toContain(PREVIEW_WRANGLER_CONFIG);
     }
+  });
+
+  it("preview build and deploy use the same artifact guard, not a tools-only leftover scrub", () => {
+    const buildScript = readFileSync(
+      path.join(root, "scripts/build-sites-preview.ts"),
+      "utf8",
+    );
+    const deployScript = readFileSync(
+      path.join(root, "scripts/deploy-sites-preview.ts"),
+      "utf8",
+    );
+    for (const script of [buildScript, deployScript]) {
+      expect(script).toContain("scrubForbiddenArtifactPaths");
+      expect(script).toContain("scanArtifactForForbiddenPaths");
+      expect(script).not.toContain("scrubToolsFromOpenNextBundle");
+    }
+    expect(buildScript).toContain('env.NEXT_PUBLIC_DEMO_MODE = "false"');
+    expect(buildScript).toContain("withBakedReleaseMarker");
   });
 
   it("tools/ is absent from preview deployment inputs", () => {
@@ -210,7 +227,9 @@ describe("football-beta preview environment isolation", () => {
     expect(gitCleanSource).toContain("gitWorkingTreeClean");
     expect(gitCleanSource).toContain("gitHeadMatchesRemoteTip");
     expect(gitCleanSource).toContain("working tree is dirty");
-    expect(gitCleanSource).toContain("does not match origin/");
+    expect(gitCleanSource).toContain("does not match");
+    expect(gitCleanSource).toContain("@{u}");
+    expect(gitCleanSource).not.toContain("feat/mvp-static-shell");
 
     const predeploy = readFileSync(
       path.join(root, "scripts/predeploy-preview-check.ts"),
@@ -218,5 +237,9 @@ describe("football-beta preview environment isolation", () => {
     );
     expect(predeploy).toContain("gitWorkingTreeClean");
     expect(predeploy).toContain("gitHeadMatchesRemoteTip");
+
+    const remoteTip = gitHeadMatchesRemoteTip(root);
+    expect(remoteTip.status).toBe("pass");
+    expect(remoteTip.detail).toContain("@{u}");
   });
 });

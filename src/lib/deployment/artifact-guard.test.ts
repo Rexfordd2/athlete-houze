@@ -109,6 +109,11 @@ describe("deployment artifact guard", () => {
 
   it("detects local env files and the session data store", () => {
     writeSentinel("server-functions/default/.env.local", "EXAMPLE=1\n");
+    writeSentinel("server-functions/default/.env.preview.local", "EXAMPLE=1\n");
+    writeSentinel(
+      "server-functions/default/e2e/.env.clerk.testing.local",
+      "EXAMPLE=1\n",
+    );
     writeSentinel("server-functions/default/.dev.vars", "EXAMPLE=1\n");
     writeSentinel("server-functions/default/.data/session.json", "{}\n");
 

@@ -159,7 +159,7 @@ npx wrangler secret put DATABASE_URL --config wrangler.preview.jsonc
 | `RECRUITING_ENGINE_SERVICE_TOKEN` | Yes | **Yes** | Runtime secret | Engine auth | preview token | **No** |
 | `SITE_URL` | After deploy | No | Runtime / smoke | Public preview origin | workers.dev preview host | **No** |
 | `NEXT_PUBLIC_SITE_URL` | Build | No | Build-time | Canonical/OG | preview workers.dev | **No** |
-| `NEXT_PUBLIC_DEMO_MODE` | Recommended | No | Build-time | Demo UI hint | `true` | May match demo |
+| `NEXT_PUBLIC_DEMO_MODE` | Yes (authenticated preview) | No | Build-time | Demo UI hint | `false` for signed-in athlete resolution | Must be **false** for this preview |
 | `NEXT_PUBLIC_ENABLE_COACH_REVIEW` | Yes | No | Build-time | Coach UI gate | `false` | Prefer **no** (keep false) |
 | `ENABLE_DEMO_MUTATIONS` | Yes | No | Runtime | Kill switch | `false` | Value should stay false |
 | `ENABLE_DEMO_RESET` | Yes | No | Runtime | Kill switch | `false` | Value should stay false |

@@ -343,27 +343,26 @@ export function gitWorkingTreeClean(repoRoot: string): PreviewCheckResult {
 
 export function gitHeadMatchesRemoteTip(
   repoRoot: string,
-  branch = "feat/mvp-static-shell",
+  branch?: string,
 ): PreviewCheckResult {
   const local = spawnSync("git", ["rev-parse", "HEAD"], {
     cwd: repoRoot,
     encoding: "utf8",
     shell: process.platform === "win32",
   });
-  const remote = spawnSync(
-    "git",
-    ["rev-parse", `origin/${branch}`],
-    {
-      cwd: repoRoot,
-      encoding: "utf8",
-      shell: process.platform === "win32",
-    },
-  );
+  const remoteRef = branch ? `origin/${branch}` : "@{u}";
+  const remote = spawnSync("git", ["rev-parse", remoteRef], {
+    cwd: repoRoot,
+    encoding: "utf8",
+    shell: process.platform === "win32",
+  });
   if (local.status !== 0 || remote.status !== 0) {
     return {
       key: "git_remote_match",
       status: "fail",
-      detail: `unable to resolve HEAD or origin/${branch}`,
+      detail: branch
+        ? `unable to resolve HEAD or origin/${branch}`
+        : "unable to resolve HEAD or the current branch upstream (@{u})",
     };
   }
   const localSha = (local.stdout ?? "").trim();
@@ -372,13 +371,13 @@ export function gitHeadMatchesRemoteTip(
     return {
       key: "git_remote_match",
       status: "fail",
-      detail: `local HEAD does not match origin/${branch}`,
+      detail: `local HEAD does not match ${remoteRef}`,
     };
   }
   return {
     key: "git_remote_match",
     status: "pass",
-    detail: `HEAD matches origin/${branch}`,
+    detail: `HEAD matches ${remoteRef}`,
   };
 }
 

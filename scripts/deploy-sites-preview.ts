@@ -4,12 +4,15 @@
  * Does not touch production wrangler.jsonc / athlete-houze.
  */
 import { spawnSync } from "node:child_process";
-import { loadPreviewEnv } from "@/lib/deployment/load-preview-env";
+import path from "node:path";
 import {
-  PREVIEW_WRANGLER_CONFIG,
-  findBundledToolsPath,
-  scrubToolsFromOpenNextBundle,
-} from "@/lib/deployment/preview-environment";
+  OPEN_NEXT_DIR,
+  describeFinding,
+  scanArtifactForForbiddenPaths,
+  scrubForbiddenArtifactPaths,
+} from "@/lib/deployment/artifact-guard";
+import { loadPreviewEnv } from "@/lib/deployment/load-preview-env";
+import { PREVIEW_WRANGLER_CONFIG } from "@/lib/deployment/preview-environment";
 
 loadPreviewEnv({ override: true });
 
@@ -32,15 +35,19 @@ function main() {
 
   run("npm", ["run", "predeploy:preview"]);
 
-  const scrubbed = scrubToolsFromOpenNextBundle(process.cwd());
+  const artifactRoot = path.join(process.cwd(), OPEN_NEXT_DIR);
+  const scrubbed = scrubForbiddenArtifactPaths(artifactRoot);
   if (scrubbed.length > 0) {
     console.warn(
-      `! Scrubbed tools/ from .open-next before deploy (${scrubbed.length} path(s)).`,
+      `! Scrubbed ${scrubbed.length} forbidden path(s) from ${OPEN_NEXT_DIR} before deploy.`,
     );
   }
-  const leak = findBundledToolsPath(process.cwd());
-  if (leak) {
-    console.error(`✗ Refusing deploy: tools/ present in package at ${leak}`);
+  const scan = scanArtifactForForbiddenPaths(artifactRoot);
+  if (scan.forbidden.length > 0) {
+    console.error("✗ Refusing deploy: forbidden content remains in the package");
+    for (const finding of scan.forbidden) {
+      console.error(`  ${describeFinding(finding)}`);
+    }
     process.exit(1);
   }
 

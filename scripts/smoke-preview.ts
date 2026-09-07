@@ -3,6 +3,9 @@
  * Post-deploy remote smoke for football-beta preview.
  * Requires SITE_URL pointing at the preview Worker (not production apex).
  * Never prints secret values.
+ *
+ * A 200 from /api/healthz is not enough: the payload must identify preview
+ * mode, a reachable isolated database, and the exact SHA this checkout built.
  */
 import { loadPreviewEnv } from "@/lib/deployment/load-preview-env";
 import { redactStringForLogs } from "@/lib/deployment";
@@ -12,10 +15,20 @@ import {
   PREVIEW_WORKER_NAME,
   PRODUCTION_HOSTS,
 } from "@/lib/deployment/preview-environment";
+import { readPreviewHealthIdentity } from "@/lib/deployment/preview-smoke";
+import { resolveGitHeadSha } from "@/lib/deployment/release-sha";
 
 function fail(message: string): never {
   console.error(`✗ ${message}`);
   process.exit(1);
+}
+
+function assertPreviewHealthIdentity(body: string): void {
+  const result = readPreviewHealthIdentity(body, resolveGitHeadSha());
+  if (!result.ok) fail(result.reason);
+  console.log(
+    `✓ healthz identity: appMode=${result.identity.appMode} dbReachable releaseSha=${result.identity.releaseSha}`,
+  );
 }
 
 async function main() {
@@ -49,7 +62,15 @@ async function main() {
   console.log(`Preview smoke against host: ${host}`);
   console.log(`Worker expected: ${PREVIEW_WORKER_NAME}\n`);
 
-  const paths = ["/", "/api/healthz", "/football", "/investors"];
+  const paths = [
+    "/",
+    "/api/healthz",
+    "/football",
+    "/investors",
+    "/experience",
+    "/recruiting-board",
+    "/dashboard/highlights",
+  ];
   let failures = 0;
 
   for (const path of paths) {
@@ -73,9 +94,7 @@ async function main() {
         if (/postgres(?:ql)?:\/\//i.test(body) || /DATABASE_URL/i.test(body)) {
           fail("healthz response appears to leak database credentials");
         }
-        if (body.toLowerCase().includes("athletehouze.com/private")) {
-          // ignore — not a secret
-        }
+        assertPreviewHealthIdentity(body);
       }
     } catch (err) {
       failures += 1;
@@ -89,7 +108,7 @@ async function main() {
     process.exit(1);
   }
 
-  console.log("\nPreview smoke passed (HTTP reachability).");
+  console.log("\nPreview smoke passed (identity + HTTP reachability).");
   console.log("Run full matrix via docs/FOOTBALL_BETA_SMOKE_TEST.md against SITE_URL.");
 }
 
