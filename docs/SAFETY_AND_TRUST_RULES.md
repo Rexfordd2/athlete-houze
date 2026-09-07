@@ -175,7 +175,7 @@ Run `npm run test` — includes `mvp-guards.test.ts`, `proof-package.test.ts`, a
 | Surface | Route / doc |
 |---------|-------------|
 | Public demo | `/demo` |
-| Investor narrative | `/investor-package` |
+| Investor narrative | `/investors` (`/investor-package` is a permanent redirect kept for old links) |
 | Founder walkthrough | `docs/FOUNDER_DEMO_SCRIPT.md` |
 | Slide mapping | `docs/UPDATED_PITCH_DECK_ALIGNMENT.md` |
 

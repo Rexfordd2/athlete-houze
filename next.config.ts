@@ -33,8 +33,22 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(__dirname),
   },
-  // Privacy-sensitive local engine workspace must never ship in Worker bundles.
-  // tools/ is machine-local (.git/info/exclude) and must stay out of Cloudflare packages.
+  /*
+   * The operator-only engine workspace must never ship in a Worker bundle.
+   *
+   * `tools/` is tracked in git — it is not machine-local — so tracing exclusion
+   * is the first of three layers, not the whole defense:
+   *
+   *   1. this exclusion keeps the tree out of the traced module graph,
+   *   2. `scrubForbiddenArtifactPaths` removes it from `.open-next` during
+   *      `npm run build:sites`, and
+   *   3. `scanArtifactForForbiddenPaths` fails the build or deploy if anything
+   *      forbidden survived.
+   *
+   * `src/lib/deployment/artifact-guard.ts` owns layers 2 and 3. No runtime code
+   * under `src/` imports from `tools/`; only `scripts/build-public-college-catalog.ts`
+   * reads one CSV, at build time.
+   */
   outputFileTracingExcludes: {
     "*": [
       "./tools/**/*",

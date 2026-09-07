@@ -128,8 +128,19 @@ describe("athlete recruiting navigation", () => {
     expect(source).toContain("ATHLETE_TOOL_NAV_LIVE");
     expect(source).toContain("export function AthleteToolSidebar");
     expect(source).toContain("export function AthleteToolDrawer");
-    expect(source).toContain("hidden w-56 shrink-0 py-6 lg:block");
     expect(source).toContain('aria-label="Athlete tools"');
+
+    /*
+     * Breakpoint-specific rendering is now required, superseding the earlier
+     * assertion that navigation must contain no breakpoint class. The
+     * 2026-09-06 product-cleanup decision replaced the single hamburger with a
+     * persistent labeled sidebar plus a compact drawer; see the authorized
+     * narrow refactor in docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md. Only this
+     * presentation assertion changed — the ownership, query-filtering, and
+     * no-operator-leak assertions in this file are unchanged.
+     */
+    expect(source).toContain("hidden w-56 shrink-0 py-6 lg:block");
+    expect(source).toContain('allBreakpoints ? undefined : "lg:hidden"');
 
     expect(source).toContain("aria-expanded");
     expect(source).toContain("aria-current");
