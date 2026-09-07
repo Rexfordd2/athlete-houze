@@ -504,11 +504,11 @@ added, so there is no database state to undo.
   Required authenticated scenarios are blocked, not accepted.
 - **Accessible screenshots.** ZIP and contact sheet on this run; inventory
   in `docs/FOOTBALL_BETA_CLEANUP_SCREENSHOTS.md`.
-- **Remaining unmet.** Authenticated gate (Clerk + three identities +
-  isolated preview `DATABASE_URL` + `PREVIEW_DATABASE_ASSERTION`). A
-  preview Worker that actually serves `b7e6eaa` or later. Populated
-  athlete/parent/coach screenshots. `#collegerecruit` / `#d1bound` /
-  ranking provenance. Actual playback of all 20 clips.
+- **Remaining unmet.** Operator credentials in section 9 (three
+  locations + Wrangler auth). A preview Worker that serves `59413b3`.
+  Required retained e2e. Populated athlete/parent/coach screenshots.
+  `#collegerecruit` / `#d1bound` / ranking provenance. Actual playback
+  of all 20 clips.
 
 This document does not claim the app is easy to navigate. It records what
 was changed, what was run, what was photographed, and what is still blocked.
