@@ -175,7 +175,7 @@ describe("RC-6 · Contact Lake vs Athlete Ready", () => {
     const systemNavPath = path.join(process.cwd(), "src/components/athlete-houze/SystemNav.tsx");
     const athleteNavPath = path.join(
       process.cwd(),
-      "src/components/athlete-houze/AthleteProductNav.tsx",
+      "src/components/athlete-houze/AthleteToolNav.tsx",
     );
     const systemSource = readFileSync(systemNavPath, "utf8");
     const athleteSource = readFileSync(athleteNavPath, "utf8");

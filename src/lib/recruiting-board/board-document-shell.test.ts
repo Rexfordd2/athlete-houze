@@ -53,11 +53,12 @@ describe("board document shell CPU contract", () => {
     expect(client).toContain("Loading Best 25 Board");
   });
 
-  it("3. board path uses minimal chrome without AthleteProductNav", () => {
+  it("3. board path uses minimal chrome without the tool sidebar", () => {
     const layout = stripComments(read("src/app/dashboard/layout.tsx"));
     const chrome = read("src/components/athlete-houze/DashboardChrome.tsx");
     expect(layout).toContain("DashboardChrome");
-    expect(layout).not.toContain("AthleteProductNav");
+    expect(layout).not.toContain("AthleteToolSidebar");
+    expect(layout).not.toContain("AthleteToolDrawer");
     expect(chrome).toContain("MinimalBoardDocumentHeader");
     expect(chrome).toContain("isBoardDocumentPath");
     expect(chrome).toMatch(/pathname === ["']\/dashboard\/recruiting-board\/board["']/);
@@ -92,16 +93,15 @@ describe("board document shell CPU contract", () => {
     const prefetchFalse = overview.match(/prefetch=\{false\}/g)?.length ?? 0;
     const linkCount = overview.match(/<Link\b/g)?.length ?? 0;
     expect(prefetchFalse).toBe(linkCount);
-    expect(prefetchFalse).toBeGreaterThanOrEqual(4);
+    expect(prefetchFalse).toBeGreaterThanOrEqual(3);
+    // Home links to the action it is recommending, not to a copy of the menu.
     expect(overview).toContain("RECRUITING_FITMAP_PATH");
-    expect(overview).toContain("/dashboard/athlete-graph");
-    expect(overview).toContain("/dashboard/autopilot");
-    expect(overview).not.toContain("/dashboard/passport");
+    expect(overview).not.toContain("MODULE_LINKS");
   });
 
   it("7. athlete + recruiting nav keep prefetch disabled", () => {
     const athleteNav = read(
-      "src/components/athlete-houze/AthleteProductNav.tsx",
+      "src/components/athlete-houze/AthleteToolNav.tsx",
     );
     const boardNav = read(
       "src/components/recruiting-board/RecruitingBoardNav.tsx",

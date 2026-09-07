@@ -190,7 +190,7 @@ describe("board document new-tab session-query CPU contract", () => {
 
   it("4. athlete + recruiting nav disable Link prefetch of private destinations", () => {
     const athleteNav = read(
-      "src/components/athlete-houze/AthleteProductNav.tsx",
+      "src/components/athlete-houze/AthleteToolNav.tsx",
     );
     const boardNav = read(
       "src/components/recruiting-board/RecruitingBoardNav.tsx",

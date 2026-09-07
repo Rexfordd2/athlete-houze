@@ -5,14 +5,20 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { AHMonogram } from "@/components/brand/Logo";
 import { DashboardHeader } from "@/components/athlete-houze/DashboardHeader";
+import {
+  AthleteToolDrawer,
+  AthleteToolSidebar,
+} from "@/components/athlete-houze/AthleteToolNav";
 
 /**
  * Board document GET must stay under the Worker CPU budget, including when a
  * heavy `/dashboard` RSC is still running on the same isolate.
  *
  * For `/dashboard/recruiting-board/board` only: render a minimal chrome shell
- * (no AthleteProductNav / searchParams Suspense). Other dashboard routes keep
- * the full header.
+ * — no tool sidebar, no `useSearchParams` Suspense boundary, no link
+ * prefetching. The tool drawer reads the session selector from the URL on open
+ * instead, so every tool stays reachable at every width without adding work to
+ * this document GET. Other dashboard routes keep the full header and sidebar.
  */
 function MinimalBoardDocumentHeader() {
   return (
@@ -30,18 +36,11 @@ function MinimalBoardDocumentHeader() {
           <p className="font-hud text-[9px] uppercase tracking-[0.25em] text-gold">
             Athlete Houze
           </p>
-          <h1 className="font-display text-lg text-white md:text-xl">Best 25 Board</h1>
-          <p className="mt-0.5 text-xs text-muted">
-            Verify every source link before outreach
+          <p className="font-display text-lg text-white md:text-xl">
+            Recruiting Board
           </p>
         </div>
-        <Link
-          href="/dashboard"
-          prefetch={false}
-          className="hidden shrink-0 font-hud text-[10px] uppercase tracking-wider text-muted transition hover:text-gold sm:inline"
-        >
-          Home
-        </Link>
+        <AthleteToolDrawer allBreakpoints />
       </div>
     </header>
   );
@@ -67,7 +66,10 @@ export function DashboardChrome({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-carbon">
       <DashboardHeader />
-      <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-6">{children}</main>
+      <div className="mx-auto flex w-full max-w-7xl gap-8 px-4 sm:px-6">
+        <AthleteToolSidebar />
+        <main className="min-w-0 flex-1 py-6">{children}</main>
+      </div>
       <footer className="border-t border-white/10 bg-graphite/40">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p className="text-xs text-muted">Momentum, not magic.</p>

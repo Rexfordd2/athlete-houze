@@ -37,9 +37,10 @@ describe("athlete recruiting navigation", () => {
     expect(buildRecruiterMapRedirectTarget({})).toBe(RECRUITING_BOARD_START_PATH);
   });
 
-  it("session-aware nav hrefs append session only when present", () => {
+  it("session-aware nav hrefs append only a validated session selector", () => {
     const fitmap = ATHLETE_PRODUCT_NAV.find((i) => i.id === "fitmap")!;
     const home = ATHLETE_PRODUCT_NAV.find((i) => i.id === "home")!;
+    const board = ATHLETE_PRODUCT_NAV.find((i) => i.id === "recruiting-board")!;
 
     expect(athleteNavHref(fitmap, "s1")).toContain(
       "/dashboard/recruiting-fitmap?session=s1",
@@ -48,28 +49,53 @@ describe("athlete recruiting navigation", () => {
     expect(athleteNavHref(fitmap, null)).toBe(FITMAP_PATH);
     expect(isAthleteNavPathActive(home, "/dashboard")).toBe(true);
     expect(isAthleteNavPathActive(home, "/dashboard/profile")).toBe(false);
-    expect(isAthleteNavPathActive(fitmap, "/dashboard/recruiting-board/board")).toBe(
-      true,
+
+    // The board document needs a session. Without one, navigation goes to the
+    // existing resume/start path rather than a document that would redirect.
+    expect(athleteNavHref(board, null)).toBe(RECRUITING_BOARD_START_PATH);
+    expect(athleteNavHref(board, "s1")).toBe(
+      "/dashboard/recruiting-board/board?session=s1",
     );
   });
 
-  it("athlete nav uses Recruiting FitMap as the recruiting name — no Recruiter Map, no duplicates", () => {
+  it("Recruiting Board and Recruiting FitMap keep distinct selected states", () => {
+    const fitmap = ATHLETE_PRODUCT_NAV.find((i) => i.id === "fitmap")!;
+    const board = ATHLETE_PRODUCT_NAV.find((i) => i.id === "recruiting-board")!;
+
+    for (const boardPath of [
+      "/dashboard/recruiting-board",
+      "/dashboard/recruiting-board/board",
+      "/dashboard/recruiting-board/drafts",
+      "/dashboard/recruiting-board/plan",
+    ]) {
+      expect(isAthleteNavPathActive(board, boardPath)).toBe(true);
+      expect(isAthleteNavPathActive(fitmap, boardPath)).toBe(false);
+    }
+
+    for (const fitmapPath of [
+      "/dashboard/recruiting-fitmap",
+      "/dashboard/recruiting-fitmap/colleges",
+      "/dashboard/recruiting-fitmap/shortlist",
+      "/dashboard/fitmap",
+    ]) {
+      expect(isAthleteNavPathActive(fitmap, fitmapPath)).toBe(true);
+      expect(isAthleteNavPathActive(board, fitmapPath)).toBe(false);
+    }
+  });
+
+  it("customer nav exposes each retained tool once, with no Recruiter Map", () => {
     const labels = ATHLETE_PRODUCT_NAV.map((i) => i.label);
     const hrefs = ATHLETE_PRODUCT_NAV.map((i) => i.href);
 
+    // Both recruiting tools are directly discoverable; Board is no longer
+    // collapsed into FitMap.
     expect(labels).toContain("Recruiting FitMap");
+    expect(labels).toContain("Recruiting Board");
     expect(labels).not.toContain("Recruiter Map");
-    expect(labels).not.toContain("Recruiting Board");
     expect(hrefs.some((h) => h.includes("recruiter-map"))).toBe(false);
-    expect(hrefs.filter((h) => h.includes("recruiting-board")).length).toBe(0);
     expect(new Set(labels).size).toBe(labels.length);
-    expect(ATHLETE_NAV_GROUPS.map((g) => g.label)).toEqual([
-      "Home",
-      "My Athlete",
-      "Development",
-      "Recruiting",
-      "Settings",
-    ]);
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+    expect(ATHLETE_NAV_GROUPS.map((g) => g.label)).toEqual(["Tools", "Account"]);
   });
 
   it("athlete nav excludes founder and operator tools", () => {
@@ -94,20 +120,48 @@ describe("athlete recruiting navigation", () => {
     expect(source).not.toContain("RecruiterMapValueExperience");
   });
 
-  it("AthleteProductNav is a keyboard hamburger on desktop and mobile", () => {
-    const navPath = path.join(rootDir, "src/components/athlete-houze/AthleteProductNav.tsx");
+  it("tool nav is a persistent sidebar plus a keyboard-operable compact drawer", () => {
+    const navPath = path.join(rootDir, "src/components/athlete-houze/AthleteToolNav.tsx");
     const source = readFileSync(navPath, "utf8");
-    expect(source).toContain('aria-label="Athlete product navigation"');
+
+    // One registry drives both presentations, so they cannot drift.
+    expect(source).toContain("ATHLETE_TOOL_NAV_LIVE");
+    expect(source).toContain("export function AthleteToolSidebar");
+    expect(source).toContain("export function AthleteToolDrawer");
+    expect(source).toContain("hidden w-56 shrink-0 py-6 lg:block");
+    expect(source).toContain('aria-label="Athlete tools"');
+
     expect(source).toContain("aria-expanded");
     expect(source).toContain("aria-current");
+    expect(source).toContain('aria-modal="true"');
     expect(source).toContain("focus-visible:ring");
     expect(source).toContain("min-h-11");
     expect(source).toContain("Escape");
-    expect(source).not.toContain("md:hidden");
+
+    // The Best 25 document GET stays inside the Worker CPU budget: no
+    // search-params Suspense boundary and no link prefetching in nav.
+    expect(source).not.toContain("useSearchParams(");
+    expect(source).not.toContain("prefetch={true}");
+    expect(source).toContain("prefetch={false}");
+
+    // Only a validated session selector is ever forwarded.
+    expect(source).toContain("normalizeRecruitingSessionId");
+
     expect(source).not.toContain("Recruiter Map");
     expect(source).not.toContain("/dashboard/recruiter-map");
     expect(source).not.toContain("guided-demo");
     expect(source).not.toContain("placeholder-v1");
+  });
+
+  it("the Best 25 document keeps minimal chrome but still reaches every tool", () => {
+    const chrome = readFileSync(
+      path.join(rootDir, "src/components/athlete-houze/DashboardChrome.tsx"),
+      "utf8",
+    );
+    expect(chrome).toContain("isBoardDocumentPath");
+    expect(chrome).toContain("AthleteToolDrawer allBreakpoints");
+    // No sidebar and no extra data work on that document path.
+    expect(chrome).not.toContain("useSearchParams(");
   });
 
   it("SystemNav has no Recruiter Map and no duplicate recruiting product name", () => {
@@ -131,7 +185,7 @@ describe("athlete recruiting navigation", () => {
     );
     const navPath = path.join(
       rootDir,
-      "src/components/athlete-houze/AthleteProductNav.tsx",
+      "src/components/athlete-houze/AthleteToolNav.tsx",
     );
     const layout = readFileSync(layoutPath, "utf8");
     const chrome = readFileSync(chromePath, "utf8");
@@ -210,13 +264,29 @@ describe("athlete recruiting navigation", () => {
     expect(hrefs).not.toContain("/dashboard/pilot-proof");
     expect(hrefs).not.toContain("/dashboard/gtm-proof");
     expect(hrefs).not.toContain("/ecosystem-demo");
-    expect(hrefs).not.toContain("/dashboard/passport");
   });
 
-  it("passport remains demo and off production nav; recruiting FitMap is live_beta", () => {
-    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "passport")).toBeUndefined();
-    expect(ATHLETE_NAV_PRESERVED.find((i) => i.id === "passport")?.status).toBe("demo");
-    expect(ATHLETE_NAV_PRESERVED.find((i) => i.id === "recruiting-board")?.href).toBe(
+  it("every retained tool is a direct destination; nested workflows stay live", () => {
+    // The eight retained tools the customer decision keeps, in menu order.
+    expect(ATHLETE_PRODUCT_NAV.filter((i) => i.id !== "settings").map((i) => i.id)).toEqual([
+      "home",
+      "recruiting-board",
+      "fitmap",
+      "athlete-graph",
+      "intelligence",
+      "passport",
+      "autopilot",
+      "support-team",
+    ]);
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "passport")?.label).toBe(
+      "Athlete Passport",
+    );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "support-team")?.label).toBe(
+      "Parent/Coach Board",
+    );
+
+    // Preserved nested workflows and bookmarks are not promoted, not deleted.
+    expect(ATHLETE_NAV_PRESERVED.find((i) => i.id === "build-board")?.href).toBe(
       RECRUITING_BOARD_START_PATH,
     );
     expect(ATHLETE_NAV_PRESERVED.find((i) => i.id === "weekly-plan")?.href).toBe(
@@ -228,9 +298,14 @@ describe("athlete recruiting navigation", () => {
     expect(ATHLETE_NAV_PRESERVED.find((i) => i.id === "athlete-journey")?.href).toBe(
       "/dashboard/journey",
     );
-    expect(ATHLETE_NAV_PRESERVED.find((i) => i.id === "support-team")?.href).toBe(
-      "/dashboard/support-team",
+    expect(ATHLETE_NAV_PRESERVED.find((i) => i.id === "parent-summary")?.href).toBe(
+      "/dashboard/parent-summary",
     );
+    const promotedIds = new Set(ATHLETE_PRODUCT_NAV.map((i) => i.id));
+    for (const item of ATHLETE_NAV_PRESERVED) {
+      expect(promotedIds.has(item.id)).toBe(false);
+    }
+
     expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "fitmap")?.label).toBe("Recruiting FitMap");
     expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "fitmap")?.status).toBe("live_beta");
     expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "fitmap")?.href).toBe(FITMAP_PATH);

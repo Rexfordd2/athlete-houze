@@ -190,14 +190,16 @@ describe("authenticated workflow repair matrix", () => {
   });
 
   it("11. desktop, mobile, refresh, back, and keyboard navigation stay in the existing shell", () => {
-    const nav = readRepo("src/components/athlete-houze/AthleteProductNav.tsx");
+    const nav = readRepo("src/components/athlete-houze/AthleteToolNav.tsx");
     expect(nav).toContain("aria-expanded");
     expect(nav).toContain("Escape");
-    expect(nav).toContain("Open menu");
-    expect(nav).not.toContain("md:hidden");
-    expect(readRepo("src/components/athlete-houze/DashboardChrome.tsx")).toContain(
-      "DashboardHeader",
-    );
+    expect(nav).toContain("Open tools menu");
+    // Persistent rail on wide viewports, compact drawer below it — one registry.
+    expect(nav).toContain("lg:block");
+    expect(nav).toContain("lg:hidden");
+    const chrome = readRepo("src/components/athlete-houze/DashboardChrome.tsx");
+    expect(chrome).toContain("DashboardHeader");
+    expect(chrome).toContain("AthleteToolSidebar");
   });
 
   it("12. two authenticated accounts cannot read each other's athlete", async () => {

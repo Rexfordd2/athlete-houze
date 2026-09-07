@@ -11,6 +11,16 @@ export const FITMAP_LEGACY_PATH = "/dashboard/fitmap";
 export const RECRUITING_FITMAP_PATH = "/dashboard/recruiting-fitmap";
 /** Derived college-fit view over the current Recruiting Board session. */
 export const FITMAP_PATH = RECRUITING_FITMAP_PATH;
+/** Owned Best 25 board document. Needs a validated `?session=`. */
+export const RECRUITING_BOARD_DOCUMENT_PATH = "/dashboard/recruiting-board/board";
+export const HIGHLIGHT_LIBRARY_PATH = "/dashboard/highlights";
+
+/**
+ * Capabilities a signed-in athlete workspace can expose. Registry entries
+ * without a capability are always discoverable; the customer decision keeps
+ * every core tool directly reachable.
+ */
+export type AthleteNavCapability = "highlights";
 
 export interface AthleteNavItem {
   id: string;
@@ -19,6 +29,24 @@ export interface AthleteNavItem {
   status: SurfaceStatus;
   /** Append ?session= when a board session is active */
   sessionAware?: boolean;
+  /**
+   * The canonical href only resolves with a validated board session. Without
+   * one, navigation goes to `fallbackHref` (the existing resume/start path)
+   * rather than to a document that would redirect.
+   */
+  sessionRequired?: boolean;
+  fallbackHref?: string;
+  /** Dashboard chrome title/subtitle, so menus and headers cannot drift. */
+  title?: string;
+  subtitle?: string;
+  /** One line of context for the mobile drawer. */
+  detail?: string;
+  /**
+   * Extra path prefixes owned by this destination. Board and FitMap keep
+   * disjoint prefixes so their selected states never collide.
+   */
+  activePrefixes?: readonly string[];
+  requiresCapability?: AthleteNavCapability;
 }
 
 export interface AthleteNavGroup {
@@ -28,112 +56,142 @@ export interface AthleteNavGroup {
 }
 
 /**
- * Production athlete hamburger IA.
- * Only live, customer-ready destinations. Demo / operator / unfinished modules stay off this list.
+ * The single customer tool registry.
+ *
+ * Home plus the core tools, in the order they appear in the sidebar and the
+ * mobile drawer. This is the only place a customer destination is declared:
+ * navigation, drawer, chrome titles, and link validation all read from here so
+ * a second tool menu cannot drift out of sync.
  */
-export const ATHLETE_NAV_GROUPS: readonly AthleteNavGroup[] = [
+export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
   {
     id: "home",
     label: "Home",
-    items: [
-      {
-        id: "home",
-        label: "Home",
-        href: "/dashboard",
-        status: "live_beta",
-      },
-    ],
+    href: "/dashboard",
+    status: "live_beta",
+    title: "Home",
+    subtitle: "Your suggested next action",
+    detail: "One next action with the reason behind it.",
   },
   {
-    id: "my-athlete",
-    label: "My Athlete",
-    items: [
-      {
-        id: "profile",
-        label: "Profile",
-        href: "/dashboard/profile",
-        status: "live_beta",
-      },
-      {
-        id: "athlete-graph",
-        label: "Athlete Graph",
-        href: "/dashboard/athlete-graph",
-        status: "live_beta",
-      },
-      {
-        id: "parent-summary",
-        label: "Parent summary",
-        href: "/dashboard/parent-summary",
-        status: "live_beta",
-      },
-    ],
+    id: "recruiting-board",
+    label: "Recruiting Board",
+    href: RECRUITING_BOARD_DOCUMENT_PATH,
+    fallbackHref: RECRUITING_BOARD_START_PATH,
+    sessionRequired: true,
+    status: "live_beta",
+    title: "Recruiting Board",
+    subtitle: "School targets, filters, and source verification",
+    detail: "Ranked school targets with filters and verification.",
+    activePrefixes: [RECRUITING_BOARD_START_PATH],
   },
   {
-    id: "development",
-    label: "Development",
-    items: [
-      {
-        id: "autopilot",
-        label: "Autopilot",
-        href: "/dashboard/autopilot",
-        status: "live_beta",
-      },
-      {
-        id: "intelligence",
-        label: "Intelligence",
-        href: "/dashboard/intelligence",
-        status: "live_beta",
-      },
-    ],
+    id: "fitmap",
+    label: "Recruiting FitMap",
+    href: RECRUITING_FITMAP_PATH,
+    sessionAware: true,
+    status: "live_beta",
+    title: "Recruiting FitMap",
+    subtitle: "Search programs, shortlist, and compare",
+    detail: "Search the college universe and compare programs.",
+    activePrefixes: [RECRUITING_FITMAP_PATH, FITMAP_LEGACY_PATH],
   },
   {
-    id: "recruiting",
-    label: "Recruiting",
-    items: [
-      {
-        id: "fitmap",
-        label: "Recruiting FitMap",
-        href: FITMAP_PATH,
-        status: "live_beta",
-        sessionAware: true,
-      },
-      {
-        id: "proof-sprint",
-        label: "Proof Sprint",
-        href: "/dashboard/proof-sprint",
-        status: "live_beta",
-      },
-    ],
+    id: "athlete-graph",
+    label: "Athlete Graph",
+    href: "/dashboard/athlete-graph",
+    status: "live_beta",
+    title: "Athlete Graph",
+    subtitle: "Saved identity, evidence, and progress",
+    detail: "The durable athlete record and its evidence.",
+    activePrefixes: ["/dashboard/profile", "/dashboard/progress"],
   },
   {
-    id: "settings",
-    label: "Settings",
-    items: [
-      {
-        id: "settings",
-        label: "Settings",
-        href: "/dashboard/settings",
-        status: "live_beta",
-      },
-    ],
+    id: "intelligence",
+    label: "Intelligence",
+    href: "/dashboard/intelligence",
+    status: "live_beta",
+    title: "Intelligence",
+    subtitle: "Findings, supporting evidence, and trends",
+    detail: "What changed and what needs attention.",
+  },
+  {
+    id: "passport",
+    label: "Athlete Passport",
+    href: "/dashboard/passport",
+    status: "live_beta",
+    title: "Athlete Passport",
+    subtitle: "Your saved portfolio and sharing controls",
+    detail: "Your portfolio preview, editing, and sharing.",
+  },
+  {
+    id: "autopilot",
+    label: "AI Autopilot",
+    href: "/dashboard/autopilot",
+    status: "live_beta",
+    title: "AI Autopilot",
+    subtitle: "Suggested next step and task queue",
+    detail: "Suggested next step and your task queue.",
+  },
+  {
+    id: "support-team",
+    label: "Parent/Coach Board",
+    href: "/dashboard/support-team",
+    status: "live_beta",
+    title: "Parent/Coach Board",
+    subtitle: "Reviews, tasks, and team members",
+    detail: "Reviews, tasks, and who supports this athlete.",
+    activePrefixes: ["/dashboard/parent-summary"],
+  },
+  {
+    id: "highlights",
+    label: "Highlight Library",
+    href: HIGHLIGHT_LIBRARY_PATH,
+    status: "live_beta",
+    title: "Highlight Library",
+    subtitle: "Curated football film from public sources",
+    detail: "Curated public football highlights you can watch.",
+    requiresCapability: "highlights",
   },
 ] as const;
 
-/** Flat list used by the hamburger and session-aware href helper. */
-export const ATHLETE_PRODUCT_NAV: readonly AthleteNavItem[] =
-  ATHLETE_NAV_GROUPS.flatMap((group) => group.items);
+/**
+ * Account and legal utility controls. Rendered apart from the tool list —
+ * these are not products.
+ */
+export const ATHLETE_UTILITY_NAV: readonly AthleteNavItem[] = [
+  {
+    id: "settings",
+    label: "Settings",
+    href: "/dashboard/settings",
+    status: "live_beta",
+    title: "Settings",
+    subtitle: "Account, privacy, and sign-out",
+    detail: "Account, privacy, and sign-out.",
+  },
+] as const;
 
 /**
- * Working athlete surfaces kept live for bookmarks / FitMap features.
- * Hidden from production navigation — not deleted.
+ * Working surfaces that stay live for bookmarks and as nested workflows of a
+ * retained tool. Kept out of the primary tool list so the customer sees eight
+ * tools, not eighteen. Never deleted, never redirected away from.
  */
-export const ATHLETE_NAV_PRESERVED: readonly AthleteNavItem[] = [
+export const ATHLETE_NAV_COMPAT: readonly AthleteNavItem[] = [
   {
-    id: "recruiting-board",
+    id: "build-board",
     label: "Build board",
     href: RECRUITING_BOARD_START_PATH,
     status: "live_beta",
     sessionAware: true,
+    detail: "Create or resume the board Recruiting FitMap uses.",
+  },
+  {
+    id: "message-studio",
+    label: "Message Studio",
+    href: "/dashboard/recruiting-board/drafts",
+    status: "live_beta",
+    sessionAware: true,
+    detail: "Write and copy one school message at a time. Draft only.",
   },
   {
     id: "weekly-plan",
@@ -141,38 +199,83 @@ export const ATHLETE_NAV_PRESERVED: readonly AthleteNavItem[] = [
     href: "/dashboard/recruiting-board/plan",
     status: "live_beta",
     sessionAware: true,
+    detail: "Simple recruiting steps for this week.",
   },
   {
-    id: "best-25",
-    label: "Best 25",
-    href: "/dashboard/recruiting-board/board",
+    id: "profile",
+    label: "Profile",
+    href: "/dashboard/profile",
     status: "live_beta",
-    sessionAware: true,
+    detail: "Profile fields now live in the Athlete Graph.",
   },
   {
     id: "progress",
     label: "Progress",
     href: "/dashboard/progress",
     status: "live_beta",
+    detail: "Progress now lives in the Athlete Graph.",
+  },
+  {
+    id: "parent-summary",
+    label: "Family summary",
+    href: "/dashboard/parent-summary",
+    status: "live_beta",
+    detail: "Printable family summary from the Parent/Coach Board.",
   },
   {
     id: "athlete-journey",
     label: "Athlete Journey",
     href: "/dashboard/journey",
     status: "live_beta",
+    detail: "Eight-domain journey detail.",
   },
   {
-    id: "support-team",
-    label: "Support Team",
-    href: "/dashboard/support-team",
+    id: "proof-sprint",
+    label: "Proof Sprint",
+    href: "/dashboard/proof-sprint",
     status: "live_beta",
+    detail: "Deliverables for an existing Proof Sprint case.",
   },
-  {
-    id: "passport",
-    label: "Passport",
-    href: "/dashboard/passport",
-    status: "demo",
-  },
+] as const;
+
+/**
+ * Capabilities enabled for every signed-in athlete workspace today.
+ * A destination stays out of the menu until its route actually ships.
+ */
+export const ATHLETE_NAV_DEFAULT_CAPABILITIES: readonly AthleteNavCapability[] = [];
+
+/** Filter the registry down to the destinations this workspace can open. */
+export function visibleAthleteTools(
+  capabilities: readonly AthleteNavCapability[] = ATHLETE_NAV_DEFAULT_CAPABILITIES,
+): readonly AthleteNavItem[] {
+  const enabled = new Set(capabilities);
+  return ATHLETE_TOOL_NAV.filter(
+    (item) => !item.requiresCapability || enabled.has(item.requiresCapability),
+  );
+}
+
+/** Live customer tool list after capability filtering. */
+export const ATHLETE_TOOL_NAV_LIVE: readonly AthleteNavItem[] = visibleAthleteTools();
+
+/**
+ * Backwards-compatible alias. Existing safety tests assert against the live
+ * customer navigation through this name.
+ */
+export const ATHLETE_PRODUCT_NAV: readonly AthleteNavItem[] = [
+  ...ATHLETE_TOOL_NAV_LIVE,
+  ...ATHLETE_UTILITY_NAV,
+];
+
+/** Backwards-compatible alias for the preserved-but-unpromoted surfaces. */
+export const ATHLETE_NAV_PRESERVED: readonly AthleteNavItem[] = ATHLETE_NAV_COMPAT;
+
+/**
+ * Grouping for the mobile drawer and any grouped presentation. Derived from
+ * the same registry — it is a view, not a second menu.
+ */
+export const ATHLETE_NAV_GROUPS: readonly AthleteNavGroup[] = [
+  { id: "tools", label: "Tools", items: ATHLETE_TOOL_NAV_LIVE },
+  { id: "account", label: "Account", items: ATHLETE_UTILITY_NAV },
 ] as const;
 
 /** Future athlete destinations — not linked until a live route exists. */
@@ -256,24 +359,51 @@ export function buildFitMapAliasTarget(
   return qs ? `${RECRUITING_FITMAP_PATH}?${qs}` : RECRUITING_FITMAP_PATH;
 }
 
-/** Session-aware href for athlete product nav links. */
+/**
+ * Session-aware href for a registry entry.
+ *
+ * Only the validated session selector travels through ordinary navigation —
+ * never a token, athlete id, or `new=1`.
+ */
 export function athleteNavHref(item: AthleteNavItem, sessionId: string | null): string {
-  if (!item.sessionAware || !sessionId) return item.href;
-  return `${item.href}?session=${encodeURIComponent(sessionId)}`;
+  const session = sessionId?.trim() || null;
+  if (item.sessionRequired) {
+    if (!session) return item.fallbackHref ?? item.href;
+    return `${item.href}?session=${encodeURIComponent(session)}`;
+  }
+  if (!item.sessionAware || !session) return item.href;
+  return `${item.href}?session=${encodeURIComponent(session)}`;
 }
 
-/** Current-route highlighting for the hamburger (exact Home, prefix otherwise). */
+/** Alias kept for callers that use the tool-oriented name. */
+export const athleteToolHref = athleteNavHref;
+
+/**
+ * Current-route highlighting. Home matches exactly; every other destination
+ * owns its href plus any declared prefixes. Board and FitMap prefixes are
+ * disjoint, so opening the board never highlights FitMap.
+ */
 export function isAthleteNavPathActive(item: AthleteNavItem, pathname: string): boolean {
   if (item.id === "home") return pathname === "/dashboard";
-  if (item.id === "fitmap") {
-    return (
-      pathname === "/dashboard/fitmap" ||
-      pathname.startsWith("/dashboard/fitmap/") ||
-      pathname === RECRUITING_FITMAP_PATH ||
-      pathname.startsWith(`${RECRUITING_FITMAP_PATH}/`) ||
-      pathname === RECRUITING_BOARD_START_PATH ||
-      pathname.startsWith(`${RECRUITING_BOARD_START_PATH}/`)
-    );
+  const owned = [item.href, ...(item.activePrefixes ?? [])];
+  if (item.fallbackHref) owned.push(item.fallbackHref);
+  return owned.some(
+    (base) => pathname === base || pathname.startsWith(`${base}/`),
+  );
+}
+
+/** Alias kept for callers that use the tool-oriented name. */
+export const isAthleteToolActive = isAthleteNavPathActive;
+
+/** Chrome title/subtitle for a pathname, sourced from the same registry. */
+export function athleteNavRouteTitle(
+  pathname: string,
+): { title: string; subtitle: string } | null {
+  for (const item of ATHLETE_PRODUCT_NAV) {
+    if (!item.title) continue;
+    if (isAthleteNavPathActive(item, pathname)) {
+      return { title: item.title, subtitle: item.subtitle ?? "" };
+    }
   }
-  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  return null;
 }
