@@ -114,6 +114,26 @@ document is the following evidence-only commit.
 
 R1–R8 from the earlier review stay in place. This pass did not redesign them.
 
+A later tightening at `b7e6eaa` makes Graph/Passport assert the fixture
+height/unit/source on one measurement row, a mandatory QB position, and
+exactly `Not recorded` for current school. Autopilot finishes one task by
+stable id and re-reads that id after reload. `GlassPanel` now forwards
+`data-*` attributes so those ids actually reach the DOM. Completed Autopilot
+work stays listed under “Recently finished.”
+
+`npm test` at `b7e6eaa`: 2064 passed, 2 skipped. `npm run typecheck` clean.
+`AH_AUTHENTICATED_ACCEPTANCE=required npm run test:e2e:retained:required`
+failed naming `CLERK_SECRET_KEY` and
+`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` / `CLERK_PUBLISHABLE_KEY`. All six
+authenticated scenarios remain **blocked**. Preview
+`https://athlete-houze-football-beta-preview.athlete-houze.workers.dev`
+returned HTTP 403 from this environment, so the served revision could not
+be confirmed. No mutation tests were run against production.
+
+Populated athlete/parent/coach UX review (desktop and phone) is **blocked**
+on the same credentials. Anonymous screenshots from `753bed2` remain the
+accessible public-surface set.
+
 ## 4. Checks run
 
 Application production build, sites package, accessibility, layout
@@ -404,6 +424,7 @@ added, so there is no database state to undo.
 - **Branch:** `cursor/football-beta-direct-tools-fb04`
 - **Reviewed head the follow-up named:** `03693fbc7df9e4cb9b938276148c634092297d65`
 - **Application SHA the checks in section 4 ran against:** `753bed2c5a106c6ec48244511dcd178f0ee0797f`
+- **Acceptance-tightening SHA:** `b7e6eaa72e388602cd30e55ce999f9fd0944527b`
 - **This evidence-only commit** follows that SHA.
 - **Production still reports** `ba4ab5d577c1a2dd5c50187ad0b8acc930dbe46e`. This PR was not merged and was not deployed.
 - **Important changed behavior (this pass).** Invitation Continue for the

@@ -1,8 +1,11 @@
 # Football beta cleanup — screenshot inventory
 
-Captured 2026-09-07 against a locally built production server at
-`http://127.0.0.1:3100`, at application SHA
-`753bed2c5a106c6ec48244511dcd178f0ee0797f`. This inventory is documentation.
+Anonymous captures from 2026-09-07 against a locally built production
+server at `http://127.0.0.1:3100`, at application SHA
+`753bed2c5a106c6ec48244511dcd178f0ee0797f`. Acceptance-tightening SHA
+`b7e6eaa72e388602cd30e55ce999f9fd0944527b` did not change those public
+surfaces. Authenticated populated captures remain blocked. This inventory
+is documentation.
 The image files themselves are not in git. A ZIP and contact sheet were
 written to the agent artifact store for this run:
 
