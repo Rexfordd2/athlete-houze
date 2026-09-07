@@ -1,15 +1,9 @@
 /**
- * Scenario 5 — Home and Autopilot name the same next step, an action can be
- * finished from either, progress survives a refresh, and the athlete is never
- * offered their own approval.
- *
- * Before this branch the two surfaces computed their own idea of "next": Home
- * read a recruiting action while Autopilot read the first row of a separately
- * loaded queue, so the same athlete was told two different things. They now
- * consume one server-side model with explicit precedence and stable ids, which
- * is what makes the equality assertion below meaningful.
+ * Scenario 5 — Home and Autopilot name the same next step, one identified
+ * Autopilot task is finished, its persisted status survives a fresh load,
+ * and the athlete is never offered their own approval.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   athleteEmail,
   expectNoLoadOrDenial,
@@ -17,19 +11,86 @@ import {
   signInWithAthleteRecord,
 } from "../helpers/authenticated-acceptance";
 
+/** Training is generated with every plan and is completable without review. */
+const STABLE_ACTION_KEY = "training-primary";
+
 async function emphasizedStep(
   page: Page,
-): Promise<{ id: string; tier: string } | null> {
+): Promise<{ id: string; tier: string; actionId: string } | null> {
   const card = page.locator("[data-next-step-id]").first();
   if (!(await card.isVisible().catch(() => false))) return null;
   return {
     id: (await card.getAttribute("data-next-step-id")) ?? "",
     tier: (await card.getAttribute("data-next-step-tier")) ?? "",
+    actionId: (await card.getAttribute("data-autopilot-action-id")) ?? "",
   };
 }
 
+function actionCard(page: Page, actionId: string): Locator {
+  return page.locator(`[data-autopilot-action-id="${actionId}"]`).first();
+}
+
+async function ensurePlanExists(page: Page): Promise<void> {
+  const generate = page.getByRole("button", {
+    name: /generate my first plan|regenerate plan/i,
+  });
+  const hasAction = await page
+    .locator("[data-autopilot-action-id]")
+    .first()
+    .isVisible()
+    .catch(() => false);
+  const hasStep = (await emphasizedStep(page)) !== null;
+  if (hasAction || hasStep) return;
+  if (!(await generate.isVisible().catch(() => false))) {
+    throw new Error(
+      "Autopilot has no plan, no saved action, and no generate control.",
+    );
+  }
+  await generate.click();
+  await expect(page.locator("[data-next-step-id]").first()).toBeVisible({
+    timeout: 90_000,
+  });
+}
+
+/**
+ * Prefer the emphasized Autopilot action; otherwise the stable training key;
+ * otherwise the first remaining executable saved action.
+ */
+async function identifyActionableTask(page: Page): Promise<string> {
+  const step = await emphasizedStep(page);
+  if (step?.actionId) return step.actionId;
+
+  await page.getByRole("tab", { name: /^today/i }).click().catch(() => undefined);
+
+  const preferred = page
+    .locator(`[data-autopilot-action-key="${STABLE_ACTION_KEY}"]`)
+    .filter({
+      has: page.locator(
+        '[data-autopilot-action-status="todo"], [data-autopilot-action-status="in_progress"]',
+      ),
+    })
+    .first();
+  if (await preferred.isVisible().catch(() => false)) {
+    const id = await preferred.getAttribute("data-autopilot-action-id");
+    if (id) return id;
+  }
+
+  const executable = page
+    .locator(
+      '[data-autopilot-action-status="todo"], [data-autopilot-action-status="in_progress"]',
+    )
+    .first();
+  await expect(
+    executable,
+    "a saved Autopilot task in todo or in_progress must exist so submit/complete is mandatory",
+  ).toBeVisible({ timeout: 15_000 });
+  const id = await executable.getAttribute("data-autopilot-action-id");
+  expect(id, "the actionable task has a stable id").toBeTruthy();
+  return id!;
+}
+
 test.describe("Autopilot next step", () => {
-  test("Home and Autopilot agree, the action can be finished, and the athlete cannot approve it", async ({
+  test("Home and Autopilot agree, one identified task is finished, and the athlete cannot approve it", async ({
     browser,
   }) => {
     gateAuthenticatedAcceptance(["clerk", "athlete"]);
@@ -46,19 +107,7 @@ test.describe("Autopilot next step", () => {
         page.getByRole("heading", { level: 1, name: /your next step/i }),
       ).toBeVisible();
 
-      // --- A plan exists, generated only on request -----------------------
-      const generate = page.getByRole("button", {
-        name: /generate my first plan|regenerate plan/i,
-      });
-      if (
-        (await emphasizedStep(page)) === null &&
-        (await generate.isVisible().catch(() => false))
-      ) {
-        await generate.click();
-        await expect(page.locator("[data-next-step-id]").first()).toBeVisible({
-          timeout: 90_000,
-        });
-      }
+      await ensurePlanExists(page);
 
       const autopilotStep = await emphasizedStep(page);
       expect(
@@ -66,7 +115,6 @@ test.describe("Autopilot next step", () => {
         "Autopilot names a next step once a plan exists",
       ).not.toBeNull();
 
-      // --- The same step, by id, on Home ----------------------------------
       await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
       const homeStep = await emphasizedStep(page);
       expect(homeStep?.id, "Home and Autopilot emphasize one step").toBe(
@@ -75,12 +123,8 @@ test.describe("Autopilot next step", () => {
       expect(homeStep?.tier, "and place it in the same tier").toBe(
         autopilotStep!.tier,
       );
-
-      // Home shows the step once, not once as a next action and again in the
-      // queue below it.
       await expect(page.locator("[data-next-step-id]")).toHaveCount(1);
 
-      // --- The athlete is not their own reviewer --------------------------
       const emphasized = page.locator("[data-next-step-id]").first();
       await expect(
         emphasized.getByRole("button", { name: /^approve$/i }),
@@ -90,44 +134,52 @@ test.describe("Autopilot next step", () => {
         emphasized.getByRole("button", { name: /^reject$/i }),
       ).toHaveCount(0);
 
-      // --- A saved Autopilot action must be submitted or completed --------
       await page.goto("/dashboard/autopilot", { waitUntil: "domcontentloaded" });
-      const generateAgain = page.getByRole("button", {
-        name: /generate my first plan|regenerate plan/i,
-      });
-      if (await generateAgain.isVisible().catch(() => false)) {
-        await generateAgain.click();
-        await expect(page.locator("[data-next-step-id]").first()).toBeVisible({
-          timeout: 90_000,
-        });
-      }
+      await ensurePlanExists(page);
 
-      const finish = page.getByRole("button", {
+      const taskId = await identifyActionableTask(page);
+      const task = actionCard(page, taskId);
+      await expect(task, `task ${taskId} is on the page`).toBeVisible();
+
+      const finish = task.getByRole("button", {
         name: /^(complete|submit for review)$/i,
-      }).first();
+      });
       await expect(
         finish,
-        "an actionable Autopilot task must be present so submit/complete is mandatory",
-      ).toBeVisible({ timeout: 60_000 });
-      const before = (await emphasizedStep(page))?.id;
+        "the identified task offers Complete or Submit — not a first-button elsewhere",
+      ).toBeVisible();
       await finish.click();
+
       await page.reload({ waitUntil: "domcontentloaded" });
-      const after = await emphasizedStep(page);
+      await expectNoLoadOrDenial(page, "Autopilot after finish");
+
+      const persisted = actionCard(page, taskId);
+      await expect(
+        persisted,
+        "the same task id is still on the page after a fresh load",
+      ).toBeVisible();
+      const persistedStatus = await persisted.getAttribute(
+        "data-autopilot-action-status",
+      );
       expect(
-        after?.id,
-        "finishing the emphasized action advances or records the decision",
+        persistedStatus,
+        `task ${taskId} persisted a finished status`,
+      ).toMatch(/^(completed|submitted)$/);
+
+      const autopilotAfter = await emphasizedStep(page);
+      expect(
+        autopilotAfter?.id,
+        "Autopilot still names a next step after the task is finished",
       ).toBeTruthy();
-      if (before && after?.id === before) {
-        await expect(
-          page.getByText(/submitted|completed|waiting on a reviewer/i).first(),
-        ).toBeVisible();
-      }
 
       await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
       const homeAfter = await emphasizedStep(page);
-      expect(homeAfter?.id ?? null).toBe(after?.id ?? null);
+      expect(
+        homeAfter?.id,
+        "Home and Autopilot agree on the next step after the finish",
+      ).toBe(autopilotAfter!.id);
+      expect(homeAfter?.tier).toBe(autopilotAfter!.tier);
 
-      // --- Provenance is recorded, never inferred from a configured model --
       await page.goto("/dashboard/autopilot", { waitUntil: "domcontentloaded" });
       await expect(
         page.getByText(/openai|anthropic|gpt-|claude-/i),

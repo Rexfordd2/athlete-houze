@@ -17,12 +17,14 @@ const GROUP_ORDER = [
 
 interface TodaysAutopilotActionsProps {
   actions: AutopilotActionRow[];
+  recentlyCompleted?: AutopilotActionRow[];
   mutationsEnabled?: boolean;
   canReview?: boolean;
 }
 
 export function TodaysAutopilotActions({
   actions,
+  recentlyCompleted = [],
   mutationsEnabled = true,
   canReview = false,
 }: TodaysAutopilotActionsProps) {
@@ -30,7 +32,7 @@ export function TodaysAutopilotActions({
     Record<keyof MomentumScores, number>
   > | null>(null);
 
-  if (actions.length === 0) {
+  if (actions.length === 0 && recentlyCompleted.length === 0) {
     return (
       <section className="glass-hud rounded-sm p-6">
         <p className="font-hud text-xs uppercase tracking-[0.2em] text-muted">
@@ -77,6 +79,23 @@ export function TodaysAutopilotActions({
           </div>
         );
       })}
+
+      {recentlyCompleted.length > 0 ? (
+        <div>
+          <p className="mb-3 font-hud text-[10px] uppercase tracking-[0.2em] text-muted">
+            Recently finished
+          </p>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {recentlyCompleted.map((action) => (
+              <AutopilotActionCard
+                key={action.id}
+                action={action}
+                canReview={false}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

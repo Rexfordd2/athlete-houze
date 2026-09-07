@@ -25,7 +25,11 @@ export function AutopilotActionCard({
   canReview = false,
 }: AutopilotActionCardProps) {
   return (
-    <GlassPanel>
+    <GlassPanel
+      data-autopilot-action-id={action.id}
+      data-autopilot-action-key={action.actionKey}
+      data-autopilot-action-status={action.status}
+    >
       <div className="flex items-start justify-between gap-3">
         <p className="font-hud text-xs uppercase tracking-[0.15em] text-gold">
           {action.category}

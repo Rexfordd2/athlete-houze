@@ -40,6 +40,9 @@ export function NextStepCard({
       className="space-y-4 border border-gold/30 bg-gold/5 p-4 sm:p-6"
       data-next-step-id={step.id}
       data-next-step-tier={step.tier}
+      data-autopilot-action-id={action?.id ?? step.autopilotActionId ?? undefined}
+      data-autopilot-action-status={action?.status}
+      data-autopilot-action-key={action?.actionKey}
     >
       <div className="space-y-2">
         <p className="font-hud text-[10px] uppercase tracking-[0.2em] text-gold">
@@ -114,6 +117,14 @@ export function AwaitingOthersList({
         {items.map((item) => (
           <li
             key={item.id}
+            data-autopilot-action-id={
+              item.id.startsWith("autopilot:")
+                ? item.id.slice("autopilot:".length)
+                : undefined
+            }
+            data-autopilot-action-status={
+              item.id.startsWith("autopilot:") ? "submitted" : undefined
+            }
             className="rounded-sm border border-white/10 bg-white/[0.03] p-3"
           >
             <p className="text-sm font-medium text-white">{item.title}</p>

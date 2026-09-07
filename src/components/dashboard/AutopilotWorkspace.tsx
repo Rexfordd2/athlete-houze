@@ -38,6 +38,7 @@ export function AutopilotWorkspace({
   canReview,
   nextStep,
   nextStepAction,
+  recentlyCompleted = [],
   provenanceNote,
 }: {
   actions: AutopilotActionRow[];
@@ -57,6 +58,8 @@ export function AutopilotWorkspace({
   nextStep: NextStepModel | null;
   /** The saved row behind the step, when the step is an Autopilot action. */
   nextStepAction: AutopilotActionRow | null;
+  /** Finished tasks still shown so a completion is visible after refresh. */
+  recentlyCompleted?: AutopilotActionRow[];
   /**
    * Recorded provenance for the saved plan, or null when nothing was recorded.
    * Never derived from the current provider configuration, which says nothing
@@ -120,6 +123,7 @@ export function AutopilotWorkspace({
           activeId === "today" ? (
             <TodaysAutopilotActions
               actions={queuedActions}
+              recentlyCompleted={recentlyCompleted}
               canReview={canReview}
             />
           ) : activeId === "plan" ? (

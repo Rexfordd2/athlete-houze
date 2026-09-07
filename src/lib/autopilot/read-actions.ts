@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
 import { autopilotActions } from "@/db/schema";
 import { autopilotPriorityRank } from "./action-priority";
@@ -42,6 +42,31 @@ function compareActions(a: AutopilotActionRow, b: AutopilotActionRow): number {
 
   // Stable final key so the same queue always renders in the same order.
   return a.id.localeCompare(b.id);
+}
+
+/**
+ * Recently finished work, so a completion is still visible after reload.
+ *
+ * The open-queue reader excludes `completed` on purpose — finished work is
+ * not "do this next". The Autopilot Today list still needs a short record
+ * of what just finished, or a refresh looks like the action vanished.
+ */
+const MAX_RECENT_COMPLETED = 8;
+
+export async function readRecentCompletedAutopilotActions(
+  athleteId: string,
+): Promise<AutopilotActionRow[]> {
+  return db
+    .select()
+    .from(autopilotActions)
+    .where(
+      and(
+        eq(autopilotActions.athleteId, athleteId),
+        eq(autopilotActions.status, "completed"),
+      ),
+    )
+    .orderBy(desc(autopilotActions.completedAt), desc(autopilotActions.updatedAt))
+    .limit(MAX_RECENT_COMPLETED);
 }
 
 export async function readOpenAutopilotActions(

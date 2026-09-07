@@ -78,7 +78,15 @@ export const FIXTURE_IDENTITY = {
   athlete: {
     displayName: "Preview Athlete Reed",
     position: "QB",
+    /**
+     * Canonical current school for this fixture. Setup does not attach a
+     * team record, so Passport must show the honest empty value — not any
+     * nonempty fallback.
+     */
+    currentSchool: "Not recorded",
     heightIn: "70",
+    heightUnit: "in",
+    heightSource: "Reported by athlete",
   },
   parent: {
     displayName: "Preview Parent Cole",

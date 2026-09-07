@@ -22,6 +22,7 @@ test.describe("Athlete Graph saves and Passport facts", () => {
     gateAuthenticatedAcceptance(["clerk", "athlete"]);
 
     const email = athleteEmail();
+    const athlete = FIXTURE_IDENTITY.athlete;
     const first = await signInWithAthleteRecord(browser, email);
 
     try {
@@ -31,27 +32,25 @@ test.describe("Athlete Graph saves and Passport facts", () => {
       await expectNoLoadOrDenial(first.page, "Athlete Graph profile");
 
       // --- Save a self-reported measurement --------------------------------
-      // Height is the first field in GRAPH_SELF_REPORTED_FIELDS and is
-      // numeric, so the default selection needs no option lookup.
       await expect(first.page.getByLabel("Measurement")).toHaveValue("height_in");
-      await first.page.getByLabel("Value").fill(FIXTURE_IDENTITY.athlete.heightIn);
+      await first.page.getByLabel("Value").fill(athlete.heightIn);
       await first.page.getByRole("button", { name: "Save", exact: true }).click();
       await expect(
         first.page.getByText(/is now on the Evidence tab as self-reported/i),
       ).toBeVisible();
 
-      // --- Edit the canonical identity beside the facts it changes ---------
-      // Before this branch the Graph pointed at Settings, which had no such
-      // form; the identity fields are now editable where they are displayed.
+      // --- Edit the canonical identity; position is required for this fixture
       const saveIdentity = first.page.getByRole("button", {
         name: /save identity/i,
       });
       await expect(saveIdentity).toBeVisible();
       await first.page.getByLabel(/home state/i).selectOption("TX");
       const position = first.page.getByLabel(/^position/i);
-      if (await position.isVisible().catch(() => false)) {
-        await position.selectOption("QB");
-      }
+      await expect(
+        position,
+        "the identity form offers a position control so the edit is mandatory",
+      ).toBeVisible();
+      await position.selectOption(athlete.position);
       await saveIdentity.click();
       await expect(
         first.page.getByText(/your athlete record is updated/i),
@@ -60,7 +59,6 @@ test.describe("Athlete Graph saves and Passport facts", () => {
       await first.context.close().catch(() => undefined);
     }
 
-    // --- A genuinely new browser sees both ---------------------------------
     const second = await signInWithAthleteRecord(browser, email);
     try {
       await second.page.goto("/dashboard/athlete-graph?tab=profile", {
@@ -70,19 +68,41 @@ test.describe("Athlete Graph saves and Passport facts", () => {
         second.page.getByLabel(/home state/i),
         "the identity edit is stored, not held in the tab that made it",
       ).toHaveValue("TX");
+      await expect(
+        second.page.getByLabel(/^position/i),
+        "the mandatory position edit persisted",
+      ).toHaveValue(athlete.position);
 
       await second.page.goto("/dashboard/athlete-graph?tab=evidence", {
         waitUntil: "domcontentloaded",
       });
       await expectNoLoadOrDenial(second.page, "Athlete Graph evidence");
-      // Stored value, unit, and source — not merely the word "self-reported".
-      await expect(second.page.getByText(/\b70\b/).first()).toBeVisible();
-      await expect(second.page.getByText(/\bin\b/).first()).toBeVisible();
-      await expect(
-        second.page.getByText(/self.reported|reported by athlete/i).first(),
-      ).toBeVisible();
 
-      // --- Passport reads canonical facts ---------------------------------
+      const heightRow = second.page
+        .locator("[data-graph-measurement]")
+        .filter({ hasText: "Height" })
+        .filter({ hasText: athlete.heightIn })
+        .first();
+      await expect(
+        heightRow,
+        "the saved height lives on one measurement record",
+      ).toBeVisible();
+      await expect(heightRow).toHaveAttribute(
+        "data-graph-measurement-value",
+        athlete.heightIn,
+      );
+      await expect(heightRow).toHaveAttribute(
+        "data-graph-measurement-unit",
+        athlete.heightUnit,
+      );
+      await expect(heightRow).toHaveAttribute(
+        "data-graph-measurement-source",
+        "athlete_self",
+      );
+      await expect(heightRow).toContainText(athlete.heightIn);
+      await expect(heightRow).toContainText(athlete.heightUnit);
+      await expect(heightRow).toContainText(athlete.heightSource);
+
       await second.page.goto("/dashboard/passport", {
         waitUntil: "domcontentloaded",
       });
@@ -101,21 +121,22 @@ test.describe("Athlete Graph saves and Passport facts", () => {
         waitUntil: "domcontentloaded",
       });
 
-      // Position and class come from the athlete record, and a recruiting
-      // target is never printed as the athlete's current school. "Not
-      // recorded" is the honest value when no school record exists.
       await expect(second.page.getByText("Passport Preview")).toBeVisible();
+      const positionFact = second.page.locator(
+        '[data-passport-fact="Position"]',
+      );
       await expect(
-        second.page.getByText(/QB|Quarterback/i).first(),
+        positionFact,
         "Passport position is the saved canonical value",
-      ).toBeVisible();
-      const school = second.page
-        .locator("dt", { hasText: "Current school" })
-        .locator("xpath=following-sibling::dd[1]");
-      await expect(school, "Passport current-school value is present").toBeVisible();
-      await expect(school).toHaveText(/Not recorded|.+/);
+      ).toHaveText(/QB|Quarterback/i);
 
-      // Acting on the preview does not require a trip back to the tab row.
+      const school = second.page.locator('[data-passport-fact="Current school"]');
+      await expect(school, "Passport current-school value is present").toBeVisible();
+      await expect(
+        school,
+        "this fixture has no team record, so school must be exactly Not recorded",
+      ).toHaveText(athlete.currentSchool);
+
       await expect(
         second.page.getByRole("link", { name: /edit this passport/i }),
       ).toBeVisible();
@@ -123,7 +144,6 @@ test.describe("Athlete Graph saves and Passport facts", () => {
         second.page.getByRole("link", { name: /^sharing/i }).first(),
       ).toBeVisible();
 
-      // --- Sharing is permitted only after publication -------------------
       await second.page.goto("/dashboard/passport?tab=sharing", {
         waitUntil: "domcontentloaded",
       });
@@ -139,7 +159,6 @@ test.describe("Athlete Graph saves and Passport facts", () => {
         second.page.getByText(/share links become available once/i),
       ).toBeVisible();
 
-      // The athlete is not their own reviewer, so no approval control exists.
       await expect(
         second.page.getByRole("button", { name: /^approve$/i }),
       ).toHaveCount(0);

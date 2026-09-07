@@ -233,6 +233,11 @@ function EvidenceTab({
             {observations.map((row) => (
               <li
                 key={row.id}
+                data-graph-measurement
+                data-graph-measurement-label={row.attributeLabel}
+                data-graph-measurement-value={row.value ?? ""}
+                data-graph-measurement-unit={row.unit ?? ""}
+                data-graph-measurement-source={row.source}
                 className="rounded-sm border border-white/10 bg-black/20 p-4"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

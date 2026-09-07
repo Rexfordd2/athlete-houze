@@ -183,6 +183,7 @@ describe("synthetic acceptance records are labeled as synthetic", () => {
     expect(helper).toContain("Preview Athlete Reed");
     expect(helper).toContain("Preview Parent Cole");
     expect(helper).toContain("Preview Coach Hayes");
+    expect(helper).toContain('currentSchool: "Not recorded"');
     expect(helper).not.toContain("Acceptance Test Athlete");
   });
 

@@ -99,7 +99,11 @@ export function AutopilotActionButtons({
   }
 
   return (
-    <div className="mt-4 flex flex-wrap gap-2">
+    <div
+      className="mt-4 flex flex-wrap gap-2"
+      data-autopilot-action-id={action.id}
+      data-autopilot-action-status={action.status}
+    >
       {action.status === "todo" || action.status === "in_progress" ? (
         <>
           {action.humanReviewRequired && action.approvalStatus !== "approved" ? (

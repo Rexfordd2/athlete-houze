@@ -6,6 +6,7 @@ import { AutopilotWorkspace } from "@/components/dashboard/AutopilotWorkspace";
 import { GeneratePlanButton } from "@/components/dashboard/GeneratePlanButton";
 import { getAthleteGraph } from "@/lib/athlete-graph/get-athlete-graph";
 import { loadNextStep } from "@/lib/next-step/load-next-step";
+import { readRecentCompletedAutopilotActions } from "@/lib/autopilot/read-actions";
 import { provenanceCopy } from "@/lib/next-step/plan-provenance";
 import {
   canReviewAutopilotForAthlete,
@@ -74,6 +75,11 @@ export default async function AutopilotPage() {
     | { approvalStatus?: string; humanReviewRequired?: boolean }
     | undefined;
   const actions = nextStep?.autopilotActions ?? [];
+  const recentlyCompleted = await withDbTimeout(
+    readRecentCompletedAutopilotActions(access.athleteId),
+    4_000,
+    "Autopilot completed actions",
+  ).catch(() => []);
   /*
    * The emphasized step counts as content. An empty generated-plan history
    * previously replaced this whole surface with "No Autopilot plan yet", which
@@ -85,6 +91,7 @@ export default async function AutopilotPage() {
       actions.length > 0 ||
       planHistory.length > 0 ||
       nextStep?.model.step ||
+      recentlyCompleted.length > 0 ||
       queueFailed,
   );
 
@@ -137,6 +144,7 @@ export default async function AutopilotPage() {
       canReview={canReview}
       nextStep={nextStep?.model ?? null}
       nextStepAction={nextStep?.stepAction ?? null}
+      recentlyCompleted={recentlyCompleted}
       provenanceNote={
         nextStep ? provenanceCopy(nextStep.model.provenance) : null
       }

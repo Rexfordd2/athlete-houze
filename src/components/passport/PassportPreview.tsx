@@ -44,7 +44,10 @@ export function PassportPreview({ passport }: PassportPreviewProps) {
             <dt className="text-xs uppercase tracking-wider text-muted">
               {fact.label}
             </dt>
-            <dd className="mt-0.5 text-sm text-white">
+            <dd
+              className="mt-0.5 text-sm text-white"
+              data-passport-fact={fact.label}
+            >
               {fact.value ? fact.value : <span className="text-muted">Not recorded</span>}
             </dd>
           </div>
