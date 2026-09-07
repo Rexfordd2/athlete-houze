@@ -4,8 +4,11 @@ Anonymous captures from 2026-09-07 against a locally built production
 server at `http://127.0.0.1:3100`, at application SHA
 `753bed2c5a106c6ec48244511dcd178f0ee0797f`. Acceptance-tightening SHA
 `b7e6eaa72e388602cd30e55ce999f9fd0944527b` did not change those public
-surfaces. Authenticated populated captures remain blocked. This inventory
-is documentation.
+surfaces. The live preview Worker is reachable but does not serve that
+SHA, so it was not used for new captures. Authenticated populated
+captures remain blocked. This inventory is documentation. PR #9 republishes
+the anonymous images as uploaded artifacts rather than workspace-only
+`cursor.com/agents/.../artifacts` query links.
 The image files themselves are not in git. A ZIP and contact sheet were
 written to the agent artifact store for this run:
 

@@ -125,14 +125,28 @@ work stays listed under “Recently finished.”
 `AH_AUTHENTICATED_ACCEPTANCE=required npm run test:e2e:retained:required`
 failed naming `CLERK_SECRET_KEY` and
 `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` / `CLERK_PUBLISHABLE_KEY`. All six
-authenticated scenarios remain **blocked**. Preview
+authenticated scenarios remain **blocked**.
+
+Preview
 `https://athlete-houze-football-beta-preview.athlete-houze.workers.dev`
-returned HTTP 403 from this environment, so the served revision could not
-be confirmed. No mutation tests were run against production.
+now answers public GET with HTTP 200 (`appMode: preview`, `dbConfigured`
+and `dbReachable` true, `demoReadonly` true). That Worker is **not**
+confirmed as the tested application revision:
+
+- `/api/healthz` omits `releaseSha` (this branch always emits the field).
+- `/dashboard/highlights`, `/experience`, and `/recruiting-board` return
+  404 on that host; they exist on this branch.
+- Production `/api/healthz` still reports
+  `ba4ab5d577c1a2dd5c50187ad0b8acc930dbe46e`.
+
+No mutation tests were run against the stale preview Worker or against
+production.
 
 Populated athlete/parent/coach UX review (desktop and phone) is **blocked**
-on the same credentials. Anonymous screenshots from `753bed2` remain the
-accessible public-surface set.
+on Clerk identities and on a preview that actually serves this SHA.
+Anonymous screenshots from `753bed2` remain the accessible public-surface
+set. `npm run highlights:verify` was re-run at `81dd363`: 20/20 sources,
+`#highschoolfootball` 3, `#collegerecruit` 0, `#d1bound` 0, rankings 0.
 
 ## 4. Checks run
 
@@ -149,7 +163,9 @@ absent. Matching Clerk / `DATABASE_URL` / `E2E_USER_*` names in the
 process environment are unset. `gh` is available read-only; secret listing
 is not. Preview target remains
 `https://athlete-houze-football-beta-preview.athlete-houze.workers.dev`.
-No preview deploy was performed from this pass.
+A later GET from this environment received HTTP 200, but the served
+revision is not this branch (see section 3b). No preview deploy was
+performed from this pass.
 
 **Passing (this head).**
 
@@ -376,8 +392,11 @@ behavior those repairs exist to finish.
 - isolated preview `DATABASE_URL` and `PREVIEW_DATABASE_ASSERTION`
 
 Canonical file: `e2e/.env.clerk.testing.local` (gitignored). Matching Clerk
-instance must be the preview instance, not production. Exact remaining
-setup step after those exist, against the isolated preview Worker — not
+instance must be the preview instance, not production. Also set
+`PLAYWRIGHT_BASE_URL` to the preview Worker only after that Worker serves
+the tested SHA (`b7e6eaa` or later on this branch). Do not point the
+required suite at production. Exact remaining setup step after those
+exist, against an isolated preview Worker that serves this revision — not
 production, and not a live Stripe change:
 
 ```
@@ -425,8 +444,12 @@ added, so there is no database state to undo.
 - **Reviewed head the follow-up named:** `03693fbc7df9e4cb9b938276148c634092297d65`
 - **Application SHA the checks in section 4 ran against:** `753bed2c5a106c6ec48244511dcd178f0ee0797f`
 - **Acceptance-tightening SHA:** `b7e6eaa72e388602cd30e55ce999f9fd0944527b`
-- **This evidence-only commit** follows that SHA.
+- **Prior evidence-only commit:** `81dd3638843f182ade5af4a0de91ac4e9cb0fb16`
+- **This evidence-only commit** records the preview SHA check and the
+  highlight re-verify.
 - **Production still reports** `ba4ab5d577c1a2dd5c50187ad0b8acc930dbe46e`. This PR was not merged and was not deployed.
+- **Preview Worker is reachable but is not this revision.** Do not treat
+  its 200 as acceptance of `b7e6eaa`.
 - **Important changed behavior (this pass).** Invitation Continue for the
   same user; selection before success. Expected-athlete consistency on
   retained writes. Home/Autopilot use the selected athlete’s board session.
@@ -438,8 +461,10 @@ added, so there is no database state to undo.
 - **Accessible screenshots.** ZIP and contact sheet on this run; inventory
   in `docs/FOOTBALL_BETA_CLEANUP_SCREENSHOTS.md`.
 - **Remaining unmet.** Authenticated gate (Clerk + three identities +
-  preview database). `#collegerecruit` / `#d1bound` / ranking provenance.
-  Actual playback of all 20 clips.
+  isolated preview `DATABASE_URL` + `PREVIEW_DATABASE_ASSERTION`). A
+  preview Worker that actually serves `b7e6eaa` or later. Populated
+  athlete/parent/coach screenshots. `#collegerecruit` / `#d1bound` /
+  ranking provenance. Actual playback of all 20 clips.
 
 This document does not claim the app is easy to navigate. It records what
 was changed, what was run, what was photographed, and what is still blocked.
