@@ -17,28 +17,46 @@ any time, the catalog needs a human pass. This document is that procedure.
 | `src/lib/highlights/schema.ts` | Entry shape plus the honesty rules (no stored markup, no direct media URLs, no ranking claim without a named source and date). |
 | `src/lib/highlights/curated-highlights.v1.ts` | The versioned curated metadata file. |
 | `src/lib/highlights/catalog.ts` | Read side: published filtering, facets, search, and shareable URLs. |
+| `src/lib/highlights/curation.ts` | Curation-time rules: reading provider payloads, drafting an entry, counting coverage. |
+| `scripts/verify-highlight-sources.ts` | `npm run highlights:verify`: rechecks every source, and imports one candidate. |
 | `src/lib/highlights/highlights.test.ts` | Fails the build on an invalid or dishonest entry. |
+| `src/lib/highlights/curation.test.ts` | Covers the curation rules against captured provider payloads. |
 
 `npm test` validates the whole catalog on every run, so a broken entry cannot
-ship quietly.
+ship quietly. It does not reach the network: whether a source is still live is
+what `npm run highlights:verify` answers.
 
 ## Recheck pass
 
 Run a recheck at least once per competitive season, and immediately after any
 report that a clip is broken.
 
-For each entry in `curated-highlights.v1.ts`:
+```
+npm run highlights:verify
+```
 
-1. **Confirm the source still resolves.** Open `sourceUrl`. For Hudl, also
-   confirm `https://www.hudl.com/embed/video/3/<accountId>/<videoId>` returns
-   `200`; that is the URL the player uses. For X, confirm the post is still
-   public through `https://publish.twitter.com/oembed?url=<sourceUrl>`.
-2. **Re-read the metadata off the source, not from memory.** Athlete name,
+That checks every published entry against the provider itself and exits
+non-zero if any of it no longer holds:
+
+- **Hudl** — the reel page and `hudl.com/embed/video/3/<accountId>/<videoId>`
+  must both return `200`. That embed URL is what the player loads.
+- **X** — `publish.twitter.com/oembed` must still return the post, which is
+  what establishes that it is public. The embed payload X's own widget script
+  requests (`cdn.syndication.twimg.com/tweet-result`) must still report native
+  video, and its hashtag list, publish date, and video duration must still
+  match the entry. oEmbed alone cannot tell a photo from a video and states no
+  duration, which is why both reads are used.
+
+Neither read is ever made at request time, and no media URL is stored.
+
+Then, by hand:
+
+1. **Re-read the metadata off the source, not from memory.** Athlete name,
    school, city, state, class year, positions, title, and duration must still
    match what the source states. If the source changed, update the entry to
    match the source; never keep a value the source no longer supports.
-3. **Update `checkedAt`** to the date you did the check.
-4. **Update `revisedOn`** on the catalog object once the whole pass is done.
+2. **Update `checkedAt`** to the date you did the check.
+3. **Update `revisedOn`** on the catalog object once the whole pass is done.
 
 If a clip's metadata now conflicts with the source in a way you cannot resolve,
 retire the entry rather than guessing.
@@ -74,41 +92,104 @@ published entries at request time.
 
 ## Adding a clip
 
-1. Get the public source URL. Only `hudl.com` reel pages and `x.com` /
-   `twitter.com` status URLs are accepted; the parser rejects everything else,
-   including Hudl profile pages, Hudl embed URLs, and X search or `i/` paths.
-2. Fetch the source and read the metadata off it. Copy the title verbatim.
+Discovery is a human step. Find a candidate however you honestly can — a post
+linked from a publisher page, a link someone sent you — then hand its canonical
+URL to the import path:
+
+```
+npm run highlights:verify -- --candidate https://x.com/<handle>/status/<id>
+```
+
+That refuses a URL no permitted provider serves, refuses a post already in the
+catalog, refuses a post with no native video, and otherwise prints a draft
+entry containing only what the provider stated: author, publish date, duration,
+and the post's exact hashtags. The draft is run through the catalog validator
+before it is printed, so an unpublishable draft says why.
+
+Then finish the entry by hand:
+
+1. **Read the rest of the metadata off the source.** Copy the title verbatim.
    Leave a field `null` when the source does not state it — an unlisted
-   position stays unlisted, and a missing class year stays missing.
-3. Record `sourceObservedHashtags` only from hashtags that are literally on the
-   source post. A hashtag is the author's own label: it is never evidence of an
-   offer, a commitment, a ranking, or film quality, and the validator rejects
-   any hashtag that implies one.
-4. Leave `ranking` as `null` unless you have a named publisher and the date you
-   read the ranking. Without both, the clip is shown as "Featured highlight".
-5. Put anything you concluded yourself in `editorialSkillTags`, never mixed
+   position stays unlisted, and a missing class year stays missing. A tag such
+   as `#RunningBack` is the author's label, not a stated position: leave the
+   position empty and let the tag speak for itself.
+2. **Keep `sourceObservedHashtags` exactly as observed**, in the author's own
+   casing, from that post only. A hashtag is never evidence of an offer, a
+   commitment, a ranking, or film quality, and the validator rejects any
+   hashtag that implies one. `highlights:verify` fails if a recorded tag is not
+   on the post, or if the post carries a tag the entry does not record.
+3. **Leave `ranking` as `null`** unless you have a named publisher, the date you
+   read the ranking, and the class and context it applies to. Without all of
+   that the clip is shown as "Featured highlight", never "Top recruit".
+4. Put anything you concluded yourself in `editorialSkillTags`, never mixed
    into the source's own fields, and only after actually watching the film.
-6. Set `checkedAt` to today and `editorialStatus` to `published`.
-7. Run `npm test` and `npm run typecheck`.
+5. Give the entry a stable id, set `checkedAt` to today, and set
+   `editorialStatus` to `published`.
+6. Run `npm test`, `npm run typecheck`, and `npm run highlights:verify`.
+
+## Coverage today
+
+Reported by `npm run highlights:verify`, last run on 2026-09-07 against every
+published entry:
+
+| Measure | Count |
+| --- | --- |
+| Usable videos (published and embeddable) | 20 |
+| Entries carrying any observed hashtag | 4 |
+| `#highschoolfootball` | 3 |
+| `#collegerecruit` | 0 |
+| `#d1bound` | 0 |
+| Entries with verified ranking provenance | 0 |
+
+**`#collegerecruit` and `#d1bound` are uncovered. That is a blocked content
+requirement, not a finished one.** Closing it needs one of:
+
+- an X API credential for `GET /2/tweets/search/recent`, run as
+  `(#highschoolfootball OR #collegerecruit OR #d1bound) has:media`, or
+- canonical post URLs supplied by hand, which the import path above verifies.
+
+Nothing else is acceptable. A tag is never attached to a clip that does not
+carry it, and no clip is invented to fill a gap.
 
 ## Known discovery limits
 
 These are real constraints, recorded so nobody assumes the catalog is broader
-than it is:
+than it is. They stay out of the customer UI on purpose: a family looking for
+film does not need to read about our credentials.
 
-- **X hashtag discovery does not work here.** X search requires a login and
-  this project has no X API credential, so a query such as
+- **X hashtag search does not work here.** It requires a login and this project
+  has no X API credential, so a query such as
   `(#highschoolfootball OR #collegerecruit OR #d1bound) filter:videos` cannot
-  be run. Every X entry was reached one post at a time through links published
-  on third-party pages, and each one turned out to carry no hashtags. The
-  hashtag filter therefore has no values today and is not rendered; the library
-  says so on the page rather than showing an empty control.
+  be run. Candidates were instead found through canonical post links published
+  on third-party pages and verified one at a time. A sweep of roughly 2,950
+  such candidate posts yielded 115 hashtag-carrying video posts, of which three
+  carried `#HighSchoolFootball` and none carried `#collegerecruit` or
+  `#d1bound`; those three are in the catalog. Mirror sites that reprint post
+  text (`tweetlook`, `instalker`, `vanlett`) publish no canonical status URLs
+  and refuse automated requests, so they are a dead end for this.
+- **Search results are not proof.** A search result showing a hashtag is a
+  candidate and nothing more. Public availability, native video, and the
+  hashtag list all come from X's own endpoints, through the import path above.
+- **No provider thumbnail is usable.** X serves post media only through its
+  widget. Hudl's only page image lives on a rotating media host that the
+  validator refuses and whose URL expires on its own, so it would break
+  silently. The reel list therefore draws its own art locally, which also keeps
+  the page from contacting a provider before the viewer asks for a player.
 - **Hudl publishes no oEmbed endpoint.** Both `/oembed` and `/api/oembed`
   return `404`. Hudl does serve `hudl.com/embed/video/3/<accountId>/<videoId>`,
   and that documented embed player is what the library uses.
 - **Hudl exposes MP4 URLs on rotating media hosts.** These are deliberately not
   used and the validator rejects them if one ever lands in an entry field.
   Scraping or rehosting film is out of scope for this feature.
+
+## Athlete Houze film is reserved, not offered
+
+`origin: "athlete_houze_film"` and `ownedAthleteId` exist so an athlete's own
+film can join this schema later. No entry uses them, and the library shows no
+upload or submission control, because publishing an athlete's own film needs
+authenticated identity, rights and guardian consent, moderation, and a real
+publication path. Offering the control before any of that exists would be a
+promise the product cannot keep.
 
 ## Adding a new catalog version
 

@@ -3,38 +3,44 @@
  *
  * Every entry in this file was confirmed by fetching the source itself on
  * `revisedOn`: each Hudl reel returned its public page metadata and a working
- * `hudl.com/embed/video/...` player, and each X post was confirmed through X's
- * own oEmbed endpoint with native video attached. Athlete name, school, city,
- * state, class year, positions, title, and duration are copied from the source
- * page — not from a scouting write-up and not inferred.
+ * `hudl.com/embed/video/...` player, and each X post was confirmed public
+ * through X's oEmbed endpoint and confirmed to carry native video, with its
+ * duration and its exact hashtags, through the embed payload X's own widget
+ * script requests. `npm run highlights:verify` reruns those checks. Athlete
+ * name, school, city, state, class year, positions, title, and duration are
+ * copied from the source — not from a scouting write-up and not inferred.
  *
- * Two limits are recorded here rather than papered over:
+ * Three limits are recorded here rather than papered over:
  *
- * 1. **No hashtag-sourced discovery.** X hashtag search is behind a login wall
- *    and no X API credential is configured for this project, so the
- *    `#highschoolfootball` / `#collegerecruit` / `#d1bound` query could not be
- *    run. Every X post below was reached one at a time through links published
- *    on third-party pages, and each one carries an empty hashtag list on the
- *    post itself. `sourceObservedHashtags` is therefore empty everywhere; it
- *    stays in the schema because a hashtag, when a post has one, is the
- *    author's own label and nothing more.
- * 2. **No ranking claims.** No entry has a named ranking publisher and date,
+ * 1. **Hashtag discovery is not automated.** X hashtag search is behind a
+ *    login wall and no X API credential is configured for this project, so a
+ *    `(#highschoolfootball OR #collegerecruit OR #d1bound) filter:videos`
+ *    query cannot be run. Candidates were found by hand through canonical post
+ *    links published on third-party pages and then verified one at a time.
+ *    That produced entries carrying `#HighSchoolFootball`; a sweep of roughly
+ *    2,950 candidate posts turned up no video post carrying `#collegerecruit`
+ *    or `#d1bound`, so those two are uncovered rather than approximated.
+ * 2. **A hashtag is only a label.** `sourceObservedHashtags` records the tags
+ *    literally on a post, in the author's own casing, and never a tag from
+ *    anywhere else. It is not evidence of an offer, a commitment, a ranking,
+ *    or film quality, and the validator rejects any tag implying one.
+ * 3. **No ranking claims.** No entry has a named ranking publisher and date,
  *    so none carries a ranking label. They are presented as featured film.
  *
- * See `docs/HIGHLIGHT_LIBRARY_MAINTENANCE.md` for the recheck and removal
- * procedure. Bump `version` and add a new file rather than silently rewriting
- * this one when the curation rules change.
+ * See `docs/HIGHLIGHT_LIBRARY_MAINTENANCE.md` for the recheck, removal, and
+ * candidate-import procedure. Bump `version` and add a new file rather than
+ * silently rewriting this one when the curation rules change.
  */
 
 import type { CuratedHighlight, CuratedHighlightCatalog } from "./schema";
 
-const CHECKED_ON = "2026-09-06";
+const CHECKED_ON = "2026-09-07";
 
 const HUDL_PROVENANCE =
   "Confirmed on the Hudl reel page itself: public page metadata returned the athlete, school, city, state, class year, positions, title, and duration, and Hudl's embed player for this reel loaded.";
 
 const X_PROVENANCE =
-  "Confirmed through X's official oEmbed endpoint: the post exists, is public, has native video attached, and carries no hashtags. Author name, position, and class year are whatever the account states about itself.";
+  "Confirmed through X's oEmbed endpoint (the post exists and is public) and through the embed payload X's own widget script requests (native video attached, with its duration and its hashtag list). Author name, position, and class year are whatever the account states about itself.";
 
 const entries: readonly CuratedHighlight[] = [
   {
@@ -434,7 +440,7 @@ const entries: readonly CuratedHighlight[] = [
     positions: [],
     publishedAt: "2026-02-17",
     filmSeasonLabel: "Junior season",
-    durationSeconds: null,
+    durationSeconds: 150,
     sourceObservedHashtags: [],
     editorialSkillTags: [],
     attributionLabel: "Frank Johnston (@FrankJohns56) on X",
@@ -463,7 +469,7 @@ const entries: readonly CuratedHighlight[] = [
     positions: ["QB", "ATH"],
     publishedAt: "2025-11-22",
     filmSeasonLabel: "Junior Season",
-    durationSeconds: null,
+    durationSeconds: 279,
     sourceObservedHashtags: [],
     editorialSkillTags: [],
     attributionLabel: "Tristan Karl 2027 QB/ATH (@tristanrkarl) on X",
@@ -492,7 +498,7 @@ const entries: readonly CuratedHighlight[] = [
     positions: ["OL"],
     publishedAt: "2025-11-28",
     filmSeasonLabel: "Junior Season",
-    durationSeconds: null,
+    durationSeconds: 495,
     sourceObservedHashtags: [],
     editorialSkillTags: [],
     attributionLabel: "Aiden Cruz 2027 OL (@AidenCruz77) on X",
@@ -502,6 +508,143 @@ const entries: readonly CuratedHighlight[] = [
     editorialStatus: "published",
     ranking: null,
     provenanceNote: `${X_PROVENANCE} The awards and snap counts in the post are the athlete's own, unverified by Athlete Houze.`,
+  },
+  {
+    id: "x-justin-martinez-week-0-3",
+    origin: "public_source",
+    ownedAthleteId: null,
+    provider: "x",
+    sourceUrl: "https://x.com/justinmarttinez/status/1964721908181835801",
+    providerAccountId: "justinmarttinez",
+    providerVideoId: "1964721908181835801",
+    title: "Check out my week 0-3 highlights",
+    athleteName: "Justin Martinez",
+    identityConfidence: "source_account_self_reported",
+    school: null,
+    city: null,
+    state: null,
+    gradYear: 2027,
+    // The post calls the role a tailback but lists no position.
+    positions: [],
+    publishedAt: "2025-09-07",
+    filmSeasonLabel: "Weeks 0-3",
+    durationSeconds: 262,
+    sourceObservedHashtags: [
+      "#PlayWithPassionPrayWithPurpose",
+      "#Classof27",
+      "#HighSchoolFootball",
+    ],
+    editorialSkillTags: [],
+    attributionLabel: "Justin Martinez \u201927 (@justinmarttinez) on X",
+    attributionUrl: "https://x.com/justinmarttinez",
+    embedMode: "official_embed",
+    checkedAt: CHECKED_ON,
+    editorialStatus: "published",
+    ranking: null,
+    provenanceNote: `${X_PROVENANCE} Class of 2027 is the account's own label, from its display name and the post's own class hashtag. The post describes a tailback role rather than listing a position, so no position is shown, and the height, weight, and GPA in the post are the athlete's own and unverified by Athlete Houze.`,
+  },
+  {
+    id: "x-parrish-myers-week-2-run",
+    origin: "public_source",
+    ownedAthleteId: null,
+    provider: "x",
+    sourceUrl: "https://x.com/Parrish22_717/status/2096323406102667643",
+    providerAccountId: "Parrish22_717",
+    providerVideoId: "2096323406102667643",
+    title: "Week 2 in the books, this 52yard run for a Touchdown",
+    athleteName: "Parrish Myers III",
+    identityConfidence: "source_account_self_reported",
+    school: null,
+    city: null,
+    state: null,
+    gradYear: null,
+    positions: [],
+    publishedAt: "2026-09-05",
+    filmSeasonLabel: "Week 2",
+    durationSeconds: 42,
+    sourceObservedHashtags: [
+      "#Neshaminy",
+      "#Touchdown",
+      "#MTF",
+      "#LLFootball",
+      "#NIL",
+      "#LLSports",
+      "#LNPFootball",
+      "#RunningBack",
+      "#HighLights",
+      "#ManheimTownshipAthlete",
+      "#Recrutment",
+      "#NCAA",
+      "#StudentAthlete",
+      "#CFB",
+      "#HighSchoolFootball",
+    ],
+    editorialSkillTags: [],
+    attributionLabel: "Parrish Myers III (@Parrish22_717) on X",
+    attributionUrl: "https://x.com/Parrish22_717",
+    embedMode: "official_embed",
+    checkedAt: CHECKED_ON,
+    editorialStatus: "published",
+    ranking: null,
+    provenanceNote: `${X_PROVENANCE} This is a single 52-yard run, not a season reel. The account states no class year and no position: the tags on the post name a school community and a position group, and a tag is the author's label rather than a stated fact, so both are left unknown.`,
+  },
+  {
+    id: "x-david-wise-junior-season",
+    origin: "public_source",
+    ownedAthleteId: null,
+    provider: "x",
+    sourceUrl: "https://x.com/Davidwise71/status/1993816348359840092",
+    providerAccountId: "Davidwise71",
+    providerVideoId: "1993816348359840092",
+    title: "End of Junior Season Highlight |OT|6\u20197 270|",
+    athleteName: "David Wise",
+    identityConfidence: "source_account_self_reported",
+    school: null,
+    city: null,
+    state: null,
+    gradYear: 2027,
+    positions: ["OT"],
+    publishedAt: "2025-11-26",
+    filmSeasonLabel: "End of Junior Season",
+    durationSeconds: 139,
+    sourceObservedHashtags: ["#CollegeFootball", "#Recruiting", "#Classof2027"],
+    editorialSkillTags: [],
+    attributionLabel: "David Wise (@Davidwise71) on X",
+    attributionUrl: "https://x.com/Davidwise71",
+    embedMode: "official_embed",
+    checkedAt: CHECKED_ON,
+    editorialStatus: "published",
+    ranking: null,
+    provenanceNote: `${X_PROVENANCE} The position and the height and weight are stated in the post itself, and the class year is the post's own class hashtag; the measurements are the athlete's own and unverified by Athlete Houze.`,
+  },
+  {
+    id: "x-jg-media-perez-td-catch",
+    origin: "public_source",
+    ownedAthleteId: null,
+    provider: "x",
+    sourceUrl: "https://x.com/JGMediaUS/status/2093763547293425850",
+    providerAccountId: "JGMediaUS",
+    providerVideoId: "2093763547293425850",
+    title: "Kalib Perez makes a great TD catch from Adriel Baez",
+    athleteName: "Kalib Perez",
+    identityConfidence: "source_page_metadata",
+    school: null,
+    city: null,
+    state: null,
+    gradYear: null,
+    positions: [],
+    publishedAt: "2026-08-29",
+    filmSeasonLabel: null,
+    durationSeconds: 22,
+    sourceObservedHashtags: ["#Highschoolfootball", "#Muhlenberg", "#Cocalico"],
+    editorialSkillTags: [],
+    attributionLabel: "Jerry Geleff Media (@JGMediaUS) on X",
+    attributionUrl: "https://x.com/JGMediaUS",
+    embedMode: "official_embed",
+    checkedAt: CHECKED_ON,
+    editorialStatus: "published",
+    ranking: null,
+    provenanceNote: `${X_PROVENANCE} This clip was posted by a local sports media account rather than by the athlete, and it names the receiver and the quarterback in the post itself; nothing else about either player is stated, so nothing else is shown. Removal on request from the athlete, a parent or guardian, the school, or the account needs no justification.`,
   },
 ];
 

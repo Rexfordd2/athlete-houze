@@ -13,6 +13,7 @@ import {
   listPublishedHighlights,
   resolveHighlightFilters,
 } from "./catalog";
+import { highlightCoverageReport } from "./curation";
 import {
   highlightFeatureLabel,
   validateCuratedHighlight,
@@ -56,7 +57,7 @@ const baseEntry: CuratedHighlight = {
   provenanceNote: "Confirmed against the source page.",
 };
 
-const NOW = new Date("2026-09-06T12:00:00Z");
+const NOW = new Date("2026-09-07T12:00:00Z");
 
 describe("highlight source URL validation", () => {
   it("accepts the exact permitted Hudl reel shape and rebuilds both URLs", () => {
@@ -177,7 +178,7 @@ describe("curated highlight entry rules", () => {
   it("ships a curated set inside the intended range, from both permitted sources", () => {
     const entries = listPublishedHighlights();
     expect(entries.length).toBeGreaterThanOrEqual(12);
-    expect(entries.length).toBeLessThanOrEqual(18);
+    expect(entries.length).toBeLessThanOrEqual(24);
     const providers = new Set(entries.map((entry) => entry.provider));
     expect(providers).toEqual(new Set(["hudl", "x"]));
   });
@@ -292,11 +293,41 @@ describe("curated highlight entry rules", () => {
   });
 
   it("records hashtag discovery honestly rather than inventing tags", () => {
+    // What the catalog covers is a content question answered by
+    // `npm run highlights:verify` against the live posts. What is asserted
+    // here is the rule: every recorded tag is a plain tag, and the file says
+    // how the tags were found.
     for (const entry of listPublishedHighlights()) {
-      expect(entry.sourceObservedHashtags).toEqual([]);
+      for (const tag of entry.sourceObservedHashtags) {
+        expect(tag, entry.id).toMatch(/^#[A-Za-z0-9_]{1,60}$/);
+      }
     }
     const source = read("src/lib/highlights/curated-highlights.v1.ts");
-    expect(source).toContain("No hashtag-sourced discovery");
+    expect(source).toContain("Hashtag discovery is not automated");
+    expect(source).toContain("#collegerecruit");
+  });
+
+  it("reports requested-hashtag and ranking coverage instead of describing it", () => {
+    const entries = listPublishedHighlights();
+    const report = highlightCoverageReport(entries);
+
+    expect(report.usableVideos).toBe(entries.length);
+    expect(report.requested.map((coverage) => coverage.tag)).toEqual([
+      "#highschoolfootball",
+      "#collegerecruit",
+      "#d1bound",
+    ]);
+    for (const coverage of report.requested) {
+      expect(coverage.usableVideos).toBe(
+        entries.filter((entry) =>
+          entry.sourceObservedHashtags.some(
+            (tag) => tag.toLowerCase() === coverage.tag,
+          ),
+        ).length,
+      );
+    }
+    // Nothing shipped claims a ranking, so nothing may be counted as ranked.
+    expect(report.withVerifiedRanking).toBe(0);
   });
 
   it("every published entry reparses to a permitted provider reference", () => {
@@ -385,14 +416,51 @@ describe("highlight library filtering", () => {
   });
 
   it("only offers facets that have values, so no filter control is dead", () => {
-    const facets = buildHighlightFacets(listPublishedHighlights());
+    const entries = listPublishedHighlights();
+    const facets = buildHighlightFacets(entries);
     expect(facets.positions.length).toBeGreaterThan(0);
     expect(facets.gradYears.length).toBeGreaterThan(0);
     expect(facets.sources[0]?.value).toBe(ALL_SOURCES);
     expect(facets.sources.map((option) => option.label)).toContain("Hudl");
     expect(facets.sources.map((option) => option.label)).toContain("X");
-    // Nothing curated carries a hashtag today, so the control is not rendered.
-    expect(facets.hashtags).toEqual([]);
+
+    // The hashtag facet is whatever the shipped posts actually carry, so the
+    // control appears exactly when there is something to filter by.
+    expect(facets.hashtags).toEqual(
+      [
+        ...new Set(entries.flatMap((entry) => [...entry.sourceObservedHashtags])),
+      ].sort((a, b) => a.localeCompare(b)),
+    );
+    for (const tag of facets.hashtags) {
+      const matches = filterHighlights(entries, {
+        query: "",
+        position: "",
+        gradYear: "",
+        source: ALL_SOURCES,
+        hashtag: tag,
+      });
+      expect(matches.length, tag).toBeGreaterThan(0);
+    }
+  });
+
+  it("keeps a hashtag facet usable when a catalog carries tags", () => {
+    // Deterministic UI behavior, independent of what the live posts carry.
+    const [first, second] = listPublishedHighlights();
+    const synthetic = [
+      { ...first!, id: "synthetic-a", sourceObservedHashtags: ["#D1Bound"] },
+      { ...second!, id: "synthetic-b", sourceObservedHashtags: [] },
+    ];
+    const facets = buildHighlightFacets(synthetic);
+    expect(facets.hashtags).toEqual(["#D1Bound"]);
+    expect(
+      filterHighlights(synthetic, {
+        query: "",
+        position: "",
+        gradYear: "",
+        source: ALL_SOURCES,
+        hashtag: "#D1Bound",
+      }).map((entry) => entry.id),
+    ).toEqual(["synthetic-a"]);
   });
 
   it("keeps filters in the shareable clip URL", () => {
@@ -460,6 +528,44 @@ describe("highlight library surface", () => {
     expect(player).toContain("min-h-11");
   });
 
+  it("resets by clip identity and discards work from a superseded request", () => {
+    const library = read("src/components/highlights/HighlightLibrary.tsx");
+    const player = read("src/components/highlights/HighlightPlayer.tsx");
+
+    // React resets state at the same position when the key changes, so a new
+    // clip cannot inherit the previous clip's phase or rendered widget.
+    expect(library).toContain("key={entry.id}");
+
+    // Within one clip, a stale timer or widget promise cannot settle a later
+    // request, and only one widget is created per request.
+    expect(player).toContain("runRef");
+    expect(player).toContain("if (runRef.current !== run) return;");
+    expect(player).toContain("renderedRunRef");
+    expect(player).toContain("runRef.current += 1");
+  });
+
+  it("says the player is ready rather than claiming playback or ownership", () => {
+    const player = read("src/components/highlights/HighlightPlayer.tsx");
+
+    expect(player).toContain("player ready. Press play in the player to watch.");
+    expect(player).not.toContain("Playing from");
+    // Posting an account's film is not a copyright assertion.
+    expect(player).toContain("Posted by ${attributionLabel}");
+    expect(player).not.toContain("owns this film");
+  });
+
+  it("keeps source access available even when an embed fails silently", () => {
+    const player = read("src/components/highlights/HighlightPlayer.tsx");
+
+    // A provider can refuse a private or geo-blocked clip without the iframe
+    // ever firing onError, so the source link sits in the row that renders in
+    // every phase, next to the factual attribution — not inside the
+    // idle-or-failed panel.
+    expect(player).toMatch(
+      /<OpenAtSource[^/]*\/>\s*<p className="text-xs text-muted">\s*\{`Posted by/,
+    );
+  });
+
   it("filters and results lead the page, and the library needs no athlete data", () => {
     const page = read("src/app/dashboard/highlights/page.tsx");
     const library = read("src/components/highlights/HighlightLibrary.tsx");
@@ -478,6 +584,64 @@ describe("highlight library surface", () => {
     );
     expect(library).toContain("clipId: entry.id");
     expect(library).toContain("no longer in the library");
+  });
+
+  it("puts the player first on a phone and beside a bounded list on a desktop", () => {
+    const library = read("src/components/highlights/HighlightLibrary.tsx");
+
+    // Document order is player then list, so a phone opens on film; the
+    // desktop grid moves the browse list back to the left column.
+    expect(library.indexOf("<HighlightDetail")).toBeLessThan(
+      library.indexOf("<HighlightReel"),
+    );
+    expect(library).toContain("order-1 lg:order-2");
+    expect(library).toContain("order-2");
+    expect(library).toContain("lg:order-1");
+
+    // The desktop browse list scrolls inside its own bounds; nothing nests a
+    // scroller at phone widths.
+    expect(library).toContain("lg:overflow-y-auto");
+    expect(library).not.toMatch(/(?<!lg:)overflow-x-hidden/);
+
+    // Selecting a reel moves the viewport and focus onto the player heading.
+    expect(library).toContain("hash: PLAYER_ANCHOR");
+    expect(library).toContain("id={PLAYER_ANCHOR}");
+    expect(library).toContain("tabIndex={-1}");
+    expect(library).toContain("scroll-mt-20");
+  });
+
+  it("leads each reel with film art, position, class, source, and duration", () => {
+    const library = read("src/components/highlights/HighlightLibrary.tsx");
+
+    expect(library).toContain("ReelArt");
+    expect(library).toContain("formatHighlightDuration");
+    expect(library).toContain("Class of");
+    expect(library).toContain("HIGHLIGHT_PROVIDER_LABELS[entry.provider]");
+    // Provenance detail is available but does not wall off the film.
+    expect(library).toContain("How this clip was checked");
+    expect(library).toContain("<details");
+  });
+
+  it("keeps implementation constraints out of the customer filter toolbar", () => {
+    const filters = read("src/components/highlights/HighlightFilters.tsx");
+
+    expect(filters).not.toMatch(/API credential/i);
+    expect(filters).not.toMatch(/login/i);
+    expect(filters).not.toMatch(/no hashtag filter is shown/i);
+    // The constraint itself is recorded where maintainers look for it.
+    const doc = read("docs/HIGHLIGHT_LIBRARY_MAINTENANCE.md");
+    expect(doc).toMatch(/X API credential/);
+    expect(doc).toContain("#d1bound");
+  });
+
+  it("exposes no upload or submission call to action for owned film", () => {
+    const library = read("src/components/highlights/HighlightLibrary.tsx");
+    const filters = read("src/components/highlights/HighlightFilters.tsx");
+    for (const source of [library, filters]) {
+      expect(source).not.toMatch(/upload|submit your|add your (?:clip|film)/i);
+    }
+    // The schema still reserves owned film for a real publication path.
+    expect(read("src/lib/highlights/schema.ts")).toContain("athlete_houze_film");
   });
 
   it("adds no remote image host and no relaxed embed policy", () => {

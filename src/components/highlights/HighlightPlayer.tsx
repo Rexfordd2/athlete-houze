@@ -13,8 +13,16 @@ import type { HighlightProvider } from "@/lib/highlights/source-url";
  * request to Hudl or X. The provider's own player is used — there is no MP4
  * URL, no rehosted file, and no stored provider markup.
  *
+ * The player is mounted with the clip's canonical id as its React key, so
+ * selecting another clip discards this component and its phase, timer, and
+ * rendered X widget along with it. Within one clip, each load request also
+ * carries a generation stamp: a timer or a widget promise belonging to an
+ * earlier request cannot move the phase of a later one.
+ *
  * Declining to load, an embed that fails, and a clip that no longer exists all
- * land in the same honest place: the source link, with a plain explanation.
+ * land in the same honest place: the source link, which stays available in
+ * every phase because a provider can refuse an embed without the iframe ever
+ * reporting an error.
  */
 
 const X_WIDGET_SRC = "https://platform.twitter.com/widgets.js";
@@ -83,6 +91,10 @@ export function HighlightPlayer({
   const [phase, setPhase] = useState<Phase>("idle");
   const xTargetRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Bumped per load request and on unmount; stale async work is discarded. */
+  const runRef = useRef(0);
+  /** The request a widget has already been created for. */
+  const renderedRunRef = useRef(-1);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) {
@@ -91,24 +103,48 @@ export function HighlightPlayer({
     }
   }, []);
 
-  useEffect(() => clearTimer, [clearTimer]);
+  useEffect(
+    () => () => {
+      runRef.current += 1;
+      clearTimer();
+    },
+    [clearTimer],
+  );
+
+  /** Move to a settled phase only if the request that started it is current. */
+  const settle = useCallback(
+    (run: number, next: Phase) => {
+      if (runRef.current !== run) return;
+      clearTimer();
+      setPhase(next);
+    },
+    [clearTimer],
+  );
 
   const request = useCallback(() => {
-    setPhase("loading");
+    const run = runRef.current + 1;
+    runRef.current = run;
     clearTimer();
+    setPhase("loading");
     timerRef.current = setTimeout(() => {
+      if (runRef.current !== run) return;
       setPhase((current) => (current === "loading" ? "failed" : current));
     }, EMBED_TIMEOUT_MS);
   }, [clearTimer]);
 
   const renderXPost = useCallback(() => {
+    const run = runRef.current;
+    // `onReady` fires on every mount of an already-loaded script, so a retry
+    // or a re-render must not start a second widget for the same request.
+    if (renderedRunRef.current === run) return;
+
     const target = xTargetRef.current;
     const widgets = window.twttr?.widgets;
     if (!target || !statusId || !widgets) {
-      clearTimer();
-      setPhase("failed");
+      settle(run, "failed");
       return;
     }
+    renderedRunRef.current = run;
     target.replaceChildren();
     widgets
       .createTweet(statusId, target, {
@@ -117,15 +153,9 @@ export function HighlightPlayer({
         conversation: "none",
         align: "center",
       })
-      .then((node) => {
-        clearTimer();
-        setPhase(node ? "ready" : "failed");
-      })
-      .catch(() => {
-        clearTimer();
-        setPhase("failed");
-      });
-  }, [clearTimer, statusId]);
+      .then((node) => settle(run, node ? "ready" : "failed"))
+      .catch(() => settle(run, "failed"));
+  }, [settle, statusId]);
 
   const canEmbed =
     embedMode === "official_embed" &&
@@ -162,23 +192,16 @@ export function HighlightPlayer({
                   choose to.
                 </p>
               )}
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={request}
-                  className="inline-flex min-h-11 items-center rounded-sm bg-gold/90 px-4 py-2 text-sm font-semibold text-carbon transition hover:bg-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-                >
-                  {phase === "failed"
-                    ? "Try loading again"
-                    : `Load ${PROVIDER_NAME[provider]} player`}
-                  <span className="sr-only">{` for ${title}`}</span>
-                </button>
-                <OpenAtSource
-                  sourceUrl={sourceUrl}
-                  provider={provider}
-                  title={title}
-                />
-              </div>
+              <button
+                type="button"
+                onClick={request}
+                className="inline-flex min-h-11 items-center rounded-sm bg-gold/90 px-4 py-2 text-sm font-semibold text-carbon transition hover:bg-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+              >
+                {phase === "failed"
+                  ? "Try loading again"
+                  : `Load ${PROVIDER_NAME[provider]} player`}
+                <span className="sr-only">{` for ${title}`}</span>
+              </button>
             </div>
           ) : null}
 
@@ -210,18 +233,33 @@ export function HighlightPlayer({
         </div>
       </div>
 
+      {/*
+       * The source link stays on the page in every phase. A provider can
+       * refuse a private or geo-blocked clip without the iframe reporting an
+       * error, in which case the frame simply sits there — so watching at the
+       * source must never depend on this component noticing a failure.
+       */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <OpenAtSource sourceUrl={sourceUrl} provider={provider} title={title} />
+        <p className="text-xs text-muted">
+          {`Posted by ${attributionLabel} on ${PROVIDER_NAME[provider]}.`}
+        </p>
+      </div>
+
       <p aria-live="polite" className="text-xs text-muted">
         {phase === "loading"
           ? `Loading the ${PROVIDER_NAME[provider]} player…`
           : phase === "ready"
-            ? `Playing from ${PROVIDER_NAME[provider]}. ${attributionLabel} owns this film.`
+            ? `${PROVIDER_NAME[provider]} player ready. Press play in the player to watch.`
             : ""}
       </p>
 
       {/*
        * The X widget script is only requested after the viewer asks for a post,
        * and `id` keeps it to a single load for the whole session no matter how
-       * many posts are opened.
+       * many posts are opened. Next.js runs `onReady` on first load and on
+       * every later mount, which is what re-instantiates the widget after a
+       * clip change discards this component.
        */}
       {provider === "x" && phase === "loading" ? (
         <Script

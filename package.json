@@ -37,6 +37,7 @@
     "external:qa:live": "tsx scripts/external-demo-qa.ts --live",
     "launch:check": "tsx scripts/final-launch-check.ts",
     "check:links": "tsx scripts/check-internal-links.ts",
+    "highlights:verify": "tsx scripts/verify-highlight-sources.ts",
     "test:a11y": "playwright test --config playwright.a11y.config.ts",
     "clean:sites": "tsx scripts/clean-sites.ts",
     "verify:artifact": "tsx scripts/verify-artifact.ts",

@@ -11,7 +11,9 @@ import {
  * A plain GET form on purpose: filters are in the URL, so a filtered view is
  * shareable and reloadable, and the toolbar works before hydration and with
  * JavaScript unavailable. The hashtag control only renders when a curated
- * source actually carries a hashtag, so there is no dead control.
+ * source actually carries a hashtag, so there is no dead control. Why the
+ * catalog's hashtag coverage is what it is belongs to
+ * `docs/HIGHLIGHT_LIBRARY_MAINTENANCE.md`, not to a family's screen.
  */
 
 const CONTROL_CLASS =
@@ -156,16 +158,6 @@ export function HighlightFilters({
             : `${totalCount} clips.`}
         </p>
       </div>
-
-      {facets.hashtags.length === 0 ? (
-        <p className="text-xs leading-relaxed text-muted">
-          No hashtag filter is shown because none of the curated posts carries a
-          hashtag. Hashtag search on X requires a login or an API credential
-          that this project does not have, so hashtags were never used to find
-          these clips — and a hashtag would only ever be the author&apos;s own
-          label, never proof of an offer, a commitment, or a ranking.
-        </p>
-      ) : null}
     </form>
   );
 }

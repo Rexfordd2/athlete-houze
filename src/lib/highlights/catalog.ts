@@ -224,10 +224,15 @@ export function filterHighlights(
     .sort(byNewestPublished);
 }
 
-/** Build a library URL that keeps the current filters. */
+/**
+ * Build a library URL that keeps the current filters.
+ *
+ * `hash` targets the player heading, so selecting a reel scrolls and moves
+ * focus to the film instead of reloading at the top of the catalog.
+ */
 export function highlightLibraryHref(
   state: HighlightFilterState,
-  options?: { clipId?: string | null },
+  options?: { clipId?: string | null; hash?: string },
 ): string {
   const params = new URLSearchParams();
   if (state.query) params.set("q", state.query);
@@ -238,7 +243,12 @@ export function highlightLibraryHref(
   const clipId = options?.clipId?.trim();
   if (clipId) params.set("clip", clipId);
   const qs = params.toString();
-  return qs ? `${HIGHLIGHT_LIBRARY_PATH}?${qs}` : HIGHLIGHT_LIBRARY_PATH;
+  const hash = options?.hash?.trim();
+  return [
+    HIGHLIGHT_LIBRARY_PATH,
+    qs ? `?${qs}` : "",
+    hash ? `#${hash}` : "",
+  ].join("");
 }
 
 /**
