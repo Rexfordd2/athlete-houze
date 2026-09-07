@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import type { AthleteDataVisibility, AthleteGraphDomain } from "@/db/schema/athlete-graph";
 import { SUPPORT_BOARD_READ_RESOURCE } from "./board-access";
 import type { DerivedSupportRecords } from "./derive-signals";
 import { buildFamilySummary } from "./family-summary";
