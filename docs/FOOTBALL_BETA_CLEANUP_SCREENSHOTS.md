@@ -9,10 +9,11 @@ SHA, so it was not used for new captures. Authenticated populated
 captures remain blocked. This inventory is documentation.
 
 Eight representative images are committed under
-`docs/evidence/cleanup-screenshots/` so reviewers can open them on GitHub
-without a Cursor session. Workspace-only `cursor.com/agents/.../artifacts`
-query links return HTML, not the PNG. The full 39-image ZIP remains in the
-agent artifact store for this run:
+`docs/evidence/cleanup-screenshots/` so repository collaborators can open
+them on GitHub without a Cursor session. The repository is private, so
+unauthenticated raw.githubusercontent.com returns 404. Workspace-only
+`cursor.com/agents/.../artifacts` query links return HTML, not the PNG.
+The full 39-image ZIP remains in the agent artifact store for this run:
 
 - `/opt/cursor/artifacts/football-beta-cleanup-screenshots-753bed2.zip` (39
   anonymous PNGs + `MANIFEST.md` + `README.txt`)
