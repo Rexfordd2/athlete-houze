@@ -95,28 +95,51 @@ to be already fixed, and none turned out to be misdiagnosed. Dispositions:
 | R7 | Fixed | `src/components/highlights/HighlightLibrary.tsx`, `HighlightPlayer.tsx`, `HighlightPlayerFocus.tsx` (new), `HighlightFilters.tsx` | `src/lib/highlights/highlights.test.ts`; `e2e/a11y/highlight-library-workflow.spec.ts` reproduces X→X, X→Hudl and Hudl→X and checks focus at 390px — the browser reproduction the finding asked for |
 | R8 | Fixed for the UI, **blocked for two of the three hashtags** | `src/lib/highlights/curated-highlights.v1.ts`, `curation.ts` (new), `scripts/verify-highlight-sources.ts`, `docs/HIGHLIGHT_LIBRARY_MAINTENANCE.md`, `src/components/highlights/HighlightFilters.tsx` | `src/lib/highlights/curation.test.ts`, `npm run highlights:verify`; coverage counted in section 7 |
 
+## 3b. Follow-up review of `03693fb`
+
+The review of `03693fbc7df9e4cb9b938276148c634092297d65` confirmed the PR
+is still open, GitHub verify succeeds, and production still reports
+`ba4ab5d577c1a2dd5c50187ad0b8acc930dbe46e`. It also found that “nothing in
+the code is waiting on a change” was not supported. Those findings were
+repaired in source at `cb359a41fd652630c4f5794f126a3b14f1da4973`, then
+`8eebef6` (unused test imports) and `753bed2` (fixture-name pin). This
+document is the following evidence-only commit.
+
+| Finding | Source repair | Executed here | Still blocked |
+| --- | --- | --- | --- |
+| Invitation recovery reachable | Same-user preview is `resumable` with Continue. Selection must succeed before success. Injected post-claim / activation / relationship failures in `invitation-recovery.test.ts`. Parent spec no longer treats “already used” as recovery. | Unit behavior tests passed. Authenticated reload-and-resume in a browser: **blocked** | Clerk + preview DB |
+| Athlete context on forms / Home / Best 25 | `expectedAthleteId` on check-ins without request, measurements, and member ops. Session lookup by athlete id. Queue load failure is `loadError`, not empty. Best 25 hydrates `/api/workspace-nav` and starts with an empty pending menu. | Unit tests passed. Two-tab stale-form write and parent-with-two-boards: **blocked** | Clerk + preview DB |
+| Support-board projection | Effective grants ∩ role ceiling ∩ link. Cadence from readable check-ins. “No film available in your view” when film is withheld. | `board-role-boundaries.test.ts` passed, including private-marker fixtures | Rendered board/print against a live preview: **blocked** |
+| Authenticated fixtures | Distinct Preview Athlete Reed / Parent Cole / Coach Hayes. Badge identity. Mandatory operations. One Clerk env path: `e2e/.env.clerk.testing.local`. | Suite pins and required-mode failure by name | Live identities |
+
+R1–R8 from the earlier review stay in place. This pass did not redesign them.
+
 ## 4. Checks run
 
 Application production build, sites package, accessibility, layout
-measurement, and source verification ran at
-`86ad9a748772d213db51625b5facba554fbe53e0`. The only following application
-commit is `a81e29b798eb378a842574ceb3cbc0818529284b`, which teaches Clerk's
-setup project the same credential gate and drops an unused binding in a
-unit test. This document and `docs/FOOTBALL_BETA_CLEANUP_SCREENSHOTS.md` are
-the only files in the following commit.
+measurement, source verification, and the retained e2e gate ran at
+`753bed2c5a106c6ec48244511dcd178f0ee0797f`. Earlier numbers at `86ad9a7`
+are not reused as proof of this head.
 
 Environment: Node 22, local production build (`npm run build` then
 `npx next start --port 3100`), no Clerk keys and no `DATABASE_URL`.
+Ignored credential files (`e2e/.env.clerk.testing.local`,
+`.env.clerk.testing.local`, `.env.preview.local`, `.env.local`) are
+absent. Matching Clerk / `DATABASE_URL` / `E2E_USER_*` names in the
+process environment are unset. `gh` is available read-only; secret listing
+is not. Preview target remains
+`https://athlete-houze-football-beta-preview.athlete-houze.workers.dev`.
+No preview deploy was performed from this pass.
 
-**Passing.**
+**Passing (this head).**
 
 | Check | Result |
 | --- | --- |
 | `npm run typecheck` | clean |
-| `npm test` | 2049 passed, 2 skipped, 176 files |
+| `npm test` | 2064 passed, 2 skipped, 177 files (1 file skipped) |
 | `npm run build` | succeeds |
-| `npm run build:sites` | succeeds; production package clean, 1851 files scanned, 0 advisory |
-| `npm run check:links` | no dead internal links across 66 routes and 424 files |
+| `npm run build:sites` | succeeds; production package clean, 1854 files scanned, 0 advisory; artifact SHA `753bed2` |
+| `npm run check:links` | no dead internal links across 66 routes and 426 files |
 | `npm run test:a11y` | 154 passed, 8 skipped |
 | `npm run highlights:verify` | all 20 sources verified on 2026-09-07; `#highschoolfootball` 3, `#collegerecruit` 0, `#d1bound` 0, ranking provenance 0 |
 | `npm run measure:layout` | no measured overflow, clipped control, or undersized target at 1440/768/390/320 or 200% zoom on the public and Highlight Library routes |
@@ -125,7 +148,7 @@ Environment: Node 22, local production build (`npm run build` then
 
 | Check | Result |
 | --- | --- |
-| `npm run lint` | 0 errors, 9 warnings. All nine are unused-variable warnings in files this completion pass did not introduce |
+| `npm run lint` | 0 errors, 9 unused-variable warnings in files this pass did not introduce |
 
 **Skipped, with the reason recorded in the run output.**
 
@@ -133,26 +156,31 @@ Environment: Node 22, local production build (`npm run build` then
 | --- | --- | --- |
 | `npm run test:a11y` | 8 | Four assertions × two viewports (desktop, mobile). Each needs `CLERK_SECRET_KEY`; without it `src/middleware.ts` stays on the www→apex path and cannot call `auth.protect()`, so there is nothing to assert: anonymous tool-content leak, protected-route redirect, `/dashboard/setup` intake, and protected public links |
 | `npm test` | 2 | `preview-claim-neon.integration.test.ts` needs a preview database; unchanged by this branch |
-| `npm run test:e2e:retained` | 8 | Clerk keys absent. Setup skips with the named variables; the seven scenario bodies never start. **Not a passed authenticated gate.** |
+| `npm run test:e2e:retained` | 8 | Clerk keys absent. Setup skips with the named variables; the seven scenario bodies never start. **Not a passed authenticated gate. A skip is not acceptance.** |
 
-**Not run — blocked on credentials this environment does not have.**
+**Blocked — required authenticated scenarios.**
 
-`npm run test:e2e:retained` (the five authenticated scenarios and the populated
-axe pass) needs Clerk keys, three synthetic Clerk identities, and a preview
-`DATABASE_URL`. In this environment the Clerk setup project skips and the seven
-scenario bodies never start — 8 skipped, 0 passed. **That is not a passed
-authenticated gate and is not reported as one.**
+| Scenario | Result |
+| --- | --- |
+| parent invitation + resume from the invite page | **blocked** |
+| coach invitation and ceiling | **blocked** |
+| Graph save → Passport facts (70 in, position/school values) | **blocked** |
+| Home → Board → FitMap add/select/compare | **blocked** |
+| Autopilot submit / reviewer / complete | **blocked** |
+| populated tools + owned Best 25 + parent/coach views | **blocked** |
 
-`AH_AUTHENTICATED_ACCEPTANCE=required npm run test:e2e:retained` was also run
-here. It failed immediately with:
+Ordinary `npm run test:e2e:retained`: 8 skipped, 0 passed. Required mode
+(`AH_AUTHENTICATED_ACCEPTANCE=required`) failed immediately with:
 
 `Authenticated acceptance was required but cannot run. Missing: Clerk server
 key (CLERK_SECRET_KEY); Clerk publishable key
-(NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY or CLERK_PUBLISHABLE_KEY).`
+(NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY or CLERK_PUBLISHABLE_KEY). Provide them
+in e2e/.env.clerk.testing.local or the run environment.`
 
 The highlight workflow is the sixth scenario and does not need those
 credentials; it is in `e2e/a11y/highlight-library-workflow.spec.ts` and ran
-as part of `npm run test:a11y`.
+as part of `npm run test:a11y` (12 passed after a stale `next start` leftover
+was replaced).
 
 ## 5. Results by kind
 
@@ -187,14 +215,23 @@ distinguishes a real write from a client-side illusion. The board round trip in
 `home-board-fitmap.spec.ts` resumes the same session id through FitMap shortlist
 and compare and confirms the board still reads as owned.
 
-**Provider playback.** All 20 catalog entries load through the provider's own
-player, and nothing third-party is requested until the viewer asks. The player
-resets by clip identity (React key), and each load request carries a generation
-stamp so a timer or widget promise from an earlier request cannot move a later
-one's phase. The workflow spec blocks the provider hosts, asks for a player,
-and asserts that the source link stays reachable and that the status line never
-claims playback — a provider can refuse a private clip without the iframe ever
-firing `onError`, so source access may not depend on this component noticing.
+**Provider playback — three different facts.**
+
+1. **URL and metadata verification.** `npm run highlights:verify` rechecked
+   every published entry against Hudl page/embed `200` and X oEmbed plus
+   syndication video facts. 20/20 sources still matched on 2026-09-07.
+2. **Widget readiness.** After Load, the capture for Parrish Myers III shows
+   the X embed widget. That is one clip’s widget, not a playing video, and
+   not 20 clips.
+3. **Actual playback.** Not established. A blocked-provider fallback test
+   and screenshot prove the honest refusal path (“The X player did not
+   load…”, source link still offered). That does not prove that all 20 clips
+   play.
+
+Nothing third-party is requested until the viewer asks. The player resets by
+clip identity (React key). The workflow spec blocks the provider hosts, asks
+for a player, and asserts that the source link stays reachable and that the
+status line never claims playback.
 
 **Hashtag and ranking content.** Counted in section 7. This is the one
 requirement that is partly blocked.
@@ -212,26 +249,27 @@ npx tsx scripts/capture-cleanup-screenshots.ts
 Output goes to `artifacts/screenshots/cleanup/` inside the checkout
 (gitignored), with a `MANIFEST.md` listing every file and, when the
 authenticated pass did not run, naming exactly which credentials were missing.
-Override the directory with `SHOT_OUT_DIR`.
+Override the directory with `SHOT_OUT_DIR`. This run wrote
+`artifacts/screenshots/cleanup-753bed2/`.
 
-**Anonymous pass, 39 images at 1440, 768, 390 and 320.** Inventory and
-inspection notes are in `docs/FOOTBALL_BETA_CLEANUP_SCREENSHOTS.md`. The
-opening marketing page, the public football lead magnet, the investor page, the
-Recruiting Board pre-claim intake, the mobile tool drawer open at the three
-narrow widths, and the Highlight Library in five states: default, filtered,
-over-narrow filter, player loaded on request, and player refused by the provider
-with the source link still offered.
+A reviewer-accessible ZIP and contact sheet were attached to this agent run:
 
-**Authenticated pass — not run here.** It captures Home and the other seven
-record-resolving tools populated at all four widths, the drawer over populated
-Home at 390 and 320, and the Parent/Coach Board as an invited parent and as an
-invited coach. It runs when Clerk keys, the three test identities, and
-`SHOT_AUTH_BASE_URL` are present; the role variants additionally require that
-the authenticated suite has already created those relationships. Records it
-photographs are synthetic preview data created through the application's own
-forms — the fixture athlete is literally named "Acceptance Test Athlete" — and
-the manifest says so. None of it is live recruiting evidence or evidence of a
-third-party API integration.
+- `/opt/cursor/artifacts/football-beta-cleanup-screenshots-753bed2.zip`
+- `/opt/cursor/artifacts/cleanup_screenshot_contact_sheet.png`
+
+The committed inventory (`docs/FOOTBALL_BETA_CLEANUP_SCREENSHOTS.md`) is
+filenames and inspection notes, not the image files.
+
+**Anonymous pass, 39 images at 1440, 768, 390 and 320.** Inspected in
+`docs/FOOTBALL_BETA_CLEANUP_SCREENSHOTS.md`. Marketing, football lead magnet,
+investors, pre-claim Recruiting Board, mobile drawer, and Highlight Library
+in idle, filtered, empty, widget-after-Load, and provider-refused states.
+
+**Authenticated pass — blocked here.** Home and the other seven
+record-resolving tools, the owned Best 25 document, the drawer over populated
+Home, and parent/coach board variants were not photographed. Fixture names,
+once those identities exist, are Preview Athlete Reed, Preview Parent Cole,
+and Preview Coach Hayes. None of that is live recruiting evidence.
 
 ## 7. Hashtag and ranking coverage, counted
 
@@ -303,18 +341,49 @@ again.
 
 ## 9. Blockers
 
-**No Clerk keys, no test identities, no preview `DATABASE_URL`.** This is the
-only thing standing between this branch and a completed authenticated gate. All
-six scenarios, the populated axe pass, and the authenticated screenshot pass are
-implemented and committed; they need three Clerk test users (athlete, parent,
-coach) in `e2e/.env.clerk.testing.local` or the run environment, plus a preview
-deployment with its own database. Nothing in the code is waiting on a change.
+Credentials are **not** the only remaining work. Source repairs for invitation
+recovery, athlete-context consistency, board projection, and fixtures are
+in `753bed2`. What this environment still cannot prove is the authenticated
+behavior those repairs exist to finish.
 
-**Two of the three requested hashtags are uncovered**, as counted in section 7.
+**Authenticated application gate — blocked.** Missing here (names only):
+
+- `CLERK_SECRET_KEY`
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` or `CLERK_PUBLISHABLE_KEY`
+- athlete / parent / coach identities (`E2E_USER_A_EMAIL` /
+  `E2E_USER_B_EMAIL` / `E2E_USER_C_EMAIL`, or the `CLERK_TEST_USER_*`
+  aliases)
+- isolated preview `DATABASE_URL` and `PREVIEW_DATABASE_ASSERTION`
+
+Canonical file: `e2e/.env.clerk.testing.local` (gitignored). Matching Clerk
+instance must be the preview instance, not production. Exact remaining
+setup step after those exist, against the isolated preview Worker — not
+production, and not a live Stripe change:
+
+```
+AH_AUTHENTICATED_ACCEPTANCE=required npm run test:e2e:retained
+```
+
+Optional populated captures:
+
+```
+SHOT_AUTH_BASE_URL=https://athlete-houze-football-beta-preview.athlete-houze.workers.dev \
+  npx tsx scripts/capture-cleanup-screenshots.ts
+```
+
+This pass did not provision or redeploy that preview. Earlier production
+activation is not proof this branch passes.
+
+**Hashtag and ranking content — blocked separately**, as counted in
+section 7. `#collegerecruit` 0, `#d1bound` 0, verified rankings 0. Public
+search did not yield a canonical `x.com/.../status/...` URL that the import
+path could verify. Mirror reprint sites are not sources. No X API
+credential is present, and none was purchased.
 
 **Not attempted, by instruction.** No deployment, no merge, no DNS change, no
-payment activation, no email or DM sent. Live Stripe checkout stays disabled and
-both demo and operator flags stay off.
+payment activation, no email or DM sent, no mutation tests against
+production. Live Stripe checkout stays disabled and both demo and operator
+flags stay off.
 
 ## 10. Rollback
 
@@ -333,23 +402,23 @@ added, so there is no database state to undo.
 
 - **PR:** https://github.com/Rexfordd2/athlete-houze/pull/9
 - **Branch:** `cursor/football-beta-direct-tools-fb04`
-- **Reviewed head the findings named:** `ada23e8598b86109cac6bd37d016a8139e01ec96`
-- **Code the checks in section 4 ran against:** `86ad9a748772d213db51625b5facba554fbe53e0`, plus the clerk-setup gate at `a81e29b798eb378a842574ceb3cbc0818529284b`
-- **Important changed behavior.** One nav registry, projected by capability.
-  Invitation acceptance selects the invited athlete. Home and Autopilot share
-  one next-step model. Canonical identity is editable next to Graph. Passport
-  position and school come from canonical facts. Highlights are a video
-  library with clip-keyed player reset, mobile player focus, and honest
-  fallback. The `test.skip(true)` placeholder is gone.
-- **Checks actually completed.** Section 4. The highlight workflow ran in a
-  browser, 12 passing. The five authenticated workflows exist and skip by
-  name; they have not been driven against a live Clerk identity in this
-  environment.
-- **Accessible screenshots.** `docs/FOOTBALL_BETA_CLEANUP_SCREENSHOTS.md`.
-  Reproduce locally; do not depend on an agent-only viewer.
-- **Remaining unmet.** Authenticated populated screens (Clerk + preview
-  database). `#collegerecruit` and `#d1bound` coverage (X search access or
-  supplied canonical posts). Zero ranking provenance.
+- **Reviewed head the follow-up named:** `03693fbc7df9e4cb9b938276148c634092297d65`
+- **Application SHA the checks in section 4 ran against:** `753bed2c5a106c6ec48244511dcd178f0ee0797f`
+- **This evidence-only commit** follows that SHA.
+- **Production still reports** `ba4ab5d577c1a2dd5c50187ad0b8acc930dbe46e`. This PR was not merged and was not deployed.
+- **Important changed behavior (this pass).** Invitation Continue for the
+  same user; selection before success. Expected-athlete consistency on
+  retained writes. Home/Autopilot use the selected athlete’s board session.
+  Queue load failure is recoverable. Best 25 hydrates a role-aware menu.
+  Board projection uses effective grants. Fixtures have distinct preview
+  names and mandatory operations.
+- **Checks actually completed.** Section 4. Highlight workflow 12 passed.
+  Required authenticated scenarios are blocked, not accepted.
+- **Accessible screenshots.** ZIP and contact sheet on this run; inventory
+  in `docs/FOOTBALL_BETA_CLEANUP_SCREENSHOTS.md`.
+- **Remaining unmet.** Authenticated gate (Clerk + three identities +
+  preview database). `#collegerecruit` / `#d1bound` / ranking provenance.
+  Actual playback of all 20 clips.
 
 This document does not claim the app is easy to navigate. It records what
 was changed, what was run, what was photographed, and what is still blocked.

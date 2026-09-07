@@ -1,7 +1,15 @@
 # Football beta cleanup — screenshot inventory
 
 Captured 2026-09-07 against a locally built production server at
-`http://127.0.0.1:3100`, at `86ad9a748772d213db51625b5facba554fbe53e0`.
+`http://127.0.0.1:3100`, at application SHA
+`753bed2c5a106c6ec48244511dcd178f0ee0797f`. This inventory is documentation.
+The image files themselves are not in git. A ZIP and contact sheet were
+written to the agent artifact store for this run:
+
+- `/opt/cursor/artifacts/football-beta-cleanup-screenshots-753bed2.zip` (39
+  anonymous PNGs + `MANIFEST.md` + `README.txt`)
+- `/opt/cursor/artifacts/cleanup_screenshot_contact_sheet.png`
+
 Reproduce with:
 
 ```
@@ -10,9 +18,34 @@ npx next start --port 3100
 npx tsx scripts/capture-cleanup-screenshots.ts
 ```
 
-Files land in `artifacts/screenshots/cleanup/` (gitignored) and, when this
-agent's store is available, `/opt/cursor/artifacts/screenshots/cleanup-wp7/`.
-This inventory is the committed record so a reviewer does not need either path.
+Files land in `artifacts/screenshots/cleanup/` (gitignored). Override with
+`SHOT_OUT_DIR`. This run used
+`artifacts/screenshots/cleanup-753bed2/`.
+
+## What these images are, and are not
+
+**Inspected anonymous screenshots.** Public marketing, investor, pre-claim
+board, Highlight Library states, and the mobile drawer. Synthetic public
+catalog only.
+
+**Measured layout.** Separate from screenshots:
+`npm run measure:layout` reported no overflow, clip, or undersized target on
+the public and Highlight Library routes.
+
+**Not playback proof.** `highlight-library-player-loaded-*.png` shows the X
+embed widget after the viewer pressed Load. That is widget readiness for one
+clip. It does not prove that video played, and it does not prove that all 20
+clips play. Source URL and metadata verification is `npm run highlights:verify`
+(20/20 pages and embed endpoints responded). A blocked-provider fallback
+(`highlight-library-player-fallback-*.png`) proves the honest refusal path,
+not success.
+
+**Not authenticated populated tools.** Home, Board, FitMap, Graph,
+Intelligence, Passport, Autopilot, Parent/Coach Board (athlete, parent, and
+coach), the owned Best 25 document, and the drawer over populated Home were
+not photographed. Clerk keys and the three test identities are absent here.
+The capture script recorded those destinations as missing rather than
+photographing `/sign-in` and calling it a tool.
 
 ## Anonymous pass — 39 images
 
@@ -25,7 +58,7 @@ This inventory is the committed record so a reviewer does not need either path.
 | `highlight-library-*.png` | Highlight Library, all 20 clips, player idle | 1440, 768, 390, 320 |
 | `highlight-library-filtered-*.png` | Filtered to X | 1440, 768, 390, 320 |
 | `highlight-library-empty-*.png` | Over-narrow filter, “Show all clips” | 1440, 768, 390, 320 |
-| `highlight-library-player-loaded-*.png` | Viewer asked for the player | 1440, 768, 390, 320 |
+| `highlight-library-player-loaded-*.png` | Viewer asked for the player; X widget appeared | 1440, 768, 390, 320 |
 | `highlight-library-player-fallback-*.png` | Provider refused; “Open on X” still offered | 1440, 768, 390, 320 |
 | `tool-drawer-open-*.png` | Mobile drawer over the library | 768, 390, 320 |
 
@@ -36,12 +69,16 @@ control is present because the catalog has observed tags. No paragraph about
 missing project credentials. Browse list on the left, player on the right.
 Selected reel is Parrish Myers III. Player is idle: “Load X player” and
 “Open on X”. Attribution is “Posted by Parrish Myers III (@Parrish22_717)
-on X.” once — the catalog label already ends in the provider name. Feature
-label is “Featured film”.
+on X.” once. Feature label is “Featured film”. Counter reads “20 clips.”
 
 **Phone library (`highlight-library-390.png`).** Player is above the catalog,
 so a tap does not have to scroll past 20 rows to watch. Same idle player and
 source link.
+
+**Widget after Load (`highlight-library-player-loaded-1440.png`).** The X
+embed widget rendered for Parrish Myers III. That is one clip’s widget
+readiness. The still image does not show a playing video and is not a count
+of 20 successful plays.
 
 **Provider refusal (`highlight-library-player-fallback-1440.png`).** The
 player hosts were blocked. Status is “The X player did not load…”, with
@@ -54,19 +91,23 @@ match.”, “Clear filters”, and “Show all clips”.
 
 **Drawer at 320 (`tool-drawer-open-320.png`).** The panel is the full
 viewport. Close control is inside the dialog. The nine tools plus Settings
-are listed; Highlight Library is the current page.
+are listed; Highlight Library is the current page. This is the unauthenticated
+library menu, not a role-projected Best 25 menu.
 
 **Pre-claim board (`recruiting-board-preclaim-1440.png`).** Session-only
 intake, “We never send email or texts for you.”, Highlight Library in the
 rail. This is the signed-out conversion path the cleanup had to keep.
 
-## Authenticated pass — not run
+## Authenticated pass — blocked, not skipped-as-passed
 
-Missing in this environment:
+Missing in this environment (names only; values were never present):
 
 - Clerk server key (`CLERK_SECRET_KEY`)
 - Clerk publishable key (`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` or `CLERK_PUBLISHABLE_KEY`)
 - athlete test identity (`E2E_USER_A_EMAIL` or `CLERK_TEST_USER_A_EMAIL`)
+- parent test identity (`E2E_USER_B_EMAIL` or `CLERK_TEST_USER_B_EMAIL`)
+- coach test identity (`E2E_USER_C_EMAIL` or `CLERK_TEST_USER_C_EMAIL`)
+- preview `DATABASE_URL` / `PREVIEW_DATABASE_ASSERTION`
 
 Without them the capture script recorded the anonymous redirects rather than
 photographing a login page and calling it a tool:
@@ -82,5 +123,10 @@ photographing a login page and calling it a tool:
   FitMap is a live nested workflow, not a populated athlete screen. It is
   not counted as a populated capture.
 
-Parent and coach board variants also need `E2E_USER_B_EMAIL` /
-`E2E_USER_C_EMAIL` and a relationship created through the application.
+Parent and coach board variants also need the parent/coach identities and a
+relationship created through the application. Fixture display names, once
+those identities exist, are Preview Athlete Reed, Preview Parent Cole, and
+Preview Coach Hayes.
+
+Canonical credential file: `e2e/.env.clerk.testing.local` (gitignored).
+Legacy alias: repo-root `.env.clerk.testing.local`.
