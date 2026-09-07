@@ -6,11 +6,13 @@ server at `http://127.0.0.1:3100`, at application SHA
 `b7e6eaa72e388602cd30e55ce999f9fd0944527b` did not change those public
 surfaces. The live preview Worker is reachable but does not serve that
 SHA, so it was not used for new captures. Authenticated populated
-captures remain blocked. This inventory is documentation. PR #9 republishes
-the anonymous images as uploaded artifacts rather than workspace-only
-`cursor.com/agents/.../artifacts` query links.
-The image files themselves are not in git. A ZIP and contact sheet were
-written to the agent artifact store for this run:
+captures remain blocked. This inventory is documentation.
+
+Eight representative images are committed under
+`docs/evidence/cleanup-screenshots/` so reviewers can open them on GitHub
+without a Cursor session. Workspace-only `cursor.com/agents/.../artifacts`
+query links return HTML, not the PNG. The full 39-image ZIP remains in the
+agent artifact store for this run:
 
 - `/opt/cursor/artifacts/football-beta-cleanup-screenshots-753bed2.zip` (39
   anonymous PNGs + `MANIFEST.md` + `README.txt`)
