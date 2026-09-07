@@ -1,0 +1,90 @@
+/**
+ * The one suggested next step, shared by Home and Autopilot.
+ *
+ * Home used to run `decideRecruitingNextAction` plus its own Proof Sprint
+ * precedence while Autopilot independently took the first row of a persisted
+ * action list, so the two surfaces could disagree — Home naming a recruiting
+ * action while Autopilot reported no plan. Both now read this model.
+ *
+ * Client-safe: types only, no database or server imports.
+ */
+
+/**
+ * Precedence tiers, highest first. Ordering is explicit because the previous
+ * behaviour depended on incidental ordering — the action_priority enum is
+ * declared low to urgent, so taking the first row of an ascending sort
+ * surfaced the *least* urgent work.
+ */
+export const NEXT_STEP_TIERS = [
+  /** Data could not be loaded. Never presented as absent data. */
+  "unavailable",
+  /** Recruiting work that blocks everything downstream. */
+  "recruiting_blocking",
+  /** A purchased obligation the family is owed. */
+  "sprint_obligation",
+  /** Saved, actionable, due work the athlete can execute now. */
+  "autopilot_due",
+  /** Useful but non-blocking recruiting suggestion. */
+  "recruiting_suggestion",
+] as const;
+
+export type NextStepTier = (typeof NEXT_STEP_TIERS)[number];
+
+export interface NextStep {
+  /**
+   * Stable identifier. The same situation produces the same id on both
+   * surfaces, which is what makes "these two agree" testable.
+   */
+  id: string;
+  tier: NextStepTier;
+  title: string;
+  reason: string;
+  /** Where the originating tool actually is. */
+  href: string;
+  /** Verb for the direct control, e.g. "Verify sources". */
+  ctaLabel: string;
+  estimatedEffort: string | null;
+  blocking: boolean;
+  dueAt: string | null;
+  /**
+   * Set only when this step is a saved Autopilot action the athlete can
+   * complete in place, so the emphasized section can offer that control
+   * instead of only a link.
+   */
+  autopilotActionId: string | null;
+}
+
+/**
+ * An item that is progressing but is somebody else's turn.
+ *
+ * Deliberately separate from `NextStep`: work waiting on a reviewer is not the
+ * athlete's executable "Do this next", so it is reported as status rather than
+ * promoted into the emphasized section.
+ */
+export interface AwaitingOthers {
+  id: string;
+  title: string;
+  reason: string;
+  href: string;
+}
+
+/**
+ * How a saved recommendation was actually produced.
+ *
+ * `unrecorded` is the honest answer for a plan generated before provenance was
+ * captured. Current environment configuration cannot establish whether an old
+ * plan came from a model or a fallback, so it is never used to decide this.
+ */
+export type RecommendationProvenance =
+  | { kind: "ai_model"; providerName: string; modelName: string | null }
+  | { kind: "deterministic_rules" }
+  | { kind: "unrecorded" };
+
+export interface NextStepModel {
+  /** Null when nothing is outstanding. */
+  step: NextStep | null;
+  awaiting: AwaitingOthers[];
+  provenance: RecommendationProvenance;
+  /** Present when some input could not be loaded. */
+  loadError: string | null;
+}

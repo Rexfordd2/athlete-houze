@@ -575,8 +575,18 @@ describe("dashboard page render", () => {
      * `server-only`. Exported as a server action it was a callable entry that
      * queried a supplied athlete id without authorizing the reader.
      */
-    expect(autopilot).toMatch(/readTodaysAutopilotActions/);
     expect(autopilot).not.toMatch(/getTodaysActionsForAthlete/);
+    const reader = readFileSync(
+      path.join(process.cwd(), "src/lib/autopilot/read-actions.ts"),
+      "utf8",
+    );
+    expect(reader).toMatch(/^import "server-only";/);
+    /*
+     * Autopilot reads its queue through the shared next-step loader, so the
+     * page and the emphasized step cannot be computed from different rows.
+     */
+    expect(autopilot).toMatch(/loadNextStep/);
+    expect(autopilot).not.toMatch(/getAIProviderConfig/);
     // Today's actions now render through the tabbed Autopilot workspace.
     expect(autopilot).toMatch(/AutopilotWorkspace/);
     const workspace = readFileSync(

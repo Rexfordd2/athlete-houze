@@ -1,21 +1,44 @@
 import Link from "next/link";
-import { GlassPanel } from "@/components/ui/GlassPanel";
 import { AthleteSurfaceState } from "@/components/athlete-houze/AthleteSurfaceState";
+import {
+  AwaitingOthersList,
+  NextStepCard,
+} from "@/components/next-step/NextStepCard";
 import type { AthleteOverviewModel } from "@/lib/athlete-experience";
 import { RECRUITING_FITMAP_PATH } from "@/lib/athlete-houze/athlete-nav";
+import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
+import type { NextStepModel } from "@/lib/next-step/types";
 
 interface AthleteOverviewHomeProps {
   model: AthleteOverviewModel;
+  /** The shared decision. Autopilot renders this same step. */
+  nextStep: NextStepModel;
+  /** The saved Autopilot row behind the step, when there is one. */
+  nextStepAction?: AutopilotActionRow | null;
+  /** Whether this viewer may write for this athlete. */
+  canWrite: boolean;
+  canReview?: boolean;
 }
 
 /**
- * Home is a thin projection of the Autopilot suggestion — one next action with
- * its reason and a direct way to do it. It is not a second recommender, and it
+ * Home is a thin projection of one shared decision — the next step with its
+ * reason and a direct way to do it. It is not a second recommender, and it
  * does not restate the tool menu.
  */
-export function AthleteOverviewHome({ model }: AthleteOverviewHomeProps) {
-  const [primaryAction, ...queuedActions] = model.primaryActions;
-  const alsoQueued = queuedActions.slice(0, 2);
+export function AthleteOverviewHome({
+  model,
+  nextStep,
+  nextStepAction = null,
+  canWrite,
+  canReview = false,
+}: AthleteOverviewHomeProps) {
+  /*
+   * Supporting recruiting items, minus anything the emphasized card already
+   * shows. The queue is context, not a second copy of "Do this next".
+   */
+  const alsoQueued = model.primaryActions
+    .filter((action) => action.href !== nextStep.step?.href)
+    .slice(0, 2);
 
   return (
     <div className="space-y-6 overflow-x-hidden" data-athlete-overview="true">
@@ -53,34 +76,13 @@ export function AthleteOverviewHome({ model }: AthleteOverviewHomeProps) {
         </AthleteSurfaceState>
       ) : null}
 
-      {primaryAction ? (
-        <GlassPanel className="space-y-4 border border-gold/30 bg-gold/5 p-4 sm:p-6">
-          <div className="space-y-2">
-            <p className="font-hud text-[10px] uppercase tracking-[0.2em] text-gold">
-              Do this next
-            </p>
-            <h2 className="font-display text-xl text-white sm:text-2xl">
-              {model.whatMattersNow}
-            </h2>
-            <p className="max-w-2xl text-sm leading-relaxed text-white/85">
-              {model.whyItMatters}
-            </p>
-            {model.whenDue ? (
-              <p className="text-xs text-muted">
-                Due <span className="text-white">{model.whenDue}</span>
-              </p>
-            ) : null}
-          </div>
-          {primaryAction.href ? (
-            <Link
-              href={primaryAction.href}
-              prefetch={false}
-              className="inline-flex min-h-11 items-center rounded-sm border border-gold/50 bg-gold/20 px-5 py-2.5 font-hud text-xs uppercase tracking-wider text-gold transition hover:bg-gold/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-            >
-              {primaryAction.title}
-            </Link>
-          ) : null}
-        </GlassPanel>
+      {nextStep.step ? (
+        <NextStepCard
+          step={nextStep.step}
+          action={nextStepAction}
+          canWrite={canWrite}
+          canReview={canReview}
+        />
       ) : (
         <AthleteSurfaceState
           kind="empty"
@@ -129,6 +131,8 @@ export function AthleteOverviewHome({ model }: AthleteOverviewHomeProps) {
           </ul>
         </section>
       ) : null}
+
+      <AwaitingOthersList items={nextStep.awaiting} />
     </div>
   );
 }

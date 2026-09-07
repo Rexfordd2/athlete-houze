@@ -1,0 +1,149 @@
+import "server-only";
+
+import { db } from "@/db/client";
+import { findLatestSessionIdForAuthenticatedOwner } from "@/lib/auth/authenticated-session-owner";
+import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
+import { readOpenAutopilotActions } from "@/lib/autopilot/read-actions";
+import { deriveLifecycle, familyNextAction } from "@/lib/launch-fulfillment/lifecycle";
+import { getProofSprintCaseForAthlete } from "@/lib/launch-fulfillment/store";
+import {
+  buildReadyToActChecklist,
+  decideRecruitingNextAction,
+  type DecideRecruitingNextActionInput,
+  type ReadyToActItem,
+  type RecruitingPrimaryAction,
+} from "@/lib/recruiting-board/decide-recruiting-next-action";
+import { getOwnedRecruitingBoardFirstPaint } from "@/lib/recruiting-board/owned-board-first-paint";
+import { decideNextStep } from "./decide-next-step";
+import { readRecommendationProvenance } from "./plan-provenance";
+import type { NextStepModel } from "./types";
+
+/**
+ * Load every input the next-step decision needs, once, for one athlete.
+ *
+ * Home and Autopilot both call this, which is what makes them agree. Reading
+ * the same inputs is the point: the previous split let Home name a recruiting
+ * action while Autopilot independently reported no plan.
+ *
+ * A failed read is reported as unavailable data, never as absent data — an
+ * athlete with saved work must not be told to start over because a query
+ * failed.
+ */
+
+export interface LoadedNextStep {
+  model: NextStepModel;
+  /** Board session behind the recruiting decision, when one resolved. */
+  sessionId: string | null;
+  /** Recruiting decision inputs, reused by Home's supporting panels. */
+  decisionInput: DecideRecruitingNextActionInput;
+  /**
+   * The recruiting decision itself.
+   *
+   * Home's pipeline and readiness panels describe recruiting specifically, so
+   * they read this rather than the emphasized step — which may legitimately be
+   * a purchased obligation or a saved Autopilot action instead.
+   */
+  recruitingAction: RecruitingPrimaryAction;
+  readyChecklist: ReadyToActItem[];
+  /** Saved open actions, so a surface can render the whole queue. */
+  autopilotActions: AutopilotActionRow[];
+  /**
+   * The saved row behind the emphasized step, when the step is an Autopilot
+   * action. Resolved here so Home and Autopilot offer the identical control
+   * rather than each re-deriving it from the queue.
+   */
+  stepAction: AutopilotActionRow | null;
+}
+
+export async function loadNextStep(input: {
+  athleteId: string;
+  userId: string;
+  /** Latest plan time, so provenance cannot come from a later run. */
+  planGeneratedAt?: Date | null;
+}): Promise<LoadedNextStep> {
+  let sessionId: string | null = null;
+  let sessionUnavailable = false;
+  try {
+    sessionId = await findLatestSessionIdForAuthenticatedOwner(input.userId);
+  } catch {
+    sessionUnavailable = true;
+  }
+
+  const decisionInput: DecideRecruitingNextActionInput = { sessionId };
+
+  if (sessionId && !sessionUnavailable) {
+    try {
+      const firstPaint = await getOwnedRecruitingBoardFirstPaint(sessionId);
+      if (firstPaint) {
+        const client = firstPaint.client;
+        decisionInput.status = client.status;
+        decisionInput.package = client.package ?? null;
+        decisionInput.verifications = client.verifications ?? [];
+        decisionInput.verificationProgress = client.verificationProgress ?? null;
+        decisionInput.targetStatuses = client.targetStatuses ?? null;
+        decisionInput.targetStatusProgress = client.targetStatusProgress ?? null;
+        decisionInput.draftCount = client.draftCount ?? null;
+        decisionInput.failure = client.failure ?? null;
+      } else {
+        // The owner's latest session no longer resolves for them. Treat that
+        // as unavailable rather than silently recommending a rebuild.
+        sessionUnavailable = true;
+      }
+    } catch {
+      sessionUnavailable = true;
+    }
+  }
+
+  if (sessionUnavailable) {
+    decisionInput.sessionUnavailable = true;
+  }
+
+  const [sprintCase, autopilotActions, provenance] = await Promise.all([
+    getProofSprintCaseForAthlete(input.athleteId).catch(() => null),
+    readOpenAutopilotActions(input.athleteId).catch(() => []),
+    readRecommendationProvenance(db, {
+      athleteId: input.athleteId,
+      generatedAt: input.planGeneratedAt ?? null,
+    }).catch(() => ({ kind: "unrecorded" as const })),
+  ]);
+
+  const sprint = sprintCase
+    ? (() => {
+        const lifecycle = deriveLifecycle(sprintCase.state);
+        const next = familyNextAction(lifecycle);
+        return {
+          lifecycle,
+          title: next.title,
+          reason: next.reason,
+          href: next.href,
+          dueAt: sprintCase.state.dueAt ?? null,
+        };
+      })()
+    : null;
+
+  const recruitingAction = decideRecruitingNextAction(decisionInput);
+  const model = decideNextStep({
+    recruitingAction,
+    sessionUnavailable,
+    sprint,
+    autopilotActions,
+    provenance,
+    loadError: sessionUnavailable
+      ? "Your recruiting board could not be loaded. Your saved work is unchanged."
+      : null,
+  });
+
+  const stepActionId = model.step?.autopilotActionId ?? null;
+
+  return {
+    model,
+    sessionId,
+    decisionInput,
+    recruitingAction,
+    readyChecklist: buildReadyToActChecklist(decisionInput),
+    autopilotActions,
+    stepAction: stepActionId
+      ? (autopilotActions.find((action) => action.id === stepActionId) ?? null)
+      : null,
+  };
+}

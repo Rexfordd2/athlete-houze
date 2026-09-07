@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { db, withDbTimeout } from "@/db/client";
-import { readTodaysAutopilotActions } from "@/lib/autopilot/read-actions";
 import { AthleteSurfaceState } from "@/components/athlete-houze/AthleteSurfaceState";
 import { RetrySurfaceButton } from "@/components/athlete-houze/RetrySurfaceButton";
 import { AutopilotWorkspace } from "@/components/dashboard/AutopilotWorkspace";
 import { GeneratePlanButton } from "@/components/dashboard/GeneratePlanButton";
 import { getAthleteGraph } from "@/lib/athlete-graph/get-athlete-graph";
-import { getAIProviderConfig } from "@/lib/ai/provider";
+import { loadNextStep } from "@/lib/next-step/load-next-step";
+import { provenanceCopy } from "@/lib/next-step/plan-provenance";
 import {
   canReviewAutopilotForAthlete,
   canWriteAutopilotForAthlete,
@@ -24,19 +24,27 @@ export default async function AutopilotPage() {
   }
 
   let graph: Awaited<ReturnType<typeof getAthleteGraph>> | null = null;
-  let actions: Awaited<ReturnType<typeof readTodaysAutopilotActions>> = [];
+  let nextStep: Awaited<ReturnType<typeof loadNextStep>> | null = null;
   let loadFailed = false;
   try {
-    const [graphResult, actionResult] = await Promise.all([
-      withDbTimeout(getAthleteGraph(db, access.athleteId), 6_000, "Autopilot graph"),
-      withDbTimeout(
-        readTodaysAutopilotActions(access.athleteId),
-        6_000,
-        "Autopilot actions",
-      ),
-    ]);
-    graph = graphResult;
-    actions = actionResult;
+    graph = await withDbTimeout(
+      getAthleteGraph(db, access.athleteId),
+      6_000,
+      "Autopilot graph",
+    );
+    /*
+     * Sequenced after the graph so provenance is read for the plan actually
+     * shown, rather than for whichever run happens to be newest.
+     */
+    nextStep = await withDbTimeout(
+      loadNextStep({
+        athleteId: access.athleteId,
+        userId: access.user.id,
+        planGeneratedAt: parsePlanTime(graph?.todayPlan?.generatedAt),
+      }),
+      8_000,
+      "Autopilot next step",
+    );
   } catch {
     loadFailed = true;
   }
@@ -65,7 +73,15 @@ export default async function AutopilotPage() {
   const weeklyReportJson = weeklyReport?.reportJson as
     | { approvalStatus?: string; humanReviewRequired?: boolean }
     | undefined;
-  const hasAnything = Boolean(plan || actions.length > 0 || planHistory.length > 0);
+  const actions = nextStep?.autopilotActions ?? [];
+  /*
+   * The emphasized step counts as content. An empty generated-plan history
+   * previously replaced this whole surface with "No Autopilot plan yet", which
+   * hid a real recruiting next step that Home was showing at the same time.
+   */
+  const hasAnything = Boolean(
+    plan || actions.length > 0 || planHistory.length > 0 || nextStep?.model.step,
+  );
 
   const canGenerate = await canWriteAutopilotForAthlete(access.athleteId);
   /*
@@ -73,15 +89,6 @@ export default async function AutopilotPage() {
    * athlete never sees approve/reject controls for their own material.
    */
   const canReview = await canReviewAutopilotForAthlete(access.athleteId);
-
-  /*
-   * With no AI provider configured the plan is produced by fixed rules over
-   * saved data. Say so rather than implying a model wrote it.
-   */
-  const recommendationSource =
-    getAIProviderConfig().activeProvider === "mock"
-      ? ("deterministic_rules" as const)
-      : ("ai_model" as const);
 
   if (!hasAnything) {
     return (
@@ -121,8 +128,23 @@ export default async function AutopilotPage() {
           weeklyReportJson?.humanReviewRequired ?? plan?.humanReviewRequired,
       }}
       canGenerate={canGenerate}
+      canWrite={canGenerate}
       canReview={canReview}
-      recommendationSource={recommendationSource}
+      nextStep={nextStep?.model ?? null}
+      nextStepAction={nextStep?.stepAction ?? null}
+      provenanceNote={
+        nextStep ? provenanceCopy(nextStep.model.provenance) : null
+      }
     />
   );
+}
+
+/**
+ * Plans record `generatedAt` as a string. An unparseable value yields null so
+ * provenance falls back to the latest recorded run rather than a bogus bound.
+ */
+function parsePlanTime(value: string | undefined): Date | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }

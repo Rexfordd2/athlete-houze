@@ -1,27 +1,21 @@
 import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
 import { getOwnershipStore } from "@/lib/auth";
-import { resolveLandingRedirectForUnprivilegedViewer } from "@/lib/athlete-houze/workspace-context";
 import { AthleteOverviewHome } from "@/components/athlete-houze/AthleteOverviewHome";
 import { buildAthleteOverviewModel } from "@/lib/athlete-experience";
+import { resolveLandingRedirectForUnprivilegedViewer } from "@/lib/athlete-houze/workspace-context";
 import {
-  buildReadyToActChecklist,
-  decideRecruitingNextAction,
-  type DecideRecruitingNextActionInput,
-} from "@/lib/recruiting-board/decide-recruiting-next-action";
-import { getOwnedRecruitingBoardFirstPaint } from "@/lib/recruiting-board/owned-board-first-paint";
+  canReviewAutopilotForAthlete,
+  canWriteAutopilotForAthlete,
+} from "@/app/actions/autopilot-actions";
+import { loadNextStep } from "@/lib/next-step/load-next-step";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import { redirect } from "next/navigation";
-import { findLatestSessionIdForAuthenticatedOwner } from "@/lib/auth/authenticated-session-owner";
-import { getProofSprintCaseForAthlete } from "@/lib/launch-fulfillment/store";
-import { deriveLifecycle, familyNextAction } from "@/lib/launch-fulfillment/lifecycle";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Home is a projection of the same recruiting decision Autopilot renders, so
- * the two cannot disagree. It reads the bounded owner-authorized board
- * snapshot and passes the real board state into the decision — a known session
- * alone is not treated as "board not built".
+ * Home shows the one next step from the shared model, so it cannot disagree
+ * with Autopilot: both surfaces read `loadNextStep` for the same athlete.
  *
  * A load failure is reported as unavailable data, never as absent data: an
  * athlete with saved work must not be told to start over because a query
@@ -46,89 +40,35 @@ export default async function DashboardPage() {
 
   const ownedAthleteRecord = await getOwnershipStore().findAthleteById(athleteId);
 
-  let sessionId: string | null = null;
-  let sessionUnavailable = false;
-  try {
-    sessionId = await findLatestSessionIdForAuthenticatedOwner(access.user.id);
-  } catch {
-    sessionUnavailable = true;
-  }
-
-  const decisionInput: DecideRecruitingNextActionInput = { sessionId };
-
-  if (sessionId && !sessionUnavailable) {
-    try {
-      const firstPaint = await getOwnedRecruitingBoardFirstPaint(sessionId);
-      if (firstPaint) {
-        const client = firstPaint.client;
-        decisionInput.status = client.status;
-        decisionInput.package = client.package ?? null;
-        decisionInput.verifications = client.verifications ?? [];
-        decisionInput.verificationProgress = client.verificationProgress ?? null;
-        decisionInput.targetStatuses = client.targetStatuses ?? null;
-        decisionInput.targetStatusProgress = client.targetStatusProgress ?? null;
-        decisionInput.draftCount = client.draftCount ?? null;
-        decisionInput.failure = client.failure ?? null;
-      } else {
-        // The owner's latest session no longer resolves for them. Treat that as
-        // unavailable rather than silently recommending a rebuild.
-        sessionUnavailable = true;
-      }
-    } catch {
-      sessionUnavailable = true;
-    }
-  }
-
-  if (sessionUnavailable) {
-    decisionInput.sessionUnavailable = true;
-  }
-
-  const recruitingAction = decideRecruitingNextAction(decisionInput);
-  const readyChecklist = buildReadyToActChecklist(decisionInput);
-
-  const sprintCase = await getProofSprintCaseForAthlete(athleteId).catch(() => null);
-  const sprintNext = sprintCase
-    ? familyNextAction(deriveLifecycle(sprintCase.state))
-    : null;
-
-  /*
-   * A purchased Proof Sprint is a real obligation, so it leads only when the
-   * recruiting decision is not blocking. It no longer replaces a blocking
-   * recruiting action outright.
-   */
-  const sprintLeads = Boolean(sprintNext) && !recruitingAction.blocking;
+  const [nextStep, canWrite, canReview] = await Promise.all([
+    loadNextStep({ athleteId, userId: access.user.id }),
+    canWriteAutopilotForAthlete(athleteId).catch(() => false),
+    canReviewAutopilotForAthlete(athleteId).catch(() => false),
+  ]);
 
   const overviewModel = buildAthleteOverviewModel({
     athleteDisplayName: ownedAthleteRecord?.displayName ?? "Athlete",
-    primaryAction:
-      sprintLeads && sprintNext
-        ? {
-            actionKey: "review_top_programs",
-            title: sprintNext.title,
-            whyItMatters: sprintNext.reason,
-            estimatedEffort: "5 minutes",
-            destinationRoute: sprintNext.href,
-            ctaLabel: "Continue",
-            blocking: false,
-          }
-        : recruitingAction,
-    readyChecklist,
-    sessionId,
-    package: decisionInput.package ?? null,
-    targetStatuses: decisionInput.targetStatuses ?? undefined,
-    loadError: sessionUnavailable
-      ? "Your recruiting board could not be loaded. Your saved work is unchanged."
-      : null,
+    /*
+     * Home's pipeline and readiness panels describe recruiting specifically, so
+     * they keep reading the recruiting decision itself. The emphasized step
+     * comes from the shared model, which may legitimately choose a purchased
+     * obligation or a saved Autopilot action over recruiting.
+     */
+    primaryAction: nextStep.recruitingAction,
+    readyChecklist: nextStep.readyChecklist,
+    sessionId: nextStep.sessionId,
+    package: nextStep.decisionInput.package ?? null,
+    targetStatuses: nextStep.decisionInput.targetStatuses ?? undefined,
+    loadError: nextStep.model.loadError,
   });
 
   return (
     <AthleteOverviewHome
-      model={{
-        ...overviewModel,
-        whenDue: sprintLeads
-          ? (sprintCase?.state.dueAt ?? overviewModel.whenDue)
-          : overviewModel.whenDue,
-      }}
+      model={overviewModel}
+      nextStep={nextStep.model}
+      nextStepAction={nextStep.stepAction}
+      canWrite={canWrite}
+      canReview={canReview}
     />
   );
 }

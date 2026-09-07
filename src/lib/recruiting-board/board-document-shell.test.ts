@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { isBoardDocumentPath } from "@/components/athlete-houze/DashboardChrome";
+import { isBoardDocumentPathname } from "@/lib/navigation/workspace-path-header";
 
 function read(rel: string) {
   return readFileSync(path.join(process.cwd(), rel), "utf8");
@@ -112,6 +113,30 @@ describe("board document shell CPU contract", () => {
     expect(boardNav.match(/prefetch=\{false\}/g)?.length ?? 0).toBeGreaterThanOrEqual(
       2,
     );
+  });
+
+  it("3b. layout skips workspace-context resolution on the board document", () => {
+    /*
+     * The shell now resolves an authorized capability projection so the menu
+     * cannot advertise denied destinations. That is bounded database work and
+     * must not land on this document GET, which authorizes on the first-paint
+     * API after hydration instead.
+     */
+    const context = stripComments(
+      read("src/lib/athlete-houze/workspace-context.ts"),
+    );
+    expect(context).toContain("isBoardDocumentPathname(pathname)) return null");
+    // The path arrives as a middleware header; layouts cannot read pathname.
+    expect(context).toContain("WORKSPACE_PATH_HEADER");
+    expect(
+      context.indexOf("isBoardDocumentPathname(pathname)) return null"),
+    ).toBeLessThan(context.indexOf("await resolveWorkspaceContext()"));
+
+    const helper = read("src/lib/navigation/workspace-path-header.ts");
+    expect(isBoardDocumentPathname("/dashboard/recruiting-board/board")).toBe(true);
+    expect(isBoardDocumentPathname("/dashboard/recruiting-board")).toBe(false);
+    // Edge-runtime import: the header module must stay dependency-free.
+    expect(helper).not.toContain("import ");
   });
 
   it("8. board path helper distinguishes document shell", () => {

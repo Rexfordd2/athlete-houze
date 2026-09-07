@@ -287,7 +287,9 @@ describe("Autopilot action readers are not callable entries (R5)", () => {
   });
 
   it("ranks the queue by real urgency, not by enum declaration order", async () => {
-    const { autopilotPriorityRank } = await import("@/lib/autopilot/read-actions");
+    const { autopilotPriorityRank } = await import(
+      "@/lib/autopilot/action-priority"
+    );
     expect(autopilotPriorityRank("urgent")).toBeLessThan(
       autopilotPriorityRank("high"),
     );

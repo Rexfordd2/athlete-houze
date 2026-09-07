@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { autopilotActions } from "@/db/schema";
 import { redactProductionError } from "@/lib/dev/mvp-guards";

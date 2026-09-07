@@ -264,7 +264,14 @@ describe("deployment dashboard read-only render", () => {
       "utf8",
     );
     expect(source).not.toContain("assertDemoMutationAllowed");
-    expect(source).not.toContain("Promise.all");
+    /*
+     * Read-only is about writes, not concurrency. The render loads its
+     * next-step inputs and permission checks in parallel, so assert the
+     * absence of mutation directly rather than banning `Promise.all`.
+     */
+    expect(source).not.toMatch(/\.(insert|update|delete)\(/);
+    expect(source).not.toContain("revalidatePath");
+    expect(source).not.toMatch(/generate[A-Za-z]*Action\b/);
   });
 });
 
