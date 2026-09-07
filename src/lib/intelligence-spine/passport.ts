@@ -1,5 +1,6 @@
 import type { AppReportRow } from "@/db/schema";
 import type { StakeholderRole } from "./contract";
+import { ROLE_FIELD_ACCESS } from "./role-access";
 
 export type PassportField =
   | {
@@ -32,47 +33,6 @@ export type AthletePassportView = {
   }>;
   verifiedEvidenceCount: number;
   generatedAt: string;
-};
-
-const ROLE_FIELD_ACCESS: Record<StakeholderRole, Set<string>> = {
-  athlete: new Set([
-    "performance_summary",
-    "achievements",
-    "recruiting_profile",
-    "portfolio",
-    "brand_metrics",
-    "nil_readiness",
-    "goals",
-  ]),
-  parent: new Set([
-    "performance_summary",
-    "achievements",
-    "recruiting_profile",
-    "nil_readiness",
-    "goals",
-  ]),
-  coach: new Set([
-    "performance_summary",
-    "achievements",
-    "recruiting_profile",
-    "goals",
-  ]),
-  recruiter: new Set([
-    "performance_summary",
-    "achievements",
-    "recruiting_profile",
-    "portfolio",
-  ]),
-  sponsor: new Set(["portfolio", "brand_metrics", "nil_readiness", "achievements"]),
-  administrator: new Set([
-    "performance_summary",
-    "achievements",
-    "recruiting_profile",
-    "portfolio",
-    "brand_metrics",
-    "nil_readiness",
-    "goals",
-  ]),
 };
 
 function fieldFromReport(

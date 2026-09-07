@@ -1,30 +1,91 @@
 import Link from "next/link";
 import { db, withDbTimeout } from "@/db/client";
-import { AthleteGraphSummary } from "@/components/dashboard/AthleteGraphSummary";
 import { AthleteSurfaceState } from "@/components/athlete-houze/AthleteSurfaceState";
 import { RetrySurfaceButton } from "@/components/athlete-houze/RetrySurfaceButton";
-import { MomentumGauge } from "@/components/dashboard/MomentumGauge";
+import {
+  AthleteGraphWorkspace,
+  type AthleteGraphTabContent,
+} from "@/components/dashboard/AthleteGraphWorkspace";
 import { getAthleteGraph } from "@/lib/athlete-graph/get-athlete-graph";
+import {
+  graphAudienceForRelationship,
+  resolveAthleteGraphTab,
+} from "@/lib/athlete-graph/graph-tabs";
+import {
+  loadGraphEvidenceTab,
+  loadGraphProfileTab,
+  loadGraphProgressTab,
+} from "@/lib/athlete-graph/load-graph-tab";
 import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export default async function AthleteGraphPage() {
+export default async function AthleteGraphPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const access = await requirePageAthleteAccess({ resource: "journey" });
   if (access.athleteId === DEMO_ATHLETE_ID) {
     redirect("/dashboard/access-denied");
   }
 
-  let graph: Awaited<ReturnType<typeof getAthleteGraph>> | null = null;
+  const tab = resolveAthleteGraphTab((await searchParams).tab);
+
+  /*
+   * Read scopes come from the caller's stored relationship, so a linked coach
+   * never sees athlete-private rows. Each tab loads only its own bounded
+   * queries instead of assembling the whole graph on every visit.
+   */
+  const graphAccess = {
+    authorizedAthleteId: access.athleteId,
+    audience: graphAudienceForRelationship(access.relationship.relationshipType),
+    actorUserId: access.user.id,
+  };
+
+  let identity: Awaited<ReturnType<typeof loadGraphProfileTab>> = null;
+  let content: AthleteGraphTabContent | null = null;
   let loadFailed = false;
+
   try {
-    graph = await withDbTimeout(
-      getAthleteGraph(db, access.athleteId),
-      6_000,
-      "Athlete Graph",
-    );
+    if (tab === "evidence") {
+      const [profile, evidence] = await Promise.all([
+        withDbTimeout(loadGraphProfileTab(db, access.athleteId), 6_000, "Athlete Graph"),
+        withDbTimeout(loadGraphEvidenceTab(db, graphAccess), 6_000, "Athlete Graph"),
+      ]);
+      identity = profile;
+      content = { tab: "evidence", ...evidence };
+    } else if (tab === "progress") {
+      const [profile, progress, graph] = await Promise.all([
+        withDbTimeout(loadGraphProfileTab(db, access.athleteId), 6_000, "Athlete Graph"),
+        withDbTimeout(loadGraphProgressTab(db, graphAccess), 6_000, "Athlete Graph"),
+        withDbTimeout(getAthleteGraph(db, access.athleteId), 8_000, "Athlete Graph")
+          .then((value) => value)
+          .catch(() => null),
+      ]);
+      identity = profile;
+      content = {
+        tab: "progress",
+        momentum: graph?.momentum ?? null,
+        trends: progress.trends,
+        barriers: progress.barriers,
+      };
+    } else {
+      identity = await withDbTimeout(
+        loadGraphProfileTab(db, access.athleteId),
+        6_000,
+        "Athlete Graph",
+      );
+      if (identity) {
+        content = {
+          tab: "profile",
+          identity,
+          canEdit: access.effectiveScope.write.includes("progressive_profile"),
+        };
+      }
+    }
   } catch {
     loadFailed = true;
   }
@@ -47,63 +108,28 @@ export default async function AthleteGraphPage() {
     );
   }
 
-  const context = graph?.context;
-  const momentum = graph?.momentum;
-  const profile = context?.profile;
-  const athlete = context?.athlete;
-
-  if (!profile || !athlete) {
+  if (!identity || !content) {
     return (
       <AthleteSurfaceState
         kind="empty"
-        title="No graph snapshot yet"
+        title="No graph records yet"
         body="Your profile is connected. Graph details appear as training, recruiting, and proof records are added. This empty module does not send you through Setup."
       >
         <Link
-          href="/dashboard/profile"
+          href="/dashboard/recruiting-board"
           className="inline-flex min-h-11 items-center rounded-sm border border-gold/40 bg-gold/10 px-4 py-2 font-hud text-xs uppercase tracking-wider text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
         >
-          Open Profile
+          Open Recruiting Board
         </Link>
       </AthleteSurfaceState>
     );
   }
 
   return (
-    <div className="space-y-6 overflow-x-hidden">
-      <AthleteGraphSummary
-        displayName={athlete.displayName}
-        gradYear={athlete.gradYear}
-        archetype={profile.archetype}
-        brandLane={profile.brandLane}
-        strengths={profile.strengths}
-        weaknesses={profile.weaknesses}
-        targetSchools={context?.targetSchoolNames ?? []}
-        momentumSignals={[
-          ...(momentum?.performance.topSignals ?? []),
-          ...(momentum?.recruiting.topSignals ?? []),
-        ]}
-      />
-      {momentum ? (
-        <section className="glass-hud rounded-sm p-6">
-          <p className="mb-6 font-hud text-xs uppercase tracking-[0.2em] text-muted">
-            Momentum
-          </p>
-          <div className="grid grid-cols-2 gap-6 md:grid-cols-5">
-            <MomentumGauge label="Performance" momentum={momentum.performance} />
-            <MomentumGauge label="Content" momentum={momentum.content} accent="electric" />
-            <MomentumGauge label="Audience" momentum={momentum.audience} accent="emerald" />
-            <MomentumGauge label="Recruiting" momentum={momentum.recruiting} />
-            <MomentumGauge label="Opportunity" momentum={momentum.opportunity} accent="electric" />
-          </div>
-        </section>
-      ) : (
-        <AthleteSurfaceState
-          kind="empty"
-          title="No momentum scores yet"
-          body="Scores appear after enough training, content, and recruiting evidence is on your graph."
-        />
-      )}
-    </div>
+    <AthleteGraphWorkspace
+      displayName={identity.displayName}
+      activeTab={tab}
+      content={content}
+    />
   );
 }

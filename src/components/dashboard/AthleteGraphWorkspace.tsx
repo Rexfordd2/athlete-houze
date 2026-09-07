@@ -1,0 +1,464 @@
+import Link from "next/link";
+import { SurfaceTabLinks } from "@/components/ui/SurfaceTabLinks";
+import { MomentumGauge } from "@/components/dashboard/MomentumGauge";
+import { GraphMeasurementForm } from "@/components/dashboard/GraphMeasurementForm";
+import type { MomentumScores } from "@/lib/athlete-graph/types";
+import {
+  ATHLETE_GRAPH_TABS,
+  type AthleteGraphTabId,
+} from "@/lib/athlete-graph/graph-tabs";
+import type {
+  GraphBarrierRow,
+  GraphEvidenceRow,
+  GraphIdentity,
+  GraphSupportingEvidence,
+  GraphTrendRow,
+} from "@/lib/athlete-graph/load-graph-tab";
+
+const DOMAIN_LABELS: Record<string, string> = {
+  physical_capacity: "Physical capacity",
+  movement_quality: "Movement quality",
+  game_processing: "Game processing",
+  sport_skill_iq: "Skill & football IQ",
+  recovery_availability: "Recovery & availability",
+  mindset_behavior: "Mindset & behavior",
+  academic_life_stability: "Academics & life stability",
+  opportunity_identity: "Opportunity & identity",
+};
+
+const SOURCE_LABELS: Record<string, string> = {
+  athlete_self: "Reported by athlete",
+  guardian: "Reported by parent or guardian",
+  coach: "Reported by coach",
+  trainer: "Reported by trainer",
+  operator: "Recorded by Athlete Houze",
+  imported: "Imported from a connected source",
+  system_derived: "Derived by Athlete Houze",
+};
+
+const VISIBILITY_LABELS: Record<string, string> = {
+  athlete_private: "Private to athlete",
+  athlete_and_guardian: "Athlete and guardian",
+  support_team: "Support team",
+  coach_relevant: "Coaches",
+  share_safe_passport: "Share-safe",
+  operator_only: "Operator only",
+};
+
+function domainLabel(domain: string | null): string {
+  if (!domain) return "General";
+  return DOMAIN_LABELS[domain] ?? domain.replaceAll("_", " ");
+}
+
+function formatDate(value: string): string {
+  return new Date(value).toLocaleDateString();
+}
+
+function Panel({
+  title,
+  children,
+  headingId,
+}: {
+  title: string;
+  headingId: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section aria-labelledby={headingId} className="space-y-3">
+      <h2
+        id={headingId}
+        className="font-hud text-xs uppercase tracking-[0.2em] text-gold"
+      >
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Facts({ rows }: { rows: Array<{ label: string; value: string | null }> }) {
+  return (
+    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+      {rows.map((row) => (
+        <div key={row.label}>
+          <dt className="text-xs uppercase tracking-wider text-muted">{row.label}</dt>
+          <dd className="mt-0.5 text-sm text-white">
+            {row.value ? row.value : <span className="text-muted">Not recorded</span>}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function ProfileTab({
+  identity,
+  canEdit,
+}: {
+  identity: GraphIdentity;
+  canEdit: boolean;
+}) {
+  return (
+    <div className="space-y-8">
+      <Panel title="Saved identity" headingId="graph-identity">
+        <Facts
+          rows={[
+            { label: "Name", value: identity.displayName },
+            {
+              label: "Class year",
+              value: identity.gradYear ? String(identity.gradYear) : null,
+            },
+            { label: "Position", value: identity.positionCode },
+            { label: "Home state", value: identity.homeState },
+            {
+              label: "Level",
+              value: identity.classification?.replaceAll("_", " ") ?? null,
+            },
+            { label: "Sport", value: identity.primarySport },
+          ]}
+        />
+        <p className="text-xs text-muted">
+          These are the fields your account was set up with.{" "}
+          {canEdit ? (
+            <Link href="/dashboard/settings" className="text-gold underline">
+              Change them in Settings
+            </Link>
+          ) : (
+            "Only the athlete or their guardian can change them."
+          )}
+          .
+        </p>
+      </Panel>
+
+      <Panel title="Playing profile" headingId="graph-playing-profile">
+        <Facts
+          rows={[
+            { label: "Archetype", value: identity.archetype },
+            { label: "Brand lane", value: identity.brandLane },
+            {
+              label: "Strengths",
+              value: identity.strengths.length ? identity.strengths.join(", ") : null,
+            },
+            {
+              label: "Focus areas",
+              value: identity.weaknesses.length ? identity.weaknesses.join(", ") : null,
+            },
+            { label: "Play style notes", value: identity.playStyleNotes },
+            {
+              label: "Goals",
+              value: identity.goals.length ? identity.goals.join(", ") : null,
+            },
+          ]}
+        />
+        {identity.profileUpdatedAt ? (
+          <p className="text-xs text-muted">
+            Last updated {formatDate(identity.profileUpdatedAt)}
+          </p>
+        ) : (
+          <p className="text-xs text-muted">
+            No playing profile has been saved yet. Nothing here is inferred from a
+            missing field.
+          </p>
+        )}
+      </Panel>
+
+      {canEdit ? (
+        <Panel title="Add a measurement" headingId="graph-add-measurement">
+          <GraphMeasurementForm />
+        </Panel>
+      ) : null}
+
+      <Panel title="Target schools" headingId="graph-targets">
+        {identity.targetSchoolNames.length === 0 ? (
+          <p className="text-sm text-muted">
+            No target schools are saved yet. Build a board on the{" "}
+            <Link href="/dashboard/recruiting-board" className="text-gold underline">
+              Recruiting Board
+            </Link>
+            .
+          </p>
+        ) : (
+          <ul className="flex flex-wrap gap-2">
+            {identity.targetSchoolNames.map((name) => (
+              <li
+                key={name}
+                className="rounded-sm border border-white/10 bg-black/20 px-3 py-1.5 text-sm text-white"
+              >
+                {name}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+function EvidenceTab({
+  observations,
+  supporting,
+  observationsTruncated,
+  supportingTruncated,
+}: {
+  observations: GraphEvidenceRow[];
+  supporting: GraphSupportingEvidence[];
+  observationsTruncated: boolean;
+  supportingTruncated: boolean;
+}) {
+  return (
+    <div className="space-y-8">
+      <Panel title="Measurements on file" headingId="graph-measurements">
+        {observations.length === 0 ? (
+          <p className="text-sm text-muted">
+            No measurements are recorded yet. Rows appear here with their date,
+            unit, and who reported them as soon as one is saved.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {observations.map((row) => (
+              <li
+                key={row.id}
+                className="rounded-sm border border-white/10 bg-black/20 p-4"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <p className="text-sm text-white">
+                    {row.attributeLabel}
+                    {row.value ? (
+                      <span className="ml-2 text-gold">
+                        {row.value}
+                        {row.unit ? ` ${row.unit}` : ""}
+                      </span>
+                    ) : (
+                      <span className="ml-2 text-muted">no value recorded</span>
+                    )}
+                  </p>
+                  <p className="text-xs text-muted">{domainLabel(row.domain)}</p>
+                </div>
+                <p className="mt-1 text-xs text-muted">
+                  Observed {formatDate(row.observedAt)} ·{" "}
+                  {SOURCE_LABELS[row.source] ?? row.source}
+                  {row.recordedByLabel ? ` (${row.recordedByLabel})` : ""}
+                  {row.sourceSystem ? ` · via ${row.sourceSystem}` : ""}
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  Visible to {VISIBILITY_LABELS[row.visibility] ?? row.visibility}
+                  {row.confidenceScore != null
+                    ? ` · confidence ${Math.round(row.confidenceScore * 100)}%`
+                    : ""}
+                  {row.reviewAt
+                    ? ` · review due ${formatDate(row.reviewAt)}`
+                    : " · no review scheduled"}
+                </p>
+                {row.notes ? (
+                  <p className="mt-1 text-xs text-white/70">{row.notes}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+        {observationsTruncated ? (
+          <p className="text-xs text-muted">
+            Showing the most recent measurements. Older records stay stored and are
+            not deleted.
+          </p>
+        ) : null}
+      </Panel>
+
+      <Panel title="Supporting evidence" headingId="graph-supporting">
+        {supporting.length === 0 ? (
+          <p className="text-sm text-muted">
+            No supporting evidence records yet — film, transcripts, and verified
+            documents appear here once attached.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {supporting.map((row) => (
+              <li
+                key={row.id}
+                className="rounded-sm border border-white/10 px-4 py-3"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <p className="text-sm text-white">{row.title}</p>
+                  <p className="text-xs text-muted">
+                    {row.kind.replaceAll("_", " ")} · {row.approvalStatus}
+                  </p>
+                </div>
+                {row.summary ? (
+                  <p className="mt-1 text-xs text-white/70">{row.summary}</p>
+                ) : null}
+                <p className="mt-1 text-xs text-muted">
+                  Added {formatDate(row.createdAt)} · {domainLabel(row.domain)} ·
+                  visible to {VISIBILITY_LABELS[row.visibility] ?? row.visibility}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+        {supportingTruncated ? (
+          <p className="text-xs text-muted">
+            Showing the most recent evidence records.
+          </p>
+        ) : null}
+      </Panel>
+    </div>
+  );
+}
+
+function ProgressTab({
+  momentum,
+  trends,
+  barriers,
+}: {
+  momentum: MomentumScores | null;
+  trends: GraphTrendRow[];
+  barriers: GraphBarrierRow[];
+}) {
+  return (
+    <div className="space-y-8">
+      <Panel title="Momentum" headingId="graph-momentum">
+        {momentum ? (
+          <div className="glass-hud grid grid-cols-2 gap-6 rounded-sm p-6 md:grid-cols-5">
+            <MomentumGauge label="Performance" momentum={momentum.performance} />
+            <MomentumGauge label="Content" momentum={momentum.content} accent="electric" />
+            <MomentumGauge label="Audience" momentum={momentum.audience} accent="emerald" />
+            <MomentumGauge label="Recruiting" momentum={momentum.recruiting} />
+            <MomentumGauge
+              label="Opportunity"
+              momentum={momentum.opportunity}
+              accent="electric"
+            />
+          </div>
+        ) : (
+          <p className="text-sm text-muted">
+            Scores appear after enough training, content, and recruiting evidence is
+            on your graph. A missing measurement is not scored as a low one.
+          </p>
+        )}
+      </Panel>
+
+      <Panel title="Measured trends" headingId="graph-trends">
+        {trends.length === 0 ? (
+          <p className="text-sm text-muted">
+            No trend windows have been computed yet. A trend needs at least two
+            measurements in the same window.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {trends.map((row) => (
+              <li
+                key={row.id}
+                className="rounded-sm border border-white/10 px-4 py-3 text-sm"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <p className="text-white">
+                    {row.attributeKey ?? domainLabel(row.domain)}
+                    <span className="ml-2 text-gold">{row.direction}</span>
+                  </p>
+                  <p className="text-xs text-muted">
+                    {row.window} window · {row.sampleCount} sample
+                    {row.sampleCount === 1 ? "" : "s"}
+                  </p>
+                </div>
+                <p className="mt-1 text-xs text-muted">
+                  {formatDate(row.windowStart)} – {formatDate(row.windowEnd)} ·
+                  computed {formatDate(row.computedAt)}
+                  {row.computedByLabel ? ` by ${row.computedByLabel}` : ""}
+                  {row.scoreDelta != null ? ` · change ${row.scoreDelta}` : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      <Panel title="Known blockers" headingId="graph-barriers">
+        {barriers.length === 0 ? (
+          <p className="text-sm text-muted">No blockers are recorded.</p>
+        ) : (
+          <ul className="space-y-2">
+            {barriers.map((row) => (
+              <li
+                key={row.id}
+                className="rounded-sm border border-white/10 px-4 py-3 text-sm"
+              >
+                <p className="text-white">{row.title}</p>
+                {row.description ? (
+                  <p className="mt-1 text-xs text-white/70">{row.description}</p>
+                ) : null}
+                <p className="mt-1 text-xs text-muted">
+                  {domainLabel(row.domain)} · {row.status} · added{" "}
+                  {formatDate(row.createdAt)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+export type AthleteGraphTabContent =
+  | { tab: "profile"; identity: GraphIdentity; canEdit: boolean }
+  | {
+      tab: "evidence";
+      observations: GraphEvidenceRow[];
+      supporting: GraphSupportingEvidence[];
+      observationsTruncated: boolean;
+      supportingTruncated: boolean;
+    }
+  | {
+      tab: "progress";
+      momentum: MomentumScores | null;
+      trends: GraphTrendRow[];
+      barriers: GraphBarrierRow[];
+    };
+
+export function AthleteGraphWorkspace({
+  displayName,
+  activeTab,
+  content,
+}: {
+  displayName: string;
+  activeTab: AthleteGraphTabId;
+  content: AthleteGraphTabContent;
+}) {
+  return (
+    <div className="space-y-6 overflow-x-hidden">
+      <header className="space-y-1">
+        <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
+          Athlete Graph
+        </p>
+        <h1 className="font-display text-2xl text-white sm:text-3xl">{displayName}</h1>
+        <p className="max-w-2xl text-sm text-muted">
+          Everything saved about this athlete, with the date, unit, and source on
+          each record.
+        </p>
+      </header>
+
+      <SurfaceTabLinks
+        label="Athlete Graph sections"
+        tabs={ATHLETE_GRAPH_TABS}
+        activeId={activeTab}
+        hrefFor={(id) => `/dashboard/athlete-graph?tab=${id}`}
+      />
+
+      {content.tab === "evidence" ? (
+        <EvidenceTab
+          observations={content.observations}
+          supporting={content.supporting}
+          observationsTruncated={content.observationsTruncated}
+          supportingTruncated={content.supportingTruncated}
+        />
+      ) : content.tab === "progress" ? (
+        <ProgressTab
+          momentum={content.momentum}
+          trends={content.trends}
+          barriers={content.barriers}
+        />
+      ) : (
+        <ProfileTab identity={content.identity} canEdit={content.canEdit} />
+      )}
+    </div>
+  );
+}
