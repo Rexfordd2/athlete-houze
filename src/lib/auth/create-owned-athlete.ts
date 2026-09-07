@@ -54,7 +54,7 @@ export type CreateOwnedAthleteProfileResult = {
   acceptedPolicies: AcceptedPolicyVersion[];
 };
 
-function normalizeDisplayName(raw: string): string {
+export function normalizeDisplayName(raw: string): string {
   return raw.trim().slice(0, 120);
 }
 
@@ -149,6 +149,21 @@ async function bindOwnedAthleteContext(
     activeAthleteId: input.athleteId,
     acceptedPolicies: toAcceptedPolicies(acknowledgements),
   };
+}
+
+/**
+ * The canonical `athletes` patch for a set of Setup fields.
+ *
+ * Exported so post-setup identity editing normalizes exactly the same way
+ * Setup does — same sport/position coupling, same grad-year clamp, same
+ * uppercase state code — instead of growing a second interpretation of the
+ * same fields.
+ */
+export function canonicalAthleteIdentityPatch(
+  input: CreateOwnedAthleteProfileInput,
+  displayName: string,
+) {
+  return profilePatchFromInput(input, displayName);
 }
 
 function profilePatchFromInput(

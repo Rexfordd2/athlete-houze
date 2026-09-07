@@ -127,6 +127,7 @@ export default async function AthleteGraphPage({
 
   return (
     <AthleteGraphWorkspace
+      athleteId={access.athleteId}
       displayName={identity.displayName}
       activeTab={tab}
       content={content}

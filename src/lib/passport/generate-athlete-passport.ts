@@ -30,7 +30,16 @@ export async function generateAthletePassport(
   assertPassportMutationAllowed(input.actor);
 
   const ctx = await buildPassportContext(db, input.athleteId);
-  const { athlete, athleteGraph, missingDataFlags } = ctx;
+  const { athlete, athleteGraph, currentSchoolName, missingDataFlags } = ctx;
+
+  /*
+   * Position is the canonical `athletes.position_code` the athlete set in
+   * Setup. It used to come from `athlete_profiles.archetype`, a coaching
+   * descriptor like "Explosive Slot" that defaults to "Athlete" — so a passport
+   * could tell a college coach the athlete's position was "Athlete" while the
+   * record said QB.
+   */
+  const canonicalPosition = athlete.positionCode?.trim() || null;
 
   const [existing] = await db
     .select()
@@ -127,7 +136,8 @@ export async function generateAthletePassport(
       : ["Development priorities to be set after assessment"];
 
   const rawFields = {
-    headline: `${athlete.displayName} — ${athleteGraph.archetype ?? "Athlete"} · Class of ${athlete.gradYear}`,
+    // Position first, since that is the fact a coach reads a headline for.
+    headline: `${athlete.displayName} — ${canonicalPosition ?? athleteGraph.archetype ?? "Athlete"} · Class of ${athlete.gradYear}`,
     bio: missingDataFlags.length > 0
       ? `${athlete.displayName} is building a verified athlete profile. Key data still needed: ${missingDataFlags.slice(0, 3).join(", ").replace(/_/g, " ")}.`
       : `${athlete.displayName} is a ${athleteGraph.archetype ?? "developing athlete"} focused on measurable growth across training, content, and recruiting readiness.`,
@@ -168,10 +178,14 @@ export async function generateAthletePassport(
     displayName: athlete.displayName,
     headline: sanitized.headline,
     sport: "Football",
-    primaryPosition: athleteGraph.archetype ?? null,
+    primaryPosition: canonicalPosition,
     secondaryPositions: [] as string[],
     graduationYear: String(athlete.gradYear),
-    schoolName: athleteGraph.targetSchoolNames[0] ?? null,
+    /*
+     * Only a supported current-school record. Target colleges belong to the
+     * recruiting section and are summarized in `recruitingFitSummary`.
+     */
+    schoolName: currentSchoolName,
     location: null as string | null,
     bio: sanitized.bio,
     athleteStory: sanitized.athleteStory,

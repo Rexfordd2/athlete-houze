@@ -82,6 +82,7 @@ function mockPassportContext(
       positionCode: null,
       homeState: null,
     },
+    currentSchoolName: null,
     athleteGraph: {
       athleteId: "athlete-1",
       displayName: "Demo Athlete",

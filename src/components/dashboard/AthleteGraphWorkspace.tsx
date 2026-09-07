@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SurfaceTabLinks } from "@/components/ui/SurfaceTabLinks";
 import { MomentumGauge } from "@/components/dashboard/MomentumGauge";
+import { GraphIdentityForm } from "@/components/dashboard/GraphIdentityForm";
 import { GraphMeasurementForm } from "@/components/dashboard/GraphMeasurementForm";
 import type { MomentumScores } from "@/lib/athlete-graph/types";
 import {
@@ -92,9 +93,11 @@ function Facts({ rows }: { rows: Array<{ label: string; value: string | null }> 
 }
 
 function ProfileTab({
+  athleteId,
   identity,
   canEdit,
 }: {
+  athleteId: string;
   identity: GraphIdentity;
   canEdit: boolean;
 }) {
@@ -117,17 +120,29 @@ function ProfileTab({
             { label: "Sport", value: identity.primarySport },
           ]}
         />
-        <p className="text-xs text-muted">
-          These are the fields your account was set up with.{" "}
-          {canEdit ? (
-            <Link href="/dashboard/settings" className="text-gold underline">
-              Change them in Settings
-            </Link>
-          ) : (
-            "Only the athlete or their guardian can change them."
-          )}
-          .
-        </p>
+        {/*
+          Edited here rather than behind a link. Account settings hold Clerk
+          sign-in controls, not these fields, so the old "change them in
+          Settings" pointer was a dead end.
+        */}
+        {canEdit ? (
+          <GraphIdentityForm
+            identity={{
+              athleteId,
+              displayName: identity.displayName,
+              gradYear: identity.gradYear,
+              positionCode: identity.positionCode,
+              homeState: identity.homeState,
+              classification: identity.classification,
+              primarySport: identity.primarySport,
+            }}
+          />
+        ) : (
+          <p className="text-xs text-muted">
+            These are the fields your account was set up with. Only the athlete
+            or their guardian can change them.
+          </p>
+        )}
       </Panel>
 
       <Panel title="Playing profile" headingId="graph-playing-profile">
@@ -415,10 +430,17 @@ export type AthleteGraphTabContent =
     };
 
 export function AthleteGraphWorkspace({
+  athleteId,
   displayName,
   activeTab,
   content,
 }: {
+  /**
+   * The authorized athlete this page was rendered for. Passed to the identity
+   * form so a save cannot land on a different athlete if the active selection
+   * changes while the form is open.
+   */
+  athleteId: string;
   displayName: string;
   activeTab: AthleteGraphTabId;
   content: AthleteGraphTabContent;
@@ -457,7 +479,11 @@ export function AthleteGraphWorkspace({
           barriers={content.barriers}
         />
       ) : (
-        <ProfileTab identity={content.identity} canEdit={content.canEdit} />
+        <ProfileTab
+          athleteId={athleteId}
+          identity={content.identity}
+          canEdit={content.canEdit}
+        />
       )}
     </div>
   );

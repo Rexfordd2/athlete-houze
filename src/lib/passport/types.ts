@@ -40,6 +40,11 @@ export type MissingDataFlag =
 
 export interface PassportContext {
   athlete: AthleteRow;
+  /**
+   * The athlete's actual current school, resolved from their team, or null
+   * when no supported record exists. Never a recruiting target.
+   */
+  currentSchoolName: string | null;
   athleteGraph: AthleteGraphContext;
   latestGraphSnapshot: { id: string; createdAt: Date } | null;
   momentumScores: MomentumScores;

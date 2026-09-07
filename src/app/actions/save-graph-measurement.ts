@@ -3,57 +3,22 @@
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
-import {
-  athleteGraphAttributeDefinitions,
-  type AthleteGraphDomain,
-} from "@/db/schema/athlete-graph";
+import { athleteGraphAttributeDefinitions } from "@/db/schema/athlete-graph";
 import { createObservation } from "@/lib/athlete-graph/progressive-repository";
 import { graphAudienceForRelationship } from "@/lib/athlete-graph/graph-tabs";
+import { findGraphSelfReportedField } from "@/lib/athlete-graph/self-reported-fields";
 import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
 import { canWriteAthleteResource } from "@/lib/auth/athlete-authorization";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 
 /**
  * Progressive profile fields used to live only in this browser's localStorage,
- * so they were lost on a new device and never carried provenance. These are the
- * seeded attribute definitions they map onto in the canonical graph.
+ * so they were lost on a new device and never carried provenance. The field
+ * definitions they map onto live in
+ * `@/lib/athlete-graph/self-reported-fields`, since a `"use server"` module
+ * may only export async functions.
  */
-export const GRAPH_SELF_REPORTED_FIELDS = [
-  {
-    id: "height_in",
-    label: "Height",
-    domain: "physical_capacity" as AthleteGraphDomain,
-    attributeKey: "height_in",
-    kind: "number" as const,
-    unit: "in",
-    min: 48,
-    max: 90,
-  },
-  {
-    id: "weight_lb",
-    label: "Weight",
-    domain: "physical_capacity" as AthleteGraphDomain,
-    attributeKey: "weight_lb",
-    kind: "number" as const,
-    unit: "lb",
-    min: 80,
-    max: 420,
-  },
-  {
-    id: "gpa_band",
-    label: "GPA band",
-    domain: "academic_life_stability" as AthleteGraphDomain,
-    attributeKey: "gpa_band",
-    kind: "ordinal" as const,
-    unit: null,
-    options: ["below_2.5", "2.5_2.9", "3.0_3.4", "3.5_plus"],
-  },
-] as const;
-
-export type GraphSelfReportedFieldId =
-  (typeof GRAPH_SELF_REPORTED_FIELDS)[number]["id"];
-
-export type SaveGraphMeasurementResult =
+type SaveGraphMeasurementResult =
   | { success: true }
   | { success: false; error: string };
 
@@ -68,7 +33,7 @@ export async function saveGraphMeasurementAction(
   fieldId: string,
   rawValue: string,
 ): Promise<SaveGraphMeasurementResult> {
-  const field = GRAPH_SELF_REPORTED_FIELDS.find((item) => item.id === fieldId);
+  const field = findGraphSelfReportedField(fieldId);
   if (!field) {
     return { success: false, error: "That field is not editable here." };
   }

@@ -42,8 +42,9 @@ export default async function PassportSharePage({ params }: SharePageProps) {
 
         <div className="mt-6 grid gap-4 text-sm text-muted">
           {passport.graduationYear ? <p>Class of {passport.graduationYear}</p> : null}
-          {passport.primaryPosition ? <p>{passport.primaryPosition}</p> : null}
-          {passport.schoolName ? <p>{passport.schoolName}</p> : null}
+          {passport.primaryPosition ? <p>Position: {passport.primaryPosition}</p> : null}
+          {/* Labeled, so a bare school name cannot read as a target college. */}
+          {passport.schoolName ? <p>Current school: {passport.schoolName}</p> : null}
           {passport.brandLane ? <p>Brand: {passport.brandLane}</p> : null}
         </div>
 

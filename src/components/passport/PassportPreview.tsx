@@ -28,6 +28,29 @@ export function PassportPreview({ passport }: PassportPreviewProps) {
       {passport.headline ? (
         <p className="mt-1 text-sm text-electric">{passport.headline}</p>
       ) : null}
+
+      {/*
+        The facts a coach reads first, shown so the athlete can check them
+        against their own record. "Not recorded" is the honest value for a
+        school with no supported record — a target college is not one.
+      */}
+      <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-3">
+        {[
+          { label: "Position", value: passport.primaryPosition },
+          { label: "Class", value: passport.graduationYear },
+          { label: "Current school", value: passport.schoolName },
+        ].map((fact) => (
+          <div key={fact.label}>
+            <dt className="text-xs uppercase tracking-wider text-muted">
+              {fact.label}
+            </dt>
+            <dd className="mt-0.5 text-sm text-white">
+              {fact.value ? fact.value : <span className="text-muted">Not recorded</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
       <div className="mt-4 grid gap-3 text-sm text-white/85">
         {passport.bio ? <p>{passport.bio}</p> : null}
         {passport.athleteStory ? (

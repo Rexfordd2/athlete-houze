@@ -1,17 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { saveGraphMeasurementAction } from "@/app/actions/save-graph-measurement";
 import {
+  GPA_BAND_LABELS,
   GRAPH_SELF_REPORTED_FIELDS,
-  saveGraphMeasurementAction,
-} from "@/app/actions/save-graph-measurement";
-
-const GPA_BAND_LABELS: Record<string, string> = {
-  "below_2.5": "Below 2.5",
-  "2.5_2.9": "2.5 – 2.9",
-  "3.0_3.4": "3.0 – 3.4",
-  "3.5_plus": "3.5 or higher",
-};
+  findGraphSelfReportedField,
+} from "@/lib/athlete-graph/self-reported-fields";
 
 /**
  * Self-reported profile fields save into the canonical graph as observations
@@ -26,7 +21,7 @@ export function GraphMeasurementForm() {
   >(null);
   const [pending, startTransition] = useTransition();
 
-  const field = GRAPH_SELF_REPORTED_FIELDS.find((item) => item.id === fieldId)!;
+  const field = findGraphSelfReportedField(fieldId)!;
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

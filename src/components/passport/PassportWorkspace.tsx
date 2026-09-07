@@ -137,9 +137,9 @@ export function PassportWorkspace({
               Where the facts live
             </h2>
             <p className="mt-2 text-sm text-muted">
-              The passport is generated from your saved records, so measurements,
-              school targets, and training proof are edited in the place they are
-              stored — not retyped here.
+              The passport is generated from your saved records, so facts are
+              edited in the place they are stored — not retyped here. Each link
+              below says what a regenerated passport actually picks up.
             </p>
             <ul className="mt-4 space-y-2 text-sm">
               <li>
@@ -151,7 +151,8 @@ export function PassportWorkspace({
                   Athlete Graph → Profile
                 </Link>{" "}
                 <span className="text-muted">
-                  — height, weight, GPA band, position
+                  — name, position, class year, state, level and sport. These
+                  appear on a regenerated passport.
                 </span>
               </li>
               <li>
@@ -163,7 +164,9 @@ export function PassportWorkspace({
                   Athlete Graph → Evidence
                 </Link>{" "}
                 <span className="text-muted">
-                  — verified measurements and their sources
+                  — dated measurements such as height, weight and GPA band, with
+                  their source. These are kept as your evidence record and are
+                  not copied onto the passport.
                 </span>
               </li>
               <li>
@@ -174,7 +177,10 @@ export function PassportWorkspace({
                 >
                   Recruiting Board
                 </Link>{" "}
-                <span className="text-muted">— target schools and proof</span>
+                <span className="text-muted">
+                  — target schools, which feed the recruiting fit section. A
+                  target college is never shown as your current school.
+                </span>
               </li>
             </ul>
           </GlassPanel>
