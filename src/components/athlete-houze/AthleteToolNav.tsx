@@ -10,6 +10,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   ATHLETE_TOOL_NAV_LIVE,
   ATHLETE_UTILITY_NAV,
@@ -234,57 +235,66 @@ export function AthleteToolDrawer({
         </svg>
       </button>
 
-      {open ? (
-        <div
-          className="fixed inset-0 z-30 bg-black/70 backdrop-blur-sm"
-          onClick={closeDrawer}
-        >
-          <div
-            ref={panelRef}
-            id={panelId}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Athlete tools"
-            className="absolute top-0 right-0 flex h-full w-[min(100%,20rem)] flex-col gap-5 overflow-y-auto border-l border-white/10 bg-carbon/95 p-5 pt-20"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <ul className="space-y-1">
-              {ATHLETE_TOOL_NAV_LIVE.map((item) => (
-                <li key={item.id}>
-                  <ToolLink
-                    item={item}
-                    sessionId={sessionId}
-                    pathname={pathname}
-                    onNavigate={() => setOpen(false)}
-                  />
-                  {item.detail ? (
-                    <p className="px-6 pt-0.5 pb-1 text-xs leading-snug text-muted">
-                      {item.detail}
-                    </p>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-            <div className="space-y-1 border-t border-white/10 pt-4">
-              <p className="px-3 font-hud text-[10px] uppercase tracking-[0.22em] text-muted">
-                Account
-              </p>
-              <ul className="space-y-1">
-                {ATHLETE_UTILITY_NAV.map((item) => (
-                  <li key={item.id}>
-                    <ToolLink
-                      item={item}
-                      sessionId={sessionId}
-                      pathname={pathname}
-                      onNavigate={() => setOpen(false)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      {/*
+        Portalled to `document.body` on purpose. The header this button sits in
+        is `backdrop-blur`, which makes it the containing block for `fixed`
+        descendants — left in place the overlay sizes to the header, not the
+        viewport, and the panel collapses to roughly one visible row.
+      */}
+      {open
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-30 bg-black/70 backdrop-blur-sm"
+              onClick={closeDrawer}
+            >
+              <div
+                ref={panelRef}
+                id={panelId}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Athlete tools"
+                className="absolute top-0 right-0 flex h-full w-[min(100%,20rem)] flex-col gap-5 overflow-y-auto border-l border-white/10 bg-carbon/95 p-5 pt-20"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <ul className="space-y-1">
+                  {ATHLETE_TOOL_NAV_LIVE.map((item) => (
+                    <li key={item.id}>
+                      <ToolLink
+                        item={item}
+                        sessionId={sessionId}
+                        pathname={pathname}
+                        onNavigate={() => setOpen(false)}
+                      />
+                      {item.detail ? (
+                        <p className="px-6 pt-0.5 pb-1 text-xs leading-snug text-muted">
+                          {item.detail}
+                        </p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+                <div className="space-y-1 border-t border-white/10 pt-4">
+                  <p className="px-3 font-hud text-[10px] uppercase tracking-[0.22em] text-muted">
+                    Account
+                  </p>
+                  <ul className="space-y-1">
+                    {ATHLETE_UTILITY_NAV.map((item) => (
+                      <li key={item.id}>
+                        <ToolLink
+                          item={item}
+                          sessionId={sessionId}
+                          pathname={pathname}
+                          onNavigate={() => setOpen(false)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </nav>
   );
 }

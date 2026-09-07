@@ -243,6 +243,35 @@ test.describe("Highlight Library accessibility", () => {
     });
   }
 
+  test("the mobile tool drawer opens over the whole viewport, not inside the header", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openHighlightLibrary(page, HIGHLIGHTS);
+
+    await page.getByRole("button", { name: /open tools menu/i }).click();
+    const drawer = page.getByRole("dialog", { name: "Athlete tools" });
+    await expect(drawer).toBeVisible();
+
+    // The header is backdrop-blurred, which makes it a containing block for
+    // `fixed` children. If the overlay is ever un-portalled it silently sizes
+    // to the header instead of the viewport and the menu collapses.
+    const height = await page.evaluate(() => {
+      const dialog = document.querySelector('[role="dialog"][aria-label="Athlete tools"]');
+      return dialog ? dialog.getBoundingClientRect().height : 0;
+    });
+    expect(height, "drawer panel height").toBeGreaterThan(600);
+
+    // Every destination in the registry is reachable, and closing restores focus.
+    for (const tool of RETAINED_TOOLS) {
+      await expect(drawer.getByRole("link", { name: tool.name, exact: true })).toBeVisible();
+    }
+
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /open tools menu/i })).toBeFocused();
+  });
+
   test("respects reduced motion", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openHighlightLibrary(page, HIGHLIGHTS);
