@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { expectNoBlockingAxeViolations } from "../helpers/axe-blocking";
 import { formatOffenders, measureLayout } from "../helpers/measure-layout";
 
 /**
@@ -12,9 +12,13 @@ import { formatOffenders, measureLayout } from "../helpers/measure-layout";
  *   its empty, filtered, and clip-detail states.
  * - **Every other retained tool** is checked for route existence and for
  *   failing closed: an anonymous visitor is redirected and no tool content
- *   leaks. The axe pass over their populated states needs a Clerk test
- *   identity and a preview `DATABASE_URL`; without those, those checks skip
- *   with the reason rather than being faked against mock data.
+ *   leaks.
+ *
+ * The axe pass over those tools *populated* lives in
+ * `e2e/retained-tools/populated-tools.spec.ts`, which signs a real test
+ * identity in against the preview deployment. It is a separate Playwright
+ * config because it needs Clerk keys and a preview database; keeping it out of
+ * here is what lets this file run on any checkout with no credentials at all.
  *
  * `CLERK_SECRET_KEY` also decides which behavior is even possible: without it
  * `src/middleware.ts` deliberately stays on the www→apex path and cannot run
@@ -67,8 +71,6 @@ const NESTED_WORKFLOWS = [
 /** Deprecated customer surfaces keep working URLs through alias redirects. */
 const PRESERVED_ALIASES = ["/dashboard/fitmap", "/dashboard/recruiter-map"];
 
-const BLOCKING = new Set(["critical", "serious"]);
-
 function collectConsoleErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on("console", (message) => {
@@ -87,33 +89,6 @@ function meaningfulConsoleErrors(errors: string[]): string[] {
         text,
       ),
   );
-}
-
-async function expectNoBlockingViolations(page: Page, label: string) {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-    .analyze();
-
-  const blocking = results.violations.filter((v) => BLOCKING.has(v.impact ?? ""));
-  const minor = results.violations.filter((v) => !BLOCKING.has(v.impact ?? ""));
-
-  if (minor.length > 0) {
-    console.log(
-      `[a11y:minor] ${label}: ${minor
-        .map((v) => `${v.id}(${v.impact}, ${v.nodes.length})`)
-        .join(", ")}`,
-    );
-  }
-
-  expect(
-    blocking.map((v) => ({
-      id: v.id,
-      impact: v.impact,
-      help: v.help,
-      targets: v.nodes.map((node) => node.target.join(" ")),
-    })),
-    `${label} blocking violations`,
-  ).toEqual([]);
 }
 
 /** Skip rather than assert nothing when the surface is behind a live gate. */
@@ -150,7 +125,7 @@ test.describe("Highlight Library accessibility", () => {
     // No ranking is claimed without a named ranking source.
     await expect(page.getByText("Featured film").first()).toBeVisible();
 
-    await expectNoBlockingViolations(page, HIGHLIGHTS);
+    await expectNoBlockingAxeViolations(page, HIGHLIGHTS);
     expect(meaningfulConsoleErrors(consoleErrors), "console errors").toEqual([]);
   });
 
@@ -196,7 +171,7 @@ test.describe("Highlight Library accessibility", () => {
 
     await page.reload({ waitUntil: "load" });
     await expect(page.getByLabel("Source")).toHaveValue("x");
-    await expectNoBlockingViolations(page, `${HIGHLIGHTS} clip detail`);
+    await expectNoBlockingAxeViolations(page, `${HIGHLIGHTS} clip detail`);
   });
 
   for (const viewport of REQUIRED_WIDTHS.filter((w) => w.width <= 390)) {
@@ -344,7 +319,7 @@ test.describe("Highlight Library accessibility", () => {
   test("respects reduced motion", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openHighlightLibrary(page, HIGHLIGHTS);
-    await expectNoBlockingViolations(page, `${HIGHLIGHTS} reduced motion`);
+    await expectNoBlockingAxeViolations(page, `${HIGHLIGHTS} reduced motion`);
 
     /*
      * The preference is honored in `globals.css` for everything, rather than
@@ -431,10 +406,4 @@ test.describe("retained tool routes", () => {
     }
   });
 
-  test("populated tool surfaces need a Clerk test identity and a preview database", async () => {
-    test.skip(
-      true,
-      "Blocked: axe over populated Home, Board, FitMap, Graph, Intelligence, Passport, Autopilot, and Parent/Coach Board needs a Clerk test identity and a preview DATABASE_URL. Reported as a blocker rather than run against mock data.",
-    );
-  });
 });
