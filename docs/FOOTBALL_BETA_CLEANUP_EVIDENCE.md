@@ -400,7 +400,7 @@ exist, against an isolated preview Worker that serves this revision — not
 production, and not a live Stripe change:
 
 ```
-AH_AUTHENTICATED_ACCEPTANCE=required npm run test:e2e:retained
+npm run test:e2e:retained:required
 ```
 
 Optional populated captures:
