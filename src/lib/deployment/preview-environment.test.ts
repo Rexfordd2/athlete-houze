@@ -1,5 +1,7 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import {
   PREVIEW_APP_ENV,
@@ -237,9 +239,40 @@ describe("football-beta preview environment isolation", () => {
     );
     expect(predeploy).toContain("gitWorkingTreeClean");
     expect(predeploy).toContain("gitHeadMatchesRemoteTip");
+  });
 
-    const remoteTip = gitHeadMatchesRemoteTip(root);
-    expect(remoteTip.status).toBe("pass");
-    expect(remoteTip.detail).toContain("@{u}");
+  it("gitHeadMatchesRemoteTip uses the current upstream, not a retired branch name", () => {
+    const work = mkdtempSync(path.join(tmpdir(), "ah-git-tip-work-"));
+    const bare = mkdtempSync(path.join(tmpdir(), "ah-git-tip-bare-"));
+    const git = (cwd: string, args: string[]) => {
+      const result = spawnSync("git", args, { cwd, encoding: "utf8" });
+      expect(result.status, result.stderr || result.stdout).toBe(0);
+    };
+
+    try {
+      git(bare, ["init", "--bare"]);
+      git(work, ["init", "-b", "preview-tip"]);
+      git(work, ["config", "user.email", "ci@example.test"]);
+      git(work, ["config", "user.name", "ci"]);
+      writeFileSync(path.join(work, "README"), "tip\n");
+      git(work, ["add", "README"]);
+      git(work, ["commit", "-m", "init"]);
+      git(work, ["remote", "add", "origin", bare]);
+      git(work, ["push", "-u", "origin", "HEAD"]);
+
+      const matched = gitHeadMatchesRemoteTip(work);
+      expect(matched.status).toBe("pass");
+      expect(matched.detail).toContain("@{u}");
+
+      writeFileSync(path.join(work, "README"), "ahead\n");
+      git(work, ["add", "README"]);
+      git(work, ["commit", "-m", "ahead"]);
+      const ahead = gitHeadMatchesRemoteTip(work);
+      expect(ahead.status).toBe("fail");
+      expect(ahead.detail).toContain("does not match @{u}");
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+      rmSync(bare, { recursive: true, force: true });
+    }
   });
 });
