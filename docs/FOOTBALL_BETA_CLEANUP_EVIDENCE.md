@@ -293,8 +293,9 @@ A reviewer-accessible ZIP and contact sheet were attached to this agent run:
 - `/opt/cursor/artifacts/football-beta-cleanup-screenshots-753bed2.zip`
 - `/opt/cursor/artifacts/cleanup_screenshot_contact_sheet.png`
 
-The committed inventory (`docs/FOOTBALL_BETA_CLEANUP_SCREENSHOTS.md`) is
-filenames and inspection notes, not the image files.
+Eight representative images are also committed at
+`docs/evidence/cleanup-screenshots/` so GitHub raw URLs work outside
+Cursor. Workspace-only agent artifact query links return HTML, not PNG.
 
 **Anonymous pass, 39 images at 1440, 768, 390 and 320.** Inspected in
 `docs/FOOTBALL_BETA_CLEANUP_SCREENSHOTS.md`. Marketing, football lead magnet,
