@@ -9,6 +9,8 @@
 import { expect, test } from "@playwright/test";
 import {
   athleteEmail,
+  expectNoLoadOrDenial,
+  FIXTURE_IDENTITY,
   gateAuthenticatedAcceptance,
   signInWithAthleteRecord,
 } from "../helpers/authenticated-acceptance";
@@ -26,12 +28,13 @@ test.describe("Athlete Graph saves and Passport facts", () => {
       await first.page.goto("/dashboard/athlete-graph?tab=profile", {
         waitUntil: "domcontentloaded",
       });
+      await expectNoLoadOrDenial(first.page, "Athlete Graph profile");
 
       // --- Save a self-reported measurement --------------------------------
       // Height is the first field in GRAPH_SELF_REPORTED_FIELDS and is
       // numeric, so the default selection needs no option lookup.
       await expect(first.page.getByLabel("Measurement")).toHaveValue("height_in");
-      await first.page.getByLabel("Value").fill("70");
+      await first.page.getByLabel("Value").fill(FIXTURE_IDENTITY.athlete.heightIn);
       await first.page.getByRole("button", { name: "Save", exact: true }).click();
       await expect(
         first.page.getByText(/is now on the Evidence tab as self-reported/i),
@@ -45,6 +48,10 @@ test.describe("Athlete Graph saves and Passport facts", () => {
       });
       await expect(saveIdentity).toBeVisible();
       await first.page.getByLabel(/home state/i).selectOption("TX");
+      const position = first.page.getByLabel(/^position/i);
+      if (await position.isVisible().catch(() => false)) {
+        await position.selectOption("QB");
+      }
       await saveIdentity.click();
       await expect(
         first.page.getByText(/your athlete record is updated/i),
@@ -67,10 +74,12 @@ test.describe("Athlete Graph saves and Passport facts", () => {
       await second.page.goto("/dashboard/athlete-graph?tab=evidence", {
         waitUntil: "domcontentloaded",
       });
-      // Saved as an observation with a source, labeled self-reported rather
-      // than presented as coach-verified.
+      await expectNoLoadOrDenial(second.page, "Athlete Graph evidence");
+      // Stored value, unit, and source — not merely the word "self-reported".
+      await expect(second.page.getByText(/\b70\b/).first()).toBeVisible();
+      await expect(second.page.getByText(/\bin\b/).first()).toBeVisible();
       await expect(
-        second.page.getByText(/self.reported/i).first(),
+        second.page.getByText(/self.reported|reported by athlete/i).first(),
       ).toBeVisible();
 
       // --- Passport reads canonical facts ---------------------------------
@@ -96,12 +105,15 @@ test.describe("Athlete Graph saves and Passport facts", () => {
       // target is never printed as the athlete's current school. "Not
       // recorded" is the honest value when no school record exists.
       await expect(second.page.getByText("Passport Preview")).toBeVisible();
-      for (const fact of ["Position", "Class", "Current school"]) {
-        await expect(
-          second.page.getByText(fact, { exact: true }).first(),
-          `${fact} is shown on the preview`,
-        ).toBeVisible();
-      }
+      await expect(
+        second.page.getByText(/QB|Quarterback/i).first(),
+        "Passport position is the saved canonical value",
+      ).toBeVisible();
+      const school = second.page
+        .locator("dt", { hasText: "Current school" })
+        .locator("xpath=following-sibling::dd[1]");
+      await expect(school, "Passport current-school value is present").toBeVisible();
+      await expect(school).toHaveText(/Not recorded|.+/);
 
       // Acting on the preview does not require a trip back to the tab row.
       await expect(

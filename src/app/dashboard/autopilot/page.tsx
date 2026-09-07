@@ -79,8 +79,13 @@ export default async function AutopilotPage() {
    * previously replaced this whole surface with "No Autopilot plan yet", which
    * hid a real recruiting next step that Home was showing at the same time.
    */
+  const queueFailed = Boolean(nextStep?.model.loadError);
   const hasAnything = Boolean(
-    plan || actions.length > 0 || planHistory.length > 0 || nextStep?.model.step,
+    plan ||
+      actions.length > 0 ||
+      planHistory.length > 0 ||
+      nextStep?.model.step ||
+      queueFailed,
   );
 
   const canGenerate = await canWriteAutopilotForAthlete(access.athleteId);

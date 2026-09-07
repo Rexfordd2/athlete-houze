@@ -11,12 +11,16 @@
  *
  * Set `AH_AUTHENTICATED_ACCEPTANCE=required` to make missing credentials a
  * failure. Nothing here logs an email, a token, a subject, or a key.
+ *
+ * Credentials load from `e2e/.env.clerk.testing.local` — the same file
+ * `playwright.config.ts` reads. See `clerk-testing-env.ts`.
  */
-import { existsSync } from "node:fs";
-import path from "node:path";
-import dotenv from "dotenv";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createFreshAuthenticatedContextForExistingUser } from "./fresh-authenticated-context";
+import {
+  clerkTestingEnvPathForDocs,
+  loadClerkTestingEnv,
+} from "./clerk-testing-env";
 
 /** Present in the process only when the operator opted into a required run. */
 const REQUIRED_FLAG = "AH_AUTHENTICATED_ACCEPTANCE";
@@ -66,19 +70,26 @@ const REQUIREMENTS: readonly Requirement[] = [
   },
 ];
 
-let loadedTestingEnv = false;
-
 /**
- * Load the ignored credentials file if Playwright's own config has not.
- *
- * `playwright.config.ts` already does this for a full run; doing it again is
- * harmless and makes a single spec runnable on its own.
+ * Distinct synthetic names. Parent-invitation requires the two active names
+ * to differ; reusing one label for every new account made that impossible.
  */
-function loadTestingEnv(): void {
-  if (loadedTestingEnv) return;
-  loadedTestingEnv = true;
-  const file = path.resolve(__dirname, "..", ".env.clerk.testing.local");
-  if (existsSync(file)) dotenv.config({ path: file, override: false });
+export const FIXTURE_IDENTITY = {
+  athlete: {
+    displayName: "Preview Athlete Reed",
+    position: "QB",
+    heightIn: "70",
+  },
+  parent: {
+    displayName: "Preview Parent Cole",
+  },
+  coach: {
+    displayName: "Preview Coach Hayes",
+  },
+} as const;
+
+export function loadTestingEnv(): void {
+  loadClerkTestingEnv();
 }
 
 function present(name: string): boolean {
@@ -122,7 +133,7 @@ export function gateAuthenticatedAcceptance(
   if (acceptanceRunIsRequired()) {
     throw new Error(
       `Authenticated acceptance was required but cannot run. Missing: ${detail}. ` +
-        `Provide them in e2e/.env.clerk.testing.local or the run environment.`,
+        `Provide them in ${clerkTestingEnvPathForDocs()} or the run environment.`,
     );
   }
   test.skip(
@@ -148,6 +159,12 @@ export const athleteEmail = () => emailFor("athlete");
 export const parentEmail = () => emailFor("parent");
 export const coachEmail = () => emailFor("coach");
 
+export function fixtureNameForEmail(email: string): string {
+  if (email === parentEmail()) return FIXTURE_IDENTITY.parent.displayName;
+  if (email === coachEmail()) return FIXTURE_IDENTITY.coach.displayName;
+  return FIXTURE_IDENTITY.athlete.displayName;
+}
+
 /**
  * Sign in and open a dashboard surface, resolving the athlete gateway first.
  *
@@ -165,7 +182,8 @@ export async function signInWithAthleteRecord(
     email,
   );
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
-  await completeSetupIfOffered(page);
+  await completeSetupIfOffered(page, fixtureNameForEmail(email));
+  await selectFixtureAthleteIfNeeded(page, fixtureNameForEmail(email));
   return { context, page };
 }
 
@@ -174,9 +192,13 @@ export async function signInWithAthleteRecord(
  *
  * Deliberately a no-op for a viewer who already has a record: Setup redirects
  * away from itself once a profile is complete, so this only ever runs on a
- * genuinely new synthetic identity.
+ * genuinely new synthetic identity. Each capability gets its own name so two
+ * linked athletes cannot collapse into one label.
  */
-export async function completeSetupIfOffered(page: Page): Promise<boolean> {
+export async function completeSetupIfOffered(
+  page: Page,
+  displayName: string,
+): Promise<boolean> {
   if (!/\/dashboard\/setup/.test(page.url())) return false;
 
   const submit = page.getByRole("button", {
@@ -184,11 +206,9 @@ export async function completeSetupIfOffered(page: Page): Promise<boolean> {
   });
   if (!(await submit.isVisible().catch(() => false))) return false;
 
-  // The synthetic record is labeled as such, so no screenshot or share view
-  // can be mistaken for a real athlete.
   const name = page.getByLabel(/name/i).first();
   if (await name.isVisible().catch(() => false)) {
-    await name.fill("Acceptance Test Athlete");
+    await name.fill(displayName);
   }
 
   for (const consent of await page
@@ -205,11 +225,55 @@ export async function completeSetupIfOffered(page: Page): Promise<boolean> {
   return true;
 }
 
-/** The athlete name the workspace is currently scoped to. */
+/**
+ * Put this page on the named fixture athlete when a selector is present.
+ *
+ * Repeat runs can leave a parent or coach on the last invited athlete. The
+ * starting state for each test is explicit.
+ */
+export async function selectFixtureAthleteIfNeeded(
+  page: Page,
+  displayName: string,
+): Promise<void> {
+  const selector = page.locator("#active-athlete-select");
+  if (!(await selector.isVisible().catch(() => false))) return;
+
+  const option = selector.locator("option", { hasText: displayName }).first();
+  if (!(await option.count().catch(() => 0))) return;
+  const value = await option.getAttribute("value");
+  if (!value) return;
+  const current = await selector.inputValue().catch(() => "");
+  if (current === value) return;
+  await selector.selectOption(value);
+  await page.waitForLoadState("domcontentloaded");
+}
+
+/** The athlete name the workspace badge is currently scoped to. */
 export async function activeAthleteName(page: Page): Promise<string> {
-  const heading = page.getByRole("heading", { level: 1 }).first();
-  await expect(heading).toBeVisible();
-  return (await heading.textContent())?.trim() ?? "";
+  const badge = page.locator("[data-active-athlete]").first();
+  await expect(badge).toBeVisible();
+  return ((await badge.getAttribute("data-active-athlete")) ?? "").trim();
+}
+
+/** Authorized athlete id from the workspace badge, when the selector exists. */
+export async function activeAthleteId(page: Page): Promise<string> {
+  const badge = page.locator("[data-active-athlete-id]").first();
+  if (!(await badge.count())) return "";
+  return ((await badge.getAttribute("data-active-athlete-id")) ?? "").trim();
+}
+
+export async function expectNoLoadOrDenial(page: Page, label: string): Promise<void> {
+  await expect(
+    page.getByRole("heading", { name: /access denied/i }),
+    `${label} is not a denial`,
+  ).toHaveCount(0);
+  await expect(
+    page.getByText(/could not load|temporary problem|server error/i),
+    `${label} is not a load-error screen`,
+  ).toHaveCount(0);
+  expect(page.url(), `${label} destination`).not.toMatch(
+    /access-denied|sign-in|dashboard\/setup/,
+  );
 }
 
 /**
@@ -225,6 +289,7 @@ export async function createSupportInvite(
   await athletePage.goto("/dashboard/support-team?tab=members", {
     waitUntil: "domcontentloaded",
   });
+  await expectNoLoadOrDenial(athletePage, "members tab");
 
   await athletePage.getByLabel("Role", { exact: true }).selectOption(role);
   await athletePage.getByRole("button", { name: /create secure invite/i }).click();
@@ -241,18 +306,44 @@ export async function createSupportInvite(
  * Accept an invitation as the invitee and land on the Parent/Coach Board.
  *
  * Acceptance is the step that also switches the invitee's active athlete, so
- * the returned page is already scoped to the inviting athlete.
+ * the returned page is already scoped to the inviting athlete. A resumable
+ * continuation uses Continue, never "already used".
  */
 export async function acceptSupportInvite(
   page: Page,
   invitePath: string,
 ): Promise<void> {
   await page.goto(invitePath, { waitUntil: "domcontentloaded" });
+  const accept = page.getByRole("button", {
+    name: /^(accept invitation|continue)$/i,
+  });
   await expect(
-    page.getByRole("heading", { level: 1, name: /join .* team/i }),
+    accept,
+    "the invite page offers Accept or Continue — not a dead already-used screen",
   ).toBeVisible();
-  await page.getByRole("button", { name: /accept invitation/i }).click();
+  await accept.click();
   await page.waitForURL(/\/dashboard\/support-team/, { timeout: 60_000 });
+}
+
+/**
+ * Reload the invite as the same user and finish from the UI if needed.
+ */
+export async function resumeSupportInviteIfOffered(
+  page: Page,
+  invitePath: string,
+): Promise<void> {
+  await page.goto(invitePath, { waitUntil: "domcontentloaded" });
+  const continueButton = page.getByRole("button", {
+    name: /^(accept invitation|continue)$/i,
+  });
+  if (await continueButton.isVisible().catch(() => false)) {
+    await continueButton.click();
+    await page.waitForURL(/\/dashboard\/support-team/, { timeout: 60_000 });
+    return;
+  }
+  await expect(
+    page.getByRole("heading", { level: 1, name: /already used/i }),
+  ).toHaveCount(0);
 }
 
 /**

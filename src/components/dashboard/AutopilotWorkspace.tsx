@@ -87,6 +87,16 @@ export function AutopilotWorkspace({
         ) : null}
       </header>
 
+      {nextStep?.loadError ? (
+        <p
+          className="rounded-sm border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-100"
+          role="alert"
+        >
+          {nextStep.loadError} This is a load failure, not an empty queue —
+          nothing was deleted or reset.
+        </p>
+      ) : null}
+
       {nextStep?.step ? (
         <NextStepCard
           step={nextStep.step}

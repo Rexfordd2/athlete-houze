@@ -11,12 +11,15 @@
 import { expect, test } from "@playwright/test";
 import {
   acceptSupportInvite,
+  activeAthleteId,
   activeAthleteName,
   athleteEmail,
   createSupportInvite,
+  FIXTURE_IDENTITY,
   gateAuthenticatedAcceptance,
   offeredToolNames,
   parentEmail,
+  resumeSupportInviteIfOffered,
   signInWithAthleteRecord,
 } from "../helpers/authenticated-acceptance";
 
@@ -34,10 +37,13 @@ test.describe("parent invitation with another athlete already active", () => {
     try {
       const athleteName = await activeAthleteName(athlete.page);
       const parentOwnAthlete = await activeAthleteName(parent.page);
+      expect(athleteName).toBe(FIXTURE_IDENTITY.athlete.displayName);
+      expect(parentOwnAthlete).toBe(FIXTURE_IDENTITY.parent.displayName);
       expect(
         parentOwnAthlete,
         "the parent starts on their own athlete",
       ).not.toBe(athleteName);
+      const invitedAthleteId = await activeAthleteId(athlete.page);
 
       const invitePath = await createSupportInvite(athlete.page, "guardian");
 
@@ -47,23 +53,17 @@ test.describe("parent invitation with another athlete already active", () => {
         await activeAthleteName(parent.page),
         "acceptance carries the invited athlete into the active context",
       ).toBe(athleteName);
-
-      // Accepting twice is not an error: acceptance is resumable, so a
-      // half-finished accept can be retried without a dead link.
-      await parent.page.goto(invitePath, { waitUntil: "domcontentloaded" });
-      const stillOpen = parent.page.getByRole("button", {
-        name: /accept invitation/i,
-      });
-      if (await stillOpen.isVisible().catch(() => false)) {
-        await stillOpen.click();
-        await parent.page.waitForURL(/\/dashboard\/support-team/, {
-          timeout: 60_000,
-        });
-      } else {
-        await expect(
-          parent.page.getByRole("heading", { level: 1 }),
-        ).toContainText(/already used|out of date/i);
+      const parentActiveId = await activeAthleteId(parent.page);
+      if (invitedAthleteId) {
+        expect(parentActiveId, "authorized athlete ids match").toBe(
+          invitedAthleteId,
+        );
       }
+
+      // A reload as the same user must be able to finish from the UI.
+      // "Already used" is not successful recovery.
+      await resumeSupportInviteIfOffered(parent.page, invitePath);
+      expect(await activeAthleteName(parent.page)).toBe(athleteName);
 
       // --- The board opens on work, not on a roster -----------------------
       await parent.page.goto("/dashboard/support-team", {

@@ -165,6 +165,7 @@ export function ParentCoachBoard({
           <SupportCheckInPanel
             kind={board.submittableKind}
             viewerRoleLabel={board.viewerRoleLabel}
+            athleteId={board.athleteId}
             openRequests={board.openRequests.map((request) => ({
               id: request.id,
               kind: request.kind,
@@ -180,6 +181,7 @@ export function ParentCoachBoard({
             pendingInvites={board.pendingInvites}
             canManageMembers={board.canManageMembers}
             deliveryHonestyNote={board.deliveryHonestyNote}
+            athleteId={board.athleteId}
           />
 
           {board.canManageMembers ? (

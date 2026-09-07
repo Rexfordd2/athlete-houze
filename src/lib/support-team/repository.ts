@@ -407,6 +407,19 @@ export async function resolveInvitationByTokenHash(
   };
 }
 
+/** Display name for a token the viewer already claimed — used only then. */
+export async function findAthleteDisplayName(
+  db: DbExecutor,
+  athleteId: string,
+): Promise<string> {
+  const [athlete] = await db
+    .select({ displayName: athletes.displayName })
+    .from(athletes)
+    .where(eq(athletes.id, athleteId))
+    .limit(1);
+  return athlete?.displayName ?? "this athlete";
+}
+
 /**
  * Claim a pending invitation for exactly one user.
  *
@@ -736,16 +749,27 @@ export async function findActiveStakeholderLinkForUser(
   return row ?? null;
 }
 
+/** Recent check-ins with visibility, so cadence can be projected per caller. */
+export async function findRecentCheckIns(
+  db: DbExecutor,
+  athleteId: string,
+): Promise<Array<{ visibility: AthleteDataVisibility; submittedAt: Date }>> {
+  return db
+    .select({
+      visibility: athleteSupportCheckIns.visibility,
+      submittedAt: athleteSupportCheckIns.submittedAt,
+    })
+    .from(athleteSupportCheckIns)
+    .where(eq(athleteSupportCheckIns.athleteId, athleteId))
+    .orderBy(desc(athleteSupportCheckIns.submittedAt))
+    .limit(CHECK_IN_LIMIT);
+}
+
 /** Most recent submitted check-in, used to derive how overdue a review is. */
 export async function findLatestCheckInAt(
   db: DbExecutor,
   athleteId: string,
 ): Promise<Date | null> {
-  const [row] = await db
-    .select({ submittedAt: athleteSupportCheckIns.submittedAt })
-    .from(athleteSupportCheckIns)
-    .where(eq(athleteSupportCheckIns.athleteId, athleteId))
-    .orderBy(desc(athleteSupportCheckIns.submittedAt))
-    .limit(1);
-  return row?.submittedAt ?? null;
+  const rows = await findRecentCheckIns(db, athleteId);
+  return rows[0]?.submittedAt ?? null;
 }

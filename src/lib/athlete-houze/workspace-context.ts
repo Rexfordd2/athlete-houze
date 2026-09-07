@@ -202,7 +202,8 @@ export async function resolveLandingRedirectForUnprivilegedViewer(): Promise<
  *
  * Skipped entirely for the Best 25 board document, whose document GET must
  * stay free of database work — that route authorizes on the first-paint API
- * after hydration, and its drawer falls back to the unprojected registry.
+ * after hydration, and its drawer loads a lightweight authorized menu after
+ * mount rather than advertising the unprojected registry.
  */
 export async function resolveWorkspaceContextForLayout(): Promise<WorkspaceContext | null> {
   let pathname: string | null = null;

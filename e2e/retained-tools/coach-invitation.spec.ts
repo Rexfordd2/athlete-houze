@@ -12,10 +12,12 @@
 import { expect, test } from "@playwright/test";
 import {
   acceptSupportInvite,
+  activeAthleteId,
   activeAthleteName,
   athleteEmail,
   coachEmail,
   createSupportInvite,
+  FIXTURE_IDENTITY,
   gateAuthenticatedAcceptance,
   offeredToolNames,
   signInWithAthleteRecord,
@@ -41,6 +43,8 @@ test.describe("coach invitation and its ceiling", () => {
 
     try {
       const athleteName = await activeAthleteName(athlete.page);
+      expect(athleteName).toBe(FIXTURE_IDENTITY.athlete.displayName);
+      const invitedAthleteId = await activeAthleteId(athlete.page);
       const invitePath = await createSupportInvite(athlete.page, "coach");
 
       await acceptSupportInvite(coach.page, invitePath);
@@ -48,6 +52,9 @@ test.describe("coach invitation and its ceiling", () => {
         await activeAthleteName(coach.page),
         "acceptance scopes the coach to the inviting athlete",
       ).toBe(athleteName);
+      if (invitedAthleteId) {
+        expect(await activeAthleteId(coach.page)).toBe(invitedAthleteId);
+      }
 
       // --- No offered destination ends at Access denied -------------------
       const offered = await offeredToolNames(coach.page);

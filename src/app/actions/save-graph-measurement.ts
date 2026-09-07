@@ -7,6 +7,7 @@ import { athleteGraphAttributeDefinitions } from "@/db/schema/athlete-graph";
 import { createObservation } from "@/lib/athlete-graph/progressive-repository";
 import { graphAudienceForRelationship } from "@/lib/athlete-graph/graph-tabs";
 import { findGraphSelfReportedField } from "@/lib/athlete-graph/self-reported-fields";
+import { EXPECTED_ATHLETE_CHANGED_MESSAGE } from "@/lib/auth/expected-athlete";
 import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
 import { canWriteAthleteResource } from "@/lib/auth/athlete-authorization";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
@@ -32,6 +33,7 @@ type SaveGraphMeasurementResult =
 export async function saveGraphMeasurementAction(
   fieldId: string,
   rawValue: string,
+  expectedAthleteId?: string,
 ): Promise<SaveGraphMeasurementResult> {
   const field = findGraphSelfReportedField(fieldId);
   if (!field) {
@@ -41,6 +43,9 @@ export async function saveGraphMeasurementAction(
   const access = await requirePageAthleteAccess({ resource: "progressive_profile" });
   if (access.athleteId === DEMO_ATHLETE_ID) {
     return { success: false, error: "Not available on this account." };
+  }
+  if (expectedAthleteId && expectedAthleteId !== access.athleteId) {
+    return { success: false, error: EXPECTED_ATHLETE_CHANGED_MESSAGE };
   }
   if (!canWriteAthleteResource(access.relationship, "progressive_profile")) {
     return {

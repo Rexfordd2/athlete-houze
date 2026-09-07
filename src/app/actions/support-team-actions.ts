@@ -23,9 +23,11 @@ import {
   revokeSupportMember,
   submitSupportCheckInRecord,
 } from "@/lib/support-team/board-service";
+import { EXPECTED_ATHLETE_CHANGED_MESSAGE } from "@/lib/auth/expected-athlete";
 import {
   acceptSupportInvitation,
   createSupportInvitationRecord,
+  selectInvitedAthlete,
 } from "@/lib/support-team/invitations";
 import { deriveYouthStatus } from "@/lib/support-team/youth-status";
 import {
@@ -49,16 +51,29 @@ const INVITABLE_ROLES: StakeholderRole[] = [
   "operator",
 ];
 
+class ExpectedAthleteChangedError extends Error {
+  constructor() {
+    super(EXPECTED_ATHLETE_CHANGED_MESSAGE);
+    this.name = "ExpectedAthleteChangedError";
+  }
+}
+
 /**
  * The athlete always comes from the signed-in user's stored relationship, so a
- * caller cannot name the athlete they want to act on. Managers additionally
- * clear the narrower `support_team_manage` write.
+ * caller cannot name the athlete they want to act on. The optional expected id
+ * is a consistency check only: a form opened for A must not write after the
+ * viewer selected B. Managers additionally clear the narrower
+ * `support_team_manage` write.
  */
 async function resolveCaller(
   mode: "read" | "manage",
+  expectedAthleteId?: string,
 ): Promise<{ caller: SupportBoardCaller; displayName: string }> {
   const primary = await requirePrimaryOwnedAthleteRead("coach_relevant");
   const athleteId = primary.athleteId;
+  if (expectedAthleteId && expectedAthleteId !== athleteId) {
+    throw new ExpectedAthleteChangedError();
+  }
   const access =
     mode === "manage"
       ? await requireSupportBoardManageAccess(athleteId)
@@ -83,12 +98,13 @@ export async function inviteSupportMemberAction(input: {
   role: StakeholderRole;
   displayLabel?: string;
   preferEmail?: boolean;
+  expectedAthleteId?: string;
 }) {
   try {
     if (!INVITABLE_ROLES.includes(input.role)) {
       throw new OwnershipAuthorizationError();
     }
-    const { caller } = await resolveCaller("manage");
+    const { caller } = await resolveCaller("manage", input.expectedAthleteId);
     const result = await createSupportInvitationRecord(db, {
       athleteId: caller.athleteId,
       role: input.role,
@@ -118,9 +134,12 @@ export async function inviteSupportMemberAction(input: {
   }
 }
 
-export async function revokeSupportMemberAction(input: { linkId: string }) {
+export async function revokeSupportMemberAction(input: {
+  linkId: string;
+  expectedAthleteId?: string;
+}) {
   try {
-    const { caller } = await resolveCaller("manage");
+    const { caller } = await resolveCaller("manage", input.expectedAthleteId);
     await revokeSupportMember(db, getOwnershipStore(), {
       caller,
       linkId: input.linkId,
@@ -139,12 +158,13 @@ export async function revokeSupportMemberAction(input: { linkId: string }) {
 export async function changeSupportMemberRoleAction(input: {
   linkId: string;
   newRole: StakeholderRole;
+  expectedAthleteId?: string;
 }) {
   try {
     if (!INVITABLE_ROLES.includes(input.newRole)) {
       throw new OwnershipAuthorizationError();
     }
-    const { caller } = await resolveCaller("manage");
+    const { caller } = await resolveCaller("manage", input.expectedAthleteId);
     await changeSupportMemberRole(db, getOwnershipStore(), {
       caller,
       linkId: input.linkId,
@@ -164,9 +184,14 @@ export async function changeSupportMemberRoleAction(input: {
  * Recompute open requests on demand. This is the only path that writes check-in
  * requests, so rendering the board never mutates anything.
  */
-export async function refreshSupportRequestsAction() {
+export async function refreshSupportRequestsAction(input?: {
+  expectedAthleteId?: string;
+}) {
   try {
-    const { caller, displayName } = await resolveCaller("read");
+    const { caller, displayName } = await resolveCaller(
+      "read",
+      input?.expectedAthleteId,
+    );
     const athlete = await getOwnershipStore().findAthleteById(caller.athleteId);
     const result = await refreshSupportCheckInRequests(db, {
       caller,
@@ -230,10 +255,16 @@ export async function acceptSupportInviteAction(input: { token: string }) {
      * created or confirmed above before it is selected.
      */
     try {
-      await store.setActiveAthleteId(user.id, outcome.athleteId);
-    } catch {
-      // Selection is a convenience; the relationship is what grants access.
-      // The gateway re-attempts persistence on the next authorized request.
+      await selectInvitedAthlete(store, user.id, outcome.athleteId);
+    } catch (err) {
+      return {
+        success: false as const,
+        reason: "selection_failed" as const,
+        athleteId: outcome.athleteId,
+        error:
+          "Your place on this team is ready, but this athlete could not be selected. Continue to try again.",
+        detail: redactProductionError(err, "selection failed"),
+      };
     }
 
     revalidatePath(BOARD_PATH);
@@ -266,36 +297,52 @@ export async function acceptSupportInviteAction(input: { token: string }) {
 export async function submitAthleteCheckInAction(input: {
   requestId?: string;
   payload: Partial<AthleteCheckInPayload>;
+  expectedAthleteId?: string;
 }) {
-  return submitCheckIn("athlete_checkin", validateAthleteCheckIn(input.payload), input.requestId);
+  return submitCheckIn(
+    "athlete_checkin",
+    validateAthleteCheckIn(input.payload),
+    input.requestId,
+    input.expectedAthleteId,
+  );
 }
 
 export async function submitParentPulseAction(input: {
   requestId?: string;
   payload: Partial<ParentPulsePayload>;
+  expectedAthleteId?: string;
 }) {
-  return submitCheckIn("parent_pulse", validateParentPulse(input.payload), input.requestId);
+  return submitCheckIn(
+    "parent_pulse",
+    validateParentPulse(input.payload),
+    input.requestId,
+    input.expectedAthleteId,
+  );
 }
 
 export async function submitCoachVerificationAction(input: {
   requestId?: string;
   payload: Partial<CoachVerificationPayload>;
+  expectedAthleteId?: string;
 }) {
   return submitCheckIn(
     "coach_verification",
     validateCoachVerification(input.payload),
     input.requestId,
+    input.expectedAthleteId,
   );
 }
 
 export async function submitTrainerCheckInAction(input: {
   requestId?: string;
   payload: Partial<TrainerCheckInPayload>;
+  expectedAthleteId?: string;
 }) {
   return submitCheckIn(
     "trainer_checkin",
     validateTrainerCheckIn(input.payload),
     input.requestId,
+    input.expectedAthleteId,
   );
 }
 
@@ -307,9 +354,13 @@ async function submitCheckIn(
   kind: Parameters<typeof submitSupportCheckInRecord>[1]["kind"],
   payload: SupportCheckInPayload,
   requestId: string | undefined,
+  expectedAthleteId?: string,
 ) {
   try {
-    const { caller } = await resolveCaller("read");
+    const { caller } = await resolveCaller(
+      "read",
+      requestId ? undefined : expectedAthleteId,
+    );
     await submitSupportCheckInRecord(db, {
       caller,
       kind,

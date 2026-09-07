@@ -98,11 +98,17 @@ function ToolLink({
  * Destinations this viewer may open.
  *
  * `allowedToolIds` is the server's authorized projection. Passing null means
- * no projection was resolved — only the Best 25 board document, which skips
- * context resolution to protect its CPU budget — and the full live list shows.
+ * no projection was resolved on a regular dashboard surface, and the live
+ * list shows because the page guards fail closed. The Best 25 document never
+ * passes null: it starts empty while the authorized menu hydrates.
  */
 export interface AthleteToolNavProps {
   allowedToolIds?: readonly string[] | null;
+  /**
+   * True while an authorized menu is still loading. Empty `allowedToolIds`
+   * then means "not ready", not "this viewer may open nothing".
+   */
+  navPending?: boolean;
 }
 
 /**
@@ -180,6 +186,7 @@ function setBackgroundInert(except: HTMLElement): () => void {
 export function AthleteToolDrawer({
   allBreakpoints = false,
   allowedToolIds = null,
+  navPending = false,
 }: AthleteToolNavProps & {
   allBreakpoints?: boolean;
 }) {
@@ -362,18 +369,27 @@ export function AthleteToolDrawer({
                   </button>
                 </div>
 
-                <ul className="space-y-1">
-                  {tools.map((item) => (
-                    <li key={item.id}>
-                      <ToolLink
-                        item={item}
-                        sessionId={sessionId}
-                        pathname={pathname}
-                        onNavigate={() => setOpen(false)}
-                      />
-                    </li>
-                  ))}
-                </ul>
+                {navPending ? (
+                  <p
+                    className="px-3 py-2 text-sm text-muted"
+                    data-nav-pending="true"
+                  >
+                    Loading the tools you can open…
+                  </p>
+                ) : (
+                  <ul className="space-y-1">
+                    {tools.map((item) => (
+                      <li key={item.id}>
+                        <ToolLink
+                          item={item}
+                          sessionId={sessionId}
+                          pathname={pathname}
+                          onNavigate={() => setOpen(false)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <div className="space-y-1 border-t border-white/10 pt-4">
                   <p className="px-3 font-hud text-[10px] uppercase tracking-[0.22em] text-muted">
                     Account

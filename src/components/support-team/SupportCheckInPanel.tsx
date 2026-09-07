@@ -76,6 +76,7 @@ const SUBMITTERS: Partial<
     (input: {
       requestId?: string;
       payload: Record<string, string>;
+      expectedAthleteId?: string;
     }) => Promise<{ success: boolean; error?: string }>
   >
 > = {
@@ -89,10 +90,12 @@ export function SupportCheckInPanel({
   kind,
   viewerRoleLabel,
   openRequests,
+  athleteId,
 }: {
   kind: CheckInKind | null;
   viewerRoleLabel: string;
   openRequests: Array<{ id: string; kind: string }>;
+  athleteId: string;
 }) {
   const [pending, startTransition] = useTransition();
   const [values, setValues] = useState<Record<string, string>>({});
@@ -109,7 +112,9 @@ export function SupportCheckInPanel({
     setNotice(null);
     setError(null);
     startTransition(async () => {
-      const result = await refreshSupportRequestsAction();
+      const result = await refreshSupportRequestsAction({
+        expectedAthleteId: athleteId,
+      });
       if (!result.success) {
         setError(result.error ?? "Could not refresh requests.");
         return;
@@ -157,6 +162,7 @@ export function SupportCheckInPanel({
                 const result = await submit({
                   requestId: matchingRequest?.id,
                   payload: values,
+                  expectedAthleteId: athleteId,
                 });
                 if (!result.success) {
                   setError(result.error ?? "Nothing was saved. Try again.");

@@ -296,8 +296,8 @@ export function navResourceForItem(item: AthleteNavItem): string | null {
  *
  * `allowedToolIds` comes from the server, computed with the same
  * `canReadAthleteResource` the page guards use. When it is null the caller has
- * no projection — the Best 25 board document, which skips context resolution
- * to protect its CPU budget — and the unprojected live list is used.
+ * no projection and the unprojected live list is used. The Best 25 document
+ * never passes null: it starts empty while an authorized response hydrates.
  */
 export function projectAthleteTools(
   allowedToolIds: readonly string[] | null,

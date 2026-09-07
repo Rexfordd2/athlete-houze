@@ -10,6 +10,7 @@ import { seedLinkScopes } from "./permissions";
 import {
   activateStakeholderLink,
   claimInvitationForUser,
+  findAthleteDisplayName,
   findStakeholderLinkForAthlete,
   insertStakeholderInvitation,
   insertStakeholderLink,
@@ -131,7 +132,7 @@ export async function createSupportInvitationRecord(
 
 export type InvitationPreview =
   | {
-      status: "open";
+      status: "open" | "resumable";
       athleteDisplayName: string;
       role: StakeholderRole;
       roleLabel: string;
@@ -140,14 +141,19 @@ export type InvitationPreview =
   | { status: "not_found" | "expired" | "revoked" | "already_used" | "superseded" };
 
 /**
- * Read-only look at a token so the invite page can explain itself without
- * signing anyone in and without writing anything.
+ * Read-only look at a token so the invite page can explain itself.
+ *
+ * An anonymous visitor, or a signed-in viewer who is not the claimant, sees
+ * only the terminal "already used" state. The claimant themselves sees a
+ * resumable continuation — no extra identity or relationship state is
+ * disclosed to anyone else.
  */
 export async function previewSupportInvitation(
   db: DbExecutor,
   rawToken: string,
-  now: Date = new Date(),
+  options: { now?: Date; viewerUserId?: string | null } = {},
 ): Promise<InvitationPreview> {
+  const now = options.now ?? new Date();
   const resolved = await resolveInvitationByTokenHash(
     db,
     hashInviteToken(rawToken),
@@ -163,8 +169,22 @@ export async function previewSupportInvitation(
         roleLabel: stakeholderRoleLabel(resolved.invitation.role),
         expiresAt: resolved.invitation.expiresAt.toISOString(),
       };
-    case "already_accepted":
+    case "already_accepted": {
+      if (isResumableClaimant(options.viewerUserId, resolved.invitation.acceptedUserId)) {
+        const athleteDisplayName = await findAthleteDisplayName(
+          db,
+          resolved.invitation.athleteId,
+        );
+        return {
+          status: "resumable",
+          athleteDisplayName,
+          role: resolved.invitation.role,
+          roleLabel: stakeholderRoleLabel(resolved.invitation.role),
+          expiresAt: resolved.invitation.expiresAt.toISOString(),
+        };
+      }
       return { status: "already_used" };
+    }
     case "expired":
       return { status: "expired" };
     case "revoked":
@@ -173,6 +193,27 @@ export async function previewSupportInvitation(
       return { status: "superseded" };
     default:
       return { status: "not_found" };
+  }
+}
+
+/** True only when the signed-in viewer is the account that claimed the token. */
+export function isResumableClaimant(
+  viewerUserId: string | null | undefined,
+  acceptedUserId: string | null | undefined,
+): boolean {
+  return Boolean(viewerUserId && acceptedUserId && viewerUserId === acceptedUserId);
+}
+
+/** Test-only injection points after each resumable write. */
+export type InvitationAcceptInterrupt = "claim" | "activation" | "relationship";
+
+export class InvitationAcceptanceInterrupted extends Error {
+  readonly step: InvitationAcceptInterrupt;
+
+  constructor(step: InvitationAcceptInterrupt) {
+    super(`Invitation acceptance interrupted after ${step}`);
+    this.name = "InvitationAcceptanceInterrupted";
+    this.step = step;
   }
 }
 
@@ -241,6 +282,11 @@ export async function acceptSupportInvitation(
     userId: string;
     userLabel: string;
     now?: Date;
+    /**
+     * Test-only. Production callers never pass this. Stops after the named
+     * write so a retry can prove the remaining steps finish from stored state.
+     */
+    interruptAfter?: InvitationAcceptInterrupt;
   },
 ): Promise<AcceptInvitationOutcome> {
   const now = input.now ?? new Date();
@@ -296,6 +342,9 @@ export async function acceptSupportInvitation(
       now,
     });
     if (!claimed) return { ok: false, reason: "already_used" };
+    if (input.interruptAfter === "claim") {
+      throw new InvitationAcceptanceInterrupted("claim");
+    }
   }
 
   /*
@@ -317,6 +366,9 @@ export async function acceptSupportInvitation(
     }
     return { ok: false, reason: "revoked" };
   }
+  if (input.interruptAfter === "activation") {
+    throw new InvitationAcceptanceInterrupted("activation");
+  }
 
   /*
    * The ownership relationship carries the permission ceiling the rest of the
@@ -333,6 +385,9 @@ export async function acceptSupportInvitation(
       createdByUserId: invitation.createdByUserId,
       acceptedAt: now,
     });
+  }
+  if (input.interruptAfter === "relationship") {
+    throw new InvitationAcceptanceInterrupted("relationship");
   }
 
   await insertSupportAuditEvent(db, {
@@ -363,4 +418,18 @@ export async function acceptSupportInvitation(
     existingRelationshipType: existing?.relationshipType ?? null,
     resumed: resuming,
   };
+}
+
+/**
+ * Finish acceptance by selecting the invited athlete.
+ *
+ * Failure here is retryable. The relationship already exists; the caller must
+ * not report complete success while the previous athlete remains selected.
+ */
+export async function selectInvitedAthlete(
+  store: OwnershipStore,
+  userId: string,
+  athleteId: string,
+): Promise<void> {
+  await store.setActiveAthleteId(userId, athleteId);
 }

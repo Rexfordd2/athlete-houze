@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import type { AthleteDataVisibility, AthleteGraphDomain } from "@/db/schema/athlete-graph";
 import { SUPPORT_BOARD_READ_RESOURCE } from "./board-access";
 import type { DerivedSupportRecords } from "./derive-signals";
 import { buildFamilySummary } from "./family-summary";
@@ -37,6 +38,13 @@ function records(
     ],
     filmEvidence: [],
     needsReviewEvidence: [{ visibility: "coach_relevant" }],
+    checkIns: [
+      {
+        visibility: "coach_relevant",
+        submittedAt: new Date("2026-02-01T00:00:00.000Z"),
+      },
+    ],
+    accountSince: new Date("2026-01-01T00:00:00.000Z"),
     latestCheckInAt: new Date("2026-02-01T00:00:00.000Z"),
     reviewAnchor: new Date("2026-02-01T00:00:00.000Z"),
     ...overrides,
@@ -136,8 +144,9 @@ describe("Parent/Coach Board role boundaries (R2)", () => {
     });
 
     const forCoach = projectSupportSignalsForCaller(COACH, withPrivateFilm, NOW);
-    // Film exists but not for this coach: their view is "no film", not "film".
-    expect(forCoach.reasons).toContain(
+    // Film exists but not for this coach: their view cannot claim it is absent.
+    expect(forCoach.reasons).toContain("No film available in your view");
+    expect(forCoach.reasons).not.toContain(
       "No film or media evidence is saved on the Athlete Graph yet.",
     );
     expect(forCoach.reasons).not.toContain(
@@ -157,9 +166,132 @@ describe("Parent/Coach Board role boundaries (R2)", () => {
     );
   });
 
-  it("keeps review cadence, which is not private, for every caller", () => {
+  it("derives review cadence from check-ins the caller can read", () => {
     const projected = projectSupportSignalsForCaller(COACH, records(), NOW);
     expect(projected.reasons.join(" ")).toContain("Last check-in was 28 days ago");
+
+    const privateOnly = records({
+      checkIns: [
+        {
+          visibility: "athlete_private",
+          submittedAt: new Date("2026-02-01T00:00:00.000Z"),
+        },
+      ],
+      latestCheckInAt: new Date("2026-02-01T00:00:00.000Z"),
+    });
+    const forCoach = projectSupportSignalsForCaller(COACH, privateOnly, NOW);
+    expect(forCoach.reasons.join(" ")).not.toContain("Last check-in was 28 days ago");
+  });
+
+  it("intersects relationship grants with the role ceiling and the link", () => {
+    const narrowedRelationship = {
+      ...COACH,
+      effectiveReadVisibilities: ["share_safe_passport"] as const,
+    };
+    const projected = projectSupportSignalsForCaller(
+      narrowedRelationship,
+      records({
+        filmEvidence: [{ visibility: "coach_relevant" }],
+        needsReviewEvidence: [{ visibility: "coach_relevant" }],
+      }),
+      NOW,
+    );
+    expect(projected.openBarrierDomains).toEqual([]);
+    expect(projected.reasons).toContain("No film available in your view");
+    expect(projected.reasons.join(" ")).not.toContain("needs review");
+  });
+
+  it("intersects a narrowed link even when the relationship grant is wider", () => {
+    const narrowedLink: CallerProjection = {
+      ...COACH,
+      effectiveReadVisibilities: ["coach_relevant", "share_safe_passport"],
+      link: {
+        ...COACH.link!,
+        canReadScopes: ["share_safe_passport"],
+      },
+    };
+    const projected = projectSupportSignalsForCaller(
+      narrowedLink,
+      records({
+        filmEvidence: [{ visibility: "coach_relevant" }],
+        needsReviewEvidence: [{ visibility: "coach_relevant" }],
+      }),
+      NOW,
+    );
+    expect(projected.openBarrierDomains).toEqual([]);
+    expect(projected.reasons).toContain("No film available in your view");
+  });
+
+  it("applies trainer domain restrictions only when the link lists domains", () => {
+    const trainer: CallerProjection = {
+      relationshipType: "trainer",
+      effectiveReadVisibilities: [
+        "support_team",
+        "coach_relevant",
+        "share_safe_passport",
+      ],
+      link: {
+        ...COACH.link!,
+        role: "trainer",
+        canReadScopes: [
+          "support_team",
+          "coach_relevant",
+          "share_safe_passport",
+        ],
+        authorizedDomains: ["movement_quality"],
+      },
+    };
+    const projected = projectSupportSignalsForCaller(trainer, records(), NOW);
+    expect(projected.openBarrierDomains).toEqual(["movement_quality"]);
+    expect(projected.openBarrierDomains).not.toContain("academic_life_stability");
+
+    const unrestricted: CallerProjection = {
+      relationshipType: "trainer",
+      effectiveReadVisibilities: [
+        "support_team",
+        "coach_relevant",
+        "share_safe_passport",
+      ],
+      link: {
+        ...COACH.link!,
+        role: "trainer",
+        canReadScopes: [
+          "support_team",
+          "coach_relevant",
+          "share_safe_passport",
+        ],
+        authorizedDomains: [],
+      },
+    };
+    const open = projectSupportSignalsForCaller(unrestricted, records(), NOW);
+    expect(open.openBarrierDomains).toContain("movement_quality");
+  });
+
+  it("lets a no-link relationship use the role ceiling and relationship grants", () => {
+    const noLinkCoach = {
+      relationshipType: "coach" as const,
+      link: null,
+      effectiveReadVisibilities: ["coach_relevant", "share_safe_passport"] as const,
+    };
+    const projected = projectSupportSignalsForCaller(noLinkCoach, records(), NOW);
+    expect(projected.openBarrierDomains).toEqual(["movement_quality"]);
+    expect(projected.openBarrierDomains).not.toContain("academic_life_stability");
+  });
+
+  it("proves the owner can read a private marker the coach cannot", () => {
+    const privateFilm = records({
+      filmEvidence: [{ visibility: "athlete_private" }],
+      needsReviewEvidence: [{ visibility: "athlete_private" }],
+    });
+    const forAthlete = projectSupportSignalsForCaller(ATHLETE, privateFilm, NOW);
+    expect(forAthlete.reasons.join(" ")).not.toContain("No film");
+    expect(forAthlete.reasons).toContain(
+      "At least one saved evidence item is marked needs review.",
+    );
+
+    const forCoach = projectSupportSignalsForCaller(COACH, privateFilm, NOW);
+    expect(forCoach.reasons).toContain("No film available in your view");
+    expect(forCoach.reasons.join(" ")).not.toContain("needs review");
   });
 
   it("renders the printable family summary from the projected set only", () => {
@@ -204,7 +336,8 @@ describe("invitation acceptance carries the resolved athlete (R3)", () => {
 
     // The id the client needs, and the selection the gateway needs.
     expect(actions).toContain("athleteId: outcome.athleteId");
-    expect(actions).toContain("setActiveAthleteId(user.id, outcome.athleteId)");
+    expect(actions).toContain("selectInvitedAthlete(store, user.id, outcome.athleteId)");
+    expect(actions).toContain("selection_failed");
   });
 
   it("never trusts a client-supplied athlete id when switching", () => {

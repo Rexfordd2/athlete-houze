@@ -5,10 +5,8 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { AHMonogram } from "@/components/brand/Logo";
 import { DashboardHeader } from "@/components/athlete-houze/DashboardHeader";
-import {
-  AthleteToolDrawer,
-  AthleteToolSidebar,
-} from "@/components/athlete-houze/AthleteToolNav";
+import { AthleteToolSidebar } from "@/components/athlete-houze/AthleteToolNav";
+import { BoardDocumentToolDrawer } from "@/components/athlete-houze/BoardDocumentToolDrawer";
 import type { WorkspaceContext } from "@/lib/athlete-houze/workspace-context-types";
 
 /**
@@ -43,7 +41,7 @@ function MinimalBoardDocumentHeader() {
             Recruiting Board
           </p>
         </div>
-        <AthleteToolDrawer allBreakpoints />
+        <BoardDocumentToolDrawer />
       </div>
     </header>
   );
@@ -68,7 +66,7 @@ export function DashboardChrome({
   /**
    * Authorized shell projection from the layout. Null on the board document,
    * which skips resolution to protect its Worker CPU budget — the drawer there
-   * falls back to the unprojected registry.
+   * hydrates a role-aware menu after mount instead of advertising every tool.
    */
   workspace?: WorkspaceContext | null;
 }) {

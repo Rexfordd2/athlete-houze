@@ -288,7 +288,7 @@ describe("Parent/Coach Board signals", () => {
     const derive = read("src/lib/support-team/derive-signals.ts");
     expect(derive).toContain("athleteDomainBarriers");
     expect(derive).toContain("athleteGraphEvidence");
-    expect(derive).toContain("findLatestCheckInAt");
+    expect(derive).toContain("findRecentCheckIns");
 
     const page = read("src/app/dashboard/support-team/page.tsx");
     expect(page).not.toContain("filmGap: true");

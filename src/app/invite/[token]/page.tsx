@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { db } from "@/db/client";
 import { InviteAcceptClient } from "@/components/support-team/InviteAcceptClient";
+import { getOwnershipStore } from "@/lib/auth";
+import { getOptionalAuthenticatedIdentity } from "@/lib/auth/identity";
 import {
   previewSupportInvitation,
   type InvitationPreview,
@@ -25,13 +27,18 @@ interface InvitePageProps {
  * nothing is written — acceptance happens in the action, as the signed-in
  * invitee. Only the athlete's display name and the offered role are shown,
  * which is what the token already implies.
+ *
+ * A signed-in claimant who already accepted sees a resumable continuation.
+ * That lookup is read-only: an anonymous visitor is never written into the
+ * users table just to preview a link.
  */
 export default async function InviteAcceptPage({ params }: InvitePageProps) {
   const { token } = await params;
+  const viewerUserId = await resolvePreviewViewerUserId();
 
   let preview: InvitationPreview;
   try {
-    preview = await previewSupportInvitation(db, token);
+    preview = await previewSupportInvitation(db, token, { viewerUserId });
   } catch {
     preview = { status: "not_found" };
   }
@@ -43,4 +50,17 @@ export default async function InviteAcceptPage({ params }: InvitePageProps) {
       </main>
     </div>
   );
+}
+
+async function resolvePreviewViewerUserId(): Promise<string | null> {
+  const identity = await getOptionalAuthenticatedIdentity();
+  if (!identity.authenticated) return null;
+  try {
+    const user = await getOwnershipStore().findUserByClerkSubject(
+      identity.subject,
+    );
+    return user?.id ?? null;
+  } catch {
+    return null;
+  }
 }

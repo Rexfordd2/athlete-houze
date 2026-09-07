@@ -15,6 +15,7 @@ import { expectNoBlockingAxeViolations } from "../helpers/axe-blocking";
 import { formatOffenders, measureLayout } from "../helpers/measure-layout";
 import {
   athleteEmail,
+  expectNoLoadOrDenial,
   gateAuthenticatedAcceptance,
   signInWithAthleteRecord,
 } from "../helpers/authenticated-acceptance";
@@ -37,15 +38,60 @@ const REQUIRED_WIDTHS = [
  * the two lists honest about which surfaces the 44px rule is enforced on.
  */
 const RETAINED_TOOLS = [
-  { path: "/dashboard", name: "Home", targets: true },
-  { path: "/dashboard/recruiting-board", name: "Recruiting Board", targets: true },
-  { path: "/dashboard/recruiting-fitmap", name: "Recruiting FitMap", targets: true },
-  { path: "/dashboard/athlete-graph", name: "Athlete Graph", targets: true },
-  { path: "/dashboard/intelligence", name: "Intelligence", targets: true },
-  { path: "/dashboard/passport", name: "Athlete Passport", targets: true },
-  { path: "/dashboard/autopilot", name: "AI Autopilot", targets: true },
-  { path: "/dashboard/support-team", name: "Parent/Coach Board", targets: true },
-  { path: "/dashboard/highlights", name: "Highlight Library", targets: false },
+  {
+    path: "/dashboard",
+    name: "Home",
+    targets: true,
+    ready: /your next step|emphasized|do this next/i,
+  },
+  {
+    path: "/dashboard/recruiting-board",
+    name: "Recruiting Board",
+    targets: true,
+    ready: /recruiting board|best 25|build your board/i,
+  },
+  {
+    path: "/dashboard/recruiting-fitmap",
+    name: "Recruiting FitMap",
+    targets: true,
+    ready: /fitmap|programs|shortlist/i,
+  },
+  {
+    path: "/dashboard/athlete-graph",
+    name: "Athlete Graph",
+    targets: true,
+    ready: /athlete graph|saved identity|add a measurement/i,
+  },
+  {
+    path: "/dashboard/intelligence",
+    name: "Intelligence",
+    targets: true,
+    ready: /intelligence/i,
+  },
+  {
+    path: "/dashboard/passport",
+    name: "Athlete Passport",
+    targets: true,
+    ready: /passport/i,
+  },
+  {
+    path: "/dashboard/autopilot",
+    name: "AI Autopilot",
+    targets: true,
+    ready: /your next step|generate my first plan/i,
+  },
+  {
+    path: "/dashboard/support-team",
+    name: "Parent/Coach Board",
+    targets: true,
+    ready: /open requests|parent\/coach|check-in/i,
+  },
+  {
+    path: "/dashboard/highlights",
+    name: "Highlight Library",
+    targets: false,
+    ready: /highlight library|clips/i,
+  },
 ];
 
 test.describe("populated retained tools", () => {
@@ -67,13 +113,15 @@ test.describe("populated retained tools", () => {
 
         // The screen the athlete actually landed on, not a denial or a
         // redirect back to the gateway.
-        expect(page.url(), `${tool.name} destination`).not.toMatch(
-          /access-denied|sign-in|dashboard\/setup/,
-        );
+        await expectNoLoadOrDenial(page, tool.name);
         await expect(
           page.getByRole("heading", { level: 1 }),
           `${tool.name} has one H1`,
         ).toHaveCount(1);
+        await expect(
+          page.getByText(tool.ready).first(),
+          `${tool.name} shows populated tool content, not an empty/error shell`,
+        ).toBeVisible();
 
         await expectNoBlockingAxeViolations(page, `${tool.name} populated`);
 

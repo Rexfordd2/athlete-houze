@@ -102,7 +102,11 @@ export async function refreshSupportCheckInRequests(
    */
   const proposed = decideSupportCheckInRequests(state, derived.signals, now);
   const visibleReasons = projectSupportSignalsForCaller(
-    { relationshipType: input.caller.relationshipType, link: input.caller.link },
+    {
+      relationshipType: input.caller.relationshipType,
+      link: input.caller.link,
+      effectiveReadVisibilities: input.caller.effectiveReadVisibilities,
+    },
     derived.records,
     now,
   ).reasons;

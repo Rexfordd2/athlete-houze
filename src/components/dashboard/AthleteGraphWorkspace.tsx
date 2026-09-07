@@ -179,7 +179,7 @@ function ProfileTab({
 
       {canEdit ? (
         <Panel title="Add a measurement" headingId="graph-add-measurement">
-          <GraphMeasurementForm />
+          <GraphMeasurementForm athleteId={athleteId} />
         </Panel>
       ) : null}
 

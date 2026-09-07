@@ -3,6 +3,7 @@ import type {
   AthleteDataVisibility,
   AthleteGraphDomain,
 } from "@/db/schema/athlete-graph";
+import { athleteDataVisibilities } from "@/db/schema/athlete-graph";
 import {
   describeSupportSignals,
   uniqueDomains,
@@ -10,6 +11,7 @@ import {
   type DerivedSupportRecords,
 } from "./derive-signals";
 import { filterPayloadForRole } from "./private-fields";
+import { intersectScopes } from "./permissions";
 import {
   ROLE_READ_CEILINGS,
   stakeholderRoleForRelationship,
@@ -22,37 +24,71 @@ import {
 /**
  * Field-level projection for the Parent/Coach Board.
  *
- * A caller sees a check-in only when its visibility is inside both their role
- * ceiling and the scopes their own link was granted — the link can narrow the
- * ceiling but never widen it. Payload fields are then filtered again per role,
- * so a coach never receives family, academic, or private recovery text even
- * when the surrounding record is coach-relevant.
+ * A caller sees a check-in only when its visibility is inside the intersection
+ * of their relationship's effective read grants, their role ceiling, and the
+ * scopes their own link was granted. The link can narrow the ceiling but never
+ * widen it. Payload fields are then filtered again per role, so a coach never
+ * receives family, academic, or private recovery text even when the
+ * surrounding record is coach-relevant.
  */
+
+const ATHLETE_DEFAULT_VISIBILITIES: AthleteDataVisibility[] = [
+  "athlete_private",
+  "athlete_and_guardian",
+  "support_team",
+  "coach_relevant",
+  "share_safe_passport",
+];
+
+const VISIBILITY_SET = new Set<string>(athleteDataVisibilities);
 
 export interface CallerProjection {
   relationshipType: AthleteRelationshipType;
   link: SupportStakeholderLink | null;
+  /**
+   * Visibility-shaped names from the relationship's effective read scope.
+   * Omitted means "not supplied" and the role ceiling is used. An empty
+   * array is a real answer: the relationship grants no visibility names.
+   */
+  effectiveReadVisibilities?: readonly AthleteDataVisibility[];
+}
+
+export function visibilitiesFromPermissionReads(
+  reads: readonly string[],
+): AthleteDataVisibility[] {
+  return reads.filter((scope): scope is AthleteDataVisibility =>
+    VISIBILITY_SET.has(scope),
+  );
 }
 
 export function allowedReadVisibilities(
   caller: CallerProjection,
 ): AthleteDataVisibility[] {
   const role = stakeholderRoleForRelationship(caller.relationshipType);
-
-  if (!role) {
-    // The athlete sees their own record, except operator-only review notes.
-    return [
-      "athlete_private",
-      "athlete_and_guardian",
-      "support_team",
-      "coach_relevant",
-      "share_safe_passport",
-    ];
+  const ceiling = role ? ROLE_READ_CEILINGS[role] : ATHLETE_DEFAULT_VISIBILITIES;
+  const fromRelationship =
+    caller.effectiveReadVisibilities === undefined
+      ? ceiling
+      : caller.effectiveReadVisibilities;
+  let allowed = intersectScopes(fromRelationship, ceiling);
+  if (caller.link) {
+    allowed = intersectScopes(allowed, caller.link.canReadScopes);
   }
+  return allowed;
+}
 
-  const ceiling = ROLE_READ_CEILINGS[role];
-  if (!caller.link) return [...ceiling];
-  return ceiling.filter((scope) => caller.link?.canReadScopes.includes(scope));
+/**
+ * Domain restriction from the current permission model.
+ *
+ * An empty list means no domain restriction except for trainers, who already
+ * receive a seeded default list. We do not invent a new meaning for empty.
+ */
+export function allowedBarrierDomains(
+  caller: CallerProjection,
+): AthleteGraphDomain[] | null {
+  const domains = caller.link?.authorizedDomains ?? [];
+  if (domains.length === 0) return null;
+  return domains;
 }
 
 function payloadRole(
@@ -118,13 +154,9 @@ export function projectOpenRequestsForCaller(
  * rows may be rendered without passing through here first.
  *
  * Withholding is the default. A row whose visibility falls outside the
- * caller's effective read scope — their role ceiling narrowed by the scopes
- * their own link was actually granted — contributes nothing: not a label, not
- * a detail, and not a count. That matters because the count alone is
- * revealing: telling a coach "open barriers recorded in 2 domains" discloses
- * that private academic or recovery work exists even when the labels are
- * hidden. So the reason lines are rebuilt from the projected rows rather than
- * filtered after the fact.
+ * caller's effective read scope — relationship grants, role ceiling, and
+ * link scopes — contributes nothing: not a label, not a detail, and not a
+ * count. Cadence is taken only from check-ins this caller can read.
  */
 export interface ProjectedSupportSignals {
   openBarrierDomains: AthleteGraphDomain[];
@@ -141,26 +173,42 @@ export function projectSupportSignalsForCaller(
     rows: readonly T[],
   ) => rows.filter((row) => allowed.has(row.visibility));
 
-  const barriers = readable(records.barriers);
+  const domainAllowlist = allowedBarrierDomains(caller);
+  const barriers = readable(records.barriers).filter((row) =>
+    domainAllowlist ? domainAllowlist.includes(row.domain) : true,
+  );
   const openBarrierDomains = uniqueDomains(barriers);
 
-  /*
-   * Review cadence is a property of the check-ins this caller can already see,
-   * so it is safe to report — but only against the anchor. When the caller can
-   * read no barriers and no evidence, they still get the cadence line, which is
-   * what makes an overdue coach verification actionable for them.
-   */
-  const overdueReviewDays = records.reviewAnchor
-    ? wholeDaysBetween(records.reviewAnchor, now)
+  const readableCheckIns = readable(records.checkIns);
+  const latestReadableCheckIn = readableCheckIns.reduce<Date | null>(
+    (latest, row) => {
+      if (!latest || row.submittedAt.getTime() > latest.getTime()) {
+        return row.submittedAt;
+      }
+      return latest;
+    },
+    null,
+  );
+  const reviewAnchor = latestReadableCheckIn ?? records.accountSince ?? null;
+  const overdueReviewDays = reviewAnchor
+    ? wholeDaysBetween(reviewAnchor, now)
     : undefined;
+
+  const readableFilm = readable(records.filmEvidence);
+  const filmAvailability =
+    readableFilm.length > 0
+      ? ("present" as const)
+      : records.filmEvidence.length > 0
+        ? ("withheld" as const)
+        : ("absent" as const);
 
   return {
     openBarrierDomains,
     reasons: describeSupportSignals({
       barrierDomains: openBarrierDomains,
-      hasFilm: readable(records.filmEvidence).length > 0,
+      filmAvailability,
       needsReviewCount: readable(records.needsReviewEvidence).length,
-      latestCheckInAt: records.latestCheckInAt,
+      latestCheckInAt: latestReadableCheckIn,
       overdueReviewDays,
     }),
   };

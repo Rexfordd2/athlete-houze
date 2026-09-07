@@ -16,8 +16,10 @@ import {
   findStakeholderLinkForAthlete,
   mapLink,
 } from "./repository";
+import { visibilitiesFromPermissionReads } from "./project-board";
 import type { SupportPrincipal, SupportStakeholderLink } from "./types";
 import { stakeholderRoleForRelationship } from "./types";
+import type { AthleteDataVisibility } from "@/db/schema/athlete-graph";
 
 export { stakeholderRoleForRelationship, viewerRoleLabel } from "./types";
 
@@ -51,6 +53,11 @@ export interface SupportBoardCaller {
   stakeholderRole: StakeholderRole | null;
   /** The caller's own active stakeholder link, when one exists. */
   link: SupportStakeholderLink | null;
+  /**
+   * Visibility-shaped names from the authorized relationship's effective
+   * read scope. Intersected with the role ceiling and link at projection.
+   */
+  effectiveReadVisibilities: AthleteDataVisibility[];
   /**
    * Engine principal. Null when a non-athlete caller holds an ownership
    * relationship but no active stakeholder link, which is enough to read the
@@ -115,6 +122,9 @@ export async function resolveSupportBoardCaller(
   const canManageMembers = access.effectiveScope.write.includes(
     SUPPORT_BOARD_MANAGE_RESOURCE,
   );
+  const effectiveReadVisibilities = visibilitiesFromPermissionReads(
+    access.effectiveScope.read,
+  );
 
   if (!stakeholderRole) {
     return {
@@ -124,6 +134,7 @@ export async function resolveSupportBoardCaller(
       relationshipType,
       stakeholderRole: null,
       link: null,
+      effectiveReadVisibilities,
       principal: {
         kind: "athlete",
         athleteId,
@@ -147,6 +158,7 @@ export async function resolveSupportBoardCaller(
     relationshipType,
     stakeholderRole,
     link,
+    effectiveReadVisibilities,
     principal: link
       ? {
           kind: "stakeholder",

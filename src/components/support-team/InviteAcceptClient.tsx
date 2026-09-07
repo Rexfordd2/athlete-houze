@@ -26,7 +26,7 @@ const CLOSED_COPY: Record<string, { title: string; body: string }> = {
   },
   already_used: {
     title: "This invite was already used",
-    body: "Someone has already accepted it. If that was you, sign in and open the Parent/Coach Board.",
+    body: "Someone has already accepted it. If that was you, sign in with the same account and open this link again to finish.",
   },
   superseded: {
     title: "This invite is out of date",
@@ -45,8 +45,14 @@ export function InviteAcceptClient({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [needsSignIn, setNeedsSignIn] = useState(false);
+  const [selectionRetry, setSelectionRetry] = useState(false);
 
-  if (preview.status !== "open") {
+  const showContinuation =
+    preview.status === "open" ||
+    preview.status === "resumable" ||
+    selectionRetry;
+
+  if (!showContinuation) {
     const copy = CLOSED_COPY[preview.status] ?? CLOSED_COPY.not_found;
     return (
       <GlassPanel>
@@ -59,22 +65,36 @@ export function InviteAcceptClient({
     );
   }
 
+  const openPreview =
+    preview.status === "open" || preview.status === "resumable"
+      ? preview
+      : null;
+  const isResume = preview.status === "resumable" || selectionRetry;
+
   return (
     <GlassPanel accentColor="#c9a962">
       <p className="font-hud text-xs uppercase tracking-wider text-gold">
         Support team invitation
       </p>
       <h1 className="mt-2 font-display text-3xl text-white">
-        Join {preview.athleteDisplayName}’s team
+        {isResume
+          ? `Continue joining ${openPreview?.athleteDisplayName ?? "this athlete"}’s team`
+          : `Join ${openPreview?.athleteDisplayName ?? "this athlete"}’s team`}
       </h1>
-      <p className="mt-3 text-sm text-muted">
-        Role: <span className="text-white">{preview.roleLabel}</span> · expires{" "}
-        {new Date(preview.expiresAt).toLocaleDateString()}
-      </p>
+      {openPreview ? (
+        <p className="mt-3 text-sm text-muted">
+          Role: <span className="text-white">{openPreview.roleLabel}</span> · expires{" "}
+          {new Date(openPreview.expiresAt).toLocaleDateString()}
+        </p>
+      ) : (
+        <p className="mt-3 text-sm text-muted">
+          Your access is ready. Select this athlete to finish.
+        </p>
+      )}
       <p className="mt-2 text-sm text-muted">
-        Accepting activates least-privilege access only. You will not see private
-        fields outside your role. Parents cannot send athlete outreach. Coaches
-        do not receive family or financial details.
+        {isResume
+          ? "A previous attempt did not finish selecting this athlete. Continue to complete the remaining step. You will not see private fields outside your role."
+          : "Accepting activates least-privilege access only. You will not see private fields outside your role. Parents cannot send athlete outreach. Coaches do not receive family or financial details."}
       </p>
 
       {error ? (
@@ -101,6 +121,9 @@ export function InviteAcceptClient({
               const result = await acceptSupportInviteAction({ token });
               if (!result.success) {
                 if (result.reason === "signed_out") setNeedsSignIn(true);
+                if (result.reason === "selection_failed") {
+                  setSelectionRetry(true);
+                }
                 setError(result.error);
                 return;
               }
@@ -109,7 +132,7 @@ export function InviteAcceptClient({
             });
           }}
         >
-          Accept invitation
+          {isResume ? "Continue" : "Accept invitation"}
         </button>
       )}
     </GlassPanel>

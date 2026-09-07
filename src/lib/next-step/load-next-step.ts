@@ -1,7 +1,7 @@
 import "server-only";
 
 import { db } from "@/db/client";
-import { findLatestSessionIdForAuthenticatedOwner } from "@/lib/auth/authenticated-session-owner";
+import { findLatestSessionIdForAthlete } from "@/lib/auth/authenticated-session-owner";
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
 import { readOpenAutopilotActions } from "@/lib/autopilot/read-actions";
 import { deriveLifecycle, familyNextAction } from "@/lib/launch-fulfillment/lifecycle";
@@ -64,7 +64,7 @@ export async function loadNextStep(input: {
   let sessionId: string | null = null;
   let sessionUnavailable = false;
   try {
-    sessionId = await findLatestSessionIdForAuthenticatedOwner(input.userId);
+    sessionId = await findLatestSessionIdForAthlete(input.athleteId);
   } catch {
     sessionUnavailable = true;
   }
@@ -85,8 +85,8 @@ export async function loadNextStep(input: {
         decisionInput.draftCount = client.draftCount ?? null;
         decisionInput.failure = client.failure ?? null;
       } else {
-        // The owner's latest session no longer resolves for them. Treat that
-        // as unavailable rather than silently recommending a rebuild.
+        // The athlete's session no longer resolves for this viewer. Treat
+        // that as unavailable rather than silently recommending a rebuild.
         sessionUnavailable = true;
       }
     } catch {
@@ -98,9 +98,13 @@ export async function loadNextStep(input: {
     decisionInput.sessionUnavailable = true;
   }
 
+  let queueUnavailable = false;
   const [sprintCase, autopilotActions, provenance] = await Promise.all([
     getProofSprintCaseForAthlete(input.athleteId).catch(() => null),
-    readOpenAutopilotActions(input.athleteId).catch(() => []),
+    readOpenAutopilotActions(input.athleteId).catch(() => {
+      queueUnavailable = true;
+      return [] as AutopilotActionRow[];
+    }),
     readRecommendationProvenance(db, {
       athleteId: input.athleteId,
       generatedAt: input.planGeneratedAt ?? null,
@@ -130,7 +134,9 @@ export async function loadNextStep(input: {
     provenance,
     loadError: sessionUnavailable
       ? "Your recruiting board could not be loaded. Your saved work is unchanged."
-      : null,
+      : queueUnavailable
+        ? "Your action queue could not be loaded. Your saved work is unchanged."
+        : null,
   });
 
   const stepActionId = model.step?.autopilotActionId ?? null;

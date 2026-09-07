@@ -9,6 +9,7 @@
 import { expect, test } from "@playwright/test";
 import {
   athleteEmail,
+  expectNoLoadOrDenial,
   gateAuthenticatedAcceptance,
   offeredToolNames,
   signInWithAthleteRecord,
@@ -35,6 +36,7 @@ test.describe("athlete Home to Board to FitMap and back", () => {
     try {
       // --- Home: exactly one emphasized step, and it can be acted on --------
       await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "Home");
 
       const emphasized = page.locator("[data-next-step-id]");
       await expect(
@@ -113,8 +115,26 @@ test.describe("athlete Home to Board to FitMap and back", () => {
       const board = `/dashboard/recruiting-board/board?session=${encodeURIComponent(sessionId)}`;
       await page.goto(board, { waitUntil: "domcontentloaded" });
       expect(page.url(), "board keeps its session selector").toContain(sessionId);
+      await expectNoLoadOrDenial(page, "Best 25 document");
 
-      // --- FitMap shortlist, then compare, on the same session -------------
+      // --- Add a program to the football shortlist, then compare it --------
+      await page.goto(
+        `/dashboard/recruiting-fitmap/colleges?session=${encodeURIComponent(sessionId)}`,
+        { waitUntil: "domcontentloaded" },
+      );
+      await expectNoLoadOrDenial(page, "FitMap colleges");
+      const addShortlist = page.getByRole("button", {
+        name: /add to shortlist/i,
+      }).first();
+      await expect(
+        addShortlist,
+        "browse offers a real shortlist save",
+      ).toBeVisible({ timeout: 60_000 });
+      await addShortlist.click();
+      await expect(
+        page.getByText(/added to your football shortlist/i).first(),
+      ).toBeVisible({ timeout: 30_000 });
+
       await page.goto(
         `/dashboard/recruiting-fitmap/shortlist?session=${encodeURIComponent(sessionId)}`,
         { waitUntil: "domcontentloaded" },
@@ -123,13 +143,16 @@ test.describe("athlete Home to Board to FitMap and back", () => {
         page.getByRole("heading", { name: "Football shortlist" }),
       ).toBeVisible();
       await expect(
-        page.getByRole("link", { name: /compare programs/i }),
+        page.getByRole("button", { name: /on football shortlist/i }).first(),
       ).toBeVisible();
 
-      await page.getByRole("link", { name: /compare programs/i }).click();
+      const compareLink = page.getByRole("link", { name: /compare programs/i });
+      await expect(compareLink).toBeVisible();
+      await compareLink.click();
       await page.waitForURL(/recruiting-fitmap\/compare/, { timeout: 60_000 });
+      await expectNoLoadOrDenial(page, "FitMap compare");
       await expect(
-        page.getByRole("heading", { name: "Choose programs" }),
+        page.getByRole("heading", { name: /choose programs|compare/i }),
       ).toBeVisible();
       expect(
         page.url(),

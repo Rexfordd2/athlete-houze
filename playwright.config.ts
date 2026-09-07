@@ -1,14 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
-import dotenv from "dotenv";
-import path from "node:path";
+import { loadClerkTestingEnv } from "./e2e/helpers/clerk-testing-env";
 
 /**
- * Clerk keys are loaded only from the local ignored credentials file into this
- * test process. Values are never logged.
+ * Clerk keys load from `e2e/.env.clerk.testing.local` — the same file the
+ * authenticated acceptance helper reads. Values are never logged.
  */
-dotenv.config({
-  path: path.resolve(__dirname, ".env.clerk.testing.local"),
-});
+loadClerkTestingEnv();
 
 const PREVIEW_BASE_URL =
   process.env.PLAYWRIGHT_BASE_URL?.trim() ||

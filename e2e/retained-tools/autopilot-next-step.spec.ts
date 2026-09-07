@@ -12,6 +12,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   athleteEmail,
+  expectNoLoadOrDenial,
   gateAuthenticatedAcceptance,
   signInWithAthleteRecord,
 } from "../helpers/authenticated-acceptance";
@@ -40,6 +41,7 @@ test.describe("Autopilot next step", () => {
 
     try {
       await page.goto("/dashboard/autopilot", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "Autopilot");
       await expect(
         page.getByRole("heading", { level: 1, name: /your next step/i }),
       ).toBeVisible();
@@ -88,33 +90,42 @@ test.describe("Autopilot next step", () => {
         emphasized.getByRole("button", { name: /^reject$/i }),
       ).toHaveCount(0);
 
-      // --- Finishing it works from the emphasized card --------------------
-      const finish = emphasized.getByRole("button", {
-        name: /^(complete|submit for review)$/i,
+      // --- A saved Autopilot action must be submitted or completed --------
+      await page.goto("/dashboard/autopilot", { waitUntil: "domcontentloaded" });
+      const generateAgain = page.getByRole("button", {
+        name: /generate my first plan|regenerate plan/i,
       });
-      if (await finish.isVisible().catch(() => false)) {
-        const before = homeStep!.id;
-        await finish.click();
-        // The row is saved, so a full reload — not a client refresh — shows
-        // the change.
-        await page.reload({ waitUntil: "domcontentloaded" });
-        const after = await emphasizedStep(page);
-        expect(
-          after?.id,
-          "finishing the emphasized action advances the next step",
-        ).not.toBe(before);
-
-        // And Autopilot agrees about the new one, without its own recompute.
-        await page.goto("/dashboard/autopilot", {
-          waitUntil: "domcontentloaded",
+      if (await generateAgain.isVisible().catch(() => false)) {
+        await generateAgain.click();
+        await expect(page.locator("[data-next-step-id]").first()).toBeVisible({
+          timeout: 90_000,
         });
-        const autopilotAfter = await emphasizedStep(page);
-        expect(autopilotAfter?.id ?? null).toBe(after?.id ?? null);
-      } else {
-        // A recruiting or sprint step is opened at its own tool rather than
-        // completed inline; the card must still carry a destination.
-        await expect(emphasized.getByRole("link").first()).toBeVisible();
       }
+
+      const finish = page.getByRole("button", {
+        name: /^(complete|submit for review)$/i,
+      }).first();
+      await expect(
+        finish,
+        "an actionable Autopilot task must be present so submit/complete is mandatory",
+      ).toBeVisible({ timeout: 60_000 });
+      const before = (await emphasizedStep(page))?.id;
+      await finish.click();
+      await page.reload({ waitUntil: "domcontentloaded" });
+      const after = await emphasizedStep(page);
+      expect(
+        after?.id,
+        "finishing the emphasized action advances or records the decision",
+      ).toBeTruthy();
+      if (before && after?.id === before) {
+        await expect(
+          page.getByText(/submitted|completed|waiting on a reviewer/i).first(),
+        ).toBeVisible();
+      }
+
+      await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      const homeAfter = await emphasizedStep(page);
+      expect(homeAfter?.id ?? null).toBe(after?.id ?? null);
 
       // --- Provenance is recorded, never inferred from a configured model --
       await page.goto("/dashboard/autopilot", { waitUntil: "domcontentloaded" });

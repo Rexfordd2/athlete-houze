@@ -7,7 +7,7 @@ import type {
   AthleteDataVisibility,
   AthleteGraphDomain,
 } from "@/db/schema/athlete-graph";
-import { findLatestCheckInAt } from "./repository";
+import { findRecentCheckIns } from "./repository";
 import type { CheckInSignals } from "./types";
 
 /**
@@ -68,10 +68,17 @@ export interface BarrierRecord extends VisibilityTaggedRecord {
   domain: AthleteGraphDomain;
 }
 
+export interface CheckInRecord extends VisibilityTaggedRecord {
+  submittedAt: Date;
+}
+
 export interface DerivedSupportRecords {
   barriers: BarrierRecord[];
   filmEvidence: VisibilityTaggedRecord[];
   needsReviewEvidence: VisibilityTaggedRecord[];
+  checkIns: CheckInRecord[];
+  /** Account reference date when no readable check-in exists. */
+  accountSince: Date | null;
   latestCheckInAt: Date | null;
   /** Latest check-in, else the supplied account reference date. */
   reviewAnchor: Date | null;
@@ -99,14 +106,20 @@ export function wholeDaysBetween(from: Date, to: Date): number {
  */
 export function describeSupportSignals(input: {
   barrierDomains: readonly AthleteGraphDomain[];
-  hasFilm: boolean;
+  hasFilm?: boolean;
+  filmAvailability?: "present" | "absent" | "withheld";
   needsReviewCount: number;
   latestCheckInAt: Date | null;
   overdueReviewDays: number | undefined;
 }): string[] {
   const reasons: string[] = [];
+  const film =
+    input.filmAvailability ??
+    (input.hasFilm ? ("present" as const) : ("absent" as const));
 
-  if (!input.hasFilm) {
+  if (film === "withheld") {
+    reasons.push("No film available in your view");
+  } else if (film === "absent") {
     reasons.push("No film or media evidence is saved on the Athlete Graph yet.");
   }
   if (input.needsReviewCount > 0) {
@@ -142,7 +155,7 @@ export async function deriveSupportSignals(
 ): Promise<DerivedSupportSignals> {
   const now = input.now ?? new Date();
 
-  const [barriers, filmEvidence, needsReviewEvidence, latestCheckInAt] =
+  const [barriers, filmEvidence, needsReviewEvidence, checkIns] =
     await Promise.all([
       db
         .select({
@@ -180,8 +193,10 @@ export async function deriveSupportSignals(
           ),
         )
         .limit(READ_LIMIT),
-      findLatestCheckInAt(db, input.athleteId),
+      findRecentCheckIns(db, input.athleteId),
     ]);
+
+  const latestCheckInAt = checkIns[0]?.submittedAt ?? null;
 
   const openBarrierDomains = uniqueDomains(barriers);
 
@@ -212,6 +227,8 @@ export async function deriveSupportSignals(
       barriers,
       filmEvidence,
       needsReviewEvidence,
+      checkIns,
+      accountSince: input.since ?? null,
       latestCheckInAt,
       reviewAnchor,
     },

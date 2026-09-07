@@ -30,11 +30,13 @@ export function SupportMembersPanel({
   pendingInvites,
   canManageMembers,
   deliveryHonestyNote,
+  athleteId,
 }: {
   members: BoardMemberView[];
   pendingInvites: BoardPendingInviteView[];
   canManageMembers: boolean;
   deliveryHonestyNote: string;
+  athleteId: string;
 }) {
   const [pending, startTransition] = useTransition();
   const [notice, setNotice] = useState<string | null>(null);
@@ -117,7 +119,13 @@ export function SupportMembersPanel({
               disabled={pending}
               className="min-h-11 rounded-sm bg-gold/20 px-4 font-hud text-xs uppercase tracking-wider text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:opacity-50"
               onClick={() =>
-                run(() => inviteSupportMemberAction({ role, preferEmail: true }))
+                run(() =>
+                  inviteSupportMemberAction({
+                    role,
+                    preferEmail: true,
+                    expectedAthleteId: athleteId,
+                  }),
+                )
               }
             >
               Create secure invite
@@ -213,6 +221,7 @@ export function SupportMembersPanel({
                               newRole:
                                 nextRole[member.id] ??
                                 (member.role as StakeholderRole),
+                              expectedAthleteId: athleteId,
                             }),
                           )
                         }
@@ -225,7 +234,10 @@ export function SupportMembersPanel({
                         className="min-h-11 rounded-sm border border-rose-400/40 px-3 font-hud text-[10px] uppercase tracking-wider text-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:opacity-50"
                         onClick={() =>
                           run(() =>
-                            revokeSupportMemberAction({ linkId: member.id }),
+                            revokeSupportMemberAction({
+                              linkId: member.id,
+                              expectedAthleteId: athleteId,
+                            }),
                           )
                         }
                       >

@@ -215,7 +215,8 @@ describe("athlete recruiting navigation", () => {
       "utf8",
     );
     expect(chrome).toContain("isBoardDocumentPath");
-    expect(chrome).toContain("AthleteToolDrawer allBreakpoints");
+    expect(chrome).toContain("BoardDocumentToolDrawer");
+    expect(chrome).not.toContain("<AthleteToolDrawer allBreakpoints");
     // No sidebar and no extra data work on that document path.
     expect(chrome).not.toContain("useSearchParams(");
   });

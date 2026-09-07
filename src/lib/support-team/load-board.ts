@@ -105,6 +105,7 @@ export async function loadParentCoachBoard(
   const projection = {
     relationshipType: caller.relationshipType,
     link: caller.link,
+    effectiveReadVisibilities: caller.effectiveReadVisibilities,
   };
   const checkIns = projectCheckInsForCaller(projection, state.checkIns);
   const openRequests = projectOpenRequestsForCaller(projection, state.requests);

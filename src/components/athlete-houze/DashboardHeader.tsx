@@ -151,9 +151,10 @@ export function DashboardHeader({
           more than one gets a selector here; everyone else gets the name.
         */}
         {workspace ? (
-          <div className="hidden min-w-0 shrink sm:block">
+          <div className="min-w-0 max-w-[40%] shrink">
             <ActiveAthleteBadge
               athleteName={workspace.activeAthleteName}
+              athleteId={workspace.activeAthleteId}
               viewerRoleLabel={workspace.viewerRoleLabel}
               athletes={workspace.athletes}
             />

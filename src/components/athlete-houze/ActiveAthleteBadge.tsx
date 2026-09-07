@@ -19,10 +19,12 @@ import type { WorkspaceAthleteOption } from "@/lib/athlete-houze/workspace-conte
  */
 export function ActiveAthleteBadge({
   athleteName,
+  athleteId = null,
   viewerRoleLabel,
   athletes,
 }: {
   athleteName: string | null;
+  athleteId?: string | null;
   viewerRoleLabel: string | null;
   athletes: readonly WorkspaceAthleteOption[];
 }) {
@@ -33,11 +35,17 @@ export function ActiveAthleteBadge({
   if (!athleteName && athletes.length === 0) return null;
 
   const activeId =
-    athletes.find((option) => option.isActive)?.athleteId ?? undefined;
+    athletes.find((option) => option.isActive)?.athleteId ??
+    athleteId ??
+    undefined;
 
   if (athletes.length < 2) {
     return (
-      <p className="truncate text-xs text-muted" data-active-athlete={athleteName ?? ""}>
+      <p
+        className="truncate text-xs text-muted"
+        data-active-athlete={athleteName ?? ""}
+        data-active-athlete-id={activeId ?? ""}
+      >
         <span className="text-white/80">{athleteName}</span>
         {viewerRoleLabel ? ` · ${viewerRoleLabel}` : ""}
       </p>
@@ -57,6 +65,7 @@ export function ActiveAthleteBadge({
         value={activeId}
         disabled={pending}
         data-active-athlete={athleteName ?? ""}
+        data-active-athlete-id={activeId ?? ""}
         className="min-h-11 max-w-[14rem] truncate rounded-sm border border-white/15 bg-black/40 px-2 text-xs text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:opacity-60"
         onChange={(event) => {
           const athleteId = event.target.value;

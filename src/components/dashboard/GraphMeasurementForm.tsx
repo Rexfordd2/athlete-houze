@@ -13,7 +13,7 @@ import {
  * with a date and a source, so they survive a device change and are labeled as
  * self-reported rather than verified.
  */
-export function GraphMeasurementForm() {
+export function GraphMeasurementForm({ athleteId }: { athleteId: string }) {
   const [fieldId, setFieldId] = useState<string>(GRAPH_SELF_REPORTED_FIELDS[0].id);
   const [value, setValue] = useState("");
   const [message, setMessage] = useState<
@@ -28,7 +28,11 @@ export function GraphMeasurementForm() {
     setMessage(null);
     const submitted = value;
     startTransition(async () => {
-      const result = await saveGraphMeasurementAction(fieldId, submitted);
+      const result = await saveGraphMeasurementAction(
+        fieldId,
+        submitted,
+        athleteId,
+      );
       if (result.success) {
         setValue("");
         setMessage({

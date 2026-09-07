@@ -169,6 +169,18 @@ describe("decideNextStep precedence", () => {
     expect(model.loadError).toBeTruthy();
   });
 
+  it("keeps a queue load failure distinct from an empty queue", () => {
+    const model = decideNextStep(
+      baseInput({
+        loadError: "Your action queue could not be loaded. Your saved work is unchanged.",
+        autopilotActions: [],
+      }),
+    );
+
+    expect(model.loadError).toMatch(/action queue could not be loaded/);
+    expect(model.loadError).not.toMatch(/empty/i);
+  });
+
   it("sends a new athlete to finish their profile", () => {
     const model = decideNextStep(baseInput());
 
