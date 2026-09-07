@@ -1,3 +1,4 @@
+import type { AthleteRelationshipType } from "@/db/schema";
 import type {
   AthleteDataVisibility,
   AthleteGraphDomain,
@@ -295,6 +296,29 @@ export function productRoleFromStakeholder(
     default:
       return "operator";
   }
+}
+
+const STAKEHOLDER_ROLE_FOR_RELATIONSHIP: Record<
+  AthleteRelationshipType,
+  StakeholderRole | null
+> = {
+  athlete_self: null,
+  guardian: "guardian",
+  coach: "coach",
+  trainer: "trainer",
+  authorized_operator: "operator",
+};
+
+/** The stakeholder role an ownership relationship corresponds to, if any. */
+export function stakeholderRoleForRelationship(
+  type: AthleteRelationshipType,
+): StakeholderRole | null {
+  return STAKEHOLDER_ROLE_FOR_RELATIONSHIP[type];
+}
+
+export function viewerRoleLabel(type: AthleteRelationshipType): string {
+  const role = stakeholderRoleForRelationship(type);
+  return role ? stakeholderRoleLabel(role) : "Athlete";
 }
 
 export function stakeholderRoleLabel(role: StakeholderRole): string {
