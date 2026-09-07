@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { formatOffenders, measureLayout } from "../helpers/measure-layout";
 
 /**
  * Accessibility and responsive acceptance for the retained customer tools.
@@ -280,34 +281,34 @@ test.describe("Highlight Library accessibility", () => {
   });
 
   for (const viewport of REQUIRED_WIDTHS) {
-    test(`holds up at ${viewport.name} with no horizontal overflow`, async ({
+    test(`holds up at ${viewport.name} with nothing clipped and no small targets`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await openHighlightLibrary(page, HIGHLIGHTS);
 
-      const overflow = await page.evaluate(() => {
-        const doc = document.documentElement;
-        return doc.scrollWidth - doc.clientWidth;
-      });
-      expect(overflow, `${viewport.name} horizontal overflow px`).toBeLessThanOrEqual(2);
-
-      // Interactive controls stay at least 44px tall at every width.
-      const tooSmall = await page.evaluate(() => {
-        const targets = document.querySelectorAll<HTMLElement>(
-          "main a[href], main button, main select, main input:not([type=hidden])",
-        );
-        const offenders: string[] = [];
-        for (const el of targets) {
-          const box = el.getBoundingClientRect();
-          if (box.width === 0 && box.height === 0) continue;
-          if (box.height < 44) {
-            offenders.push(`${el.tagName}.${el.className}`.slice(0, 120));
-          }
-        }
-        return offenders;
-      });
-      expect(tooSmall, `${viewport.name} touch targets under 44px`).toEqual([]);
+      /*
+       * Measured per box, not from `documentElement.scrollWidth`: the global
+       * `body { overflow-x: hidden }` and the mobile-safety wrappers make a
+       * document-level scroll check read clean no matter what is clipped, so it
+       * cannot fail. `docOverflow` is asserted to be the flat 0 it always is,
+       * which is the point — it is reported here only so a future reader sees
+       * that the real signal is the element walk.
+       */
+      const { overflow, targets, clipped, docOverflow } = await measureLayout(page);
+      expect(docOverflow, "document-level scroll check (known to be blind)").toBe(0);
+      expect(
+        formatOffenders("past viewport", overflow),
+        `${viewport.name} boxes past the viewport`,
+      ).toEqual([]);
+      expect(
+        formatOffenders("clipped", clipped),
+        `${viewport.name} controls cut off by a clip`,
+      ).toEqual([]);
+      expect(
+        formatOffenders("target", targets),
+        `${viewport.name} controls under 44px`,
+      ).toEqual([]);
     });
   }
 
@@ -344,18 +345,54 @@ test.describe("Highlight Library accessibility", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openHighlightLibrary(page, HIGHLIGHTS);
     await expectNoBlockingViolations(page, `${HIGHLIGHTS} reduced motion`);
+
+    /*
+     * The preference is honored in `globals.css` for everything, rather than
+     * per component, so this checks that nothing on the page still animates or
+     * transitions for a viewer who asked it not to.
+     */
+    const moving = await page.evaluate(() => {
+      const offenders: string[] = [];
+      for (const el of document.querySelectorAll("body *")) {
+        const style = getComputedStyle(el);
+        const durations = [style.animationDuration, style.transitionDuration]
+          .join(",")
+          .split(",")
+          .map((value) => value.trim())
+          .filter(Boolean);
+        for (const duration of durations) {
+          const ms = duration.endsWith("ms")
+            ? Number.parseFloat(duration)
+            : Number.parseFloat(duration) * 1000;
+          if (Number.isFinite(ms) && ms > 1) {
+            offenders.push(`${el.tagName}.${String(el.className).slice(0, 60)} ${duration}`);
+          }
+        }
+      }
+      return offenders;
+    });
+    expect(moving, "elements still animating under reduced motion").toEqual([]);
   });
 
   test("stays legible at 200% zoom", async ({ page }) => {
+    // 1280x1024 zoomed to 200% leaves 640x512 CSS pixels.
     await page.setViewportSize({ width: 640, height: 512 });
     await openHighlightLibrary(page, HIGHLIGHTS);
 
-    const overflow = await page.evaluate(() => {
-      const doc = document.documentElement;
-      return doc.scrollWidth - doc.clientWidth;
-    });
-    expect(overflow, "200% zoom horizontal overflow px").toBeLessThanOrEqual(2);
+    const { overflow, targets, clipped } = await measureLayout(page);
+    expect(formatOffenders("past viewport", overflow), "200% zoom overflow").toEqual([]);
+    expect(formatOffenders("clipped", clipped), "200% zoom clipped controls").toEqual([]);
+    expect(formatOffenders("target", targets), "200% zoom targets").toEqual([]);
     await expect(page.locator("h1")).toBeVisible();
+
+    // Selecting a clip still works at this size, which is what the zoom is for.
+    await page
+      .getByRole("list", { name: /matching clips|all clips/i })
+      .getByRole("link")
+      .nth(1)
+      .click();
+    await page.waitForURL(/clip=/);
+    await expect(page.locator("#highlight-player")).toBeVisible();
   });
 });
 

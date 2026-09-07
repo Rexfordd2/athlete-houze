@@ -1,13 +1,17 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildFamilySummary } from "./family-summary";
+import { buildFamilySummary, checkInTriggerReason } from "./family-summary";
 import {
   allowedReadVisibilities,
   projectCheckInsForCaller,
   projectOpenRequestsForCaller,
 } from "./project-board";
-import { resolveSupportBoardTab, supportBoardTabHref } from "./board-tabs";
+import {
+  SUPPORT_BOARD_TABS,
+  resolveSupportBoardTab,
+  supportBoardTabHref,
+} from "./board-tabs";
 import { decideInvitationDelivery } from "./delivery";
 import { stakeholderRoleForRelationship, viewerRoleLabel } from "./types";
 import type {
@@ -409,18 +413,36 @@ describe("Invitation resolution and acceptance", () => {
 });
 
 describe("Reviews / Tasks / Members and the family summary", () => {
-  it("organizes the board into the three named tabs", () => {
-    expect(resolveSupportBoardTab(undefined)).toBe("reviews");
+  it("organizes the board into the three named tabs, opening on the viewer's own work", () => {
+    // Tasks is what a parent or coach came for, so it is first and default.
+    expect(SUPPORT_BOARD_TABS[0]?.id).toBe("tasks");
+    expect(resolveSupportBoardTab(undefined)).toBe("tasks");
+    expect(resolveSupportBoardTab("bogus")).toBe("tasks");
+    expect(supportBoardTabHref("tasks")).toBe("/dashboard/support-team");
+
+    // Every other tab keeps a working, bookmarkable URL.
+    expect(resolveSupportBoardTab("reviews")).toBe("reviews");
     expect(resolveSupportBoardTab("members")).toBe("members");
-    expect(resolveSupportBoardTab("bogus")).toBe("reviews");
-    expect(supportBoardTabHref("reviews")).toBe("/dashboard/support-team");
-    expect(supportBoardTabHref("tasks")).toBe("/dashboard/support-team?tab=tasks");
+    expect(supportBoardTabHref("reviews")).toBe("/dashboard/support-team?tab=reviews");
+    expect(supportBoardTabHref("members")).toBe("/dashboard/support-team?tab=members");
 
     const board = read("src/components/support-team/ParentCoachBoard.tsx");
     expect(board).toContain("SUPPORT_BOARD_TABS");
     for (const tab of ["reviews", "tasks", "members"]) {
       expect(board).toContain(`activeTab === "${tab}"`);
     }
+  });
+
+  it("explains an open request instead of printing its trigger key", () => {
+    expect(checkInTriggerReason("coach_verification_needed")).toBe(
+      "A claim is waiting on a coach to confirm it",
+    );
+    // An unmapped key says nothing rather than leaking an identifier.
+    expect(checkInTriggerReason("some_future_key")).toBeNull();
+
+    const board = read("src/components/support-team/ParentCoachBoard.tsx");
+    expect(board).not.toContain('triggerKey.replaceAll("_", " ")');
+    expect(board).toContain("checkInTriggerReason(request.triggerKey)");
   });
 
   it("builds the family summary from real records with no sprint input", () => {

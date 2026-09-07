@@ -6,7 +6,10 @@ import {
   supportBoardTabHref,
   type SupportBoardTabId,
 } from "@/lib/support-team/board-tabs";
-import { checkInKindLabel } from "@/lib/support-team/family-summary";
+import {
+  checkInKindLabel,
+  checkInTriggerReason,
+} from "@/lib/support-team/family-summary";
 import type { ParentCoachBoardModel } from "@/lib/support-team/load-board";
 import { FamilySummaryPanel } from "./FamilySummaryPanel";
 import { SupportCheckInPanel } from "./SupportCheckInPanel";
@@ -137,17 +140,21 @@ export function ParentCoachBoard({
                 waiting on review, or an overdue review — not on a weekly timer.
               </p>
             ) : (
-              <ul className="mt-4 space-y-2 text-sm">
+              <ul className="mt-4 space-y-3 text-sm">
                 {board.openRequests.map((request) => {
                   const due = formatDate(request.dueAt);
+                  const reason = checkInTriggerReason(request.triggerKey);
                   return (
-                    <li key={request.id} className="text-white">
-                      {checkInKindLabel(request.kind)}
-                      <span className="text-muted">
-                        {" "}
-                        · {request.triggerKey.replaceAll("_", " ")}
-                        {due ? ` · due ${due}` : ""}
-                      </span>
+                    <li key={request.id}>
+                      <p className="text-white">
+                        {checkInKindLabel(request.kind)}
+                        {due ? (
+                          <span className="text-muted"> · due {due}</span>
+                        ) : null}
+                      </p>
+                      {reason ? (
+                        <p className="mt-0.5 text-xs text-muted">{reason}</p>
+                      ) : null}
                     </li>
                   );
                 })}

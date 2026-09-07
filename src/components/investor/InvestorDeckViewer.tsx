@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AHMonogram } from "@/components/brand/Logo";
 import { GlowButton } from "@/components/ui/GlowButton";
 import { CarbonBackground } from "@/components/ui/CarbonBackground";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import {
   type InvestorDeckSlide,
   getDeckSlideSrc,
@@ -99,6 +100,7 @@ function SlideImage({
 
 export function InvestorDeckViewer() {
   const [activeIndex, setActiveIndex] = useState(0);
+  const reducedMotion = useReducedMotion();
   const total = investorDeckSlides.length;
   const activeSlide = investorDeckSlides[activeIndex];
 
@@ -172,27 +174,38 @@ export function InvestorDeckViewer() {
           </div>
         </div>
 
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeSlide.id}
-            initial={{ opacity: 0, x: 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -24 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden rounded-sm border border-white/10 shadow-[0_0_60px_rgba(0,180,255,0.08)]"
-          >
-            {activeSlide.visualStatus === "pending" ? (
-              <PendingVisualCard slide={activeSlide} />
-            ) : (
-              <SlideImage
-                src={getDeckSlideSrc(activeSlide.filename)}
-                alt={activeSlide.title}
-                priority={activeIndex === 0}
-                className="h-auto w-full"
-              />
-            )}
-          </motion.div>
-        </AnimatePresence>
+        {/*
+          The slide slides in from the right, which at 320px pushed its own box
+          8px past the viewport mid-transition. The carousel gets its own
+          clipping viewport so the travel is contained by the deck instead of by
+          the document.
+        */}
+        <div className="overflow-hidden">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeSlide.id}
+              initial={{ opacity: 0, x: reducedMotion ? 0 : 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: reducedMotion ? 0 : -24 }}
+              transition={{
+                duration: reducedMotion ? 0 : 0.35,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              className="overflow-hidden rounded-sm border border-white/10 shadow-[0_0_60px_rgba(0,180,255,0.08)]"
+            >
+              {activeSlide.visualStatus === "pending" ? (
+                <PendingVisualCard slide={activeSlide} />
+              ) : (
+                <SlideImage
+                  src={getDeckSlideSrc(activeSlide.filename)}
+                  alt={activeSlide.title}
+                  priority={activeIndex === 0}
+                  className="h-auto w-full"
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
 
         <div className="mt-8 grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-10">
           {investorDeckSlides.map((slide, index) => (

@@ -92,7 +92,7 @@ export function AutopilotActionButtons({
   }
 
   const btnClass =
-    "rounded-sm border px-3 py-1.5 font-hud text-[10px] uppercase tracking-wider transition disabled:opacity-50";
+    "inline-flex min-h-11 items-center rounded-sm border px-4 font-hud text-[11px] uppercase tracking-wider transition focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:opacity-50";
 
   if (!mutationsEnabled) {
     return <DemoMutationNotice mutationsEnabled={false} />;

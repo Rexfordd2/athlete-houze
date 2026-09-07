@@ -15,8 +15,18 @@ export interface WorkspaceAthleteOption {
 }
 
 export interface WorkspaceContext {
-  /** Tool ids from the single registry this viewer may actually open. */
-  allowedToolIds: string[];
+  /**
+   * Tool ids from the single registry this viewer may actually open, or null
+   * when the projection could not be resolved at all.
+   *
+   * Null and empty are different answers. Empty means "authorization was
+   * established and this viewer may open nothing"; null means "we could not
+   * establish it", which happens when the gateway is unavailable or the
+   * request is not signed in. Null falls back to the unprojected registry so a
+   * transient gateway failure does not silently erase a signed-in athlete's
+   * whole menu — the page guards, not the chrome, are what fail closed.
+   */
+  allowedToolIds: string[] | null;
   activeAthleteId: string | null;
   activeAthleteName: string | null;
   viewerRoleLabel: string | null;

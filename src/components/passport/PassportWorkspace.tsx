@@ -103,7 +103,7 @@ export function PassportWorkspace({
           </div>
           <PassportReadinessScore
             readiness={readiness}
-            readinessScore={readiness?.overallScore ?? 0}
+            readinessScore={readiness?.overallScore ?? null}
           />
         </div>
       ) : null}
@@ -111,6 +111,29 @@ export function PassportWorkspace({
       {activeTab === "preview" && passport ? (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <div className="space-y-6">
+            {/*
+              Edit and Sharing are their own tabs, but someone reading the
+              preview should not have to go back to the tab row to act on what
+              they just read. These sit directly above the portfolio.
+            */}
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href={passportTabHref("edit")}
+                prefetch={false}
+                className="inline-flex min-h-11 items-center rounded-sm border border-white/20 px-4 text-sm text-white transition hover:border-gold/40 hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+              >
+                Edit this passport
+              </Link>
+              <Link
+                href={passportTabHref("sharing")}
+                prefetch={false}
+                className="inline-flex min-h-11 items-center rounded-sm border border-white/20 px-4 text-sm text-white transition hover:border-electric/40 hover:text-electric focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+              >
+                {activeShareLinks > 0
+                  ? `Sharing (${activeShareLinks} active link${activeShareLinks === 1 ? "" : "s"})`
+                  : "Sharing and approval"}
+              </Link>
+            </div>
             <PassportPreview passport={passport} />
             <MomentumProofCards proofCards={proofCards} />
           </div>

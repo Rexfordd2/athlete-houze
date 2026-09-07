@@ -3,7 +3,12 @@ import type { ReadinessBreakdown } from "@/lib/passport/types";
 
 interface PassportReadinessScoreProps {
   readiness: ReadinessBreakdown | null;
-  readinessScore: number;
+  /**
+   * Null before anything has been scored. A zero would read as "you scored
+   * zero" rather than "nothing has been measured yet", which is the honest
+   * state for an athlete who has not created a draft.
+   */
+  readinessScore: number | null;
 }
 
 export function PassportReadinessScore({
@@ -15,7 +20,13 @@ export function PassportReadinessScore({
       <p className="font-hud text-xs uppercase tracking-[0.2em] text-electric">
         Readiness Score
       </p>
-      <p className="mt-2 font-display text-5xl text-white">{readinessScore}</p>
+      {readinessScore === null ? (
+        <p className="mt-2 text-sm text-white/85">
+          Not scored yet. Creating a draft is what measures it.
+        </p>
+      ) : (
+        <p className="mt-2 font-display text-5xl text-white">{readinessScore}</p>
+      )}
       <p className="mt-1 text-xs text-muted">
         Measures profile completeness and proof — not a promise of recruiting or NIL success.
       </p>

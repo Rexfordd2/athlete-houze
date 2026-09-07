@@ -193,6 +193,8 @@ export function AthleteToolDrawer({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
+  /** Set by a dismissal, cleared by a navigation, which owns its own focus. */
+  const returnFocusRef = useRef(false);
   const panelId = useId();
 
   const setOpen = useCallback(
@@ -200,10 +202,15 @@ export function AthleteToolDrawer({
     [pathname],
   );
 
+  /*
+   * Dismissing the dialog asks for focus back on the trigger, but does not
+   * move it here: the trigger sits in the background this dialog marks
+   * `inert`, and an inert element cannot take focus. The teardown below lifts
+   * `inert` first and then focuses, which is the only order that works.
+   */
   const closeDrawer = useCallback(() => {
+    returnFocusRef.current = true;
     setOpenForPath(null);
-    // Focus returns to the control that opened the dialog.
-    buttonRef.current?.focus();
   }, []);
 
   useEffect(() => {
@@ -251,6 +258,9 @@ export function AthleteToolDrawer({
     };
 
     const previousOverflow = document.body.style.overflow;
+    // The trigger is rendered unconditionally, so the node teardown restores
+    // focus to is the same one that opened the dialog.
+    const trigger = buttonRef.current;
     document.body.style.overflow = "hidden";
     const restoreInert = setBackgroundInert(overlay);
     window.addEventListener("keydown", onKey);
@@ -262,6 +272,10 @@ export function AthleteToolDrawer({
       document.body.style.overflow = previousOverflow;
       restoreInert();
       window.removeEventListener("keydown", onKey);
+      if (returnFocusRef.current) {
+        returnFocusRef.current = false;
+        trigger?.focus();
+      }
     };
   }, [open, closeDrawer]);
 

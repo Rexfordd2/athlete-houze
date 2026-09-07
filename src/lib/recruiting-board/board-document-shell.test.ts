@@ -148,9 +148,21 @@ describe("board document shell CPU contract", () => {
 
   it("9. dashboard chrome footer disables prefetch on board-adjacent layout", () => {
     const chrome = read("src/components/athlete-houze/DashboardChrome.tsx");
-    expect(chrome.match(/prefetch=\{false\}/g)?.length ?? 0).toBeGreaterThanOrEqual(
-      5,
-    );
+
+    /*
+     * Asserted per link rather than by counting occurrences: the footer links
+     * are rendered from one mapped element, so a count would drop as the
+     * markup is tidied even while every link still opts out. Every `<Link`
+     * here has to carry `prefetch={false}` or the board document pays for a
+     * prefetch it cannot afford.
+     */
+    const links = chrome.match(/<Link\b[\s\S]*?>/g) ?? [];
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link, "chrome link without prefetch={false}").toMatch(
+        /prefetch=\{false\}/,
+      );
+    }
   });
 
   it("10. document path does not serialize private board props", () => {

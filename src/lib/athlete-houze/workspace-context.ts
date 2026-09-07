@@ -3,7 +3,6 @@ import "server-only";
 import { headers } from "next/headers";
 import type { AthleteRelationshipType } from "@/db/schema";
 import { getOwnershipStore } from "@/lib/auth";
-import { AuthenticationRequiredError } from "@/lib/auth/identity";
 import { canReadAthleteResource } from "@/lib/auth/athlete-authorization";
 import { resolveActiveAthleteContext } from "@/lib/auth/active-athlete-context";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
@@ -83,9 +82,19 @@ export function workspaceLandingPath(allowedToolIds: readonly string[]): string 
   return first?.fallbackHref ?? first?.href ?? "/dashboard/highlights";
 }
 
-function emptyContext(): WorkspaceContext {
+/**
+ * The answer when authorization could not be established at all.
+ *
+ * `allowedToolIds` is null, not empty. Empty is a real answer meaning "this
+ * viewer may open nothing"; null means the question went unanswered, which is
+ * what a signed-out request or an unavailable gateway produces. Sending empty
+ * for the latter erased the whole menu on a transient failure, so the drawer
+ * falls back to the unprojected registry instead — the page guards, not the
+ * chrome, are what fail closed.
+ */
+function unresolvedContext(): WorkspaceContext {
   return {
-    allowedToolIds: [],
+    allowedToolIds: null,
     activeAthleteId: null,
     activeAthleteName: null,
     viewerRoleLabel: null,
@@ -96,7 +105,7 @@ function emptyContext(): WorkspaceContext {
 /**
  * Resolve the shell projection for the current request.
  *
- * Returns an empty projection rather than throwing: the shell must still
+ * Returns an unresolved projection rather than throwing: the shell must still
  * render when the gateway is unavailable, and a page guard — not the chrome —
  * is what turns an authorization problem into a redirect.
  */
@@ -113,7 +122,7 @@ export async function resolveWorkspaceContext(): Promise<WorkspaceContext> {
     !context.relationship ||
     !context.activeAthleteId
   ) {
-    return emptyContext();
+    return unresolvedContext();
   }
 
   const relationship = context.relationship;
@@ -207,8 +216,9 @@ export async function resolveWorkspaceContextForLayout(): Promise<WorkspaceConte
 
   try {
     return await resolveWorkspaceContext();
-  } catch (err) {
-    if (err instanceof AuthenticationRequiredError) return emptyContext();
-    return emptyContext();
+  } catch {
+    // Signed out, gateway down, or anything else: the chrome renders either
+    // way, and `unresolvedContext` is what keeps the menu from going blank.
+    return unresolvedContext();
   }
 }

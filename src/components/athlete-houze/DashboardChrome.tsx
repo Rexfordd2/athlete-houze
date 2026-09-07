@@ -28,10 +28,12 @@ function MinimalBoardDocumentHeader() {
         <Link
           href="/"
           aria-label="Athlete Houze home"
-          className="h-8 w-8 shrink-0 focus-ring rounded-sm"
+          className="-ml-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center focus-ring rounded-sm"
           prefetch={false}
         >
-          <AHMonogram />
+          <span className="h-8 w-8">
+            <AHMonogram />
+          </span>
         </Link>
         <div className="min-w-0 flex-1">
           <p className="font-hud text-[9px] uppercase tracking-[0.25em] text-gold">
@@ -46,6 +48,13 @@ function MinimalBoardDocumentHeader() {
     </header>
   );
 }
+
+const FOOTER_LINKS = [
+  { href: "/privacy", label: "Privacy" },
+  { href: "/terms", label: "Terms" },
+  { href: "/privacy/request", label: "Data request" },
+  { href: "/dashboard/settings", label: "Settings" },
+];
 
 export function isBoardDocumentPath(pathname: string | null): boolean {
   return pathname === "/dashboard/recruiting-board/board";
@@ -87,35 +96,21 @@ export function DashboardChrome({
       <footer className="border-t border-white/10 bg-graphite/40">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p className="text-xs text-muted">Momentum, not magic.</p>
-          <div className="flex flex-wrap gap-4 font-hud text-[10px] uppercase tracking-wider text-muted">
-            <Link
-              href="/privacy"
-              prefetch={false}
-              className="hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-            >
-              Privacy
-            </Link>
-            <Link
-              href="/terms"
-              prefetch={false}
-              className="hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-            >
-              Terms
-            </Link>
-            <Link
-              href="/privacy/request"
-              prefetch={false}
-              className="hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-            >
-              Data request
-            </Link>
-            <Link
-              href="/dashboard/settings"
-              prefetch={false}
-              className="hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-            >
-              Settings
-            </Link>
+          {/*
+            Standalone links, not links inside a sentence, so each one carries
+            its own 44px target instead of being a 15px tap on a phone.
+          */}
+          <div className="-my-2 flex flex-wrap items-center gap-x-4 font-hud text-[10px] uppercase tracking-wider text-muted">
+            {FOOTER_LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                prefetch={false}
+                className="inline-flex min-h-11 items-center rounded-sm hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+              >
+                {link.label}
+              </Link>
+            ))}
           </div>
         </div>
       </footer>

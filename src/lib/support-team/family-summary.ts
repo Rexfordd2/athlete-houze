@@ -36,8 +36,25 @@ const DOMAIN_LABEL: Record<AthleteGraphDomain, string> = {
   opportunity_identity: "Opportunity and identity",
 };
 
+/**
+ * Why a request was raised, in words a parent or coach can act on. The keys
+ * themselves are internal identifiers written for the trigger rules, so an
+ * unrecognized one returns null and the caller says nothing rather than
+ * printing `coach_verification_needed` at a family.
+ */
+const CHECK_IN_TRIGGER_REASON: Record<string, string> = {
+  athlete_relevant_checkin: "Film, a barrier, or an overdue review needs an update",
+  parent_pulse_relevant: "A parent answer is needed before the next step",
+  coach_verification_needed: "A claim is waiting on a coach to confirm it",
+  trainer_recovery_floor: "Recovery is limiting training right now",
+};
+
 export function checkInKindLabel(kind: string): string {
   return CHECK_IN_KIND_LABEL[kind] ?? kind.replaceAll("_", " ");
+}
+
+export function checkInTriggerReason(triggerKey: string): string | null {
+  return CHECK_IN_TRIGGER_REASON[triggerKey] ?? null;
 }
 
 export function domainLabel(domain: string): string {

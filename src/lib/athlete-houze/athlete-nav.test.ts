@@ -15,6 +15,7 @@ import {
   buildRecruiterMapRedirectTarget,
   buildRecruitingBoardAliasTarget,
   isAthleteNavPathActive,
+  projectAthleteTools,
 } from "./athlete-nav";
 
 const rootDir = process.cwd();
@@ -154,6 +155,18 @@ describe("athlete recruiting navigation", () => {
     expect(source).toContain("min-h-11");
     expect(source).toContain("Escape");
 
+    /*
+     * Dismissing the dialog returns focus to the trigger, which sits in the
+     * background the dialog marks `inert`. An inert element cannot take
+     * focus, so the request is recorded and honored by the teardown, after
+     * `inert` is lifted — focusing inside `closeDrawer` silently did nothing.
+     */
+    expect(source).toContain("returnFocusRef");
+    expect(source).toMatch(/restoreInert\(\);[\s\S]*trigger\?\.focus\(\)/);
+    expect(source).toMatch(
+      /closeDrawer = useCallback\(\(\) => \{\s*returnFocusRef\.current = true;\s*setOpenForPath\(null\);\s*\}, \[\]\);/,
+    );
+
     // The Best 25 document GET stays inside the Worker CPU budget: no
     // search-params Suspense boundary and no link prefetching in nav.
     expect(source).not.toContain("useSearchParams(");
@@ -167,6 +180,33 @@ describe("athlete recruiting navigation", () => {
     expect(source).not.toContain("/dashboard/recruiter-map");
     expect(source).not.toContain("guided-demo");
     expect(source).not.toContain("placeholder-v1");
+  });
+
+  it("an unresolved projection shows the whole menu; an empty one shows none", () => {
+    /*
+     * Null and empty are different answers, and conflating them was a defect:
+     * a signed-out request or an unavailable gateway used to send an empty
+     * array, which erased a signed-in athlete's whole menu on a transient
+     * failure. Null now means "not established" and falls back to the live
+     * registry, because the page guards — not the chrome — fail closed.
+     */
+    expect(projectAthleteTools(null).length).toBeGreaterThan(1);
+    expect(projectAthleteTools([])).toEqual([]);
+    expect(projectAthleteTools(["highlights"]).map((item) => item.id)).toEqual([
+      "highlights",
+    ]);
+
+    const context = readFileSync(
+      path.join(rootDir, "src/lib/athlete-houze/workspace-context.ts"),
+      "utf8",
+    );
+    const types = readFileSync(
+      path.join(rootDir, "src/lib/athlete-houze/workspace-context-types.ts"),
+      "utf8",
+    );
+    expect(types).toContain("allowedToolIds: string[] | null");
+    expect(context).toContain("allowedToolIds: null");
+    expect(context).not.toContain("allowedToolIds: [],");
   });
 
   it("the Best 25 document keeps minimal chrome but still reaches every tool", () => {

@@ -39,6 +39,7 @@
     "check:links": "tsx scripts/check-internal-links.ts",
     "highlights:verify": "tsx scripts/verify-highlight-sources.ts",
     "test:a11y": "playwright test --config playwright.a11y.config.ts",
+    "measure:layout": "tsx scripts/measure-overflow.ts",
     "clean:sites": "tsx scripts/clean-sites.ts",
     "verify:artifact": "tsx scripts/verify-artifact.ts",
     "build:sites": "tsx scripts/build-sites.ts",

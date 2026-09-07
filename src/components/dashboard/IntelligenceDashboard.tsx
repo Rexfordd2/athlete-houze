@@ -16,6 +16,15 @@ const ROLE_LABELS: Record<StakeholderRole, string> = {
   administrator: "Administrator",
 };
 
+/** The scoring dimensions are stored as identifiers; these are their names. */
+const MOMENTUM_DIMENSION_LABELS: Record<string, string> = {
+  performance: "Performance",
+  consistency: "Consistency",
+  opportunity: "Opportunity",
+  profile_brand: "Profile and brand",
+  data_sufficiency: "Records on file",
+};
+
 const SURFACE_COPY: Record<
   ProjectedIntelligenceBundle["states"]["surface"],
   { title: string; body: string }
@@ -70,6 +79,29 @@ function CapabilityBadge({ status }: { status: CapabilityLabel }) {
   );
 }
 
+/**
+ * The graph's `trend` splits an area's records in half and compares how many
+ * fall in each half, so it measures how often records arrive, not whether the
+ * athlete is getting better. Naming it "trending up" invited the wrong
+ * reading, so it is described as what it actually counts.
+ */
+function recordFlowLabel(
+  trend: ProjectedIntelligenceBundle["graph"]["nodes"][number]["trend"],
+  evidenceCount: number,
+): string {
+  const total = `${evidenceCount} record${evidenceCount === 1 ? "" : "s"} on file`;
+  switch (trend) {
+    case "up":
+      return `arriving more often lately · ${total}`;
+    case "down":
+      return `arriving less often lately · ${total}`;
+    case "flat":
+      return `arriving at a steady rate · ${total}`;
+    default:
+      return "not enough records to say";
+  }
+}
+
 function SectionHeading({ id, children }: { id: string; children: React.ReactNode }) {
   return (
     <h2 id={id} className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
@@ -80,6 +112,9 @@ function SectionHeading({ id, children }: { id: string; children: React.ReactNod
 
 function FindingsTab({ bundle }: { bundle: ProjectedIntelligenceBundle }) {
   const brief = bundle.briefs[0];
+  const missingProof = bundle.graph.nodes.filter(
+    (node) => node.evidenceCount === 0,
+  );
 
   return (
     <div className="space-y-8">
@@ -128,27 +163,12 @@ function FindingsTab({ bundle }: { bundle: ProjectedIntelligenceBundle }) {
         )}
       </section>
 
-      <section aria-labelledby="missing-heading" className="space-y-3">
-        <SectionHeading id="missing-heading">Missing proof</SectionHeading>
-        <ul className="space-y-2">
-          {bundle.graph.nodes
-            .filter((node) => node.evidenceCount === 0)
-            .map((node) => (
-              <li
-                key={node.id}
-                className="rounded-sm border border-amber-300/25 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100"
-              >
-                {node.label} — no evidence on file
-              </li>
-            ))}
-        </ul>
-        {bundle.graph.nodes.every((node) => node.evidenceCount > 0) ? (
-          <p className="text-sm text-muted">
-            Every readable evidence area has at least one record.
-          </p>
-        ) : null}
-      </section>
-
+      {/*
+        The action belongs directly under the finding it comes from. What is
+        still missing is real, but it is background for the reader, so it sits
+        behind a disclosure rather than between the finding and the thing to do
+        about it.
+      */}
       <section aria-labelledby="autopilot-heading" className="space-y-3">
         <SectionHeading id="autopilot-heading">Suggested actions</SectionHeading>
         <ul className="space-y-3">
@@ -183,6 +203,28 @@ function FindingsTab({ bundle }: { bundle: ProjectedIntelligenceBundle }) {
           </p>
         ))}
       </section>
+
+      <details className="border-t border-white/10 pt-4">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center font-hud text-xs uppercase tracking-[0.2em] text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">
+          Missing proof ({missingProof.length})
+        </summary>
+        {missingProof.length === 0 ? (
+          <p className="mt-3 text-sm text-muted">
+            Every readable evidence area has at least one record.
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {missingProof.map((node) => (
+              <li
+                key={node.id}
+                className="rounded-sm border border-amber-300/25 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100"
+              >
+                {node.label} — no evidence on file
+              </li>
+            ))}
+          </ul>
+        )}
+      </details>
     </div>
   );
 }
@@ -197,7 +239,7 @@ function EvidenceTab({ bundle }: { bundle: ProjectedIntelligenceBundle }) {
             <li key={node.id} className="rounded-sm border border-white/10 bg-black/20 p-4">
               <p className="text-sm text-white">{node.label}</p>
               <p className="mt-1 text-xs text-muted">
-                {node.currentState} · {node.evidenceCount} evidence · trend {node.trend}
+                {node.currentState} · {recordFlowLabel(node.trend, node.evidenceCount)}
               </p>
               <p className="mt-1 text-xs text-muted">
                 Sources: {node.sourceApps.join(", ") || "none"} · completeness{" "}
@@ -295,15 +337,24 @@ function TrendsTab({ bundle }: { bundle: ProjectedIntelligenceBundle }) {
         <SectionHeading id="momentum-heading">Momentum</SectionHeading>
         <div className="glass-hud rounded-sm border border-white/10 p-4 sm:p-6">
           {overall.status === "scored" ? (
-            <p className="font-display text-4xl text-white">{overall.score}</p>
+            <p className="font-display text-4xl text-white">
+              {overall.score}
+              <span className="ml-1 font-hud text-base text-muted">/100</span>
+            </p>
           ) : (
             <p className="font-display text-2xl text-muted">Insufficient data</p>
           )}
           <p className="mt-2 text-sm text-muted">{overall.explanation}</p>
+          <p className="mt-3 text-xs text-muted">
+            Scored from records inside the last{" "}
+            {bundle.momentum.config.freshnessDays} days.
+          </p>
           <ul className="mt-4 space-y-2">
             {Object.entries(bundle.momentum.dimensions).map(([key, dim]) => (
               <li key={key} className="text-sm text-muted">
-                <span className="text-white">{key}</span>
+                <span className="text-white">
+                  {MOMENTUM_DIMENSION_LABELS[key] ?? key.replaceAll("_", " ")}
+                </span>
                 {dim.status === "scored" ? (
                   <>
                     {" "}
@@ -316,14 +367,13 @@ function TrendsTab({ bundle }: { bundle: ProjectedIntelligenceBundle }) {
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-muted">
-            Evidence version {bundle.evidenceVersion} · deterministic and bounded
-          </p>
         </div>
       </section>
 
       <section aria-labelledby="direction-heading" className="space-y-3">
-        <SectionHeading id="direction-heading">Direction by evidence area</SectionHeading>
+        <SectionHeading id="direction-heading">
+          How often records are arriving
+        </SectionHeading>
         <ul className="space-y-2">
           {bundle.graph.nodes.map((node) => (
             <li
@@ -332,13 +382,19 @@ function TrendsTab({ bundle }: { bundle: ProjectedIntelligenceBundle }) {
             >
               <span className="text-white">{node.label}</span>
               <span className="text-xs text-muted">
-                {node.trend === "insufficient_data"
-                  ? "not enough records to show a direction"
-                  : `trending ${node.trend}`}
+                {recordFlowLabel(node.trend, node.evidenceCount)}
+                {node.lastUpdatedAt
+                  ? ` · newest ${new Date(node.lastUpdatedAt).toLocaleDateString()}`
+                  : ""}
               </span>
             </li>
           ))}
         </ul>
+        <p className="text-xs text-muted">
+          This compares the first and second half of each area&apos;s own record
+          history. It counts records, so it says nothing about whether the
+          athlete is improving.
+        </p>
       </section>
 
       {bundle.projection.diagnosticsIncluded ? (

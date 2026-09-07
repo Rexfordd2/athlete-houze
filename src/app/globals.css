@@ -161,6 +161,21 @@ body {
   .district-highlight {
     animation: none;
   }
+
+  /*
+   * Reduced motion is a system-wide preference, so it is honored here rather
+   * than by asking every `transition` and `animate-*` utility across the
+   * product to remember a `motion-reduce:` variant. Durations collapse instead
+   * of dropping to zero so transition-end handlers still fire.
+   */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
 }
 
 @keyframes district-pulse {

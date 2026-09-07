@@ -182,7 +182,7 @@ export function MessageComposer({ studio, onReloadConflict }: MessageComposerPro
           <button
             type="button"
             onClick={onReloadConflict}
-            className="min-h-10 text-sm text-gold underline"
+            className="min-h-11 text-sm text-gold underline"
           >
             Reload latest version
           </button>
@@ -341,7 +341,7 @@ export function MessageComposer({ studio, onReloadConflict }: MessageComposerPro
                 key={id}
                 type="button"
                 onClick={() => void logOutcome(id)}
-                className="min-h-10 rounded-sm border border-white/15 bg-white/5 px-3 text-xs text-white/90 transition hover:bg-white/10"
+                className="min-h-11 rounded-sm border border-white/15 bg-white/5 px-3 text-xs text-white/90 transition hover:bg-white/10"
               >
                 {OUTCOME_LABELS[id] ?? id}
               </button>

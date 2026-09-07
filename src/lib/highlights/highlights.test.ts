@@ -610,6 +610,23 @@ describe("highlight library surface", () => {
     expect(library).toContain("scroll-mt-20");
   });
 
+  it("corrects the fragment scroll a smooth root animation settles short of", () => {
+    const library = read("src/components/highlights/HighlightLibrary.tsx");
+    const focus = read("src/components/highlights/HighlightPlayerFocus.tsx");
+
+    expect(library).toContain("<HighlightPlayerFocus");
+    expect(library).toContain("anchorId={PLAYER_ANCHOR}");
+
+    // Only a change of clip moves the page: the first render belongs to the
+    // browser, and a heading already in view is left where it is.
+    expect(focus).toContain("if (previous === null || previous === clipId) return;");
+    expect(focus).toContain("box.top < 0 || box.bottom > window.innerHeight");
+
+    // Instant, because an animation in flight would otherwise finish last.
+    expect(focus).toContain('behavior: "instant"');
+    expect(focus).toContain("focus({ preventScroll: true })");
+  });
+
   it("leads each reel with film art, position, class, source, and duration", () => {
     const library = read("src/components/highlights/HighlightLibrary.tsx");
 

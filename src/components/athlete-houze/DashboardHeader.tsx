@@ -128,9 +128,11 @@ export function DashboardHeader({
         <Link
           href="/"
           aria-label="Athlete Houze home"
-          className="h-8 w-8 shrink-0 focus-ring rounded-sm"
+          className="-ml-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center focus-ring rounded-sm"
         >
-          <AHMonogram />
+          <span className="h-8 w-8">
+            <AHMonogram />
+          </span>
         </Link>
         {/*
           Chrome shows where you are. Each page owns its own H1, so this stays

@@ -3,6 +3,7 @@ import { cn } from "@/lib/cn";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { HighlightFilters } from "./HighlightFilters";
 import { HighlightPlayer } from "./HighlightPlayer";
+import { HighlightPlayerFocus } from "./HighlightPlayerFocus";
 import {
   buildHighlightFacets,
   filterHighlights,
@@ -202,6 +203,8 @@ function HighlightDetail({ entry }: { entry: CuratedHighlight }) {
         {meta ? <p className="text-sm text-white/80">{meta}</p> : null}
         <p className="text-sm text-muted">{entry.title}</p>
       </div>
+
+      <HighlightPlayerFocus anchorId={PLAYER_ANCHOR} clipId={entry.id} />
 
       <HighlightPlayer
         key={entry.id}

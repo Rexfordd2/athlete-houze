@@ -13,6 +13,11 @@ import type {
   BoardPendingInviteView,
 } from "@/lib/support-team/load-board";
 
+const DELIVERY_STATUS_COPY: Record<string, string> = {
+  link_ready: "invite link ready to share",
+  email_sent: "invite emailed",
+};
+
 const INVITE_ROLES: { role: StakeholderRole; label: string }[] = [
   { role: "guardian", label: "Parent / guardian" },
   { role: "coach", label: "Coach" },
@@ -239,12 +244,18 @@ export function SupportMembersPanel({
             <p className="font-hud text-[10px] uppercase tracking-wider text-muted">
               Pending invites
             </p>
+            {/*
+              The token prefix used to be printed here. It told the person
+              managing the roster nothing they could act on and put part of an
+              invitation secret on screen, so only the role, the delivery
+              state, and the expiry are shown.
+            */}
             <ul className="mt-2 space-y-2 text-xs text-muted">
               {pendingInvites.map((invite) => (
                 <li key={invite.id}>
-                  {invite.roleLabel} · expires{" "}
-                  {new Date(invite.expiresAt).toLocaleDateString()} ·{" "}
-                  {invite.deliveryStatus} · token {invite.tokenPrefix}…
+                  {invite.roleLabel} · {DELIVERY_STATUS_COPY[invite.deliveryStatus] ??
+                    invite.deliveryStatus.replaceAll("_", " ")}{" "}
+                  · expires {new Date(invite.expiresAt).toLocaleDateString()}
                 </li>
               ))}
             </ul>

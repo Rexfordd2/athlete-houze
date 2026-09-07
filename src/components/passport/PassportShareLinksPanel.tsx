@@ -58,7 +58,7 @@ export function PassportShareLinksPanel({ shareLinks }: PassportShareLinksPanelP
               {link.status === "active" ? (
                 <a
                   href={`/passport/share/${link.shareToken}`}
-                  className="mt-2 inline-block text-xs text-electric hover:underline"
+                  className="mt-1 inline-flex min-h-11 items-center break-all text-xs text-electric hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -70,7 +70,7 @@ export function PassportShareLinksPanel({ shareLinks }: PassportShareLinksPanelP
               {link.status === "active" ? (
                 <button
                   type="button"
-                  className="mt-2 block font-hud text-[10px] uppercase tracking-wider text-red-300 hover:text-red-200 disabled:opacity-50"
+                  className="inline-flex min-h-11 items-center rounded-sm font-hud text-[11px] uppercase tracking-wider text-red-300 transition hover:text-red-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:opacity-50"
                   disabled={pending && pendingId === link.id}
                   onClick={() => revoke(link.id)}
                 >
