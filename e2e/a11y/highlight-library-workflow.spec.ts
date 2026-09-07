@@ -36,6 +36,27 @@ async function providerOf(page: Page, index: number): Promise<string> {
   return /hudl/i.test(text) ? "hudl" : "x";
 }
 
+function selectedClip(page: Page): string | null {
+  return new URL(page.url()).searchParams.get("clip");
+}
+
+/**
+ * Choose a reel and wait for the selection to actually change.
+ *
+ * Waiting on `clip=` alone is satisfied by the clip already selected, so a
+ * second choice would be read before its navigation landed — which is how a
+ * player that kept the previous clip's widget could look correct.
+ */
+async function selectReel(page: Page, index: number): Promise<string> {
+  const before = selectedClip(page);
+  await reels(page).nth(index).click();
+  await page.waitForURL((url) => {
+    const clip = url.searchParams.get("clip");
+    return Boolean(clip) && clip !== before;
+  });
+  return selectedClip(page)!;
+}
+
 test.describe("Highlight Library workflow", () => {
   test("selecting a reel puts that clip in the URL and in the player", async ({
     page,
@@ -43,17 +64,17 @@ test.describe("Highlight Library workflow", () => {
     await open(page, HIGHLIGHTS);
 
     const second = reels(page).nth(1);
-    const label = ((await second.textContent()) ?? "").split("\n")[0]!.trim();
-
-    await second.click();
-    await page.waitForURL(/clip=/);
-
     // Selection lives in the URL, which is what makes a clip shareable and
     // structurally guarantees a single active player.
-    const clip = new URL(page.url()).searchParams.get("clip");
+    const clip = await selectReel(page, 1);
     expect(clip, "the selected clip is in the URL").toBeTruthy();
 
-    await expect(page.locator("#highlight-player")).toContainText(label);
+    // The player is titled with the athlete the reel named, so the row and
+    // the video on screen cannot drift apart.
+    const heading = page.locator("#highlight-player");
+    const name = ((await heading.textContent()) ?? "").trim();
+    expect(name, "the player names an athlete").not.toBe("");
+    await expect(second).toContainText(name);
     await expect(second).toHaveAttribute("aria-current", "true");
   });
 
@@ -69,20 +90,22 @@ test.describe("Highlight Library workflow", () => {
     // provider boundary — Hudl uses an iframe and X uses a script widget, and
     // a leftover widget from the previous clip was the original defect.
     let hudlIndex = -1;
-    let xIndex = -1;
+    const xIndexes: number[] = [];
     for (let index = 0; index < total; index += 1) {
       const provider = await providerOf(page, index);
       if (provider === "hudl" && hudlIndex < 0) hudlIndex = index;
-      if (provider === "x" && xIndex < 0) xIndex = index;
-      if (hudlIndex >= 0 && xIndex >= 0) break;
+      if (provider === "x" && xIndexes.length < 2) xIndexes.push(index);
+      if (hudlIndex >= 0 && xIndexes.length === 2) break;
     }
     expect(hudlIndex, "a Hudl clip exists").toBeGreaterThanOrEqual(0);
-    expect(xIndex, "an X clip exists").toBeGreaterThanOrEqual(0);
+    expect(xIndexes.length, "two X clips exist").toBe(2);
 
-    // X -> X -> Hudl -> X: same-provider and cross-provider changes both.
-    for (const index of [xIndex, xIndex, hudlIndex, xIndex]) {
-      await reels(page).nth(index).click();
-      await page.waitForURL(/clip=/);
+    // X -> X -> Hudl -> X covers a same-provider change, which is the one that
+    // reused the previous widget, and both crossings.
+    const sequence = [xIndexes[0]!, xIndexes[1]!, hudlIndex, xIndexes[0]!];
+
+    for (const index of sequence) {
+      await selectReel(page, index);
 
       // Every selection starts from the explicit load prompt, with no frame
       // or widget inherited from the clip before it.
@@ -113,8 +136,7 @@ test.describe("Highlight Library workflow", () => {
     );
 
     await open(page, HIGHLIGHTS);
-    await reels(page).first().click();
-    await page.waitForURL(/clip=/);
+    await selectReel(page, 1);
 
     const source = page.getByRole("link", { name: /open on (hudl|x)/i }).first();
     await expect(source, "the source link is present before loading").toBeVisible();
@@ -136,7 +158,10 @@ test.describe("Highlight Library workflow", () => {
     await open(page, HIGHLIGHTS);
     const all = await reels(page).count();
 
+    // A GET form, so the filter is applied by submitting it — which is also
+    // what puts the choice in the URL.
     await page.getByLabel("Source").selectOption("x");
+    await page.getByRole("button", { name: "Apply filters" }).click();
     await page.waitForURL(/source=x/);
     const filtered = await reels(page).count();
     expect(filtered, "filtering narrows the list").toBeLessThan(all);
@@ -171,8 +196,7 @@ test.describe("Highlight Library workflow", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page, HIGHLIGHTS);
 
-    await reels(page).nth(1).click();
-    await page.waitForURL(/clip=/);
+    await selectReel(page, 1);
 
     const heading = page.locator("#highlight-player");
     await expect(heading).toBeVisible();
@@ -194,26 +218,21 @@ test.describe("Highlight Library workflow", () => {
   test("browser back and forward walk the selection history", async ({ page }) => {
     await open(page, HIGHLIGHTS);
 
-    await reels(page).nth(1).click();
-    await page.waitForURL(/clip=/);
-    const firstClip = new URL(page.url()).searchParams.get("clip");
-
-    await reels(page).nth(2).click();
-    await page.waitForURL(/clip=/);
-    const secondClip = new URL(page.url()).searchParams.get("clip");
+    const firstClip = await selectReel(page, 1);
+    const secondClip = await selectReel(page, 2);
     expect(secondClip).not.toBe(firstClip);
 
     await page.goBack({ waitUntil: "load" });
-    expect(new URL(page.url()).searchParams.get("clip")).toBe(firstClip);
+    await page.waitForURL((url) => url.searchParams.get("clip") === firstClip);
     await expect(page.locator("#highlight-player")).toBeVisible();
 
     await page.goForward({ waitUntil: "load" });
-    expect(new URL(page.url()).searchParams.get("clip")).toBe(secondClip);
+    await page.waitForURL((url) => url.searchParams.get("clip") === secondClip);
     await expect(page.locator("#highlight-player")).toBeVisible();
 
     // Back past the first selection returns to the unfiltered catalog.
     await page.goBack({ waitUntil: "load" });
     await page.goBack({ waitUntil: "load" });
-    expect(new URL(page.url()).searchParams.get("clip")).toBeNull();
+    await page.waitForURL((url) => url.searchParams.get("clip") === null);
   });
 });
