@@ -148,6 +148,33 @@ Anonymous screenshots from `753bed2` remain the accessible public-surface
 set. `npm run highlights:verify` was re-run at `81dd363`: 20/20 sources,
 `#highschoolfootball` 3, `#collegerecruit` 0, `#d1bound` 0, rankings 0.
 
+## 3c. Preview build preparation at `59413b3`
+
+Reviewed head `83bd538`. Latest application change remains `b7e6eaa`.
+Source on this branch now prepares an authenticated preview package
+without inventing runtime credentials.
+
+| Change | Why |
+| --- | --- |
+| Preview build forces `NEXT_PUBLIC_DEMO_MODE=false` | Signed-in athlete resolution, not the demo-hint path |
+| Shared `withBakedReleaseMarker` | Preview artifact reports the clean pushed SHA; tracked marker restored on failure. Production still uses the same helper. |
+| Preview build/deploy use `artifact-guard` | Local `.env.preview.local` / `e2e/.env.clerk.testing.local` / fixtures cannot ship in the Worker |
+| `gitHeadMatchesRemoteTip` uses `@{u}` | Preflight no longer looks at retired `feat/mvp-static-shell` |
+| Smoke requires identity | `appMode` preview, reachable DB, exact `releaseSha`, plus `/experience`, `/recruiting-board`, `/dashboard/highlights` |
+
+`npm test` at `59413b3`: 2072 passed, 2 skipped. Typecheck clean. Lint
+clean on the edited files.
+
+`npm run preview:env:verify` failed: `.env.preview.local` is absent.
+Wrangler is not authenticated in this environment. GitHub Actions / Preview
+environment secrets are not readable (403). No values were invented to pass
+presence checks. `DEMO_ATHLETE_ID` and the recruiting-engine URL/token are
+still consumed (demo-athlete write refusal; external board builds). They
+were not replaced with placeholders.
+
+Required retained e2e, populated UX, and a preview that serves `59413b3`
+remain **blocked**. Highlight counts are unchanged and still separate.
+
 ## 4. Checks run
 
 Application production build, sites package, accessibility, layout
@@ -383,36 +410,50 @@ recovery, athlete-context consistency, board projection, and fixtures are
 in `753bed2`. What this environment still cannot prove is the authenticated
 behavior those repairs exist to finish.
 
-**Authenticated application gate — blocked.** Missing here (names only):
+**Authenticated preview deploy — blocked on operator credentials.**
+Missing names, where they belong, and the exact setup step:
 
-- `CLERK_SECRET_KEY`
-- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` or `CLERK_PUBLISHABLE_KEY`
-- athlete / parent / coach identities (`E2E_USER_A_EMAIL` /
-  `E2E_USER_B_EMAIL` / `E2E_USER_C_EMAIL`, or the `CLERK_TEST_USER_*`
-  aliases)
-- isolated preview `DATABASE_URL` and `PREVIEW_DATABASE_ASSERTION`
+| Name | Location | Exact operator step |
+| --- | --- | --- |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `.env.preview.local` | Preview/development Clerk instance (not production). |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | `.env.preview.local` | `/sign-in` |
+| `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | `.env.preview.local` | `/sign-up` |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL` | `.env.preview.local` | `/dashboard/setup` |
+| `NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL` | `.env.preview.local` | `/dashboard/setup` |
+| `APP_ENV` | `.env.preview.local` | `preview` |
+| `RECRUITING_BOARD_SESSION_STORE` | `.env.preview.local` | `db` |
+| `PREVIEW_SITE_URL` / `SITE_URL` / `NEXT_PUBLIC_SITE_URL` | `.env.preview.local` | `https://athlete-houze-football-beta-preview.athlete-houze.workers.dev` (or `https://beta.athletehouze.com`). Never apex/www. |
+| `NEXT_PUBLIC_DEMO_MODE` | `.env.preview.local` | `false` (the build also forces this) |
+| `PRODUCTION_DATABASE_HOST_FINGERPRINT` | `.env.preview.local` | Production DB hostname only, so preflight can prove isolation |
+| `PREVIEW_DATABASE_ASSERTION` | `.env.preview.local` **and** `e2e/.env.clerk.testing.local` | Set `confirmed_non_production` **after** comparing the preview DB host to that fingerprint |
+| `DATABASE_URL` | Preview Worker secret **and** local `.env.preview.local` for preflight | Isolated preview Postgres. Confirm host ≠ production, then `npx wrangler secret put DATABASE_URL --config wrangler.preview.jsonc` |
+| `CLERK_SECRET_KEY` | Preview Worker secret **and** `e2e/.env.clerk.testing.local` | Matching preview Clerk secret. Never in client bundle or `wrangler.preview.jsonc` vars. `npx wrangler secret put CLERK_SECRET_KEY --config wrangler.preview.jsonc` |
+| `DEMO_ATHLETE_ID` | `.env.preview.local` **and** Worker secret | UUID of a real synthetic athlete row on the isolated DB after seed/migration — not a made-up presence string |
+| `RECRUITING_ENGINE_SERVICE_URL` | `.env.preview.local` **and** Worker secret | Real isolated/external engine base URL. Loopback and `.invalid` / `example.com` are rejected. |
+| `RECRUITING_ENGINE_SERVICE_TOKEN` | `.env.preview.local` **and** Worker secret | Matching isolated engine token |
+| `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` | this agent environment / Wrangler login | Authenticate Wrangler for Worker `athlete-houze-football-beta-preview` only. Production Worker `athlete-houze` stays out of scope. |
+| `E2E_USER_A_EMAIL` | `e2e/.env.clerk.testing.local` | Distinct preview athlete (Preview Athlete Reed) |
+| `E2E_USER_B_EMAIL` | `e2e/.env.clerk.testing.local` | Distinct preview parent (Preview Parent Cole) |
+| `E2E_USER_C_EMAIL` | `e2e/.env.clerk.testing.local` | Distinct preview coach (Preview Coach Hayes) |
+| `PLAYWRIGHT_BASE_URL` | `e2e/.env.clerk.testing.local` | The verified preview host **after** `/api/healthz` reports this branch SHA |
 
-Canonical file: `e2e/.env.clerk.testing.local` (gitignored). Matching Clerk
-instance must be the preview instance, not production. Also set
-`PLAYWRIGHT_BASE_URL` to the preview Worker only after that Worker serves
-the tested SHA (`b7e6eaa` or later on this branch). Do not point the
-required suite at production. Exact remaining setup step after those
-exist, against an isolated preview Worker that serves this revision — not
-production, and not a live Stripe change:
+Also add the preview Clerk instance to the selected host allowlist
+(`athlete-houze-football-beta-preview.athlete-houze.workers.dev` and, if
+used, `beta.athletehouze.com`).
+
+Exact sequence after those exist:
 
 ```
+npm run preview:env:verify
+npm run build:sites:preview
+npm run predeploy:preview
+npm run deploy:sites:preview
+SITE_URL=https://athlete-houze-football-beta-preview.athlete-houze.workers.dev npm run smoke:preview
 npm run test:e2e:retained:required
 ```
 
-Optional populated captures:
-
-```
-SHOT_AUTH_BASE_URL=https://athlete-houze-football-beta-preview.athlete-houze.workers.dev \
-  npx tsx scripts/capture-cleanup-screenshots.ts
-```
-
-This pass did not provision or redeploy that preview. Earlier production
-activation is not proof this branch passes.
+Do not point any of that at production. This pass did not invent values
+and did not deploy.
 
 **Hashtag and ranking content — blocked separately**, as counted in
 section 7. `#collegerecruit` 0, `#d1bound` 0, verified rankings 0. Public
@@ -420,9 +461,11 @@ search did not yield a canonical `x.com/.../status/...` URL that the import
 path could verify. Mirror reprint sites are not sources. No X API
 credential is present, and none was purchased.
 
-**Not attempted, by instruction.** No deployment, no merge, no DNS change, no
-payment activation, no email or DM sent, no mutation tests against
-production. Live Stripe checkout stays disabled and both demo and operator
+**Not attempted, by instruction.** No production Worker deploy, no
+production database change, no apex/www change, no merge, no live Stripe,
+no email or DM to real people, no mutation tests against production.
+Preview deploy was authorized but could not start without the names
+above. Live Stripe checkout stays disabled and both demo and operator
 flags stay off.
 
 ## 10. Rollback
@@ -445,9 +488,9 @@ added, so there is no database state to undo.
 - **Reviewed head the follow-up named:** `03693fbc7df9e4cb9b938276148c634092297d65`
 - **Application SHA the checks in section 4 ran against:** `753bed2c5a106c6ec48244511dcd178f0ee0797f`
 - **Acceptance-tightening SHA:** `b7e6eaa72e388602cd30e55ce999f9fd0944527b`
-- **Prior evidence-only commit:** `81dd3638843f182ade5af4a0de91ac4e9cb0fb16`
-- **This evidence-only commit** records the preview SHA check and the
-  highlight re-verify.
+- **Preview-build source SHA:** `59413b32961414fc7f81ea1c1ae3ec7d853f9bbe`
+- **This evidence commit** records that deploy/e2e are still blocked on
+  credentials.
 - **Production still reports** `ba4ab5d577c1a2dd5c50187ad0b8acc930dbe46e`. This PR was not merged and was not deployed.
 - **Preview Worker is reachable but is not this revision.** Do not treat
   its 200 as acceptance of `b7e6eaa`.

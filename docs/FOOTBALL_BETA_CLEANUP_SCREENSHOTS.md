@@ -6,7 +6,8 @@ server at `http://127.0.0.1:3100`, at application SHA
 `b7e6eaa72e388602cd30e55ce999f9fd0944527b` did not change those public
 surfaces. The live preview Worker is reachable but does not serve that
 SHA, so it was not used for new captures. Authenticated populated
-captures remain blocked. This inventory is documentation.
+captures remain blocked at `59413b3` — preview credentials and Wrangler
+auth are still absent, so no new populated shots exist. This inventory is documentation.
 
 Eight representative images are committed under
 `docs/evidence/cleanup-screenshots/` so repository collaborators can open
