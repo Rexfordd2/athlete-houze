@@ -572,6 +572,12 @@ describe("dashboard page render", () => {
     expect(autopilot).not.toMatch(/createActionsFromPlan/);
     expect(autopilot).not.toMatch(/generateAutopilotPlan\(/);
     expect(autopilot).toMatch(/getTodaysActionsForAthlete/);
-    expect(autopilot).toMatch(/TodaysAutopilotActions/);
+    // Today's actions now render through the tabbed Autopilot workspace.
+    expect(autopilot).toMatch(/AutopilotWorkspace/);
+    const workspace = readFileSync(
+      path.join(process.cwd(), "src/components/dashboard/AutopilotWorkspace.tsx"),
+      "utf8",
+    );
+    expect(workspace).toMatch(/TodaysAutopilotActions/);
   });
 });

@@ -27,28 +27,57 @@ interface ParentReviewQueueProps {
   items: ReviewQueueItem[];
 }
 
+type ReviewResult = { success: boolean; error?: string };
+
 export function ParentReviewQueue({ items }: ParentReviewQueueProps) {
   const router = useRouter();
   const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [errorById, setErrorById] = useState<Record<string, string>>({});
 
-  async function handleApprove(item: ReviewQueueItem) {
+  /**
+   * A denied or failed review must not look like it succeeded, so the result
+   * is reported rather than discarded.
+   */
+  async function runReview(
+    item: ReviewQueueItem,
+    run: () => Promise<ReviewResult>,
+  ) {
     setLoadingId(item.id);
-    if (item.type === "autopilot_action") await approveAction(item.id);
-    else if (item.type === "agent_run") await approveAgentRun(item.id);
-    else if (item.type === "autopilot_plan") await approveAutopilotPlan(item.id);
+    setErrorById((prev) => {
+      if (!(item.id in prev)) return prev;
+      const next = { ...prev };
+      delete next[item.id];
+      return next;
+    });
+    const result = await run();
     setLoadingId(null);
+    if (!result.success) {
+      setErrorById((prev) => ({
+        ...prev,
+        [item.id]: result.error ?? "This review could not be recorded.",
+      }));
+      return;
+    }
     router.refresh();
   }
 
+  async function handleApprove(item: ReviewQueueItem) {
+    await runReview(item, async () => {
+      if (item.type === "autopilot_action") return approveAction(item.id);
+      if (item.type === "agent_run") return approveAgentRun(item.id);
+      if (item.type === "autopilot_plan") return approveAutopilotPlan(item.id);
+      return { success: false, error: "This item type is not reviewable here." };
+    });
+  }
+
   async function handleReject(item: ReviewQueueItem) {
-    setLoadingId(item.id);
-    if (item.type === "autopilot_action") await rejectAction(item.id, "Rejected by parent/operator");
-    else if (item.type === "agent_run") await rejectAgentRun(item.id, "Rejected by parent/operator");
-    else if (item.type === "autopilot_plan") {
-      await rejectAutopilotPlan(item.id, "Rejected by parent/operator");
-    }
-    setLoadingId(null);
-    router.refresh();
+    const reason = "Rejected by parent/operator";
+    await runReview(item, async () => {
+      if (item.type === "autopilot_action") return rejectAction(item.id, reason);
+      if (item.type === "agent_run") return rejectAgentRun(item.id, reason);
+      if (item.type === "autopilot_plan") return rejectAutopilotPlan(item.id, reason);
+      return { success: false, error: "This item type is not reviewable here." };
+    });
   }
 
   const btnClass =
@@ -109,6 +138,11 @@ export function ParentReviewQueue({ items }: ParentReviewQueueProps) {
                   </div>
                 ) : null}
               </div>
+              {errorById[item.id] ? (
+                <p role="status" className="mt-2 text-xs text-rose-300">
+                  {errorById[item.id]}
+                </p>
+              ) : null}
             </GlassPanel>
           ))}
         </div>

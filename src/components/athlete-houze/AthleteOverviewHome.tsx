@@ -32,11 +32,16 @@ export function AthleteOverviewHome({ model }: AthleteOverviewHomeProps) {
         </p>
       </header>
 
+      {/*
+        A load failure is shown as a banner rather than replacing the
+        suggestion, so the athlete still sees a real recovery action and is
+        never told their saved work is missing.
+      */}
       {model.loadError ? (
         <AthleteSurfaceState
           kind="server-error"
-          title="Your next action could not load"
-          body="This is a load failure, not a missing profile. Your saved work is unchanged. Retry, or open a tool directly from the menu."
+          title="Some of your board data could not load"
+          body={`${model.loadError} This is a load failure, not a missing profile — nothing was deleted or reset.`}
         >
           <Link
             href="/dashboard"
@@ -46,7 +51,9 @@ export function AthleteOverviewHome({ model }: AthleteOverviewHomeProps) {
             Retry
           </Link>
         </AthleteSurfaceState>
-      ) : primaryAction ? (
+      ) : null}
+
+      {primaryAction ? (
         <GlassPanel className="space-y-4 border border-gold/30 bg-gold/5 p-4 sm:p-6">
           <div className="space-y-2">
             <p className="font-hud text-[10px] uppercase tracking-[0.2em] text-gold">

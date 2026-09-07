@@ -15,12 +15,14 @@ interface AutopilotActionCardProps {
   action: AutopilotActionRow;
   onScoreMovement?: (deltas: Record<keyof import("@/lib/athlete-graph/types").MomentumScores, number>) => void;
   mutationsEnabled?: boolean;
+  canReview?: boolean;
 }
 
 export function AutopilotActionCard({
   action,
   onScoreMovement,
   mutationsEnabled = true,
+  canReview = false,
 }: AutopilotActionCardProps) {
   return (
     <GlassPanel>
@@ -59,6 +61,7 @@ export function AutopilotActionCard({
         action={action}
         onScoreMovement={onScoreMovement}
         mutationsEnabled={mutationsEnabled}
+        canReview={canReview}
       />
     </GlassPanel>
   );

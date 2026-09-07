@@ -17,12 +17,19 @@ interface AutopilotActionButtonsProps {
   action: AutopilotActionRow;
   onScoreMovement?: (deltas: Record<keyof MomentumScores, number>) => void;
   mutationsEnabled?: boolean;
+  /**
+   * Whether the signed-in caller holds review authority for this athlete.
+   * An athlete cannot approve their own work, so their view has no
+   * approve/reject controls to click.
+   */
+  canReview?: boolean;
 }
 
 export function AutopilotActionButtons({
   action,
   onScoreMovement,
   mutationsEnabled = true,
+  canReview = false,
 }: AutopilotActionButtonsProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -31,16 +38,18 @@ export function AutopilotActionButtons({
   async function handleComplete() {
     setLoading(true);
     setError(null);
+    // No evidence URL is invented here; evidence is attached where it exists.
     const result = await completeAction(action.id, {
       notes: `Completed via dashboard — ${action.category}`,
-      evidenceUrl: "https://demo.athletehouze.com/evidence/placeholder",
     });
     setLoading(false);
     if (!result.success) {
       setError(result.error ?? "Failed");
       return;
     }
-    onScoreMovement?.(result.scoreDeltas);
+    if ("scoreDeltas" in result && result.scoreDeltas) {
+      onScoreMovement?.(result.scoreDeltas);
+    }
     router.refresh();
   }
 
@@ -60,15 +69,25 @@ export function AutopilotActionButtons({
 
   async function handleApprove() {
     setLoading(true);
-    await approveAction(action.id);
+    setError(null);
+    const result = await approveAction(action.id);
     setLoading(false);
+    if (!result.success) {
+      setError(result.error ?? "Approval failed");
+      return;
+    }
     router.refresh();
   }
 
   async function handleReject() {
     setLoading(true);
-    await rejectAction(action.id, "Needs revision before approval");
+    setError(null);
+    const result = await rejectAction(action.id, "Needs revision before approval");
     setLoading(false);
+    if (!result.success) {
+      setError(result.error ?? "Rejection failed");
+      return;
+    }
     router.refresh();
   }
 
@@ -105,7 +124,8 @@ export function AutopilotActionButtons({
         </>
       ) : null}
 
-      {action.approvalStatus === "needs_review" || action.status === "submitted" ? (
+      {canReview &&
+      (action.approvalStatus === "needs_review" || action.status === "submitted") ? (
         <>
           <button
             type="button"

@@ -22,7 +22,13 @@ export function useFitMapExperience() {
   const searchParams = useSearchParams();
   const rawSession = searchParams.get("session");
   const sessionId = normalizeRecruitingSessionId(rawSession);
-  const { data, loading, error } = useRecruitingSession(sessionId, { surface: "board" });
+  const {
+    data,
+    loading,
+    error,
+    failure,
+    refresh,
+  } = useRecruitingSession(sessionId, { surface: "board" });
   const [decisions, setDecisions] = useState<FitMapDecisionRecord[]>([]);
   const [evaluations, setEvaluations] = useState<FitMapEvaluationSnapshot[]>([]);
   const [families, setFamilies] = useState<FamilyDecisionWorkspace[]>([]);
@@ -130,6 +136,9 @@ export function useFitMapExperience() {
     data,
     loading,
     error,
+    /** Classified cause, so a transient outage offers retry, not a rebuild. */
+    failure,
+    retry: refresh,
     view,
     decisions,
     evaluations,

@@ -18,11 +18,13 @@ const GROUP_ORDER = [
 interface TodaysAutopilotActionsProps {
   actions: AutopilotActionRow[];
   mutationsEnabled?: boolean;
+  canReview?: boolean;
 }
 
 export function TodaysAutopilotActions({
   actions,
   mutationsEnabled = true,
+  canReview = false,
 }: TodaysAutopilotActionsProps) {
   const [scoreDeltas, setScoreDeltas] = useState<Partial<
     Record<keyof MomentumScores, number>
@@ -68,6 +70,7 @@ export function TodaysAutopilotActions({
                   action={action}
                   onScoreMovement={(deltas) => setScoreDeltas(deltas)}
                   mutationsEnabled={mutationsEnabled}
+                  canReview={canReview}
                 />
               ))}
             </div>
