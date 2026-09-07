@@ -35,8 +35,24 @@ export function HighlightFilters({
   totalCount: number;
   filtersActive: boolean;
 }) {
+  /*
+   * The controls are uncontrolled inputs seeded from the URL, so React would
+   * otherwise keep the DOM nodes — and the viewer's stale selection — across a
+   * client-side navigation. Keying the form on the applied filters remounts it
+   * when they change, which is what makes "Clear filters" actually look
+   * cleared. Typing without submitting does not change the key.
+   */
+  const appliedKey = [
+    filters.query,
+    filters.position,
+    filters.gradYear,
+    filters.source,
+    filters.hashtag,
+  ].join("\u0000");
+
   return (
     <form
+      key={appliedKey}
       method="get"
       action={HIGHLIGHT_LIBRARY_PATH}
       className="space-y-4 rounded-sm border border-white/10 bg-black/25 p-4"

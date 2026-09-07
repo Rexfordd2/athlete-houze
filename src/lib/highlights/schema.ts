@@ -358,10 +358,11 @@ export function validateCuratedCatalog(
 
 /**
  * The badge a clip is allowed to carry. Without a named ranking source and
- * date there is no ranking claim to make, so the clip is simply featured.
+ * date there is no ranking claim to make, so the clip is an editorial pick and
+ * says only that: featured film, never "top recruit".
  */
 export function highlightFeatureLabel(entry: CuratedHighlight): string {
-  if (!entry.ranking) return "Featured highlight";
+  if (!entry.ranking) return "Featured film";
   return `${entry.ranking.label} — ${entry.ranking.source}, ${entry.ranking.asOf}`;
 }
 

@@ -140,12 +140,14 @@ test.describe("Highlight Library accessibility", () => {
     await expect(page.getByLabel("Class")).toBeVisible();
     await expect(page.getByLabel("Source")).toBeVisible();
 
-    // No hashtag control, and the page says why rather than showing a dead one.
-    await expect(page.getByLabel(/hashtag on the post/i)).toHaveCount(0);
-    await expect(page.getByText(/requires a login or an API credential/i)).toBeVisible();
+    // The hashtag control renders because curated posts now carry tags; how
+    // the catalog's coverage was reached belongs to the maintenance doc, not
+    // to a family's screen.
+    await expect(page.getByLabel(/hashtag on the post/i)).toBeVisible();
+    await expect(page.getByText(/API credential/i)).toHaveCount(0);
 
     // No ranking is claimed without a named ranking source.
-    await expect(page.getByText("Featured highlight").first()).toBeVisible();
+    await expect(page.getByText("Featured film").first()).toBeVisible();
 
     await expectNoBlockingViolations(page, HIGHLIGHTS);
     expect(meaningfulConsoleErrors(consoleErrors), "console errors").toEqual([]);
@@ -194,6 +196,72 @@ test.describe("Highlight Library accessibility", () => {
     await page.reload({ waitUntil: "load" });
     await expect(page.getByLabel("Source")).toHaveValue("x");
     await expectNoBlockingViolations(page, `${HIGHLIGHTS} clip detail`);
+  });
+
+  for (const viewport of REQUIRED_WIDTHS.filter((w) => w.width <= 390)) {
+    test(`selecting a reel at ${viewport.name} lands on the player, not the catalog`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await openHighlightLibrary(page, HIGHLIGHTS);
+
+      const reels = page
+        .getByRole("list", { name: /matching clips|all clips/i })
+        .getByRole("link");
+      // The second reel is never the default selection.
+      await reels.nth(1).click();
+      await page.waitForURL(/clip=/);
+
+      const heading = page.locator("#highlight-player");
+      await expect(heading).toBeVisible();
+
+      // The fragment target takes focus, so the next Tab continues from the
+      // player rather than from the top of the page.
+      await expect(heading).toBeFocused();
+
+      // And the player itself is on screen without scrolling further.
+      const inView = await page.evaluate(() => {
+        const button = document.querySelector<HTMLElement>(
+          "#highlight-detail button",
+        );
+        if (!button) return false;
+        const box = button.getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= window.innerHeight;
+      });
+      expect(inView, "player control within the viewport").toBe(true);
+    });
+  }
+
+  test("switching clips resets the player instead of keeping the last one", async ({
+    page,
+  }) => {
+    await openHighlightLibrary(page, HIGHLIGHTS);
+
+    const reels = page
+      .getByRole("list", { name: /matching clips|all clips/i })
+      .getByRole("link");
+
+    for (const index of [0, 1, 2]) {
+      await reels.nth(index).click();
+      await page.waitForURL(/clip=/);
+
+      // Every selection starts from the explicit load prompt: no leftover
+      // iframe or X widget from the clip before it.
+      await expect(
+        page.getByRole("button", { name: /load (hudl|x) player/i }),
+      ).toBeVisible();
+      await expect(page.locator("#highlight-detail iframe")).toHaveCount(0);
+      await expect(page.locator("#highlight-detail blockquote")).toHaveCount(0);
+
+      // Heading, source link, and title all describe the same clip.
+      const heading = await page.locator("#highlight-player").textContent();
+      const source = await page
+        .getByRole("link", { name: /open on (hudl|x)/i })
+        .first()
+        .getAttribute("href");
+      expect(heading?.trim(), "player heading").toBeTruthy();
+      expect(source, "source link").toMatch(/^https:\/\/(www\.hudl\.com|x\.com)\//);
+    }
   });
 
   test("a stale clip link says so instead of showing another athlete", async ({

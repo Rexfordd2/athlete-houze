@@ -120,7 +120,7 @@ Then finish the entry by hand:
    on the post, or if the post carries a tag the entry does not record.
 3. **Leave `ranking` as `null`** unless you have a named publisher, the date you
    read the ranking, and the class and context it applies to. Without all of
-   that the clip is shown as "Featured highlight", never "Top recruit".
+   that the clip is shown as "Featured film", never "Top recruit".
 4. Put anything you concluded yourself in `editorialSkillTags`, never mixed
    into the source's own fields, and only after actually watching the film.
 5. Give the entry a stable id, set `checkedAt` to today, and set

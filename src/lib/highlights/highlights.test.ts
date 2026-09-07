@@ -272,8 +272,8 @@ describe("curated highlight entry rules", () => {
     ).toContain("in the future");
   });
 
-  it("labels a clip as featured unless a named ranking source and date exist", () => {
-    expect(highlightFeatureLabel(baseEntry)).toBe("Featured highlight");
+  it("labels a clip as featured film unless a named ranking source and date exist", () => {
+    expect(highlightFeatureLabel(baseEntry)).toBe("Featured film");
     expect(
       highlightFeatureLabel({
         ...baseEntry,
@@ -286,9 +286,9 @@ describe("curated highlight entry rules", () => {
       }),
     ).toBe("State top 25 — Example Rankings, 2026-08-01");
 
-    // No shipped entry carries a ranking claim.
+    // No shipped entry carries a ranking claim, so none may say "top recruit".
     for (const entry of listPublishedHighlights()) {
-      expect(highlightFeatureLabel(entry)).toBe("Featured highlight");
+      expect(highlightFeatureLabel(entry)).toBe("Featured film");
     }
   });
 
