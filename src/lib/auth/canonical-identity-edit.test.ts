@@ -51,7 +51,8 @@ describe("canonical identity update payload", () => {
       validateCanonicalIdentityUpdate({ ...validPayload, athleteId: "nope" })
         .success,
     ).toBe(false);
-    const { athleteId: _omitted, ...withoutAthlete } = validPayload;
+    const withoutAthlete: Record<string, unknown> = { ...validPayload };
+    delete withoutAthlete.athleteId;
     expect(validateCanonicalIdentityUpdate(withoutAthlete).success).toBe(false);
   });
 

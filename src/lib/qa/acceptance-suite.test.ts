@@ -135,6 +135,15 @@ describe("a run without credentials says so instead of passing", () => {
     // The skip reason has to deny being a gate, since a green summary line is
     // exactly how a skip gets read as coverage.
     expect(gate).toContain("Not an authenticated gate");
+
+    // Playwright's clerk-setup project is a dependency of every authenticated
+    // spec. If it called `clerkSetup()` with no keys, Clerk would throw a
+    // generic missing-variable error and the suite would look broken rather
+    // than skipped. The setup file has to go through the same gate.
+    const setup = read("e2e/clerk.global.setup.ts");
+    expect(setup).toContain("gateAuthenticatedAcceptance([");
+    expect(setup).toContain('"clerk"');
+    expect(setup).toContain("clerkSetup()");
   });
 
   it("logs no email, token, or session value", () => {
