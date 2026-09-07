@@ -47,6 +47,16 @@ export interface AthleteNavItem {
    */
   activePrefixes?: readonly string[];
   requiresCapability?: AthleteNavCapability;
+  /**
+   * The athlete resource this destination's page guard checks, or `null` when
+   * it needs no athlete record.
+   *
+   * Declared here so the menu and the guard cannot drift: a destination is
+   * offered exactly when the viewer's relationship can read the resource the
+   * page will demand. Widening a ceiling to light up a menu item is the wrong
+   * repair — the item is hidden instead, and the URL still fails closed.
+   */
+  readResource?: string | null;
 }
 
 export interface AthleteNavGroup {
@@ -66,6 +76,7 @@ export interface AthleteNavGroup {
 export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
   {
     id: "home",
+    readResource: "journey",
     label: "Home",
     href: "/dashboard",
     status: "live_beta",
@@ -75,6 +86,7 @@ export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
   },
   {
     id: "recruiting-board",
+    readResource: "recruiting_board",
     label: "Recruiting Board",
     href: RECRUITING_BOARD_DOCUMENT_PATH,
     fallbackHref: RECRUITING_BOARD_START_PATH,
@@ -87,6 +99,7 @@ export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
   },
   {
     id: "fitmap",
+    readResource: "recruiting_board",
     label: "Recruiting FitMap",
     href: RECRUITING_FITMAP_PATH,
     sessionAware: true,
@@ -98,6 +111,7 @@ export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
   },
   {
     id: "athlete-graph",
+    readResource: "journey",
     label: "Athlete Graph",
     href: "/dashboard/athlete-graph",
     status: "live_beta",
@@ -108,6 +122,7 @@ export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
   },
   {
     id: "intelligence",
+    readResource: "journey",
     label: "Intelligence",
     href: "/dashboard/intelligence",
     status: "live_beta",
@@ -117,6 +132,7 @@ export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
   },
   {
     id: "passport",
+    readResource: "journey",
     label: "Athlete Passport",
     href: "/dashboard/passport",
     status: "live_beta",
@@ -126,6 +142,7 @@ export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
   },
   {
     id: "autopilot",
+    readResource: "journey",
     label: "AI Autopilot",
     href: "/dashboard/autopilot",
     status: "live_beta",
@@ -135,6 +152,9 @@ export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
   },
   {
     id: "support-team",
+    // Mirrors SUPPORT_BOARD_READ_RESOURCE, which lives in a server-only
+    // module this client-safe registry cannot import. A test pins them equal.
+    readResource: "coach_relevant",
     label: "Parent/Coach Board",
     href: "/dashboard/support-team",
     status: "live_beta",
@@ -145,6 +165,7 @@ export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
   },
   {
     id: "highlights",
+    readResource: null,
     label: "Highlight Library",
     href: HIGHLIGHT_LIBRARY_PATH,
     status: "live_beta",
@@ -258,6 +279,33 @@ export function visibleAthleteTools(
 
 /** Live customer tool list after capability filtering. */
 export const ATHLETE_TOOL_NAV_LIVE: readonly AthleteNavItem[] = visibleAthleteTools();
+
+/**
+ * The athlete resource a destination's page guard will demand.
+ *
+ * `undefined` means the entry predates this declaration and is treated as
+ * needing the default `journey` scope, which is the conservative answer: a
+ * viewer who cannot read `journey` is not offered it.
+ */
+export function navResourceForItem(item: AthleteNavItem): string | null {
+  return item.readResource === undefined ? "journey" : item.readResource;
+}
+
+/**
+ * Project the live tool list down to the destinations a viewer may open.
+ *
+ * `allowedToolIds` comes from the server, computed with the same
+ * `canReadAthleteResource` the page guards use. When it is null the caller has
+ * no projection — the Best 25 board document, which skips context resolution
+ * to protect its CPU budget — and the unprojected live list is used.
+ */
+export function projectAthleteTools(
+  allowedToolIds: readonly string[] | null,
+): readonly AthleteNavItem[] {
+  if (!allowedToolIds) return ATHLETE_TOOL_NAV_LIVE;
+  const allowed = new Set(allowedToolIds);
+  return ATHLETE_TOOL_NAV_LIVE.filter((item) => allowed.has(item.id));
+}
 
 /**
  * Backwards-compatible alias. Existing safety tests assert against the live

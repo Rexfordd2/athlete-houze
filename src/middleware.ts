@@ -21,6 +21,7 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import type { NextFetchEvent, NextRequest } from "next/server";
 import { applyPrivateNoStoreHeaders } from "@/lib/http/private-no-store";
+import { WORKSPACE_PATH_HEADER } from "@/lib/navigation/workspace-path-header";
 
 const APEX_HOST = "athletehouze.com";
 const WWW_HOST = `www.${APEX_HOST}`;
@@ -160,8 +161,31 @@ function withBetaRobotsTag(
   return response;
 }
 
+/**
+ * Forward the dashboard pathname to Server Components.
+ *
+ * Next.js deliberately withholds the pathname from layouts, because layouts do
+ * not re-render on navigation and the value would go stale. The dashboard
+ * layout needs it for exactly one decision: the Best 25 board document must
+ * not pay for workspace-context resolution on its document GET, and that
+ * document GET is the route held to the Worker CPU budget. A stale value is
+ * harmless here — the header is set per request, and a client-side navigation
+ * does not re-run the layout at all.
+ *
+ * Scoped to dashboard HTML so no other surface pays for the header clone.
+ */
+function nextForRequest(request: NextRequest): NextResponse {
+  const pathname = request.nextUrl.pathname;
+  if (pathname !== "/dashboard" && !pathname.startsWith("/dashboard/")) {
+    return NextResponse.next();
+  }
+  const headers = new Headers(request.headers);
+  headers.set(WORKSPACE_PATH_HEADER, pathname);
+  return NextResponse.next({ request: { headers } });
+}
+
 function nextWithBetaRobots(request: NextRequest): NextResponse {
-  const response = withBetaRobotsTag(request, NextResponse.next());
+  const response = withBetaRobotsTag(request, nextForRequest(request));
   if (isPrivateAthleteSurface(request) || isRecruitingBoardClaimSave(request)) {
     applyPrivateNoStoreHeaders(response.headers);
   }

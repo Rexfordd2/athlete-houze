@@ -7,6 +7,7 @@ import { buildFamilySummary, type FamilySummaryModel } from "./family-summary";
 import {
   projectCheckInsForCaller,
   projectOpenRequestsForCaller,
+  projectSupportSignalsForCaller,
 } from "./project-board";
 import { readSupportTeamState } from "./repository";
 import {
@@ -107,6 +108,17 @@ export async function loadParentCoachBoard(
   };
   const checkIns = projectCheckInsForCaller(projection, state.checkIns);
   const openRequests = projectOpenRequestsForCaller(projection, state.requests);
+  /*
+   * `derived.signals` and `derived.reasons` span every row because trigger
+   * selection needs them to. Only the projected view is allowed past this
+   * point — it feeds both the board and the printable summary, so the two
+   * cannot disagree about what this caller may see.
+   */
+  const visibleSignals = projectSupportSignalsForCaller(
+    projection,
+    derived.records,
+    now,
+  );
 
   const submittableKind = caller.stakeholderRole
     ? caller.link
@@ -150,7 +162,7 @@ export async function loadParentCoachBoard(
     openRequests,
     checkIns,
     auditEvents: caller.canManageMembers ? state.auditEvents : [],
-    signalReasons: derived.reasons,
+    signalReasons: visibleSignals.reasons,
     familySummary: buildFamilySummary({
       athleteDisplayName: state.athleteDisplayName,
       isYouth: state.isYouth,
@@ -158,8 +170,8 @@ export async function loadParentCoachBoard(
       members: state.links,
       openRequests,
       checkIns,
-      openBarrierDomains: derived.signals.openBarrierDomains ?? [],
-      signalReasons: derived.reasons,
+      openBarrierDomains: visibleSignals.openBarrierDomains,
+      signalReasons: visibleSignals.reasons,
       now,
     }),
     deliveryHonestyNote:

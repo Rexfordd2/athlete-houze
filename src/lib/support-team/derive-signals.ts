@@ -3,7 +3,10 @@ import "server-only";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import { athleteDomainBarriers, athleteGraphEvidence } from "@/db/schema";
-import type { AthleteGraphDomain } from "@/db/schema/athlete-graph";
+import type {
+  AthleteDataVisibility,
+  AthleteGraphDomain,
+} from "@/db/schema/athlete-graph";
 import { findLatestCheckInAt } from "./repository";
 import type { CheckInSignals } from "./types";
 
@@ -17,12 +20,33 @@ import type { CheckInSignals } from "./types";
  *
  * These are bounded reads with no writes, so the board can render without
  * mutating anything.
+ *
+ * ## System signals are not viewer data
+ *
+ * `signals` and `reasons` are computed across *every* matching row, because
+ * that is what deciding which check-in requests to create requires — a coach
+ * who cannot read an academic barrier must still cause the guardian request
+ * that barrier warrants. They are therefore system-side values and must never
+ * reach a response.
+ *
+ * `records` carries the visibility of each row that fed those signals, so
+ * `projectSupportSignalsForCaller` can rebuild a viewer-facing summary from
+ * only the rows a given caller is entitled to read. Withholding is the
+ * default: a row whose visibility is outside the caller's effective scope
+ * contributes nothing, not even to a count.
  */
 
 const DAY_MS = 86_400_000;
 
 /** Barrier states that still need attention. Resolved work triggers nothing. */
 const LIVE_BARRIER_STATUSES = ["open", "mitigating"] as const;
+
+/**
+ * Bounded read size. A single athlete having more live barriers or evidence
+ * rows than this is not expected; the cap exists so a board render cannot turn
+ * into an unbounded scan.
+ */
+const READ_LIMIT = 64;
 
 export interface DeriveSupportSignalsInput {
   athleteId: string;
@@ -35,14 +59,81 @@ export interface DeriveSupportSignalsInput {
   now?: Date;
 }
 
-export interface DerivedSupportSignals {
-  signals: CheckInSignals;
-  /** Plain-language provenance for each signal that is on. */
-  reasons: string[];
+/** A row reduced to what both the trigger and the projection need. */
+export interface VisibilityTaggedRecord {
+  visibility: AthleteDataVisibility;
 }
 
-function wholeDaysBetween(from: Date, to: Date): number {
+export interface BarrierRecord extends VisibilityTaggedRecord {
+  domain: AthleteGraphDomain;
+}
+
+export interface DerivedSupportRecords {
+  barriers: BarrierRecord[];
+  filmEvidence: VisibilityTaggedRecord[];
+  needsReviewEvidence: VisibilityTaggedRecord[];
+  latestCheckInAt: Date | null;
+  /** Latest check-in, else the supplied account reference date. */
+  reviewAnchor: Date | null;
+}
+
+export interface DerivedSupportSignals {
+  /** System-side triggers over all rows. Never render or serialize these. */
+  signals: CheckInSignals;
+  /** System-side provenance over all rows. Never render or serialize these. */
+  reasons: string[];
+  /** Visibility-tagged rows for per-caller projection. */
+  records: DerivedSupportRecords;
+}
+
+export function wholeDaysBetween(from: Date, to: Date): number {
   return Math.max(0, Math.floor((to.getTime() - from.getTime()) / DAY_MS));
+}
+
+/**
+ * Build the plain-language provenance lines for a set of rows.
+ *
+ * Shared by the system-side reasons and the per-caller projection so the two
+ * cannot describe the same situation in different words — the only difference
+ * between them is which rows they were given.
+ */
+export function describeSupportSignals(input: {
+  barrierDomains: readonly AthleteGraphDomain[];
+  hasFilm: boolean;
+  needsReviewCount: number;
+  latestCheckInAt: Date | null;
+  overdueReviewDays: number | undefined;
+}): string[] {
+  const reasons: string[] = [];
+
+  if (!input.hasFilm) {
+    reasons.push("No film or media evidence is saved on the Athlete Graph yet.");
+  }
+  if (input.needsReviewCount > 0) {
+    reasons.push("At least one saved evidence item is marked needs review.");
+  }
+  if (input.barrierDomains.length > 0) {
+    reasons.push(
+      `Open barriers recorded in ${input.barrierDomains.length} domain${
+        input.barrierDomains.length === 1 ? "" : "s"
+      }.`,
+    );
+  }
+  if (input.overdueReviewDays != null && input.overdueReviewDays >= 7) {
+    reasons.push(
+      input.latestCheckInAt
+        ? `Last check-in was ${input.overdueReviewDays} days ago.`
+        : `No check-in has ever been submitted (${input.overdueReviewDays} days since this record was created).`,
+    );
+  }
+
+  return reasons;
+}
+
+export function uniqueDomains(
+  barriers: readonly BarrierRecord[],
+): AthleteGraphDomain[] {
+  return [...new Set(barriers.map((row) => row.domain))];
 }
 
 export async function deriveSupportSignals(
@@ -51,10 +142,13 @@ export async function deriveSupportSignals(
 ): Promise<DerivedSupportSignals> {
   const now = input.now ?? new Date();
 
-  const [barriers, filmEvidence, reviewEvidence, latestCheckInAt] =
+  const [barriers, filmEvidence, needsReviewEvidence, latestCheckInAt] =
     await Promise.all([
       db
-        .select({ domain: athleteDomainBarriers.domain })
+        .select({
+          domain: athleteDomainBarriers.domain,
+          visibility: athleteDomainBarriers.visibility,
+        })
         .from(athleteDomainBarriers)
         .where(
           and(
@@ -63,9 +157,9 @@ export async function deriveSupportSignals(
             isNull(athleteDomainBarriers.archivedAt),
           ),
         )
-        .limit(64),
+        .limit(READ_LIMIT),
       db
-        .select({ id: athleteGraphEvidence.id })
+        .select({ visibility: athleteGraphEvidence.visibility })
         .from(athleteGraphEvidence)
         .where(
           and(
@@ -74,9 +168,9 @@ export async function deriveSupportSignals(
             isNull(athleteGraphEvidence.archivedAt),
           ),
         )
-        .limit(1),
+        .limit(READ_LIMIT),
       db
-        .select({ id: athleteGraphEvidence.id })
+        .select({ visibility: athleteGraphEvidence.visibility })
         .from(athleteGraphEvidence)
         .where(
           and(
@@ -85,13 +179,11 @@ export async function deriveSupportSignals(
             isNull(athleteGraphEvidence.archivedAt),
           ),
         )
-        .limit(1),
+        .limit(READ_LIMIT),
       findLatestCheckInAt(db, input.athleteId),
     ]);
 
-  const openBarrierDomains = [
-    ...new Set(barriers.map((row) => row.domain)),
-  ] as AthleteGraphDomain[];
+  const openBarrierDomains = uniqueDomains(barriers);
 
   const reviewAnchor = latestCheckInAt ?? input.since ?? null;
   const overdueReviewDays = reviewAnchor
@@ -100,34 +192,28 @@ export async function deriveSupportSignals(
 
   const signals: CheckInSignals = {
     filmGap: filmEvidence.length === 0,
-    coachVerifyNeeded: reviewEvidence.length > 0,
+    coachVerifyNeeded: needsReviewEvidence.length > 0,
     academicFloorActive: openBarrierDomains.includes("academic_life_stability"),
     recoveryFloorActive: openBarrierDomains.includes("recovery_availability"),
     openBarrierDomains,
     overdueReviewDays,
   };
 
-  const reasons: string[] = [];
-  if (signals.filmGap) {
-    reasons.push("No film or media evidence is saved on the Athlete Graph yet.");
-  }
-  if (signals.coachVerifyNeeded) {
-    reasons.push("At least one saved evidence item is marked needs review.");
-  }
-  if (openBarrierDomains.length > 0) {
-    reasons.push(
-      `Open barriers recorded in ${openBarrierDomains.length} domain${
-        openBarrierDomains.length === 1 ? "" : "s"
-      }.`,
-    );
-  }
-  if (overdueReviewDays != null && overdueReviewDays >= 7) {
-    reasons.push(
-      latestCheckInAt
-        ? `Last check-in was ${overdueReviewDays} days ago.`
-        : `No check-in has ever been submitted (${overdueReviewDays} days since this record was created).`,
-    );
-  }
-
-  return { signals, reasons };
+  return {
+    signals,
+    reasons: describeSupportSignals({
+      barrierDomains: openBarrierDomains,
+      hasFilm: filmEvidence.length > 0,
+      needsReviewCount: needsReviewEvidence.length,
+      latestCheckInAt,
+      overdueReviewDays,
+    }),
+    records: {
+      barriers,
+      filmEvidence,
+      needsReviewEvidence,
+      latestCheckInAt,
+      reviewAnchor,
+    },
+  };
 }

@@ -12,10 +12,10 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {
-  ATHLETE_TOOL_NAV_LIVE,
   ATHLETE_UTILITY_NAV,
   athleteNavHref,
   isAthleteNavPathActive,
+  projectAthleteTools,
   type AthleteNavItem,
 } from "@/lib/athlete-houze/athlete-nav";
 import { normalizeRecruitingSessionId } from "@/lib/recruiting-board/session-id";
@@ -95,12 +95,26 @@ function ToolLink({
 }
 
 /**
+ * Destinations this viewer may open.
+ *
+ * `allowedToolIds` is the server's authorized projection. Passing null means
+ * no projection was resolved — only the Best 25 board document, which skips
+ * context resolution to protect its CPU budget — and the full live list shows.
+ */
+export interface AthleteToolNavProps {
+  allowedToolIds?: readonly string[] | null;
+}
+
+/**
  * Persistent labeled tool rail. Rendered on wide viewports only; narrow
  * viewports use the drawer with the same registry.
  */
-export function AthleteToolSidebar() {
+export function AthleteToolSidebar({
+  allowedToolIds = null,
+}: AthleteToolNavProps) {
   const pathname = usePathname();
   const sessionId = useSessionSelector();
+  const tools = projectAthleteTools(allowedToolIds);
 
   return (
     <nav
@@ -110,7 +124,7 @@ export function AthleteToolSidebar() {
     >
       <div className="sticky top-24 space-y-6">
         <ul className="space-y-1">
-          {ATHLETE_TOOL_NAV_LIVE.map((item) => (
+          {tools.map((item) => (
             <li key={item.id}>
               <ToolLink item={item} sessionId={sessionId} pathname={pathname} />
             </li>
@@ -134,6 +148,29 @@ export function AthleteToolSidebar() {
 }
 
 /**
+ * Make everything outside the drawer non-interactive while it is open.
+ *
+ * The overlay is portalled to `document.body`, so the background is the set
+ * of sibling elements React does not own here. `inert` is what actually
+ * removes them from tab order, pointer input, and the accessibility tree — a
+ * focus trap alone leaves background controls reachable by pointer and by
+ * screen reader cursor. Returns a function restoring each element's prior
+ * state.
+ */
+function setBackgroundInert(except: HTMLElement): () => void {
+  const siblings = Array.from(document.body.children).filter(
+    (node): node is HTMLElement => node instanceof HTMLElement && node !== except,
+  );
+  const previous = siblings.map((el) => el.hasAttribute("inert"));
+  siblings.forEach((el) => el.setAttribute("inert", ""));
+  return () => {
+    siblings.forEach((el, index) => {
+      if (!previous[index]) el.removeAttribute("inert");
+    });
+  };
+}
+
+/**
  * Compact drawer for narrow viewports. Same registry as the sidebar, so the
  * two cannot drift and there is no second overlapping menu.
  *
@@ -142,17 +179,20 @@ export function AthleteToolSidebar() {
  */
 export function AthleteToolDrawer({
   allBreakpoints = false,
-}: {
+  allowedToolIds = null,
+}: AthleteToolNavProps & {
   allBreakpoints?: boolean;
 }) {
   const pathname = usePathname();
   const sessionId = useSessionSelector();
+  const tools = projectAthleteTools(allowedToolIds);
   // Keyed by pathname so a route change closes the drawer during render,
   // without an effect and without stealing focus from the new page.
   const [openForPath, setOpenForPath] = useState<string | null>(null);
   const open = openForPath === pathname;
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
 
   const setOpen = useCallback(
@@ -162,21 +202,30 @@ export function AthleteToolDrawer({
 
   const closeDrawer = useCallback(() => {
     setOpenForPath(null);
+    // Focus returns to the control that opened the dialog.
     buttonRef.current?.focus();
   }, []);
 
   useEffect(() => {
-    if (!open) return;
-    const focusables = () => {
-      const items: HTMLElement[] = [];
-      if (buttonRef.current) items.push(buttonRef.current);
-      panelRef.current
-        ?.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")
-        .forEach((el) => items.push(el));
-      return items;
-    };
+    const overlay = overlayRef.current;
+    if (!open || !overlay) return;
+
+    /*
+     * Focus is contained to the dialog itself. The opening trigger lives in
+     * the header, outside the dialog, so including it in the cycle let Tab
+     * walk out of the modal — the close control below is inside the dialog
+     * precisely so the cycle never has to leave it.
+     */
+    const focusables = () =>
+      Array.from(
+        panelRef.current?.querySelectorAll<HTMLElement>(
+          "a[href], button:not([disabled])",
+        ) ?? [],
+      );
+
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
         closeDrawer();
         return;
       }
@@ -185,19 +234,33 @@ export function AthleteToolDrawer({
       if (items.length === 0) return;
       const first = items[0]!;
       const last = items[items.length - 1]!;
-      if (event.shiftKey && document.activeElement === first) {
+      const active = document.activeElement;
+      // Focus outside the dialog (or on the trigger) re-enters at an edge.
+      if (!panelRef.current?.contains(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+      if (event.shiftKey && active === first) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && active === last) {
         event.preventDefault();
         first.focus();
       }
     };
+
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const restoreInert = setBackgroundInert(overlay);
     window.addEventListener("keydown", onKey);
-    panelRef.current?.querySelector<HTMLElement>("a[href]")?.focus();
+    // Focus the close control: it is the first thing inside the dialog, so
+    // the cycle starts and stays within the modal.
+    panelRef.current?.querySelector<HTMLElement>("button")?.focus();
+
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
+      restoreInert();
       window.removeEventListener("keydown", onKey);
     };
   }, [open, closeDrawer]);
@@ -236,14 +299,17 @@ export function AthleteToolDrawer({
       </button>
 
       {/*
-        Portalled to `document.body` on purpose. The header this button sits in
-        is `backdrop-blur`, which makes it the containing block for `fixed`
+        Portalled to `document.body`. The header this button sits in is
+        `backdrop-blur`, which makes it the containing block for `fixed`
         descendants — left in place the overlay sizes to the header, not the
-        viewport, and the panel collapses to roughly one visible row.
+        viewport, and the panel collapses to roughly one visible row. Being a
+        direct child of body is also what lets the remaining siblings be
+        marked inert while the dialog is open.
       */}
       {open
         ? createPortal(
             <div
+              ref={overlayRef}
               className="fixed inset-0 z-30 bg-black/70 backdrop-blur-sm"
               onClick={closeDrawer}
             >
@@ -253,11 +319,37 @@ export function AthleteToolDrawer({
                 role="dialog"
                 aria-modal="true"
                 aria-label="Athlete tools"
-                className="absolute top-0 right-0 flex h-full w-[min(100%,20rem)] flex-col gap-5 overflow-y-auto border-l border-white/10 bg-carbon/95 p-5 pt-20"
+                className="absolute top-0 right-0 flex h-full w-[min(100%,20rem)] flex-col gap-4 overflow-y-auto border-l border-white/10 bg-carbon/95 p-4"
                 onClick={(event) => event.stopPropagation()}
               >
+                {/*
+                  A close control inside the dialog. At 320px the panel is the
+                  full viewport width, so there is no backdrop left to tap —
+                  without this there is no visible way out of the modal.
+                */}
+                <div className="flex items-center justify-between gap-3">
+                  <p className="font-hud text-[10px] uppercase tracking-[0.22em] text-muted">
+                    Tools
+                  </p>
+                  <button
+                    type="button"
+                    onClick={closeDrawer}
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-sm border border-white/15 text-white transition hover:border-gold/40 hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+                      <path
+                        d="M1 1l12 12M13 1L1 13"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                    <span className="sr-only">Close tools menu</span>
+                  </button>
+                </div>
+
                 <ul className="space-y-1">
-                  {ATHLETE_TOOL_NAV_LIVE.map((item) => (
+                  {tools.map((item) => (
                     <li key={item.id}>
                       <ToolLink
                         item={item}
@@ -265,11 +357,6 @@ export function AthleteToolDrawer({
                         pathname={pathname}
                         onNavigate={() => setOpen(false)}
                       />
-                      {item.detail ? (
-                        <p className="px-6 pt-0.5 pb-1 text-xs leading-snug text-muted">
-                          {item.detail}
-                        </p>
-                      ) : null}
                     </li>
                   ))}
                 </ul>

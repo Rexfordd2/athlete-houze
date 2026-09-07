@@ -1,5 +1,14 @@
 import type { AthleteRelationshipType } from "@/db/schema";
-import type { AthleteDataVisibility } from "@/db/schema/athlete-graph";
+import type {
+  AthleteDataVisibility,
+  AthleteGraphDomain,
+} from "@/db/schema/athlete-graph";
+import {
+  describeSupportSignals,
+  uniqueDomains,
+  wholeDaysBetween,
+  type DerivedSupportRecords,
+} from "./derive-signals";
 import { filterPayloadForRole } from "./private-fields";
 import {
   ROLE_READ_CEILINGS,
@@ -99,4 +108,60 @@ export function projectOpenRequestsForCaller(
     (request) =>
       caller.link != null && request.stakeholderLinkId === caller.link.id,
   );
+}
+
+/**
+ * The barrier and cadence summary a specific caller may see.
+ *
+ * The system-side signals in `DerivedSupportSignals` deliberately span every
+ * row, because trigger selection needs them all. Nothing derived from those
+ * rows may be rendered without passing through here first.
+ *
+ * Withholding is the default. A row whose visibility falls outside the
+ * caller's effective read scope — their role ceiling narrowed by the scopes
+ * their own link was actually granted — contributes nothing: not a label, not
+ * a detail, and not a count. That matters because the count alone is
+ * revealing: telling a coach "open barriers recorded in 2 domains" discloses
+ * that private academic or recovery work exists even when the labels are
+ * hidden. So the reason lines are rebuilt from the projected rows rather than
+ * filtered after the fact.
+ */
+export interface ProjectedSupportSignals {
+  openBarrierDomains: AthleteGraphDomain[];
+  reasons: string[];
+}
+
+export function projectSupportSignalsForCaller(
+  caller: CallerProjection,
+  records: DerivedSupportRecords,
+  now: Date = new Date(),
+): ProjectedSupportSignals {
+  const allowed = new Set(allowedReadVisibilities(caller));
+  const readable = <T extends { visibility: AthleteDataVisibility }>(
+    rows: readonly T[],
+  ) => rows.filter((row) => allowed.has(row.visibility));
+
+  const barriers = readable(records.barriers);
+  const openBarrierDomains = uniqueDomains(barriers);
+
+  /*
+   * Review cadence is a property of the check-ins this caller can already see,
+   * so it is safe to report — but only against the anchor. When the caller can
+   * read no barriers and no evidence, they still get the cadence line, which is
+   * what makes an overdue coach verification actionable for them.
+   */
+  const overdueReviewDays = records.reviewAnchor
+    ? wholeDaysBetween(records.reviewAnchor, now)
+    : undefined;
+
+  return {
+    openBarrierDomains,
+    reasons: describeSupportSignals({
+      barrierDomains: openBarrierDomains,
+      hasFilm: readable(records.filmEvidence).length > 0,
+      needsReviewCount: readable(records.needsReviewEvidence).length,
+      latestCheckInAt: records.latestCheckInAt,
+      overdueReviewDays,
+    }),
+  };
 }

@@ -10,6 +10,7 @@ import { seedLinkScopes } from "./permissions";
 import {
   activateStakeholderLink,
   claimInvitationForUser,
+  findStakeholderLinkForAthlete,
   insertStakeholderInvitation,
   insertStakeholderLink,
   insertSupportAuditEvent,
@@ -187,6 +188,12 @@ export type AcceptInvitationOutcome =
        * to this athlete. The existing, narrower relationship is kept.
        */
       existingRelationshipType: AthleteRelationshipType | null;
+      /**
+       * True when this call finished an acceptance that had already claimed
+       * the token for this same user — a retry after a partial failure, not a
+       * fresh acceptance.
+       */
+      resumed: boolean;
     }
   | {
       ok: false;
@@ -208,6 +215,23 @@ export type AcceptInvitationOutcome =
  * the invitation was already used. If the link turns out to be revoked between
  * the claim and activation, the claim is released so the record does not sit
  * accepted against a dead link.
+ *
+ * ## Why this is not one transaction
+ *
+ * Acceptance spans four writes: claim the token, activate the link, create the
+ * ownership relationship, and record the audit event. Wrapping them is not
+ * available where this actually runs — `dbSupportsTransactions` is false on
+ * Neon HTTP, which is the production driver — so the sequence is made
+ * *resumable* instead of atomic.
+ *
+ * Every step is idempotent and re-derivable from stored state, and a token
+ * already claimed by this same user is treated as work to finish rather than
+ * as "already used". That is what makes a retry safe: a failure after the
+ * claim used to leave the invitee holding a spent invitation and no
+ * relationship, with no way forward. Now the same link, opened again by the
+ * same account, completes the remaining steps.
+ *
+ * A token claimed by a *different* user is still refused.
  */
 export async function acceptSupportInvitation(
   db: DbExecutor,
@@ -232,13 +256,29 @@ export async function acceptSupportInvitation(
   if (resolved.outcome === "superseded") {
     return { ok: false, reason: "superseded" };
   }
-  if (resolved.outcome === "already_accepted") {
+
+  /*
+   * An accepted token is only reusable by the account that claimed it, and
+   * only to finish the steps that did not land. Anyone else is refused.
+   */
+  const resuming = resolved.outcome === "already_accepted";
+  if (resuming && resolved.invitation.acceptedUserId !== input.userId) {
     return { ok: false, reason: "already_used" };
   }
 
-  const { invitation, link } = resolved;
+  const invitation = resolved.invitation;
   const relationshipType = relationshipTypeForStakeholderRole(invitation.role);
   if (!relationshipType) return { ok: false, reason: "unsupported_role" };
+
+  const link = resuming
+    ? await findStakeholderLinkForAthlete(db, {
+        linkId: invitation.stakeholderLinkId,
+        athleteId: invitation.athleteId,
+      })
+    : resolved.link;
+  if (!link || link.status === "revoked") {
+    return { ok: false, reason: "revoked" };
+  }
 
   const existing = await store.findActiveRelationship(
     input.userId,
@@ -249,20 +289,32 @@ export async function acceptSupportInvitation(
     return { ok: false, reason: "self_invite" };
   }
 
-  const claimed = await claimInvitationForUser(db, {
-    invitationId: invitation.id,
-    userId: input.userId,
-    now,
-  });
-  if (!claimed) return { ok: false, reason: "already_used" };
+  if (!resuming) {
+    const claimed = await claimInvitationForUser(db, {
+      invitationId: invitation.id,
+      userId: input.userId,
+      now,
+    });
+    if (!claimed) return { ok: false, reason: "already_used" };
+  }
 
+  /*
+   * Activation matches only `invited`/`paused`, so on a resume it returns
+   * null because the row is already `active`. That is success, not failure —
+   * but only when the active row belongs to this user.
+   */
   const activated = await activateStakeholderLink(db, {
     linkId: link.id,
     userId: input.userId,
     now,
   });
-  if (!activated) {
-    await releaseClaimedInvitation(db, { invitationId: invitation.id, now });
+  const linkReady =
+    activated !== null ||
+    (link.status === "active" && link.userId === input.userId);
+  if (!linkReady) {
+    if (!resuming) {
+      await releaseClaimedInvitation(db, { invitationId: invitation.id, now });
+    }
     return { ok: false, reason: "revoked" };
   }
 
@@ -290,12 +342,15 @@ export async function acceptSupportInvitation(
     action: "invite_accepted",
     entityType: "athlete_stakeholder_links",
     entityId: link.id,
-    summary: `Accepted ${invitation.role} invite`,
+    summary: resuming
+      ? `Completed ${invitation.role} invite acceptance after a partial failure`
+      : `Accepted ${invitation.role} invite`,
     beforeJson: { status: link.status },
     afterJson: { status: "active", role: invitation.role },
     metadata: {
       relationshipType,
       reusedExistingRelationship: existing?.relationshipType ?? null,
+      resumed: resuming,
     },
   });
 
@@ -306,5 +361,6 @@ export async function acceptSupportInvitation(
     role: invitation.role,
     relationshipType,
     existingRelationshipType: existing?.relationshipType ?? null,
+    resumed: resuming,
   };
 }

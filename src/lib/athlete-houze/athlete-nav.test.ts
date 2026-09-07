@@ -124,8 +124,13 @@ describe("athlete recruiting navigation", () => {
     const navPath = path.join(rootDir, "src/components/athlete-houze/AthleteToolNav.tsx");
     const source = readFileSync(navPath, "utf8");
 
-    // One registry drives both presentations, so they cannot drift.
-    expect(source).toContain("ATHLETE_TOOL_NAV_LIVE");
+    /*
+     * One registry still drives both presentations, but each now renders the
+     * authorized projection of it rather than the raw live list — a coach must
+     * not be offered `journey` destinations their ceiling withholds.
+     */
+    expect(source).toContain("projectAthleteTools");
+    expect(source).not.toContain("ATHLETE_TOOL_NAV_LIVE");
     expect(source).toContain("export function AthleteToolSidebar");
     expect(source).toContain("export function AthleteToolDrawer");
     expect(source).toContain('aria-label="Athlete tools"');

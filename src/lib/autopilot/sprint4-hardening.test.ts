@@ -567,11 +567,16 @@ describe("dashboard page render", () => {
     expect(home).not.toMatch(/generateAutopilotPlanAction/);
     expect(home).not.toMatch(/createActionsFromPlan/);
     expect(home).not.toMatch(/generateAutopilotPlan\(/);
-    expect(home).not.toMatch(/getTodaysActionsForAthlete/);
     expect(autopilot).not.toMatch(/generateAutopilotPlanAction/);
     expect(autopilot).not.toMatch(/createActionsFromPlan/);
     expect(autopilot).not.toMatch(/generateAutopilotPlan\(/);
-    expect(autopilot).toMatch(/getTodaysActionsForAthlete/);
+    /*
+     * The action read moved out of the `"use server"` module into
+     * `server-only`. Exported as a server action it was a callable entry that
+     * queried a supplied athlete id without authorizing the reader.
+     */
+    expect(autopilot).toMatch(/readTodaysAutopilotActions/);
+    expect(autopilot).not.toMatch(/getTodaysActionsForAthlete/);
     // Today's actions now render through the tabbed Autopilot workspace.
     expect(autopilot).toMatch(/AutopilotWorkspace/);
     const workspace = readFileSync(

@@ -9,6 +9,7 @@ import {
   AthleteToolDrawer,
   AthleteToolSidebar,
 } from "@/components/athlete-houze/AthleteToolNav";
+import type { WorkspaceContext } from "@/lib/athlete-houze/workspace-context-types";
 
 /**
  * Board document GET must stay under the Worker CPU budget, including when a
@@ -50,7 +51,18 @@ export function isBoardDocumentPath(pathname: string | null): boolean {
   return pathname === "/dashboard/recruiting-board/board";
 }
 
-export function DashboardChrome({ children }: { children: ReactNode }) {
+export function DashboardChrome({
+  children,
+  workspace = null,
+}: {
+  children: ReactNode;
+  /**
+   * Authorized shell projection from the layout. Null on the board document,
+   * which skips resolution to protect its Worker CPU budget — the drawer there
+   * falls back to the unprojected registry.
+   */
+  workspace?: WorkspaceContext | null;
+}) {
   const pathname = usePathname();
   const boardDocument = isBoardDocumentPath(pathname);
 
@@ -63,11 +75,13 @@ export function DashboardChrome({ children }: { children: ReactNode }) {
     );
   }
 
+  const allowedToolIds = workspace?.allowedToolIds ?? null;
+
   return (
     <div className="min-h-screen bg-carbon">
-      <DashboardHeader />
+      <DashboardHeader workspace={workspace} />
       <div className="mx-auto flex w-full max-w-7xl gap-8 px-4 sm:px-6">
-        <AthleteToolSidebar />
+        <AthleteToolSidebar allowedToolIds={allowedToolIds} />
         <main className="min-w-0 flex-1 py-6">{children}</main>
       </div>
       <footer className="border-t border-white/10 bg-graphite/40">

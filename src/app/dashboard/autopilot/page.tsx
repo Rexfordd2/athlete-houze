@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { db, withDbTimeout } from "@/db/client";
-import { getTodaysActionsForAthlete } from "@/app/actions/autopilot-actions";
+import { readTodaysAutopilotActions } from "@/lib/autopilot/read-actions";
 import { AthleteSurfaceState } from "@/components/athlete-houze/AthleteSurfaceState";
 import { RetrySurfaceButton } from "@/components/athlete-houze/RetrySurfaceButton";
 import { AutopilotWorkspace } from "@/components/dashboard/AutopilotWorkspace";
@@ -24,13 +24,13 @@ export default async function AutopilotPage() {
   }
 
   let graph: Awaited<ReturnType<typeof getAthleteGraph>> | null = null;
-  let actions: Awaited<ReturnType<typeof getTodaysActionsForAthlete>> = [];
+  let actions: Awaited<ReturnType<typeof readTodaysAutopilotActions>> = [];
   let loadFailed = false;
   try {
     const [graphResult, actionResult] = await Promise.all([
       withDbTimeout(getAthleteGraph(db, access.athleteId), 6_000, "Autopilot graph"),
       withDbTimeout(
-        getTodaysActionsForAthlete(access.athleteId),
+        readTodaysAutopilotActions(access.athleteId),
         6_000,
         "Autopilot actions",
       ),

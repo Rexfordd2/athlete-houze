@@ -7,7 +7,9 @@ import { SignOutButton, UserButton } from "@clerk/nextjs";
 import { AHMonogram } from "@/components/brand/Logo";
 import { isClerkPublishableKeyConfigured } from "@/lib/auth/clerk-configured";
 import { athleteNavRouteTitle } from "@/lib/athlete-houze/athlete-nav";
+import type { WorkspaceContext } from "@/lib/athlete-houze/workspace-context-types";
 import { cn } from "@/lib/cn";
+import { ActiveAthleteBadge } from "./ActiveAthleteBadge";
 import { AthleteToolDrawer } from "./AthleteToolNav";
 
 /** Matches AppClerkProvider — never mount Clerk UI without a publishable key. */
@@ -97,7 +99,11 @@ function resolveRouteTitle(pathname: string): { title: string; subtitle: string 
   return athleteNavRouteTitle(pathname) ?? DEFAULT_ROUTE;
 }
 
-export function DashboardHeader() {
+export function DashboardHeader({
+  workspace = null,
+}: {
+  workspace?: WorkspaceContext | null;
+}) {
   const pathname = usePathname();
   const route = resolveRouteTitle(pathname);
   const [scrolled, setScrolled] = useState(false);
@@ -138,8 +144,25 @@ export function DashboardHeader() {
             {route.title}
           </p>
         </div>
+        {/*
+          Which athlete the tools are reading. A guardian or coach linked to
+          more than one gets a selector here; everyone else gets the name.
+        */}
+        {workspace ? (
+          <div className="hidden min-w-0 shrink sm:block">
+            <ActiveAthleteBadge
+              athleteName={workspace.activeAthleteName}
+              viewerRoleLabel={workspace.viewerRoleLabel}
+              athletes={workspace.athletes}
+            />
+          </div>
+        ) : null}
         <div className="flex shrink-0 items-center gap-3">
-          {pathname !== "/dashboard/setup" ? <AthleteToolDrawer /> : null}
+          {pathname !== "/dashboard/setup" ? (
+            <AthleteToolDrawer
+              allowedToolIds={workspace?.allowedToolIds ?? null}
+            />
+          ) : null}
           {CLERK_CONFIGURED ? (
             <>
               <UserButton />

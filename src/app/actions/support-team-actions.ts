@@ -220,13 +220,32 @@ export async function acceptSupportInviteAction(input: { token: string }) {
       };
     }
 
+    /*
+     * Select the athlete this invitation actually resolved to.
+     *
+     * Without this the gateway keeps whatever was already selected: a parent
+     * with another child active, or a coach who owns their own athlete record,
+     * accepts the invite and lands on the wrong board. The id comes from the
+     * validated invitation, never from the client, and the relationship was
+     * created or confirmed above before it is selected.
+     */
+    try {
+      await store.setActiveAthleteId(user.id, outcome.athleteId);
+    } catch {
+      // Selection is a convenience; the relationship is what grants access.
+      // The gateway re-attempts persistence on the next authorized request.
+    }
+
     revalidatePath(BOARD_PATH);
+    revalidatePath("/dashboard");
     return {
       success: true as const,
+      athleteId: outcome.athleteId,
       role: outcome.role,
       linkId: outcome.linkId,
       relationshipType: outcome.relationshipType,
       keptExistingRelationship: outcome.existingRelationshipType,
+      resumed: outcome.resumed,
     };
   } catch (err) {
     if (err instanceof AuthenticationRequiredError) {

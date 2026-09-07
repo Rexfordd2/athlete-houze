@@ -11,6 +11,7 @@ import { deriveSupportSignals } from "./derive-signals";
 import { visibilityForKind } from "./engine";
 import { relationshipTypeForStakeholderRole } from "./invitations";
 import { seedLinkScopes } from "./permissions";
+import { projectSupportSignalsForCaller } from "./project-board";
 import {
   completeCheckInRequest,
   expireStalePendingInvitations,
@@ -93,9 +94,25 @@ export async function refreshSupportCheckInRequests(
     deriveSupportSignals(db, { athleteId, since: input.since ?? null, now }),
   ]);
 
+  /*
+   * Triggers are decided from the unprojected signals — a coach who cannot
+   * read an academic barrier must still cause the guardian request it
+   * warrants. What comes back to the caller is projected, because this action
+   * response is as public as rendered HTML.
+   */
   const proposed = decideSupportCheckInRequests(state, derived.signals, now);
+  const visibleReasons = projectSupportSignalsForCaller(
+    { relationshipType: input.caller.relationshipType, link: input.caller.link },
+    derived.records,
+    now,
+  ).reasons;
+
   if (proposed.length === 0) {
-    return { created: 0, expiredInvitations: expired.length, reasons: derived.reasons };
+    return {
+      created: 0,
+      expiredInvitations: expired.length,
+      reasons: visibleReasons,
+    };
   }
 
   // Re-read immediately before writing so a concurrent refresh cannot
@@ -132,7 +149,7 @@ export async function refreshSupportCheckInRequests(
   return {
     created,
     expiredInvitations: expired.length,
-    reasons: derived.reasons,
+    reasons: visibleReasons,
   };
 }
 

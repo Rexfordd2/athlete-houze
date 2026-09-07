@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { autopilotActions } from "@/db/schema";
 import { redactProductionError } from "@/lib/dev/mvp-guards";
@@ -20,7 +20,6 @@ import {
   type ActionStatus,
   type CompletionPayload,
 } from "@/lib/autopilot/action-schemas";
-import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
 import { updateAutopilotActionStatus } from "@/lib/autopilot/update-action-status";
 import {
   approveEntity,
@@ -35,38 +34,12 @@ import {
  * cannot approve their own material.
  */
 
-function startOfToday(): Date {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-export async function getActionsForAthlete(
-  athleteId: string,
-): Promise<AutopilotActionRow[]> {
-  const openStatuses = ["todo", "in_progress", "submitted", "needs_review"] as const;
-
-  return db
-    .select()
-    .from(autopilotActions)
-    .where(
-      and(
-        eq(autopilotActions.athleteId, athleteId),
-        inArray(autopilotActions.status, [...openStatuses]),
-      ),
-    )
-    .orderBy(asc(autopilotActions.priority), asc(autopilotActions.dueDate));
-}
-
-export async function getTodaysActionsForAthlete(
-  athleteId: string,
-): Promise<AutopilotActionRow[]> {
-  const actions = await getActionsForAthlete(athleteId);
-  const todayStart = startOfToday();
-  return actions.filter(
-    (a) => !a.dueDate || a.dueDate >= todayStart || a.status !== "completed",
-  );
-}
+/*
+ * Action readers moved to `@/lib/autopilot/read-actions`, a `server-only`
+ * module. Exported from here they were callable server actions that queried a
+ * supplied athlete id with no authorization of their own, and a `"use server"`
+ * module may only export async functions.
+ */
 
 export async function updateActionStatus(
   actionId: string,

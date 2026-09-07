@@ -1,5 +1,6 @@
 import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
 import { getOwnershipStore } from "@/lib/auth";
+import { resolveLandingRedirectForUnprivilegedViewer } from "@/lib/athlete-houze/workspace-context";
 import { AthleteOverviewHome } from "@/components/athlete-houze/AthleteOverviewHome";
 import { buildAthleteOverviewModel } from "@/lib/athlete-experience";
 import {
@@ -27,6 +28,16 @@ export const dynamic = "force-dynamic";
  * failed.
  */
 export default async function DashboardPage() {
+  /*
+   * Home is a `journey` surface, which the coach and trainer ceilings withhold
+   * on purpose. Rather than showing them Access denied for the workspace root,
+   * send them to the first destination their own role can actually open. The
+   * scope is not widened to make this work — the redirect is computed from the
+   * same authorization the menu uses, so the two agree.
+   */
+  const landing = await resolveLandingRedirectForUnprivilegedViewer();
+  if (landing) redirect(landing);
+
   const access = await requirePageAthleteAccess({ resource: "journey" });
   const athleteId = access.athleteId;
   if (athleteId === DEMO_ATHLETE_ID) {
