@@ -129,7 +129,7 @@ function HighlightDetail({ entry }: { entry: CuratedHighlight }) {
                 href={entry.attributionUrl}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
-                className="text-electric underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                className="inline-flex min-h-11 items-center text-electric underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
               >
                 {entry.attributionLabel}
               </a>
@@ -274,7 +274,7 @@ export function HighlightLibrary({
             >
               {filtersActive ? "Matching clips" : "All clips"}
             </h2>
-            <ul className="space-y-2">
+            <ul aria-labelledby="highlight-results-heading" className="space-y-2">
               {results.map((entry) => (
                 <HighlightCard
                   key={entry.id}
