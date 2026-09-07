@@ -44,6 +44,7 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/dashboard/progress(.*)",
   "/dashboard/support-team(.*)",
   "/dashboard/passport(.*)",
+  "/dashboard/highlights(.*)",
   "/dashboard/intelligence(.*)",
   "/dashboard/proof-sprint(.*)",
   "/dashboard/parent-summary(.*)",

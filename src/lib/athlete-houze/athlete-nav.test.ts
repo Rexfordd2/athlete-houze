@@ -267,7 +267,7 @@ describe("athlete recruiting navigation", () => {
   });
 
   it("every retained tool is a direct destination; nested workflows stay live", () => {
-    // The eight retained tools the customer decision keeps, in menu order.
+    // Home plus the retained tools the customer decision keeps, in menu order.
     expect(ATHLETE_PRODUCT_NAV.filter((i) => i.id !== "settings").map((i) => i.id)).toEqual([
       "home",
       "recruiting-board",
@@ -277,7 +277,14 @@ describe("athlete recruiting navigation", () => {
       "passport",
       "autopilot",
       "support-team",
+      "highlights",
     ]);
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "highlights")?.label).toBe(
+      "Highlight Library",
+    );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "highlights")?.href).toBe(
+      "/dashboard/highlights",
+    );
     expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "passport")?.label).toBe(
       "Athlete Passport",
     );

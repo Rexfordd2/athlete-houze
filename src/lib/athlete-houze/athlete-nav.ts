@@ -242,7 +242,9 @@ export const ATHLETE_NAV_COMPAT: readonly AthleteNavItem[] = [
  * Capabilities enabled for every signed-in athlete workspace today.
  * A destination stays out of the menu until its route actually ships.
  */
-export const ATHLETE_NAV_DEFAULT_CAPABILITIES: readonly AthleteNavCapability[] = [];
+export const ATHLETE_NAV_DEFAULT_CAPABILITIES: readonly AthleteNavCapability[] = [
+  "highlights",
+];
 
 /** Filter the registry down to the destinations this workspace can open. */
 export function visibleAthleteTools(
