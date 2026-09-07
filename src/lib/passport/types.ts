@@ -2,8 +2,25 @@ import type { AthletePassportRow, AthleteAssessmentReportRow, PassportProofCardR
 import type { athletes } from "@/db/schema/core";
 import type { autopilotActions, orchestrationRuns, weeklyAutopilotReviews } from "@/db/schema";
 import type { AthleteGraphContext, MomentumScores } from "@/lib/athlete-graph/types";
-import type { ReviewQueueItem } from "@/lib/reviews/types";
+import type { ReviewQueueItem, ReviewerRole } from "@/lib/reviews/types";
+import type { AthleteRelationshipType } from "@/db/schema";
 import type { AlumniImpactEligibility } from "@/lib/alumni/check-alumni-impact-eligibility";
+
+/**
+ * Server-resolved caller identity for an authorized passport mutation.
+ *
+ * An actor exists only after the caller's real relationship to the athlete has
+ * been verified server-side, so its presence — not the demo-mutation flag —
+ * authorizes the write. Seeding and walkthrough callers pass no actor and stay
+ * behind the demo gate.
+ */
+export interface PassportActor {
+  userId: string;
+  athleteId: string;
+  label: string;
+  role: ReviewerRole;
+  relationshipType: AthleteRelationshipType;
+}
 
 export type AthleteRow = typeof athletes.$inferSelect;
 export type AutopilotActionRow = typeof autopilotActions.$inferSelect;

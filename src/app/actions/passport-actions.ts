@@ -1,15 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { athletePassports, passportShareLinks } from "@/db/schema";
-import {
-  assertAthleteIdAllowed,
-  assertDemoMutationAllowed,
-  redactProductionError,
-} from "@/lib/dev/mvp-guards";
-import { DEMO_ATHLETE_ID } from "@/lib/constants";
+import { redactProductionError } from "@/lib/dev/mvp-guards";
 import {
   generateAthletePassport,
   createPassportProofCards,
@@ -20,16 +13,38 @@ import {
   publishAthletePassport,
   createPassportShareLink,
   revokePassportShareLink,
+  reviewerFromActor,
 } from "@/lib/passport";
+import {
+  authorizePassportReview,
+  authorizePassportWrite,
+  authorizeShareLinkWrite,
+  passportActorFromAccess,
+  requirePassportForAthlete,
+  requirePassportWriteAccess,
+} from "@/lib/passport/authorize-passport-entity";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 
-export async function generatePassportDraftAction(athleteId = DEMO_ATHLETE_ID) {
+/*
+ * Every action below resolves the caller's real relationship to the athlete
+ * before touching the passport. Ids arriving from the client are re-resolved
+ * server-side, so neither a passport id nor a share-link id can stand in for
+ * ownership, and no athlete-id allowlist is consulted.
+ */
+
+function revalidatePassportSurfaces() {
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/passport");
+}
+
+export async function generatePassportDraftAction(athleteId: string) {
   try {
-    assertDemoMutationAllowed();
-    assertAthleteIdAllowed(athleteId);
-    const result = await generateAthletePassport(db, { athleteId });
-    revalidatePath("/dashboard");
-    revalidatePath("/dashboard/passport");
+    const access = await requirePassportWriteAccess(athleteId);
+    const result = await generateAthletePassport(db, {
+      athleteId,
+      actor: passportActorFromAccess(access, athleteId),
+    });
+    revalidatePassportSurfaces();
     return { success: true as const, ...result };
   } catch (err) {
     return {
@@ -40,14 +55,20 @@ export async function generatePassportDraftAction(athleteId = DEMO_ATHLETE_ID) {
 }
 
 export async function generateProofCardsAction(
-  athleteId = DEMO_ATHLETE_ID,
+  athleteId: string,
   passportId?: string,
 ) {
   try {
-    assertDemoMutationAllowed();
-    const result = await createPassportProofCards(db, { athleteId, passportId });
-    revalidatePath("/dashboard");
-    revalidatePath("/dashboard/passport");
+    const access = await requirePassportWriteAccess(athleteId);
+    if (passportId) {
+      await requirePassportForAthlete(passportId, athleteId);
+    }
+    const result = await createPassportProofCards(db, {
+      athleteId,
+      passportId,
+      actor: passportActorFromAccess(access, athleteId),
+    });
+    revalidatePassportSurfaces();
     return { success: true as const, ...result };
   } catch (err) {
     return {
@@ -58,14 +79,20 @@ export async function generateProofCardsAction(
 }
 
 export async function generateAssessmentReportAction(
-  athleteId = DEMO_ATHLETE_ID,
+  athleteId: string,
   passportId?: string,
 ) {
   try {
-    assertDemoMutationAllowed();
-    const result = await generateAssessmentReport(db, { athleteId, passportId });
-    revalidatePath("/dashboard");
-    revalidatePath("/dashboard/passport");
+    const access = await requirePassportWriteAccess(athleteId);
+    if (passportId) {
+      await requirePassportForAthlete(passportId, athleteId);
+    }
+    const result = await generateAssessmentReport(db, {
+      athleteId,
+      passportId,
+      actor: passportActorFromAccess(access, athleteId),
+    });
+    revalidatePassportSurfaces();
     return { success: true as const, ...result };
   } catch (err) {
     return {
@@ -77,19 +104,13 @@ export async function generateAssessmentReportAction(
 
 export async function submitPassportForReviewAction(passportId: string) {
   try {
-    assertDemoMutationAllowed();
-    const [passport] = await db
-      .select()
-      .from(athletePassports)
-      .where(eq(athletePassports.id, passportId))
-      .limit(1);
-    if (!passport) throw new Error("Passport not found");
+    const { passport, actor } = await authorizePassportWrite(passportId);
     const result = await submitPassportForReview(db, {
       passportId,
       athleteId: passport.athleteId,
+      actor,
     });
-    revalidatePath("/dashboard");
-    revalidatePath("/dashboard/passport");
+    revalidatePassportSurfaces();
     return { success: true as const, ...result };
   } catch (err) {
     return {
@@ -101,10 +122,10 @@ export async function submitPassportForReviewAction(passportId: string) {
 
 export async function approvePassportAction(passportId: string) {
   try {
-    assertDemoMutationAllowed();
-    const result = await approvePassport(db, passportId);
-    revalidatePath("/dashboard");
-    revalidatePath("/dashboard/passport");
+    // Reviewer authority is distinct from the athlete — no self-approval.
+    const { actor } = await authorizePassportReview(passportId);
+    const result = await approvePassport(db, passportId, reviewerFromActor(actor));
+    revalidatePassportSurfaces();
     return { success: true as const, ...result };
   } catch (err) {
     return {
@@ -116,10 +137,18 @@ export async function approvePassportAction(passportId: string) {
 
 export async function rejectPassportAction(passportId: string, reason: string) {
   try {
-    assertDemoMutationAllowed();
-    const result = await rejectPassport(db, passportId, reason);
-    revalidatePath("/dashboard");
-    revalidatePath("/dashboard/passport");
+    const trimmed = reason?.trim() ?? "";
+    if (!trimmed) {
+      return { success: false as const, error: "A rejection reason is required" };
+    }
+    const { actor } = await authorizePassportReview(passportId);
+    const result = await rejectPassport(
+      db,
+      passportId,
+      trimmed,
+      reviewerFromActor(actor),
+    );
+    revalidatePassportSurfaces();
     return { success: true as const, ...result };
   } catch (err) {
     return {
@@ -131,19 +160,13 @@ export async function rejectPassportAction(passportId: string, reason: string) {
 
 export async function publishPassportAction(passportId: string) {
   try {
-    assertDemoMutationAllowed();
-    const [passport] = await db
-      .select()
-      .from(athletePassports)
-      .where(eq(athletePassports.id, passportId))
-      .limit(1);
-    if (!passport) throw new Error("Passport not found");
+    const { passport, actor } = await authorizePassportWrite(passportId);
     const result = await publishAthletePassport(db, {
       athleteId: passport.athleteId,
       passportId,
+      actor,
     });
-    revalidatePath("/dashboard");
-    revalidatePath("/dashboard/passport");
+    revalidatePassportSurfaces();
     return { success: true as const, ...result };
   } catch (err) {
     return {
@@ -155,10 +178,9 @@ export async function publishPassportAction(passportId: string) {
 
 export async function createPassportShareLinkAction(
   passportId: string,
-  audience: "parent" | "coach" | "recruiter" | "sponsor" | "operator" | "demo" = "demo",
+  audience: "parent" | "coach" | "recruiter" | "sponsor" | "operator" | "demo" = "parent",
 ) {
   try {
-    assertDemoMutationAllowed();
     const limited = checkRateLimit("passport:share-create", {
       limit: 20,
       windowMs: 60_000,
@@ -166,20 +188,14 @@ export async function createPassportShareLinkAction(
     if (!limited.ok) {
       return { success: false as const, error: "Too many requests" };
     }
-    const [passport] = await db
-      .select()
-      .from(athletePassports)
-      .where(eq(athletePassports.id, passportId))
-      .limit(1);
-    if (!passport) throw new Error("Passport not found");
-    assertAthleteIdAllowed(passport.athleteId);
+    const { passport, actor } = await authorizePassportWrite(passportId);
     const result = await createPassportShareLink(db, {
       athleteId: passport.athleteId,
       passportId,
       audience,
+      actor,
     });
-    revalidatePath("/dashboard");
-    revalidatePath("/dashboard/passport");
+    revalidatePassportSurfaces();
     return { success: true as const, ...result };
   } catch (err) {
     return {
@@ -191,7 +207,6 @@ export async function createPassportShareLinkAction(
 
 export async function revokePassportShareLinkAction(shareLinkId: string) {
   try {
-    assertDemoMutationAllowed();
     const limited = checkRateLimit("passport:share-revoke", {
       limit: 30,
       windowMs: 60_000,
@@ -199,19 +214,13 @@ export async function revokePassportShareLinkAction(shareLinkId: string) {
     if (!limited.ok) {
       return { success: false as const, error: "Too many requests" };
     }
-    const [link] = await db
-      .select()
-      .from(passportShareLinks)
-      .where(eq(passportShareLinks.id, shareLinkId))
-      .limit(1);
-    if (!link) throw new Error("Share link not found");
-    assertAthleteIdAllowed(link.athleteId);
+    const { shareLink, actor } = await authorizeShareLinkWrite(shareLinkId);
     const result = await revokePassportShareLink(db, {
-      athleteId: link.athleteId,
+      athleteId: shareLink.athleteId,
       shareLinkId,
+      actor,
     });
-    revalidatePath("/dashboard");
-    revalidatePath("/dashboard/passport");
+    revalidatePassportSurfaces();
     return { success: true as const, ...result };
   } catch (err) {
     return {

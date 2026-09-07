@@ -2,8 +2,8 @@ import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { DbClient } from "@/db/client";
 import { athletePassports, passportShareLinks } from "@/db/schema";
-import { assertDemoMutationAllowed } from "@/lib/dev/mvp-guards";
-import type { ShareLinkResult } from "./types";
+import { assertPassportMutationAllowed } from "./passport-mutation-guard";
+import type { PassportActor, ShareLinkResult } from "./types";
 
 export interface CreatePassportShareLinkInput {
   athleteId: string;
@@ -11,6 +11,7 @@ export interface CreatePassportShareLinkInput {
   audience?: "parent" | "coach" | "recruiter" | "sponsor" | "operator" | "demo";
   expiresAt?: Date;
   title?: string;
+  actor?: PassportActor;
 }
 
 function generateShareToken(): string {
@@ -21,7 +22,7 @@ export async function createPassportShareLink(
   db: DbClient,
   input: CreatePassportShareLinkInput,
 ): Promise<ShareLinkResult> {
-  assertDemoMutationAllowed();
+  assertPassportMutationAllowed(input.actor);
 
   const [passport] = await db
     .select()
@@ -74,9 +75,9 @@ export async function createPassportShareLink(
       shareToken,
       audience,
       status: "active",
-      title: input.title ?? `Demo share — ${passport.displayName}`,
+      title: input.title ?? `${passport.displayName} — ${audience} share`,
       expiresAt: input.expiresAt ?? null,
-      createdByLabel: "Demo Operator",
+      createdByLabel: input.actor?.label ?? "Demo Operator",
       metadata: { createdVia: "passport-share-service" },
     })
     .returning({ id: passportShareLinks.id });

@@ -1,107 +1,137 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { GlowButton } from "@/components/ui/GlowButton";
 import { GlassPanel } from "@/components/ui/GlassPanel";
-import { DemoMutationNotice } from "@/components/deployment/DemoMutationNotice";
 import {
   generatePassportDraftAction,
   generateProofCardsAction,
   generateAssessmentReportAction,
   submitPassportForReviewAction,
-  approvePassportAction,
-  rejectPassportAction,
-  publishPassportAction,
-  createPassportShareLinkAction,
 } from "@/app/actions/passport-actions";
 
 interface PassportBuilderPanelProps {
   athleteId: string;
   passportId: string | null;
   status: string | null;
-  mutationsEnabled?: boolean;
+  /** False when the caller may read the passport but not author it. */
+  canManage: boolean;
 }
 
+type ActionResult = { success: boolean; error?: string };
+
+/**
+ * Authoring controls for the athlete's real passport. Every button calls a
+ * server action that re-resolves the caller's relationship, so this component
+ * only decides what to offer, never what is permitted.
+ */
 export function PassportBuilderPanel({
   athleteId,
   passportId,
   status,
-  mutationsEnabled = true,
+  canManage,
 }: PassportBuilderPanelProps) {
   const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  function runAction(action: () => Promise<{ success: boolean; error?: string }>) {
+  function run(label: string, action: () => Promise<ActionResult>) {
+    setError(null);
+    setNotice(null);
     startTransition(async () => {
       const result = await action();
-      if (!result.success && result.error) {
-        alert(result.error);
+      if (!result.success) {
+        setError(result.error ?? `${label} failed`);
+        return;
       }
+      setNotice(`${label} complete.`);
     });
+  }
+
+  if (!canManage) {
+    return (
+      <GlassPanel>
+        <h2 className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
+          Passport authoring
+        </h2>
+        <p className="mt-3 text-sm text-muted">
+          You can review this passport but not edit it. Passport content is
+          authored by the athlete or an authorized operator.
+        </p>
+      </GlassPanel>
+    );
   }
 
   return (
     <GlassPanel>
-      <p className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
-        Passport Builder
-      </p>
+      <h2 className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
+        Passport authoring
+      </h2>
       <p className="mt-2 text-sm text-muted">
-        Status: {status ?? "not created"} — all generation requires explicit action.
+        Status: {status ?? "no draft yet"}. Nothing regenerates on its own — each
+        step runs only when you choose it.
       </p>
-      <DemoMutationNotice mutationsEnabled={mutationsEnabled} />
       <div className="mt-4 flex flex-wrap gap-2">
         <GlowButton
-          disabled={pending || !mutationsEnabled}
-          onClick={() => runAction(() => generatePassportDraftAction(athleteId))}
-        >
-          Generate Passport Draft
-        </GlowButton>
-        <GlowButton
-          disabled={pending || !mutationsEnabled || !passportId}
-          onClick={() => runAction(() => generateProofCardsAction(athleteId, passportId!))}
-        >
-          Generate Proof Cards
-        </GlowButton>
-        <GlowButton
-          disabled={pending || !mutationsEnabled || !passportId}
+          disabled={pending}
           onClick={() =>
-            runAction(() => generateAssessmentReportAction(athleteId, passportId!))
+            run(
+              passportId ? "Draft refresh" : "Draft creation",
+              () => generatePassportDraftAction(athleteId),
+            )
           }
         >
-          Generate Assessment Report
+          {passportId ? "Refresh draft" : "Create draft"}
         </GlowButton>
         <GlowButton
-          disabled={pending || !mutationsEnabled || !passportId}
-          onClick={() => runAction(() => submitPassportForReviewAction(passportId!))}
-        >
-          Submit for Review
-        </GlowButton>
-        <GlowButton
-          disabled={pending || !mutationsEnabled || !passportId}
-          onClick={() => runAction(() => approvePassportAction(passportId!))}
-        >
-          Approve Passport
-        </GlowButton>
-        <GlowButton
-          disabled={pending || !mutationsEnabled || !passportId}
+          variant="ghost"
+          disabled={pending || !passportId}
           onClick={() =>
-            runAction(() => rejectPassportAction(passportId!, "Needs revision"))
+            run("Proof card generation", () =>
+              generateProofCardsAction(athleteId, passportId ?? undefined),
+            )
           }
         >
-          Reject Passport
+          Build proof cards
         </GlowButton>
         <GlowButton
-          disabled={pending || !mutationsEnabled || !passportId}
-          onClick={() => runAction(() => publishPassportAction(passportId!))}
+          variant="ghost"
+          disabled={pending || !passportId}
+          onClick={() =>
+            run("Assessment report", () =>
+              generateAssessmentReportAction(athleteId, passportId ?? undefined),
+            )
+          }
         >
-          Publish Passport
+          Generate assessment report
         </GlowButton>
         <GlowButton
-          disabled={pending || !mutationsEnabled || !passportId}
-          onClick={() => runAction(() => createPassportShareLinkAction(passportId!))}
+          variant="ghost"
+          disabled={pending || !passportId}
+          onClick={() =>
+            run("Review submission", () =>
+              submitPassportForReviewAction(passportId!),
+            )
+          }
         >
-          Create Demo Share Link
+          Submit for review
         </GlowButton>
       </div>
+      {pending ? (
+        <p className="mt-3 text-sm text-electric" role="status">
+          Working…
+        </p>
+      ) : null}
+      {notice ? (
+        <p className="mt-3 text-sm text-white/80" role="status">
+          {notice}
+        </p>
+      ) : null}
+      {error ? (
+        <p className="mt-3 text-sm text-rose-300" role="alert">
+          {error}
+        </p>
+      ) : null}
     </GlassPanel>
   );
 }

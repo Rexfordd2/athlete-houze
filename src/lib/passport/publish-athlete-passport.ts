@@ -1,24 +1,33 @@
 import { and, eq } from "drizzle-orm";
 import type { DbClient, DbExecutor } from "@/db/client";
 import { athletePassports, passportProofCards } from "@/db/schema";
-import { assertDemoMutationAllowed } from "@/lib/dev/mvp-guards";
 import { createReviewEvent } from "@/lib/reviews/create-review-event";
 import { approveEntity, rejectEntity, submitForReview } from "@/lib/reviews/review-entity";
 import type { Reviewer } from "@/lib/reviews/types";
 import { DEFAULT_DEMO_REVIEWER } from "@/lib/reviews/types";
-import type { PublishPassportResult } from "./types";
+import {
+  assertPassportMutationAllowed,
+  reviewerFromActor,
+} from "./passport-mutation-guard";
+import type { PassportActor, PublishPassportResult } from "./types";
 import { DEFAULT_PUBLISH_READINESS_THRESHOLD } from "./types";
 
 export interface PublishAthletePassportInput {
   athleteId: string;
   passportId: string;
   reviewer?: Reviewer;
+  actor?: PassportActor;
   readinessThreshold?: number;
 }
 
 export async function submitPassportForReview(
   db: DbExecutor,
-  input: { passportId: string; athleteId: string; reason?: string },
+  input: {
+    passportId: string;
+    athleteId: string;
+    reason?: string;
+    actor?: PassportActor;
+  },
 ) {
   await db
     .update(athletePassports)
@@ -32,6 +41,7 @@ export async function submitPassportForReview(
   await submitForReview(db, "athlete_passport", input.passportId, {
     athleteId: input.athleteId,
     reason: input.reason ?? "Passport submitted for parent/operator review",
+    reviewer: input.actor ? reviewerFromActor(input.actor) : undefined,
   });
 
   return { passportId: input.passportId, status: "pending_review" };
@@ -107,10 +117,10 @@ export async function publishAthletePassport(
   db: DbClient,
   input: PublishAthletePassportInput,
 ): Promise<PublishPassportResult> {
-  assertDemoMutationAllowed();
+  assertPassportMutationAllowed(input.actor);
 
   const threshold = input.readinessThreshold ?? DEFAULT_PUBLISH_READINESS_THRESHOLD;
-  const reviewer = input.reviewer ?? DEFAULT_DEMO_REVIEWER;
+  const reviewer = input.reviewer ?? reviewerFromActor(input.actor);
 
   const [passport] = await db
     .select()

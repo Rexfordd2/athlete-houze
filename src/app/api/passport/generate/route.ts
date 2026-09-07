@@ -1,11 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/client";
-import {
-  assertDemoMutationAllowed,
-  redactErrorForClient,
-} from "@/lib/dev/mvp-guards";
+import { redactErrorForClient } from "@/lib/dev/mvp-guards";
 import { generateAthletePassport } from "@/lib/passport";
+import { passportActorFromAccess } from "@/lib/passport/authorize-passport-entity";
 import {
   ownershipErrorResponse,
   requireApiAthleteWrite,
@@ -19,15 +17,6 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
-  try {
-    assertDemoMutationAllowed();
-  } catch (err) {
-    return NextResponse.json(
-      { error: redactErrorForClient(err) },
-      { status: 403 },
-    );
-  }
-
   let body: z.infer<typeof bodySchema>;
   try {
     body = bodySchema.parse(await request.json().catch(() => ({})));
@@ -42,11 +31,12 @@ export async function POST(request: Request) {
     if (!athleteId) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
-    await requireApiAthleteWrite(athleteId, "passport_config");
+    const access = await requireApiAthleteWrite(athleteId, "passport_config");
 
     const result = await generateAthletePassport(db, {
       athleteId,
       forceRegenerate: body.forceRegenerate,
+      actor: passportActorFromAccess(access, athleteId),
     });
     return NextResponse.json(result);
   } catch (error) {

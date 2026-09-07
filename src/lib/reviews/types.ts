@@ -19,6 +19,7 @@ export const REVIEW_EVENT_TYPES = [
 export type ReviewEventType = (typeof REVIEW_EVENT_TYPES)[number];
 
 export type ReviewerRole =
+  | "athlete"
   | "parent"
   | "operator"
   | "coach"

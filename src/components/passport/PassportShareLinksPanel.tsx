@@ -40,7 +40,8 @@ export function PassportShareLinksPanel({ shareLinks }: PassportShareLinksPanelP
       </p>
       {rows.length === 0 ? (
         <p className="mt-3 text-sm text-muted">
-          No share links yet. Publish passport and create a demo share link.
+          No share links yet. Publish the passport first, then create a link for
+          a specific audience.
         </p>
       ) : (
         <ul className="mt-4 space-y-3">

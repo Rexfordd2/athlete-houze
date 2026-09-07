@@ -1,7 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import type { DbClient, DbExecutor } from "@/db/client";
 import { passportProofCards } from "@/db/schema";
-import { assertDemoMutationAllowed } from "@/lib/dev/mvp-guards";
 import {
   buildApprovedFitMapPassportEvidence,
   type ApprovedFitMapFactInput,
@@ -9,12 +8,14 @@ import {
 import type { FitMapDecisionRecord } from "@/lib/fitmap/decisions";
 import type { FitMapEvaluationSnapshot } from "@/lib/fitmap/engine/types";
 import { buildPassportContext } from "./build-passport-context";
+import { assertPassportMutationAllowed } from "./passport-mutation-guard";
 import { sanitizePassportLanguage } from "./sanitize-passport-language";
-import type { ProofCardGenerationResult } from "./types";
+import type { PassportActor, ProofCardGenerationResult } from "./types";
 
 export interface CreatePassportProofCardsInput {
   athleteId: string;
   passportId?: string;
+  actor?: PassportActor;
   fitMapEvidence?: {
     facts?: ApprovedFitMapFactInput[] | null;
     snapshots?: FitMapEvaluationSnapshot[] | null;
@@ -37,7 +38,7 @@ export async function createPassportProofCards(
   db: DbClient,
   input: CreatePassportProofCardsInput,
 ): Promise<ProofCardGenerationResult> {
-  assertDemoMutationAllowed();
+  assertPassportMutationAllowed(input.actor);
 
   const ctx = await buildPassportContext(db, input.athleteId);
   const drafts: ProofCardDraft[] = [];

@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { DbClient } from "@/db/client";
 import { athletePassports } from "@/db/schema";
-import { assertDemoMutationAllowed } from "@/lib/dev/mvp-guards";
 import { runTypedAgent } from "@/lib/agents/run-typed-agent";
 import {
   contentDirectorOutputSchema,
@@ -13,20 +12,22 @@ import {
 import { buildPassportContext } from "./build-passport-context";
 import { computePassportReadiness } from "./compute-passport-readiness";
 import { sanitizePassportFields } from "./sanitize-passport-language";
+import { assertPassportMutationAllowed } from "./passport-mutation-guard";
+import { passportSlugForAthlete } from "./passport-slug";
 import { submitPassportForReview } from "./publish-athlete-passport";
-import type { PassportGenerationResult } from "./types";
-import { DEMO_ATHLETE_SLUG } from "@/lib/constants";
+import type { PassportActor, PassportGenerationResult } from "./types";
 
 export interface GenerateAthletePassportInput {
   athleteId: string;
   forceRegenerate?: boolean;
+  actor?: PassportActor;
 }
 
 export async function generateAthletePassport(
   db: DbClient,
   input: GenerateAthletePassportInput,
 ): Promise<PassportGenerationResult> {
-  assertDemoMutationAllowed();
+  assertPassportMutationAllowed(input.actor);
 
   const ctx = await buildPassportContext(db, input.athleteId);
   const { athlete, athleteGraph, missingDataFlags } = ctx;
@@ -195,7 +196,9 @@ export async function generateAthletePassport(
     humanReviewRequired,
     status: humanReviewRequired ? ("pending_review" as const) : ("draft" as const),
     approvalStatus: humanReviewRequired ? ("needs_review" as const) : ("draft" as const),
-    slug: existing?.slug ?? DEMO_ATHLETE_SLUG,
+    slug:
+      existing?.slug ??
+      passportSlugForAthlete(athlete.displayName, input.athleteId),
     updatedAt: now,
   };
 
