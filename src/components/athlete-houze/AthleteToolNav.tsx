@@ -6,7 +6,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -40,18 +39,16 @@ function readLocationSearch(): string {
 }
 
 function useSessionSelector(): string | null {
-  // Client navigations change the pathname, which re-reads the snapshot below.
-  const pathname = usePathname();
+  // A client navigation re-renders on pathname change, which re-reads the
+  // snapshot below; popstate covers browser back and forward.
+  usePathname();
   const search = useSyncExternalStore(
     subscribeToHistory,
     readLocationSearch,
     () => "",
   );
 
-  return useMemo(
-    () => normalizeRecruitingSessionId(new URLSearchParams(search).get("session")),
-    [search, pathname],
-  );
+  return normalizeRecruitingSessionId(new URLSearchParams(search).get("session"));
 }
 
 function toolLinkClass(active: boolean): string {

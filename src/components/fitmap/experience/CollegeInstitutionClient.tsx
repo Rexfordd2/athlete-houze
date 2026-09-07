@@ -81,7 +81,7 @@ export function CollegeInstitutionClient({ publicKey }: { publicKey: string }) {
           <p className="text-sm text-muted">Loading institution…</p>
         ) : (
           <>
-            <h1 className="font-display text-3xl text-white">{detail.officialName}</h1>
+            <h2 className="font-display text-3xl text-white">{detail.officialName}</h2>
             <p className="text-sm text-muted">
               {[detail.city, detail.state].filter(Boolean).join(", ")}
             </p>

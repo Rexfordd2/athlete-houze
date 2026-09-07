@@ -72,9 +72,15 @@ describe("college universe surface contracts", () => {
     const page = read("src/app/dashboard/recruiting-fitmap/colleges/page.tsx");
     expect(page).toContain("force-dynamic");
     expect(page).toContain("BrowseAllCollegesClient");
+    /*
+     * The shell nav collapsed to Explore / Shortlist / Compare, so Explore is
+     * now the entry point that owns the browse path.
+     */
     const shell = read("src/components/fitmap/experience/RecruitingFitMapShell.tsx");
-    expect(shell).toContain("Browse All Colleges");
+    expect(shell).toContain('label: "Explore"');
     expect(shell).toContain("FITMAP_COLLEGES_PATH");
+    const root = read("src/app/dashboard/recruiting-fitmap/page.tsx");
+    expect(root).toContain("RecruitingFitMapExploreClient");
   });
 
   it("Clerk-protects browse APIs and keeps coverage operator-only", () => {

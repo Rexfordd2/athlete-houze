@@ -270,78 +270,29 @@ export function BrowseAllCollegesClient() {
   return (
     <RecruitingFitMapShell sessionId={exp.sessionId}>
       <div className="space-y-4">
-        <section className="rounded-lg border border-white/10 bg-white/[0.035] p-4 sm:p-5">
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-            <div>
-              <p className="font-hud text-xs uppercase tracking-[0.2em] text-electric">
-                Program directory
-              </p>
-              <h2 className="mt-1 font-display text-2xl text-white sm:text-3xl">
-                Research every football program
-              </h2>
-              <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/55">
-                Search the versioned program index. A program can be researched even when it does
-                not yet qualify for your generated Best 25.
-              </p>
-            </div>
-            {!loading && !error ? (
-              <div className="rounded-lg border border-white/10 bg-black/25 px-4 py-3">
-                <p className="font-display text-2xl text-white">{total.toLocaleString()}</p>
-                <p className="font-hud text-[10px] uppercase tracking-[0.16em] text-white/45">
-                  {scope === "football" ? "Matching programs" : "Matching colleges"}
-                </p>
-              </div>
-            ) : null}
-          </div>
-
-          <div
-            className="mt-5 grid grid-cols-2 rounded-lg border border-white/10 bg-black/20 p-1"
-            role="group"
-            aria-label="Search scope"
-          >
-            {[
-              { id: "football", label: "Football programs" },
-              { id: "all", label: "All colleges" },
-            ].map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={scope === option.id}
-                onClick={() =>
-                  replaceFilters({
-                    scope: option.id,
-                    footballStatus: option.id === "football" ? "any" : null,
-                    governingBody: null,
-                    page: 1,
-                  })
-                }
-                className={cn(
-                  "min-h-11 rounded-md px-3 font-hud text-xs font-semibold uppercase tracking-[0.08em] transition focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/70",
-                  scope === option.id
-                    ? "bg-electric/15 text-electric shadow-[inset_0_0_0_1px_rgba(0,180,255,0.28)]"
-                    : "text-white/50 hover:bg-white/5 hover:text-white",
-                )}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-
+        {/*
+          The search field leads, so results stay in the first viewport. Scope,
+          result count, and filters share one compact row beneath it.
+        */}
+        <section className="rounded-lg border border-white/10 bg-white/[0.035] p-3 sm:p-4">
+          <h2 className="font-hud text-xs uppercase tracking-[0.18em] text-electric">
+            Program directory
+          </h2>
           <form
-            className="mt-4"
+            className="mt-2"
             onSubmit={(event) => {
               event.preventDefault();
               const data = new FormData(event.currentTarget);
               replaceFilters({ q: String(data.get("q") ?? "").trim(), page: 1 });
             }}
           >
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <label
-                className="font-hud text-[11px] uppercase tracking-[0.14em] text-white/55 sm:self-center"
-                htmlFor="fitmap-program-search"
-              >
-                Search programs
-              </label>
+            <label
+              className="font-hud text-[11px] uppercase tracking-[0.14em] text-white/55"
+              htmlFor="fitmap-program-search"
+            >
+              Search programs
+            </label>
+            <div className="mt-1 flex flex-col gap-2 sm:flex-row">
               <input
                 id="fitmap-program-search"
                 key={query}
@@ -362,6 +313,47 @@ export function BrowseAllCollegesClient() {
               </button>
             </div>
           </form>
+
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div
+              className="flex rounded-lg border border-white/10 bg-black/20 p-1"
+              role="group"
+              aria-label="Search scope"
+            >
+              {[
+                { id: "football", label: "Football programs" },
+                { id: "all", label: "All colleges" },
+              ].map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={scope === option.id}
+                  onClick={() =>
+                    replaceFilters({
+                      scope: option.id,
+                      footballStatus: option.id === "football" ? "any" : null,
+                      governingBody: null,
+                      page: 1,
+                    })
+                  }
+                  className={cn(
+                    "min-h-11 rounded-md px-3 font-hud text-xs font-semibold uppercase tracking-[0.08em] transition focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/70",
+                    scope === option.id
+                      ? "bg-electric/15 text-electric shadow-[inset_0_0_0_1px_rgba(0,180,255,0.28)]"
+                      : "text-white/50 hover:bg-white/5 hover:text-white",
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            {!loading && !error ? (
+              <p className="text-sm text-white/60" role="status" aria-live="polite">
+                <span className="text-white">{total.toLocaleString()}</span>{" "}
+                {scope === "football" ? "matching programs" : "matching colleges"}
+              </p>
+            ) : null}
+          </div>
 
           {scope === "football" && (intakeStates.length > 0 || intakeLevels.length > 0) ? (
             <div className="mt-3 flex flex-col gap-3 rounded-lg border border-electric/25 bg-electric/[0.07] p-3 sm:flex-row sm:items-center sm:justify-between">

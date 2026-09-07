@@ -27,6 +27,21 @@ const Program = dynamic(
     })),
   { ssr: false, loading: () => <p className="text-sm text-muted">Loading program…</p> },
 );
+const Explore = dynamic(
+  () =>
+    import("./BrowseAllCollegesClient").then((m) => ({
+      default: m.BrowseAllCollegesClient,
+    })),
+  { ssr: false, loading: () => <p className="text-sm text-muted">Loading program search…</p> },
+);
+
+/**
+ * FitMap opens on the program search, so the root route and `/colleges` render
+ * the same Explore surface with whatever session and filter params are present.
+ */
+export function RecruitingFitMapExploreClient() {
+  return <Explore />;
+}
 
 export function RecruitingFitMapHubClient() {
   return <Hub />;
