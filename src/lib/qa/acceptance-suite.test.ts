@@ -179,9 +179,11 @@ describe("a run without credentials says so instead of passing", () => {
 
 describe("synthetic acceptance records are labeled as synthetic", () => {
   it("names the fixture athlete so no screenshot reads as a real recruit", () => {
-    expect(read("e2e/helpers/authenticated-acceptance.ts")).toContain(
-      "Acceptance Test Athlete",
-    );
+    const helper = read("e2e/helpers/authenticated-acceptance.ts");
+    expect(helper).toContain("Preview Athlete Reed");
+    expect(helper).toContain("Preview Parent Cole");
+    expect(helper).toContain("Preview Coach Hayes");
+    expect(helper).not.toContain("Acceptance Test Athlete");
   });
 
   it("says so in the screenshot manifest the authenticated pass writes", () => {

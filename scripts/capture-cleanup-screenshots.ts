@@ -383,7 +383,8 @@ async function main() {
     ...(authenticated.length > 0
       ? [
           "Records shown are synthetic preview data created through the",
-          "application's own forms. They are not live recruiting evidence and not",
+          "application's own forms (Preview Athlete Reed, Preview Parent Cole,",
+          "Preview Coach Hayes). They are not live recruiting evidence and not",
           "proof of a third-party API integration.",
           "",
           ...authenticated.map((line) => `- ${line}`),
