@@ -17,6 +17,7 @@
 .qa-*
 .gate-*.log
 test-results/
+artifacts/
 
 # next.js
 /.next/

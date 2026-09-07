@@ -208,7 +208,7 @@ export function HighlightPlayer({
           {phase !== "idle" && phase !== "failed" && provider === "hudl" && embedUrl ? (
             <iframe
               src={embedUrl}
-              title={`${title} — highlight film on Hudl, posted by ${attributionLabel}`}
+              title={`${title} — highlight film posted by ${attributionLabel}`}
               className="h-full w-full"
               allow="fullscreen; encrypted-media; picture-in-picture"
               allowFullScreen
@@ -241,9 +241,8 @@ export function HighlightPlayer({
        */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <OpenAtSource sourceUrl={sourceUrl} provider={provider} title={title} />
-        <p className="text-xs text-muted">
-          {`Posted by ${attributionLabel} on ${PROVIDER_NAME[provider]}.`}
-        </p>
+        {/* The catalog's label already ends in "on Hudl" or "on X". */}
+        <p className="text-xs text-muted">{`Posted by ${attributionLabel}.`}</p>
       </div>
 
       <p aria-live="polite" className="text-xs text-muted">

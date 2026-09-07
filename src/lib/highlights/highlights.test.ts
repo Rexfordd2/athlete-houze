@@ -552,6 +552,9 @@ describe("highlight library surface", () => {
     // Posting an account's film is not a copyright assertion.
     expect(player).toContain("Posted by ${attributionLabel}");
     expect(player).not.toContain("owns this film");
+    // The catalog label already ends in "on Hudl" or "on X", so naming the
+    // provider again read "… on X on X." next to the video.
+    expect(player).not.toContain("${attributionLabel} on ${PROVIDER_NAME");
   });
 
   it("keeps source access available even when an embed fails silently", () => {
@@ -562,7 +565,7 @@ describe("highlight library surface", () => {
     // every phase, next to the factual attribution — not inside the
     // idle-or-failed panel.
     expect(player).toMatch(
-      /<OpenAtSource[^/]*\/>\s*<p className="text-xs text-muted">\s*\{`Posted by/,
+      /<OpenAtSource[^/]*\/>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<p className="text-xs text-muted">\{`Posted by/,
     );
   });
 

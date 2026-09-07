@@ -34,8 +34,13 @@ import { clerk, clerkSetup, setupClerkTestingToken } from "@clerk/testing/playwr
 import { chromium, type Browser, type Page } from "@playwright/test";
 
 const BASE_URL = process.env.SHOT_BASE_URL?.trim() || "http://127.0.0.1:3100";
+/*
+ * Default inside the checkout (gitignored) so a reviewer running the script
+ * gets the evidence next to the code rather than in an agent-only path.
+ */
 const OUT_DIR =
-  process.env.SHOT_OUT_DIR?.trim() || "/opt/cursor/artifacts/screenshots/cleanup";
+  process.env.SHOT_OUT_DIR?.trim() ||
+  path.resolve(__dirname, "..", "artifacts", "screenshots", "cleanup");
 
 /** Where Clerk and a preview database actually exist. */
 const AUTH_BASE_URL =
@@ -221,6 +226,18 @@ function missingAuthCredentials(): string[] {
   ).map((requirement) => `${requirement.what} (${requirement.names.join(" or ")})`);
 }
 
+async function writeWithRetry(file: string, data: Buffer | string): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await writeFile(file, data);
+      return;
+    } catch (error) {
+      if (attempt === 3) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+    }
+  }
+}
+
 async function captureShots(
   browser: Browser,
   baseUrl: string,
@@ -252,10 +269,12 @@ async function captureShots(
       await shot.prepare?.(page);
 
       const file = path.join(OUT_DIR, `${shot.slug}-${viewport.name}.png`);
-      await page.screenshot({
-        path: file,
+      const png = await page.screenshot({
         fullPage: !shot.slug.includes("tool-drawer"),
       });
+      // Written from a buffer with a retry: a network-backed output directory
+      // can fail one write and lose an otherwise complete run.
+      await writeWithRetry(file, png);
       captured.push(`${shot.label} @ ${viewport.name}px -> ${path.basename(file)}`);
       console.log(`captured ${path.basename(file)}`);
     }
@@ -392,7 +411,7 @@ async function main() {
     "gate does cover `/dashboard/recruiting-board(.*)`.",
   ].join("\n");
 
-  await writeFile(path.join(OUT_DIR, "MANIFEST.md"), `${manifest}\n`, "utf8");
+  await writeWithRetry(path.join(OUT_DIR, "MANIFEST.md"), `${manifest}\n`);
   console.log(
     `\n${captured.length} anonymous and ${authenticated.length} authenticated screenshots in ${OUT_DIR}`,
   );
