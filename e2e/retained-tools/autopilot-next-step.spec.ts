@@ -39,40 +39,42 @@ async function ensurePlanExists(page: Page): Promise<void> {
   const generate = page.getByRole("button", {
     name: /generate my first plan|regenerate plan/i,
   });
-  const hasAction = await page
-    .locator("[data-autopilot-action-id]")
-    .first()
-    .isVisible()
-    .catch(() => false);
-  const hasStep = (await emphasizedStep(page)) !== null;
-  if (hasAction || hasStep) return;
-  if (!(await generate.isVisible().catch(() => false))) {
-    // A temporary load failure still offers Retry rather than Generate.
-    const retry = page.getByRole("button", { name: /retry/i });
-    if (await retry.isVisible().catch(() => false)) {
-      await retry.click();
-      await expect(
-        page.getByText(/getting this page ready|temporary problem/i),
-      ).toHaveCount(0, { timeout: 90_000 });
-    }
-  }
-  if (await generate.isVisible().catch(() => false)) {
-    await generate.click();
-    await expect(page.locator("[data-next-step-id]").first()).toBeVisible({
-      timeout: 90_000,
-    });
-    return;
-  }
-  if ((await emphasizedStep(page)) !== null) return;
-  if (
-    await page
-      .locator("[data-autopilot-action-id]")
+  const hasAction = async () =>
+    page
+      .locator(
+        '[data-autopilot-action-status="todo"], [data-autopilot-action-status="in_progress"]',
+      )
       .first()
       .isVisible()
-      .catch(() => false)
-  ) {
-    return;
+      .catch(() => false);
+
+  if (await hasAction()) return;
+
+  // A temporary load failure still offers Retry rather than Generate.
+  const retry = page.getByRole("button", { name: /retry/i });
+  if (await retry.isVisible().catch(() => false)) {
+    await retry.click();
+    await expect(
+      page.getByText(/getting this page ready|temporary problem/i),
+    ).toHaveCount(0, { timeout: 90_000 });
   }
+
+  // Recruiting next-step alone is not enough for the complete/submit half of
+  // this scenario — generate a plan so a saved training action exists.
+  if (await generate.isVisible().catch(() => false)) {
+    await generate.click();
+    await expect(
+      page
+        .locator(
+          '[data-autopilot-action-status="todo"], [data-autopilot-action-status="in_progress"], [data-next-step-id]',
+        )
+        .first(),
+    ).toBeVisible({ timeout: 90_000 });
+    if (await hasAction()) return;
+  }
+
+  if ((await emphasizedStep(page)) !== null) return;
+
   throw new Error(
     "Autopilot has no plan, no saved action, and no generate control.",
   );

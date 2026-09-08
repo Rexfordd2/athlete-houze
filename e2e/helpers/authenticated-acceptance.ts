@@ -248,16 +248,40 @@ export async function selectFixtureAthleteIfNeeded(
   displayName: string,
 ): Promise<void> {
   const selector = page.locator("#active-athlete-select");
-  if (!(await selector.isVisible().catch(() => false))) return;
+  if (!(await selector.isVisible().catch(() => false))) {
+    // No selector means a single active athlete — assert it is the fixture.
+    const current = await activeAthleteName(page).catch(() => "");
+    if (current && current !== displayName) {
+      throw new Error(
+        `Expected fixture athlete "${displayName}" but workspace is scoped to "${current}" with no athlete selector.`,
+      );
+    }
+    return;
+  }
 
   const option = selector.locator("option", { hasText: displayName }).first();
-  if (!(await option.count().catch(() => 0))) return;
+  if (!(await option.count().catch(() => 0))) {
+    throw new Error(
+      `Athlete selector has no option for fixture "${displayName}".`,
+    );
+  }
   const value = await option.getAttribute("value");
   if (!value) return;
   const current = await selector.inputValue().catch(() => "");
-  if (current === value) return;
+  if (current === value) {
+    await expect(page.locator("[data-active-athlete]").first()).toHaveAttribute(
+      "data-active-athlete",
+      displayName,
+    );
+    return;
+  }
   await selector.selectOption(value);
   await page.waitForLoadState("domcontentloaded");
+  await expect(page.locator("[data-active-athlete]").first()).toHaveAttribute(
+    "data-active-athlete",
+    displayName,
+    { timeout: 30_000 },
+  );
 }
 
 /** The athlete name the workspace badge is currently scoped to. */
@@ -339,19 +363,18 @@ export async function acceptSupportInvite(
     "the invite page offers Accept or Continue — not a dead already-used screen",
   ).toBeVisible();
   await accept.click();
-  // Acceptance runs a server action; surface any role alert instead of only
-  // timing out on the destination URL.
-  const alert = page.getByRole("alert");
-  await Promise.race([
-    page.waitForURL(/\/dashboard\/support-team/, { timeout: 60_000 }),
-    alert
-      .waitFor({ state: "visible", timeout: 60_000 })
-      .then(async () => {
-        throw new Error(
-          `invite acceptance failed: ${(await alert.textContent())?.trim() ?? "unknown error"}`,
-        );
-      }),
-  ]);
+  try {
+    await page.waitForURL(/\/dashboard\/support-team/, { timeout: 60_000 });
+  } catch (error) {
+    const alertText = (
+      (await page.getByRole("alert").first().textContent().catch(() => null)) ??
+      ""
+    ).trim();
+    if (alertText) {
+      throw new Error(`invite acceptance failed: ${alertText}`);
+    }
+    throw error;
+  }
 }
 
 /**

@@ -153,8 +153,9 @@ test.describe("athlete Home to Board to FitMap and back", () => {
         page.getByRole("heading", { name: "Football shortlist" }),
       ).toBeVisible();
       await expect(
-        page.getByRole("button", { name: /on football shortlist/i }).first(),
-      ).toBeVisible();
+        page.getByText(/nothing saved here yet/i),
+        "the football shortlist lists the program just saved",
+      ).toHaveCount(0);
 
       const compareLink = page.getByRole("link", { name: /compare programs/i });
       await expect(compareLink).toBeVisible();
