@@ -25,6 +25,7 @@ import {
   setComparisonSelectionIds,
   subscribeToComparisonSelection,
 } from "@/lib/recruiting-board/school-comparison-selection-client";
+import { loadResearchSaves } from "@/lib/college-universe/research-saves-client";
 import { RecruitingFitMapShell } from "./RecruitingFitMapShell";
 import { useFitMapExperience } from "./useFitMapExperience";
 
@@ -47,16 +48,23 @@ export function RecruitingFitMapCompare() {
     Array<{ institutionPublicKey: string; officialName?: string; listKind: string }>
   >([]);
 
+  const [savesError, setSavesError] = useState<string | null>(null);
+
   useEffect(() => {
-    fetch("/api/college-universe/research-saves", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) return { saves: [] };
-        return response.json() as Promise<{
-          saves: Array<{ institutionPublicKey: string; officialName?: string; listKind: string }>;
-        }>;
-      })
-      .then((body) => setSaved(body.saves ?? []))
-      .catch(() => setSaved([]));
+    let cancelled = false;
+    void loadResearchSaves().then((result) => {
+      if (cancelled) return;
+      if (!result.ok) {
+        setSaved([]);
+        setSavesError(result.error);
+        return;
+      }
+      setSaved(result.saves);
+      setSavesError(null);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const targets = useMemo(
@@ -131,6 +139,17 @@ export function RecruitingFitMapCompare() {
   return (
     <RecruitingFitMapShell sessionId={exp.sessionId}>
       <div className="space-y-4">
+        {savesError ? (
+          <div
+            className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3"
+            role="alert"
+          >
+            <p className="text-sm text-amber-100">{savesError}</p>
+            <p className="mt-1 text-xs text-amber-100/70">
+              Saved programs could not be loaded for compare. Retry from Shortlist.
+            </p>
+          </div>
+        ) : null}
         <section className="rounded-lg border border-white/10 bg-gradient-to-br from-white/[0.05] to-electric/[0.07] p-4 sm:p-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>

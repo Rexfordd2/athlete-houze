@@ -60,8 +60,10 @@ async function ensurePlanExists(page: Page): Promise<void> {
   }
 
   // Recruiting next-step alone is not enough for the complete/submit half of
-  // this scenario — generate a plan so a saved training action exists.
-  if (await generate.isVisible().catch(() => false)) {
+  // this scenario — generate (or regenerate) until a saved todo exists.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (await hasAction()) return;
+    if (!(await generate.isVisible().catch(() => false))) break;
     await generate.click();
     await expect(
       page
@@ -73,10 +75,10 @@ async function ensurePlanExists(page: Page): Promise<void> {
     if (await hasAction()) return;
   }
 
-  if ((await emphasizedStep(page)) !== null) return;
+  if (await hasAction()) return;
 
   throw new Error(
-    "Autopilot has no plan, no saved action, and no generate control.",
+    "Autopilot has no completable saved action after generate/regenerate. A next-step card alone is not enough.",
   );
 }
 

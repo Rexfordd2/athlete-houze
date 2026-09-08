@@ -7,6 +7,7 @@ import { GlassPanel } from "@/components/ui/GlassPanel";
 import { cn } from "@/lib/cn";
 import { FITMAP_COLLEGES_PATH, withFitMapSession } from "@/lib/fitmap/experience/paths";
 import { formatProgramLabel } from "@/lib/college-universe/division-label";
+import { loadResearchSaves } from "@/lib/college-universe/research-saves-client";
 import { useFitMapExperience } from "./useFitMapExperience";
 import { RecruitingFitMapShell } from "./RecruitingFitMapShell";
 
@@ -172,22 +173,23 @@ export function BrowseAllCollegesClient() {
   const loading = loadedUrl !== searchUrl;
 
   useEffect(() => {
-    fetch("/api/college-universe/research-saves", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) return { saves: [] };
-        return response.json() as Promise<{
-          saves: Array<{ institutionPublicKey: string; listKind: string }>;
-        }>;
-      })
-      .then((body) => {
-        const next: Record<string, "research" | "shortlist"> = {};
-        for (const row of body.saves ?? []) {
-          next[row.listKind + ":" + row.institutionPublicKey] =
-            row.listKind === "shortlist" ? "shortlist" : "research";
-        }
-        setSavedKeys(next);
-      })
-      .catch(() => undefined);
+    let cancelled = false;
+    void loadResearchSaves().then((result) => {
+      if (cancelled) return;
+      if (!result.ok) {
+        setMessage(result.error);
+        return;
+      }
+      const next: Record<string, "research" | "shortlist"> = {};
+      for (const row of result.saves) {
+        next[row.listKind + ":" + row.institutionPublicKey] =
+          row.listKind === "shortlist" ? "shortlist" : "research";
+      }
+      setSavedKeys(next);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function saveResearch(publicKey: string, listKind: "research" | "shortlist") {

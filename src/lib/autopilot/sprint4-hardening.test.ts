@@ -119,9 +119,15 @@ describe("generateAutopilotPlan idempotency", () => {
 
     const insert = vi.fn();
     const createActionsFromPlan = vi.fn().mockResolvedValue({
-      actions: [],
+      actions: [
+        {
+          id: "action-1",
+          status: "todo",
+          actionKey: "training-primary",
+        },
+      ],
       createdCount: 0,
-      existingCount: 0,
+      existingCount: 1,
     });
 
     vi.doMock("@/lib/autopilot/create-actions-from-plan", () => ({

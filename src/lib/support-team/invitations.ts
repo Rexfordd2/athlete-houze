@@ -10,6 +10,7 @@ import { seedLinkScopes } from "./permissions";
 import {
   activateStakeholderLink,
   claimInvitationForUser,
+  findActiveStakeholderLinkForUser,
   findAthleteDisplayName,
   findStakeholderLinkForAthlete,
   insertStakeholderInvitation,
@@ -19,6 +20,9 @@ import {
   mapLink,
   releaseClaimedInvitation,
   resolveInvitationByTokenHash,
+  revokeOrphanInvitedLinksForRole,
+  revokeStakeholderLinkRecord,
+  supersedePendingInvitationsForRole,
 } from "./repository";
 import {
   addDaysIso,
@@ -74,6 +78,22 @@ export async function createSupportInvitationRecord(
 ): Promise<InviteCreateResult> {
   const now = input.now ?? new Date();
   const scopes = seedLinkScopes(input.role);
+
+  /*
+   * Re-issuing the same role must not leave orphan pending links around. Those
+   * collide on accept when the invitee already holds an active link for the
+   * role (parent/coach fixtures re-running without DB cleanup).
+   */
+  await supersedePendingInvitationsForRole(db, {
+    athleteId: input.athleteId,
+    role: input.role,
+    now,
+  });
+  await revokeOrphanInvitedLinksForRole(db, {
+    athleteId: input.athleteId,
+    role: input.role,
+    now,
+  });
 
   const linkRow = await insertStakeholderLink(db, {
     athleteId: input.athleteId,
@@ -348,18 +368,45 @@ export async function acceptSupportInvitation(
   }
 
   /*
-   * Activation matches only `invited`/`paused`, so on a resume it returns
-   * null because the row is already `active`. That is success, not failure —
-   * but only when the active row belongs to this user.
+   * Parent/coach re-invites used to mint a second link for the same role. The
+   * unique (athlete, user, role) index then failed on activate. If this user
+   * already holds an active link for the invited role, finish against that
+   * link and retire the unused invite row — no manual DB cleanup required.
    */
-  const activated = await activateStakeholderLink(db, {
-    linkId: link.id,
+  const alreadyActive = await findActiveStakeholderLinkForUser(db, {
+    athleteId: invitation.athleteId,
     userId: input.userId,
-    now,
   });
-  const linkReady =
-    activated !== null ||
-    (link.status === "active" && link.userId === input.userId);
+  let resolvedLinkId = link.id;
+  let linkReady = false;
+
+  if (alreadyActive && alreadyActive.role === invitation.role) {
+    resolvedLinkId = alreadyActive.id;
+    linkReady = true;
+    if (link.id !== alreadyActive.id) {
+      await revokeStakeholderLinkRecord(db, {
+        linkId: link.id,
+        athleteId: invitation.athleteId,
+        now,
+      });
+    }
+  } else {
+    /*
+     * Activation matches only `invited`/`paused`, so on a resume it returns
+     * null because the row is already `active`. That is success, not failure —
+     * but only when the active row belongs to this user.
+     */
+    const activated = await activateStakeholderLink(db, {
+      linkId: link.id,
+      userId: input.userId,
+      now,
+    });
+    linkReady =
+      activated !== null ||
+      (link.status === "active" && link.userId === input.userId);
+    if (activated) resolvedLinkId = activated.id;
+  }
+
   if (!linkReady) {
     if (!resuming) {
       await releaseClaimedInvitation(db, { invitationId: invitation.id, now });
@@ -373,7 +420,8 @@ export async function acceptSupportInvitation(
   /*
    * The ownership relationship carries the permission ceiling the rest of the
    * app enforces. When the invitee already holds one for this athlete, it is
-   * left alone rather than widened by a new invite.
+   * left alone rather than widened by a new invite. The invitee's own
+   * athlete_self record on a *different* athlete is untouched.
    */
   if (!existing) {
     await store.insertRelationship({
@@ -396,15 +444,18 @@ export async function acceptSupportInvitation(
     actorLabel: input.userLabel,
     action: "invite_accepted",
     entityType: "athlete_stakeholder_links",
-    entityId: link.id,
+    entityId: resolvedLinkId,
     summary: resuming
       ? `Completed ${invitation.role} invite acceptance after a partial failure`
-      : `Accepted ${invitation.role} invite`,
+      : alreadyActive && alreadyActive.role === invitation.role
+        ? `Re-accepted ${invitation.role} invite against existing active link`
+        : `Accepted ${invitation.role} invite`,
     beforeJson: { status: link.status },
     afterJson: { status: "active", role: invitation.role },
     metadata: {
       relationshipType,
       reusedExistingRelationship: existing?.relationshipType ?? null,
+      reusedExistingLink: alreadyActive?.id === resolvedLinkId,
       resumed: resuming,
     },
   });
@@ -412,7 +463,7 @@ export async function acceptSupportInvitation(
   return {
     ok: true,
     athleteId: invitation.athleteId,
-    linkId: link.id,
+    linkId: resolvedLinkId,
     role: invitation.role,
     relationshipType,
     existingRelationshipType: existing?.relationshipType ?? null,
@@ -432,4 +483,12 @@ export async function selectInvitedAthlete(
   athleteId: string,
 ): Promise<void> {
   await store.setActiveAthleteId(userId, athleteId);
+  const user = await store.findUserById(userId);
+  if (!user || user.activeAthleteId !== athleteId) {
+    throw new Error("active_athlete_selection_failed");
+  }
+  const relationship = await store.findActiveRelationship(userId, athleteId);
+  if (!relationship || relationship.status !== "active") {
+    throw new Error("active_athlete_relationship_missing");
+  }
 }

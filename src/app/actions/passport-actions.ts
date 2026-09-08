@@ -37,11 +37,15 @@ function revalidatePassportSurfaces() {
   revalidatePath("/dashboard/passport");
 }
 
-export async function generatePassportDraftAction(athleteId: string) {
+export async function generatePassportDraftAction(
+  athleteId: string,
+  options?: { forceRegenerate?: boolean },
+) {
   try {
     const access = await requirePassportWriteAccess(athleteId);
     const result = await generateAthletePassport(db, {
       athleteId,
+      forceRegenerate: options?.forceRegenerate,
       actor: passportActorFromAccess(access, athleteId),
     });
     revalidatePassportSurfaces();

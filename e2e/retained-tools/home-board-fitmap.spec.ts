@@ -145,6 +145,19 @@ test.describe("athlete Home to Board to FitMap and back", () => {
         page.getByText(/added to your football shortlist/i).first(),
       ).toBeVisible({ timeout: 30_000 });
 
+      // Prove the save round-trip at the API before trusting the shortlist UI.
+      const saves = await page.request.get("/api/college-universe/research-saves", {
+        headers: { Accept: "application/json" },
+      });
+      expect(saves.status(), "research-saves GET after shortlist POST").toBe(200);
+      const savedBody = (await saves.json()) as {
+        saves?: Array<{ listKind?: string; institutionPublicKey?: string }>;
+      };
+      expect(
+        (savedBody.saves ?? []).some((row) => row.listKind === "shortlist"),
+        "POST persistence must leave a shortlist row for GET",
+      ).toBe(true);
+
       await page.goto(
         `/dashboard/recruiting-fitmap/shortlist?session=${encodeURIComponent(sessionId)}`,
         { waitUntil: "domcontentloaded" },
@@ -152,6 +165,10 @@ test.describe("athlete Home to Board to FitMap and back", () => {
       await expect(
         page.getByRole("heading", { name: "Football shortlist" }),
       ).toBeVisible();
+      await expect(
+        page.getByRole("alert").filter({ hasText: /could not be loaded/i }),
+        "shortlist load failures must surface as recoverable errors, not empty lists",
+      ).toHaveCount(0);
       await expect(
         page.getByText(/nothing saved here yet/i),
         "the football shortlist lists the program just saved",

@@ -142,6 +142,17 @@ export function PassportWorkspace({
               readiness={readiness}
               readinessScore={passport.readinessScore}
             />
+            {/*
+              Keep Create/Refresh on the default preview route for authorized
+              athletes. Prior runs often leave a draft, and burying Refresh only
+              under Edit made the retained draft flow look missing.
+            */}
+            <PassportBuilderPanel
+              athleteId={athleteId}
+              passportId={passport.id}
+              status={passport.status}
+              canManage={canManage}
+            />
             <AssessmentReportPanel report={assessmentReport} />
           </div>
         </div>

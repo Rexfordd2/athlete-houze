@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryOwnershipStore } from "@/lib/auth/ownership-memory-store";
 import type { OwnershipStore } from "@/lib/auth/ownership-types";
+import { defaultScopeForRelationship } from "@/lib/auth/permission-scopes";
 import {
   InvitationAcceptanceInterrupted,
   acceptSupportInvitation,
@@ -13,9 +14,13 @@ const resolveInvitationByTokenHash = vi.fn();
 const claimInvitationForUser = vi.fn();
 const activateStakeholderLink = vi.fn();
 const findStakeholderLinkForAthlete = vi.fn();
+const findActiveStakeholderLinkForUser = vi.fn();
 const releaseClaimedInvitation = vi.fn();
 const insertSupportAuditEvent = vi.fn();
 const findAthleteDisplayName = vi.fn();
+const revokeStakeholderLinkRecord = vi.fn();
+const supersedePendingInvitationsForRole = vi.fn();
+const revokeOrphanInvitedLinksForRole = vi.fn();
 
 vi.mock("./repository", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./repository")>();
@@ -27,11 +32,18 @@ vi.mock("./repository", async (importOriginal) => {
     activateStakeholderLink: (...args: unknown[]) => activateStakeholderLink(...args),
     findStakeholderLinkForAthlete: (...args: unknown[]) =>
       findStakeholderLinkForAthlete(...args),
+    findActiveStakeholderLinkForUser: (...args: unknown[]) =>
+      findActiveStakeholderLinkForUser(...args),
     releaseClaimedInvitation: (...args: unknown[]) =>
       releaseClaimedInvitation(...args),
-    insertSupportAuditEvent: (...args: unknown[]) =>
-      insertSupportAuditEvent(...args),
+    insertSupportAuditEvent: (...args: unknown[]) => insertSupportAuditEvent(...args),
     findAthleteDisplayName: (...args: unknown[]) => findAthleteDisplayName(...args),
+    revokeStakeholderLinkRecord: (...args: unknown[]) =>
+      revokeStakeholderLinkRecord(...args),
+    supersedePendingInvitationsForRole: (...args: unknown[]) =>
+      supersedePendingInvitationsForRole(...args),
+    revokeOrphanInvitedLinksForRole: (...args: unknown[]) =>
+      revokeOrphanInvitedLinksForRole(...args),
   };
 });
 
@@ -60,6 +72,7 @@ function link(overrides: Record<string, unknown> = {}) {
     athleteId: ATHLETE_ID,
     userId: null,
     status: "invited",
+    role: "guardian",
     ...overrides,
   };
 }
@@ -136,6 +149,8 @@ describe("resumable acceptance after injected failures", () => {
     findStakeholderLinkForAthlete.mockResolvedValue(
       link({ status: "active", userId: USER_A }),
     );
+    findActiveStakeholderLinkForUser.mockResolvedValue(null);
+    revokeStakeholderLinkRecord.mockResolvedValue(null);
   });
 
   async function seedUser() {
@@ -265,5 +280,50 @@ describe("resumable acceptance after injected failures", () => {
     );
     const user = await store.findUserById(userId);
     expect(user?.activeAthleteId).not.toBe(ATHLETE_ID);
+  });
+
+  it("re-accepts against an existing active guardian link without unique collision", async () => {
+    const userId = await seedUser();
+    await store.insertRelationship({
+      athleteId: ATHLETE_ID,
+      userId,
+      relationshipType: "guardian",
+      permissionScope: defaultScopeForRelationship("guardian"),
+      status: "active",
+      createdByUserId: "owner-1",
+      acceptedAt: NOW,
+    });
+
+    findActiveStakeholderLinkForUser.mockResolvedValue(
+      link({ id: "existing-active", status: "active", userId, role: "guardian" }),
+    );
+    revokeStakeholderLinkRecord.mockResolvedValue(
+      link({ id: "link-1", status: "revoked" }),
+    );
+    resolveInvitationByTokenHash.mockResolvedValue({
+      outcome: "pending",
+      invitation: invitation({ stakeholderLinkId: "link-1" }),
+      link: link({ id: "link-1" }),
+      athleteDisplayName: "Preview Athlete Reed",
+    });
+    claimInvitationForUser.mockResolvedValue(
+      invitation({ acceptedUserId: userId, stakeholderLinkId: "link-1" }),
+    );
+
+    const outcome = await acceptSupportInvitation({} as never, store, {
+      rawToken: "token",
+      userId,
+      userLabel: "Preview Parent",
+      now: NOW,
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.linkId).toBe("existing-active");
+    expect(activateStakeholderLink).not.toHaveBeenCalled();
+    expect(revokeStakeholderLinkRecord).toHaveBeenCalled();
+
+    await selectInvitedAthlete(store, userId, ATHLETE_ID);
+    const user = await store.findUserById(userId);
+    expect(user?.activeAthleteId).toBe(ATHLETE_ID);
   });
 });

@@ -12,14 +12,14 @@ import {
   FITMAP_COMPARE_PATH,
   withFitMapSession,
 } from "@/lib/fitmap/experience/paths";
+import {
+  loadResearchSaves,
+  type ResearchSaveRow,
+} from "@/lib/college-universe/research-saves-client";
 import { RecruitingFitMapShell } from "./RecruitingFitMapShell";
 import { useFitMapExperience } from "./useFitMapExperience";
 
-type SavedRow = {
-  institutionPublicKey: string;
-  officialName?: string;
-  listKind: string;
-};
+type SavedRow = ResearchSaveRow;
 
 function SavedPrograms({
   title,
@@ -53,7 +53,11 @@ function SavedPrograms({
         </span>
       </div>
       {rows.length === 0 ? (
-        <p className="mt-4 text-sm text-white/40">Nothing saved here yet.</p>
+        <p className="mt-4 text-sm text-white/40">
+          {detail.toLowerCase().includes("loading")
+            ? "Loading…"
+            : "Nothing saved here yet."}
+        </p>
       ) : (
         <ul className="mt-4 grid gap-2 sm:grid-cols-2">
           {rows.map((row) => (
@@ -79,16 +83,33 @@ function SavedPrograms({
 export function RecruitingFitMapShortlist() {
   const exp = useFitMapExperience();
   const [saved, setSaved] = useState<SavedRow[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadingSaves, setLoadingSaves] = useState(true);
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
-    fetch("/api/college-universe/research-saves", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) return { saves: [] };
-        return response.json() as Promise<{ saves: SavedRow[] }>;
-      })
-      .then((body) => setSaved(body.saves ?? []))
-      .catch(() => setSaved([]));
-  }, []);
+    let cancelled = false;
+    void loadResearchSaves().then((result) => {
+      if (cancelled) return;
+      setLoadingSaves(false);
+      if (!result.ok) {
+        setSaved([]);
+        setLoadError(result.error);
+        return;
+      }
+      setSaved(result.saves);
+      setLoadError(null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadToken]);
+
+  function retryShortlist() {
+    setLoadingSaves(true);
+    setLoadError(null);
+    setReloadToken((value) => value + 1);
+  }
 
   const footballSaves = saved.filter((row) => row.listKind === "shortlist");
   const researchSaves = saved.filter((row) => row.listKind === "research");
@@ -129,17 +150,44 @@ export function RecruitingFitMapShortlist() {
           </div>
         </section>
 
+        {loadError ? (
+          <div
+            className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3"
+            role="alert"
+          >
+            <p className="text-sm text-amber-100">{loadError}</p>
+            <p className="mt-1 text-xs text-amber-100/70">
+              This is a load failure, not an empty shortlist — nothing was deleted.
+            </p>
+            <button
+              type="button"
+              className="mt-3 inline-flex min-h-11 items-center rounded-md border border-amber-300/40 bg-amber-300/10 px-4 font-hud text-xs font-semibold uppercase tracking-wider text-amber-100"
+              onClick={retryShortlist}
+            >
+              Retry shortlist
+            </button>
+          </div>
+        ) : null}
+
         <div className="grid gap-3 lg:grid-cols-2">
           <SavedPrograms
             title="Football shortlist"
-            detail="Programs you deliberately saved for football research."
+            detail={
+              loadingSaves
+                ? "Loading your football shortlist…"
+                : "Programs you deliberately saved for football research."
+            }
             rows={footballSaves}
             sessionId={exp.sessionId}
             tone="electric"
           />
           <SavedPrograms
             title="General research"
-            detail="Colleges worth learning about, separate from football fit."
+            detail={
+              loadingSaves
+                ? "Loading research saves…"
+                : "Colleges worth learning about, separate from football fit."
+            }
             rows={researchSaves}
             sessionId={exp.sessionId}
             tone="gold"
@@ -197,7 +245,10 @@ export function RecruitingFitMapShortlist() {
               </section>
             ) : null}
           </div>
-        ) : footballSaves.length === 0 && researchSaves.length === 0 ? (
+        ) : !loadError &&
+          !loadingSaves &&
+          footballSaves.length === 0 &&
+          researchSaves.length === 0 ? (
           <GlassPanel className="py-10 text-center">
             <p className="font-display text-xl text-white">Your shortlist is empty</p>
             <p className="mx-auto mt-2 max-w-lg text-sm text-white/55">
