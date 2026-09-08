@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import dotenv from "dotenv";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  PREVIEW_SETTINGS_FILE, TEST_SETTINGS_FILE,
+  PREVIEW_INPUT_KEYS, PREVIEW_SETTINGS_FILE, TEST_SETTINGS_FILE,
   readSavedPreviewSettings, saveLocalPreviewSettings, serializeLocalEnv,
 } from "./local-preview-settings";
 import { loadPreviewEnv } from "./load-preview-env";
@@ -181,6 +181,65 @@ describe("save command and test loader", () => {
     expect(blocked.stderr).toContain("untracked and gitignored");
     expect(blocked.stderr).not.toContain("SENTINEL_BLOCKED");
     expect(fs.readFileSync(path.join(root, PREVIEW_SETTINGS_FILE), "utf8")).toBe("CUSTOM=keep\n");
+  });
+
+  it("fails an empty environment import without creating misleading saved files", () => {
+    const root = commandFixture();
+    const result = run(root, "scripts/save-preview-env.ts", ["--from-env"]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("No supported environment values reached this process");
+    expect(result.stdout).not.toContain("Saved and read-back verified");
+    expect(result.stdout).toContain("CLOUDFLARE_API_TOKEN: missing from a required file; agent environment: absent");
+    expect(fs.existsSync(path.join(root, PREVIEW_SETTINGS_FILE))).toBe(false);
+    expect(fs.existsSync(path.join(root, TEST_SETTINGS_FILE))).toBe(false);
+  });
+
+  it("preserves saved inputs byte-for-byte when the next process receives no injected values", () => {
+    const root = commandFixture();
+    saveLocalPreviewSettings({ CLOUDFLARE_API_TOKEN: "SENTINEL_KEEP" }, root);
+    const before = [PREVIEW_SETTINGS_FILE, TEST_SETTINGS_FILE].map((file) => fs.readFileSync(path.join(root, file), "utf8"));
+    const result = run(root, "scripts/save-preview-env.ts", ["--from-env"]);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("CLOUDFLARE_API_TOKEN: saved; agent environment: absent");
+    expect([PREVIEW_SETTINGS_FILE, TEST_SETTINGS_FILE].map((file) => fs.readFileSync(path.join(root, file), "utf8"))).toEqual(before);
+    expect(result.stdout + result.stderr).not.toContain("SENTINEL_KEEP");
+  });
+
+  it("distinguishes a partial import from completed setup without exposing values", () => {
+    const root = commandFixture();
+    const result = run(root, "scripts/save-preview-env.ts", ["--from-env"], { CLOUDFLARE_API_TOKEN: "SENTINEL_PARTIAL" });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Imported and read-back verified 1 environment setting(s)");
+    expect(result.stdout).toContain("Local setup incomplete");
+    expect(result.stdout).toContain("CLOUDFLARE_API_TOKEN: saved; agent environment: present");
+    expect(result.stdout + result.stderr).not.toContain("SENTINEL_PARTIAL");
+  });
+
+  it("reuses complete saved inputs in a fresh process without prompting or replacing them with stale exports", () => {
+    const root = commandFixture();
+    const values = Object.fromEntries(PREVIEW_INPUT_KEYS.map((key) => [key, `SENTINEL_${key}`]));
+    saveLocalPreviewSettings(values, root);
+    const before = [PREVIEW_SETTINGS_FILE, TEST_SETTINGS_FILE].map((file) => fs.readFileSync(path.join(root, file), "utf8"));
+    const result = run(root, "scripts/save-preview-env.ts", [], { CLOUDFLARE_API_TOKEN: "SENTINEL_STALE" });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("All requested inputs are already saved");
+    expect(result.stdout).toContain("No values changed");
+    expect([PREVIEW_SETTINGS_FILE, TEST_SETTINGS_FILE].map((file) => fs.readFileSync(path.join(root, file), "utf8"))).toEqual(before);
+    expect(result.stdout + result.stderr).not.toContain("SENTINEL_");
+  });
+
+  it("saves newly injected missing values before a noninteractive prompt stops, preserving earlier inputs", () => {
+    const root = commandFixture();
+    saveLocalPreviewSettings({ CLOUDFLARE_API_TOKEN: "SENTINEL_EARLIER" }, root);
+    const result = run(root, "scripts/save-preview-env.ts", [], { DATABASE_URL: "SENTINEL_NEW_DB" });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("Interactive input required for:");
+    expect(result.stderr).not.toContain("CLOUDFLARE_API_TOKEN,");
+    const saved = readSavedPreviewSettings(root);
+    expect(saved.preview.CLOUDFLARE_API_TOKEN).toBe("SENTINEL_EARLIER");
+    expect(saved.preview.DATABASE_URL).toBe("SENTINEL_NEW_DB");
+    expect(saved.testing.DATABASE_URL).toBe("SENTINEL_NEW_DB");
+    expect(result.stdout + result.stderr).not.toContain("SENTINEL_");
   });
 
   it("loads saved test credentials over stale exports while keeping required acceptance mode", () => {

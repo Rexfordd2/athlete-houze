@@ -1,6 +1,8 @@
 # Save preview settings locally
 
-Run these commands in a local terminal opened on this checkout:
+Open the **Terminal** for the Cursor Cloud Agent running PR #10, or a local
+terminal on this checkout. Pasting a command into the agent chat is not the
+same as entering values in an interactive terminal. Run:
 
 ```
 npm run preview:env:save
@@ -8,11 +10,23 @@ npm run preview:env:status
 npm run preview:env:verify
 ```
 
-The save command prompts for values with input hidden. Paste the value only,
-not `NAME=value`. Press Enter to keep a saved value or skip a missing one.
-Ctrl+C cancels before files are written. A second run updates only values you
-enter. Existing variables are preserved; the files are rewritten as quoted
-dotenv assignments. Do not put credential values in command arguments or chat.
+The save command reuses existing local values, imports missing values already
+in the process environment, and prompts only for remaining missing or
+inconsistent inputs. Input is hidden. Paste the value only, not `NAME=value`.
+**Each answer is saved and read back immediately after Enter.** Press Enter
+on an empty answer to skip it. Ctrl+C stops the prompt and preserves earlier
+saved answers; run the same command to resume without re-entering them.
+Existing variables are preserved as quoted dotenv assignments. Do not put
+credential values in command arguments or chat.
+
+To intentionally update existing values, including a rotated token, run:
+
+```
+npm run preview:env:save -- --edit
+```
+
+Edit mode revisits every requested input. Enter retains its existing value.
+Unlike a batch confirmation dialog, accepted edits take effect immediately.
 
 Settings are saved to repository-root `.env.preview.local` and
 `e2e/.env.clerk.testing.local`. Shared database/public-key settings are written
@@ -22,9 +36,13 @@ stages both writes, reads them back, and restores prior files on a recoverable
 replacement failure. Files use mode 0600 where supported. File locking or
 permission errors produce a failed save rather than a success message.
 
-The status command reads the files from disk and prints names/presence only.
-It also points out a `.txt` extension mistake. It does not test whether keys
-are valid. `preview:env:verify` checks the five required Clerk public settings;
+The status command prints the checkout path and, for each requested name,
+whether it is **saved to the required local files** and whether it is
+**present in this process's environment**. These are separate facts. A saved
+value can be used by the project loaders even when a fresh shell lacks the
+export. An injected value has not necessarily been saved to disk. The command
+reports incomplete local setup and also points out a `.txt` extension mistake.
+It does not test whether keys are valid. `preview:env:verify` checks the five required Clerk public settings;
 deployment and authenticated acceptance still have their existing gates.
 
 Enter `confirmed_non_production` for `PREVIEW_DATABASE_ASSERTION` only after
@@ -37,6 +55,23 @@ settings, import the supported values without displaying them:
 ```
 npm run preview:env:save -- --from-env
 ```
+
+This explicit import replaces corresponding saved values. If **zero supported
+environment values** reach the process, it fails without writing either file;
+it never reports that credentials were saved. A partial import reports its
+count and remaining missing inputs, rather than claiming setup is complete.
+
+Cursor's **Runtime Secret** and **Environment Variable** types both populate
+process environment variables. Runtime Secrets additionally redact output;
+keep passwords, database URLs, and service tokens in that type. Changing the
+type cannot repair a failed dashboard save or inject a value into a process
+that did not receive it. Build Secrets are not available to the running agent.
+See [Cursor's secrets documentation](https://cursor.com/docs/cloud-agent/security-network).
+
+If the Cursor Add Secrets dialog fails, the repository cannot repair that
+third-party form. Record its exact validation/error message without values.
+The interactive Terminal command above writes locally without relying on
+Cursor's dashboard save request. It cannot recover values that never arrived.
 
 Local saved preview values take precedence over stale shell exports. Saved
 test credentials/target settings also take precedence; explicit runtime
