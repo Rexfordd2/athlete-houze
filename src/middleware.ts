@@ -211,8 +211,11 @@ function isClerkConfigured(): boolean {
 }
 
 /** Surfaces that bypass Clerk entirely to preserve Worker CPU on anonymous polls. */
+const isPublicHealthz = createRouteMatcher(["/api/healthz"]);
+
 function isClerkCpuBypassSurface(request: NextRequest): boolean {
   return (
+    isPublicHealthz(request) ||
     (isPublicRecruitingBuild(request) && !isDurableRecruitingBuild(request)) ||
     (isPublicFootballApi(request) && !isAccountAwareFootballGamePlan(request))
   );

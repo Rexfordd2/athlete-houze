@@ -76,9 +76,17 @@ async function main() {
   for (const path of paths) {
     const url = new URL(path, parsed).toString();
     try {
+      // healthz is a JSON identity probe. Including text/html in Accept makes
+      // Clerk's preview handshake return 307 (dev-browser-missing) before the
+      // route runs. Pages keep the HTML-capable Accept for reachability.
       const res = await fetch(url, {
         redirect: "manual",
-        headers: { Accept: "text/html,application/json" },
+        headers: {
+          Accept:
+            path === "/api/healthz"
+              ? "application/json"
+              : "text/html,application/json",
+        },
       });
       const status = res.status;
       const ok =
