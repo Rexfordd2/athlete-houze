@@ -17,8 +17,10 @@ describe("passport server actions", () => {
   });
 
   it("requires no default athlete id", () => {
-    expect(source).toContain("generatePassportDraftAction(athleteId: string)");
-    expect(source).not.toMatch(/athleteId = DEMO_ATHLETE_ID/);
+    expect(source).toContain("export async function generatePassportDraftAction(");
+    expect(source).toMatch(/generatePassportDraftAction\([\s\S]*?athleteId:\s*string/);
+    expect(source).not.toMatch(/athleteId\s*=\s*DEMO_ATHLETE_ID/);
+    expect(source).toContain("requirePassportWriteAccess(athleteId)");
   });
 
   it("authorizes every mutation against the caller's relationship", () => {
