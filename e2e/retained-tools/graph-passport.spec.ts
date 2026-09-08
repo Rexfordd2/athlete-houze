@@ -32,8 +32,10 @@ test.describe("Athlete Graph saves and Passport facts", () => {
       await expectNoLoadOrDenial(first.page, "Athlete Graph profile");
 
       // --- Save a self-reported measurement --------------------------------
-      await expect(first.page.getByLabel("Measurement")).toHaveValue("height_in");
-      await first.page.getByLabel("Value").fill(athlete.heightIn);
+      await expect(
+        first.page.getByLabel("Measurement", { exact: true }),
+      ).toHaveValue("height_in");
+      await first.page.getByLabel("Value", { exact: true }).fill(athlete.heightIn);
       await first.page.getByRole("button", { name: "Save", exact: true }).click();
       await expect(
         first.page.getByText(/is now on the Evidence tab as self-reported/i),

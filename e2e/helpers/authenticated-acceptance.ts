@@ -214,7 +214,11 @@ export async function completeSetupIfOffered(
   });
   if (!(await submit.isVisible().catch(() => false))) return false;
 
-  const name = page.getByLabel(/name/i).first();
+  // Prefer the canonical display-name field. A bare /name/i match can hit
+  // unrelated labels and leave the fixture named the form default ("Athlete").
+  const name = page
+    .getByLabel(/display name|^name$/i)
+    .first();
   if (await name.isVisible().catch(() => false)) {
     await name.fill(displayName);
   }

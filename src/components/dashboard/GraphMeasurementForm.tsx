@@ -48,9 +48,15 @@ export function GraphMeasurementForm({ athleteId }: { athleteId: string }) {
   return (
     <form onSubmit={submit} className="space-y-3 rounded-sm border border-white/10 p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <label className="flex flex-col gap-1 text-xs uppercase tracking-wider text-muted">
+        <label
+          htmlFor="graph-measurement-field"
+          className="flex flex-col gap-1 text-xs uppercase tracking-wider text-muted"
+        >
           Measurement
           <select
+            id="graph-measurement-field"
+            name="measurement"
+            aria-label="Measurement"
             value={fieldId}
             onChange={(event) => {
               setFieldId(event.target.value);

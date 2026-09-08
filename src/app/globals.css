@@ -240,3 +240,9 @@ body {
     content: none !important;
   }
 }
+
+/* Clerk user-button trigger ships undersized; keep the dashboard chrome at 44px. */
+.cl-userButtonTrigger {
+  min-height: 44px;
+  min-width: 44px;
+}
