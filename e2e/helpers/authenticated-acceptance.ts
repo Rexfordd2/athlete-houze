@@ -303,7 +303,12 @@ export async function createSupportInvite(
   });
   await expectNoLoadOrDenial(athletePage, "members tab");
 
-  await athletePage.getByLabel("Role", { exact: true }).selectOption(role);
+  const roleSelect = athletePage.getByRole("combobox", { name: /^Role$/i });
+  await expect(
+    roleSelect,
+    "athlete member managers see the invite Role control",
+  ).toBeVisible();
+  await roleSelect.selectOption(role);
   await athletePage.getByRole("button", { name: /create secure invite/i }).click();
 
   const link = athletePage.getByLabel("Invite link");
@@ -366,7 +371,16 @@ export async function resumeSupportInviteIfOffered(
  * ends at Access denied" claim has to be checked against.
  */
 export async function offeredToolNames(page: Page): Promise<string[]> {
+  // Prefer the desktop sidebar: the compact drawer keeps the same aria name
+  // but only exposes links while its dialog is open.
+  const sidebar = page.locator("[data-athlete-tool-sidebar='true']");
+  if (await sidebar.isVisible().catch(() => false)) {
+    const names = await sidebar.getByRole("link").allTextContents();
+    return names.map((name) => name.trim()).filter(Boolean);
+  }
+
   const nav = page.getByRole("navigation", { name: "Athlete tools" }).first();
+  await expect(nav).toBeVisible();
   const names = await nav.getByRole("link").allTextContents();
   return names.map((name) => name.trim()).filter(Boolean);
 }

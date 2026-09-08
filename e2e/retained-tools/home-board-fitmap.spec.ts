@@ -59,15 +59,25 @@ test.describe("athlete Home to Board to FitMap and back", () => {
       await page.waitForLoadState("domcontentloaded");
       expect(page.url(), "next step destination").not.toMatch(/access-denied/);
 
+      // The Best 25 document chrome intentionally omits the tool sidebar, so
+      // assert the rail from a full dashboard surface after the CTA lands.
+      await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "Home after next-step CTA");
+
       // --- Every offered tool is one this athlete may actually open ---------
       const offered = await offeredToolNames(page);
       expect(offered.length, "tool rail offers destinations").toBeGreaterThan(1);
       for (const name of offered) {
         const link = page
-          .getByRole("navigation", { name: "Athlete tools" })
-          .first()
+          .locator("[data-athlete-tool-sidebar='true']")
           .getByRole("link", { name, exact: true })
+          .or(
+            page
+              .getByRole("navigation", { name: "Athlete tools" })
+              .getByRole("link", { name, exact: true }),
+          )
           .first();
+        await expect(link, `tool rail offers ${name}`).toBeVisible();
         const href = await link.getAttribute("href");
         if (!href) continue;
         const response = await page.request.get(href);

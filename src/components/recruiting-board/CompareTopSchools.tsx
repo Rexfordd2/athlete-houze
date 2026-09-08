@@ -184,7 +184,7 @@ export function CompareTopSchools({
                 >
                   <input
                     type="checkbox"
-                    className="h-4 w-4 shrink-0"
+                    className="h-11 w-11 shrink-0 accent-gold"
                     checked={checked}
                     disabled={disabled}
                     onChange={() => handleToggle(target.id)}

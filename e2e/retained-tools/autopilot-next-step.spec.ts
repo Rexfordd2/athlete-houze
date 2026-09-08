@@ -116,6 +116,9 @@ test.describe("Autopilot next step", () => {
       ).not.toBeNull();
 
       await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      await expect(page.locator("[data-next-step-id]").first()).toBeVisible({
+        timeout: 60_000,
+      });
       const homeStep = await emphasizedStep(page);
       expect(homeStep?.id, "Home and Autopilot emphasize one step").toBe(
         autopilotStep!.id,
@@ -173,6 +176,9 @@ test.describe("Autopilot next step", () => {
       ).toBeTruthy();
 
       await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      await expect(page.locator("[data-next-step-id]").first()).toBeVisible({
+        timeout: 60_000,
+      });
       const homeAfter = await emphasizedStep(page);
       expect(
         homeAfter?.id,
