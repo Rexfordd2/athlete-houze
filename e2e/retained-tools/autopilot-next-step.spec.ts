@@ -31,6 +31,11 @@ function actionCard(page: Page, actionId: string): Locator {
 }
 
 async function ensurePlanExists(page: Page): Promise<void> {
+  // Autopilot can sit on the dashboard Suspense shell under Worker load.
+  await expect(
+    page.getByText(/getting this page ready/i),
+  ).toHaveCount(0, { timeout: 90_000 });
+
   const generate = page.getByRole("button", {
     name: /generate my first plan|regenerate plan/i,
   });
@@ -42,14 +47,35 @@ async function ensurePlanExists(page: Page): Promise<void> {
   const hasStep = (await emphasizedStep(page)) !== null;
   if (hasAction || hasStep) return;
   if (!(await generate.isVisible().catch(() => false))) {
-    throw new Error(
-      "Autopilot has no plan, no saved action, and no generate control.",
-    );
+    // A temporary load failure still offers Retry rather than Generate.
+    const retry = page.getByRole("button", { name: /retry/i });
+    if (await retry.isVisible().catch(() => false)) {
+      await retry.click();
+      await expect(
+        page.getByText(/getting this page ready|temporary problem/i),
+      ).toHaveCount(0, { timeout: 90_000 });
+    }
   }
-  await generate.click();
-  await expect(page.locator("[data-next-step-id]").first()).toBeVisible({
-    timeout: 90_000,
-  });
+  if (await generate.isVisible().catch(() => false)) {
+    await generate.click();
+    await expect(page.locator("[data-next-step-id]").first()).toBeVisible({
+      timeout: 90_000,
+    });
+    return;
+  }
+  if ((await emphasizedStep(page)) !== null) return;
+  if (
+    await page
+      .locator("[data-autopilot-action-id]")
+      .first()
+      .isVisible()
+      .catch(() => false)
+  ) {
+    return;
+  }
+  throw new Error(
+    "Autopilot has no plan, no saved action, and no generate control.",
+  );
 }
 
 /**

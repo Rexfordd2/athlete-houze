@@ -339,7 +339,19 @@ export async function acceptSupportInvite(
     "the invite page offers Accept or Continue — not a dead already-used screen",
   ).toBeVisible();
   await accept.click();
-  await page.waitForURL(/\/dashboard\/support-team/, { timeout: 60_000 });
+  // Acceptance runs a server action; surface any role alert instead of only
+  // timing out on the destination URL.
+  const alert = page.getByRole("alert");
+  await Promise.race([
+    page.waitForURL(/\/dashboard\/support-team/, { timeout: 60_000 }),
+    alert
+      .waitFor({ state: "visible", timeout: 60_000 })
+      .then(async () => {
+        throw new Error(
+          `invite acceptance failed: ${(await alert.textContent())?.trim() ?? "unknown error"}`,
+        );
+      }),
+  ]);
 }
 
 /**
