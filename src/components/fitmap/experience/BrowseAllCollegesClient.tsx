@@ -461,6 +461,7 @@ export function BrowseAllCollegesClient() {
                 <label className="flex min-h-11 items-center gap-3 rounded-md border border-white/10 bg-black/20 px-3 text-sm text-white/60 md:col-span-2">
                   <input
                     type="checkbox"
+                    className="h-11 w-11 shrink-0 accent-gold"
                     checked={includeNonDegree}
                     onChange={(event) =>
                       replaceFilters({

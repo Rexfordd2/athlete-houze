@@ -308,6 +308,7 @@ export function FamilyDecisionPanel({
               >
                 <input
                   type="checkbox"
+                  className="h-11 w-11 shrink-0 accent-gold"
                   checked={item.done}
                   onChange={(event) => {
                     const next = workspace.visitChecklist.map((row, rowIndex) =>

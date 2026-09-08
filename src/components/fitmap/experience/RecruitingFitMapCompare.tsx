@@ -208,7 +208,7 @@ export function RecruitingFitMapCompare() {
                       >
                         <input
                           type="checkbox"
-                          className="mt-1"
+                          className="mt-0.5 h-11 w-11 shrink-0 accent-gold"
                           checked={checked}
                           disabled={disabled}
                           onChange={() => {
