@@ -48,7 +48,7 @@ const FORMS: Partial<
   },
   coach_verification: {
     title: "Coach verification",
-    note: "Narrow athletic confirmation only — no family, financial, or private recovery fields.",
+    note: "Narrow athletic confirmation only — no family or private recovery fields.",
     fields: [
       { name: "attendanceOrIntent", label: "Attendance or intent" },
       { name: "currentStrength", label: "Current strength" },
