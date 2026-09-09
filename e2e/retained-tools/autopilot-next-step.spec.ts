@@ -59,19 +59,22 @@ async function ensurePlanExists(page: Page): Promise<void> {
     ).toHaveCount(0, { timeout: 90_000 });
   }
 
-  // Recruiting next-step alone is not enough for the complete/submit half of
-  // this scenario — generate (or regenerate) until a saved todo exists.
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  // Prior runs may have finished every action. Regenerate until a saved todo
+  // exists — a recruiting next-step card alone is not enough.
+  for (let attempt = 0; attempt < 4; attempt += 1) {
     if (await hasAction()) return;
-    if (!(await generate.isVisible().catch(() => false))) break;
+    if (!(await generate.isVisible().catch(() => false))) {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(
+        page.getByText(/getting this page ready/i),
+      ).toHaveCount(0, { timeout: 90_000 });
+      if (!(await generate.isVisible().catch(() => false))) break;
+    }
     await generate.click();
-    await expect(
-      page
-        .locator(
-          '[data-autopilot-action-status="todo"], [data-autopilot-action-status="in_progress"], [data-next-step-id]',
-        )
-        .first(),
-    ).toBeVisible({ timeout: 90_000 });
+    await expect
+      .poll(async () => hasAction(), { timeout: 90_000 })
+      .toBeTruthy()
+      .catch(() => undefined);
     if (await hasAction()) return;
   }
 
