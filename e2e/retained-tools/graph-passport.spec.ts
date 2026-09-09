@@ -121,10 +121,20 @@ test.describe("Athlete Graph saves and Passport facts", () => {
       });
       await expect(draft).toBeVisible();
       await draft.click();
+      const draftOutcome = second.page
+        .getByText(/draft (creation|refresh) complete\./i)
+        .or(second.page.getByRole("alert"));
       await expect(
-        second.page.getByText(/draft (creation|refresh) complete\./i),
+        draftOutcome,
         "passport generation reports a definite outcome",
       ).toBeVisible({ timeout: 60_000 });
+      const alertText = (
+        (await second.page.getByRole("alert").first().textContent().catch(() => null)) ??
+        ""
+      ).trim();
+      expect(alertText, `passport draft must succeed, got: ${alertText}`).toBe(
+        "",
+      );
 
       await second.page.goto("/dashboard/passport?tab=preview", {
         waitUntil: "domcontentloaded",

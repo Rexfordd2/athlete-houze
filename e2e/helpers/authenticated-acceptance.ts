@@ -247,6 +247,14 @@ export async function selectFixtureAthleteIfNeeded(
   page: Page,
   displayName: string,
 ): Promise<void> {
+  // Coach/trainer Home redirects away from /dashboard; wait for the shell.
+  await page.waitForLoadState("domcontentloaded");
+  await expect
+    .poll(async () => page.locator("[data-active-athlete]").count(), {
+      timeout: 30_000,
+    })
+    .toBeGreaterThan(0);
+
   const selector = page.locator("#active-athlete-select");
   if (!(await selector.isVisible().catch(() => false))) {
     // No selector means a single active athlete — assert it is the fixture.
@@ -275,13 +283,25 @@ export async function selectFixtureAthleteIfNeeded(
     );
     return;
   }
-  await selector.evaluate((el, nextValue) => {
-    const select = el as HTMLSelectElement;
-    select.value = nextValue;
-    select.dispatchEvent(new Event("input", { bubbles: true }));
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  }, value);
-  // Hard navigation after a successful switch — wait for the badge to land.
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await selector.evaluate((el, nextValue) => {
+        const select = el as HTMLSelectElement;
+        select.value = nextValue;
+        select.dispatchEvent(new Event("input", { bubbles: true }));
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      }, value);
+      break;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!/Execution context was destroyed/i.test(message) || attempt === 2) {
+        throw error;
+      }
+      await page.waitForLoadState("domcontentloaded");
+    }
+  }
+
   await expect(page.locator("[data-active-athlete]").first()).toHaveAttribute(
     "data-active-athlete",
     displayName,
