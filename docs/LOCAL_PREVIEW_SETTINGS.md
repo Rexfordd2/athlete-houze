@@ -13,11 +13,40 @@ npm run preview:env:verify
 The save command reuses existing local values, imports missing values already
 in the process environment, and prompts only for remaining missing or
 inconsistent inputs. Input is hidden. Paste the value only, not `NAME=value`.
+Typing or pasting shows **`[input received]`** without displaying the key or
+its length. Press Enter to save it; the prompt then prints
+`NAME: saved and read-back verified.` If you erase the whole entry, it prints
+`[input cleared]`. The absence of visible key characters is intentional.
 **Each answer is saved and read back immediately after Enter.** Press Enter
 on an empty answer to skip it. Ctrl+C stops the prompt and preserves earlier
 saved answers; run the same command to resume without re-entering them.
 Existing variables are preserved as quoted dotenv assignments. Do not put
 credential values in command arguments or chat.
+
+If the prompt seems unresponsive, check where it stopped before entering a
+real key:
+
+- The live saver must be showing a named prompt such as
+  `CLOUDFLARE_API_TOKEN [empty; Enter skips]:`. An agent tool-output panel or
+  completed command log is not an interactive terminal.
+- `/path/to/athlete-houze` is a placeholder, not a directory to paste literally.
+  Open the actual repository folder in Cursor and open a new Terminal there.
+  `git rev-parse --show-toplevel` prints the checkout path without credentials.
+- `git fetch` alone does not update an existing local branch. On
+  `cursor/preview-acceptance-fixes-0410`, run
+  `git pull --ff-only origin cursor/preview-acceptance-fixes-0410` before
+  restarting the saver. If any command fails, read that error before continuing.
+- Focus the terminal and use its Paste action. Cursor desktop uses VS Code
+  terminal conventions: Ctrl+V on Windows, Cmd+V on macOS, and Ctrl+Shift+V on
+  Linux. Web or remote terminal shortcuts can differ. See
+  [terminal copy and paste](https://code.visualstudio.com/docs/terminal/basics#_copy-paste).
+- Paste one value at the matching prompt, then press Enter. Do not paste
+  additional shell commands while the saver is waiting for a value.
+
+Terminal verification for the input-feedback change used synthetic values in
+a real pseudo-terminal: typing, bracketed paste, backspace, Ctrl+U, exact saved
+value, interruption/resume, and absence of secret echo all passed. This does
+not verify the user's terminal focus, clipboard permissions, or real credentials.
 
 To intentionally update existing values, including a rotated token, run:
 

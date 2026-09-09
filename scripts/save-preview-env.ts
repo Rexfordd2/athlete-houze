@@ -77,20 +77,41 @@ async function collectInputs(edit: boolean): Promise<number> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
     throw new LocalPreviewSettingsError(`Interactive input required for: ${keys.join(", ")}. Open this agent's Terminal and run npm run preview:env:save. Previously saved inputs are preserved.`);
   }
-  console.log("Inputs are hidden. Each answer is saved immediately. Enter keeps/skips; Ctrl+C stops and keeps earlier saved answers.");
+  console.log("Paste or type one value at its named prompt. The value stays hidden; [input received] confirms the terminal accepted it. Press Enter to save.");
+  console.log("Each answer is saved immediately. Empty Enter keeps/skips; Ctrl+C stops and keeps earlier saved answers.");
   console.log("Only enter confirmed_non_production after verifying the database is isolated from production.");
   const muted = new Writable({ write(_chunk, _encoding, done) { done(); } });
   const rl = createInterface({ input: process.stdin, output: muted, terminal: true, historySize: 0 });
   rl.on("SIGINT", () => rl.close());
+  let waitingForAnswer = false;
+  let inputReceived = false;
+  // Readline updates its buffer before this listener runs. A fixed status
+  // acknowledges typing/paste without echoing the value or its length.
+  const showInputFeedback = () => {
+    if (!waitingForAnswer) return;
+    const hasInput = rl.line.length > 0;
+    if (hasInput === inputReceived) return;
+    inputReceived = hasInput;
+    process.stdout.write(hasInput
+      ? "\n[input received] Value hidden. Press Enter to save.\n"
+      : "\n[input cleared] Paste or type a value.\n");
+  };
+  process.stdin.on("keypress", showInputFeedback);
   let count = 0;
   try {
     for (const key of keys) {
       const hasSaved = Boolean(saved.preview[key] || saved.testing[key]);
+      waitingForAnswer = true;
+      inputReceived = false;
       process.stdout.write(`${key} [${hasSaved ? "saved; Enter keeps" : "empty; Enter skips"}]: `);
       const answer = await new Promise<string>((resolve, reject) => {
         const onClose = () => reject(new LocalPreviewSettingsError("Stopped. Earlier answers remain saved; rerun preview:env:save to resume missing inputs."));
         rl.once("close", onClose);
-        rl.question("", (value) => { rl.removeListener("close", onClose); resolve(value); });
+        rl.question("", (value) => {
+          waitingForAnswer = false;
+          rl.removeListener("close", onClose);
+          resolve(value);
+        });
       });
       process.stdout.write("\n");
       if (answer.trim()) {
@@ -101,6 +122,8 @@ async function collectInputs(edit: boolean): Promise<number> {
       }
     }
   } finally {
+    waitingForAnswer = false;
+    process.stdin.removeListener("keypress", showInputFeedback);
     rl.close();
     muted.destroy();
   }
