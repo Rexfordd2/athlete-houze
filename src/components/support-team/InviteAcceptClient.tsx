@@ -118,17 +118,23 @@ export function InviteAcceptClient({
           onClick={() => {
             setError(null);
             startTransition(async () => {
-              const result = await acceptSupportInviteAction({ token });
-              if (!result.success) {
-                if (result.reason === "signed_out") setNeedsSignIn(true);
-                if (result.reason === "selection_failed") {
-                  setSelectionRetry(true);
+              try {
+                const result = await acceptSupportInviteAction({ token });
+                if (!result.success) {
+                  if (result.reason === "signed_out") setNeedsSignIn(true);
+                  if (result.reason === "selection_failed") {
+                    setSelectionRetry(true);
+                  }
+                  setError(result.error);
+                  return;
                 }
-                setError(result.error);
-                return;
+                await router.push("/dashboard/support-team");
+                router.refresh();
+              } catch {
+                setError(
+                  "Could not finish accepting this invite. Try again, or ask the athlete for a fresh link.",
+                );
               }
-              router.push("/dashboard/support-team");
-              router.refresh();
             });
           }}
         >

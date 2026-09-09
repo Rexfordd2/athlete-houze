@@ -182,6 +182,14 @@ test.describe("Autopilot next step", () => {
         "the identified task offers Complete or Submit — not a first-button elsewhere",
       ).toBeVisible();
       await finish.click();
+      await expect(
+        actionCard(page, taskId),
+        `task ${taskId} reaches a finished status before reload`,
+      ).toHaveAttribute(
+        "data-autopilot-action-status",
+        /^(completed|submitted)$/,
+        { timeout: 30_000 },
+      );
 
       await page.reload({ waitUntil: "domcontentloaded" });
       await expectNoLoadOrDenial(page, "Autopilot after finish");

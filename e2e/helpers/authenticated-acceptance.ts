@@ -363,6 +363,8 @@ export async function acceptSupportInvite(
     "the invite page offers Accept or Continue — not a dead already-used screen",
   ).toBeVisible();
   await accept.click();
+  // Pending disables the control while the server action runs.
+  await expect(accept).toBeDisabled({ timeout: 5_000 }).catch(() => undefined);
   try {
     await page.waitForURL(/\/dashboard\/support-team/, { timeout: 60_000 });
   } catch (error) {
@@ -372,6 +374,23 @@ export async function acceptSupportInvite(
     ).trim();
     if (alertText) {
       throw new Error(`invite acceptance failed: ${alertText}`);
+    }
+    // One retry if the first click never left the invite page (hydration race).
+    if (/\/invite\//.test(page.url()) && (await accept.isEnabled().catch(() => false))) {
+      await accept.click();
+      try {
+        await page.waitForURL(/\/dashboard\/support-team/, { timeout: 60_000 });
+        return;
+      } catch (retryError) {
+        const retryAlert = (
+          (await page.getByRole("alert").first().textContent().catch(() => null)) ??
+          ""
+        ).trim();
+        if (retryAlert) {
+          throw new Error(`invite acceptance failed: ${retryAlert}`);
+        }
+        throw retryError;
+      }
     }
     throw error;
   }

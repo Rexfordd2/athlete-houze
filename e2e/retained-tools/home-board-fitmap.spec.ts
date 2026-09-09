@@ -180,7 +180,7 @@ test.describe("athlete Home to Board to FitMap and back", () => {
       await page.waitForURL(/recruiting-fitmap\/compare/, { timeout: 60_000 });
       await expectNoLoadOrDenial(page, "FitMap compare");
       await expect(
-        page.getByRole("heading", { name: /choose programs|compare/i }),
+        page.getByRole("heading", { name: "Choose programs", exact: true }),
       ).toBeVisible();
       expect(
         page.url(),

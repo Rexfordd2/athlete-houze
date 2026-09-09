@@ -1,5 +1,9 @@
 import { and, asc, eq, ne } from "drizzle-orm";
-import type { DbClient, DbExecutor } from "@/db/client";
+import {
+  dbSupportsTransactions,
+  type DbClient,
+  type DbExecutor,
+} from "@/db/client";
 import {
   campaignDeliverables,
   coachOutreach,
@@ -177,109 +181,126 @@ async function createDomainRecord(
   return { domainIds: created, alumniCreditResult };
 }
 
+async function runCompleteAutopilotAction(
+  tx: TransactionClient,
+  actionId: string,
+  payload: CompletionPayload,
+  options: { lockRow: boolean },
+): Promise<CompleteActionResult> {
+  const reviewEventsCreated: string[] = [];
+
+  const actionQuery = tx
+    .select()
+    .from(autopilotActions)
+    .where(eq(autopilotActions.id, actionId));
+  const [action] = options.lockRow
+    ? await actionQuery.for("update").limit(1)
+    : await actionQuery.limit(1);
+
+  if (!action) {
+    throw new Error(`Action not found: ${actionId}`);
+  }
+
+  if (action.status === "completed") {
+    throw new Error("Action is already completed");
+  }
+
+  if (action.status === "skipped") {
+    throw new Error("Action is skipped and cannot be completed");
+  }
+
+  if (action.approvalStatus === "rejected") {
+    throw new Error("Action was rejected and cannot be completed");
+  }
+
+  if (action.humanReviewRequired && action.approvalStatus !== "approved") {
+    throw new Error("Action requires human review approval before completion");
+  }
+
+  const { domainIds, alumniCreditResult } = await createDomainRecord(
+    tx,
+    action,
+    payload,
+  );
+  const mergedMetadata = {
+    ...(action.metadata ?? {}),
+    ...payload,
+    ...domainIds,
+    completedVia: "autopilot-demo",
+  };
+
+  const [completedAction] = await tx
+    .update(autopilotActions)
+    .set({
+      status: "completed",
+      completedAt: new Date(),
+      approvalStatus:
+        action.category === "parent" ? "approved" : action.approvalStatus,
+      metadata: mergedMetadata,
+      updatedAt: new Date(),
+    })
+    .where(eq(autopilotActions.id, actionId))
+    .returning();
+
+  if (!completedAction) {
+    throw new Error("Failed to update action");
+  }
+
+  if (action.humanReviewRequired) {
+    const eventId = await createReviewEvent(tx, {
+      entityType: "autopilot_action",
+      entityId: actionId,
+      athleteId: action.athleteId,
+      eventType: "auto_flagged",
+      reason: "Action completed after review approval",
+      metadata: { completedAt: new Date().toISOString() },
+    });
+    reviewEventsCreated.push(eventId);
+  }
+
+  const snapshot = await createGraphSnapshot(tx, action.athleteId);
+  const scoreDeltas = computeScoreDeltas(
+    snapshot.momentum,
+    snapshot.previousMomentum,
+  );
+
+  const [nextRecommendedAction] = await tx
+    .select()
+    .from(autopilotActions)
+    .where(
+      and(
+        eq(autopilotActions.athleteId, action.athleteId),
+        eq(autopilotActions.status, "todo"),
+        ne(autopilotActions.id, actionId),
+      ),
+    )
+    .orderBy(asc(autopilotActions.priority), asc(autopilotActions.dueDate))
+    .limit(1);
+
+  return {
+    completedAction,
+    updatedMomentumScores: snapshot.momentum,
+    scoreDeltas,
+    newSnapshotId: snapshot.snapshotId,
+    reviewEventsCreated,
+    alumniCreditResult,
+    nextRecommendedAction,
+  };
+}
+
 export async function completeAutopilotAction(
   db: DbClient,
   actionId: string,
   payload: CompletionPayload = {},
 ): Promise<CompleteActionResult> {
-  return db.transaction(async (tx) => {
-    const reviewEventsCreated: string[] = [];
+  // Neon HTTP on Workers cannot run Drizzle transactions or FOR UPDATE.
+  if (!dbSupportsTransactions()) {
+    return runCompleteAutopilotAction(db, actionId, payload, {
+      lockRow: false,
+    });
+  }
 
-    const [action] = await tx
-      .select()
-      .from(autopilotActions)
-      .where(eq(autopilotActions.id, actionId))
-      .for("update")
-      .limit(1);
-
-    if (!action) {
-      throw new Error(`Action not found: ${actionId}`);
-    }
-
-    if (action.status === "completed") {
-      throw new Error("Action is already completed");
-    }
-
-    if (action.status === "skipped") {
-      throw new Error("Action is skipped and cannot be completed");
-    }
-
-    if (action.approvalStatus === "rejected") {
-      throw new Error("Action was rejected and cannot be completed");
-    }
-
-    if (action.humanReviewRequired && action.approvalStatus !== "approved") {
-      throw new Error("Action requires human review approval before completion");
-    }
-
-    const { domainIds, alumniCreditResult } = await createDomainRecord(
-      tx,
-      action,
-      payload,
-    );
-    const mergedMetadata = {
-      ...(action.metadata ?? {}),
-      ...payload,
-      ...domainIds,
-      completedVia: "autopilot-demo",
-    };
-
-    const [completedAction] = await tx
-      .update(autopilotActions)
-      .set({
-        status: "completed",
-        completedAt: new Date(),
-        approvalStatus:
-          action.category === "parent" ? "approved" : action.approvalStatus,
-        metadata: mergedMetadata,
-        updatedAt: new Date(),
-      })
-      .where(eq(autopilotActions.id, actionId))
-      .returning();
-
-    if (!completedAction) {
-      throw new Error("Failed to update action");
-    }
-
-    if (action.humanReviewRequired) {
-      const eventId = await createReviewEvent(tx, {
-        entityType: "autopilot_action",
-        entityId: actionId,
-        athleteId: action.athleteId,
-        eventType: "auto_flagged",
-        reason: "Action completed after review approval",
-        metadata: { completedAt: new Date().toISOString() },
-      });
-      reviewEventsCreated.push(eventId);
-    }
-
-    const snapshot = await createGraphSnapshot(tx, action.athleteId);
-    const scoreDeltas = computeScoreDeltas(
-      snapshot.momentum,
-      snapshot.previousMomentum,
-    );
-
-    const [nextRecommendedAction] = await tx
-      .select()
-      .from(autopilotActions)
-      .where(
-        and(
-          eq(autopilotActions.athleteId, action.athleteId),
-          eq(autopilotActions.status, "todo"),
-          ne(autopilotActions.id, actionId),
-        ),
-      )
-      .orderBy(asc(autopilotActions.priority), asc(autopilotActions.dueDate))
-      .limit(1);
-
-    return {
-      completedAction,
-      updatedMomentumScores: snapshot.momentum,
-      scoreDeltas,
-      newSnapshotId: snapshot.snapshotId,
-      reviewEventsCreated,
-      alumniCreditResult,
-      nextRecommendedAction,
-    };
-  });
+  return db.transaction(async (tx) =>
+    runCompleteAutopilotAction(tx, actionId, payload, { lockRow: true }),
+  );
 }

@@ -213,7 +213,7 @@ export function ParentCoachBoard({
         <Link
           href="/dashboard/parent-summary"
           prefetch={false}
-          className="text-electric hover:underline"
+          className="text-electric underline underline-offset-2 hover:underline"
         >
           Open the family summary
         </Link>
