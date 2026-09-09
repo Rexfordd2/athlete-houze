@@ -20,6 +20,7 @@ import {
   FIXTURE_IDENTITY,
   gateAuthenticatedAcceptance,
   offeredToolNames,
+  selectFixtureAthleteIfNeeded,
   signInWithAthleteRecord,
 } from "../helpers/authenticated-acceptance";
 
