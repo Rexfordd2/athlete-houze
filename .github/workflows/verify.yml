@@ -2,7 +2,7 @@ name: Verify Athlete Houze
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, cursor/football-beta-direct-tools-fb04]
   workflow_dispatch:
 
 permissions:
