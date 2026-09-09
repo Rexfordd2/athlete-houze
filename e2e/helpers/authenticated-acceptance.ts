@@ -256,7 +256,12 @@ export async function selectFixtureAthleteIfNeeded(
     .toBeGreaterThan(0);
 
   const selector = page.locator("#active-athlete-select");
-  if (!(await selector.isVisible().catch(() => false))) {
+  // Hydration can briefly render the single-athlete badge before the selector.
+  const selectorVisible = await selector
+    .waitFor({ state: "visible", timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!selectorVisible) {
     // No selector means a single active athlete — assert it is the fixture.
     const current = await activeAthleteName(page).catch(() => "");
     if (current && current !== displayName) {
@@ -284,18 +289,15 @@ export async function selectFixtureAthleteIfNeeded(
     return;
   }
 
+  // Use Playwright's trusted selectOption so React's controlled onChange runs.
+  // Synthetic change events from evaluate() do not update ActiveAthleteBadge.
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      await selector.evaluate((el, nextValue) => {
-        const select = el as HTMLSelectElement;
-        select.value = nextValue;
-        select.dispatchEvent(new Event("input", { bubbles: true }));
-        select.dispatchEvent(new Event("change", { bubbles: true }));
-      }, value);
+      await selector.selectOption(value);
       break;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      if (!/Execution context was destroyed/i.test(message) || attempt === 2) {
+      if (!/Execution context was destroyed|Target closed/i.test(message) || attempt === 2) {
         throw error;
       }
       await page.waitForLoadState("domcontentloaded");
