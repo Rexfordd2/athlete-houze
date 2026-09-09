@@ -51,6 +51,8 @@
     "smoke:preview": "tsx scripts/run-with-preview-env.ts -- tsx scripts/smoke-preview.ts",
     "smoke:owned-board-cpu": "tsx scripts/run-with-preview-env.ts -- tsx scripts/smoke-owned-board-cpu.ts",
     "preview:env:verify": "tsx scripts/run-with-preview-env.ts --verify-only",
+    "preview:env:save": "node --import tsx scripts/save-preview-env.ts",
+    "preview:env:status": "node --import tsx scripts/save-preview-env.ts --status",
     "test:e2e:retained": "playwright test e2e/retained-tools --project=chromium",
     "test:e2e:retained:required": "AH_AUTHENTICATED_ACCEPTANCE=required playwright test e2e/retained-tools --project=chromium",
     "test:e2e:user-a": "playwright test e2e/user-a-ownership.spec.ts --project=chromium",

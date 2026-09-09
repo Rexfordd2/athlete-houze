@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { autopilotPlans } from "@/db/schema";
+import { autopilotActions, autopilotPlans } from "@/db/schema";
 import type { DbClient } from "@/db/client";
 import { buildAthleteContext } from "@/lib/athlete-graph/build-athlete-context";
 import { computeMomentumScores } from "@/lib/athlete-graph/compute-momentum-scores";
@@ -73,6 +73,20 @@ async function loadExistingPlanForToday(
     plan: autopilotPlanOutputSchema.parse(existing.planJson),
     approvalStatus: existing.approvalStatus,
   };
+}
+
+async function replaceActionsFromPlan(
+  db: DbClient,
+  athleteId: string,
+  planId: string,
+  plan: AutopilotPlanOutput,
+  options?: {
+    agentRunIds?: Partial<Record<string, string>>;
+    includeRecovery?: boolean;
+  },
+): Promise<void> {
+  await db.delete(autopilotActions).where(eq(autopilotActions.planId, planId));
+  await createActionsFromPlan(db, athleteId, planId, plan, options);
 }
 
 async function buildPlanFromGraph(
@@ -304,19 +318,29 @@ export async function generateAutopilotPlan(
   options?: GeneratePlanOptions,
 ): Promise<AutopilotPlanOutput> {
   const existing = await loadExistingPlanForToday(db, athleteId);
+  const forceRegenerate = Boolean(options?.forceRegenerate);
 
-  if (existing && !options?.forceRegenerate) {
-    await createActionsFromPlan(db, athleteId, existing.id, existing.plan, {
-      includeRecovery: existing.plan.focus.toLowerCase().includes("performance"),
-    });
-    return existing.plan;
-  }
-
-  if (existing?.approvalStatus === "approved") {
-    await createActionsFromPlan(db, athleteId, existing.id, existing.plan, {
-      includeRecovery: existing.plan.focus.toLowerCase().includes("performance"),
-    });
-    return existing.plan;
+  /*
+   * Reusing today's plan is fine only while at least one completable action
+   * remains. Completed/submitted rows + onConflictDoNothing otherwise leave
+   * Autopilot with a next-step card and no Complete/Submit control.
+   */
+  if (existing && !forceRegenerate) {
+    const ensured = await createActionsFromPlan(
+      db,
+      athleteId,
+      existing.id,
+      existing.plan,
+      {
+        includeRecovery: existing.plan.focus.toLowerCase().includes("performance"),
+      },
+    );
+    const hasExecutable = ensured.actions.some(
+      (action) => action.status === "todo" || action.status === "in_progress",
+    );
+    if (hasExecutable) {
+      return existing.plan;
+    }
   }
 
   const built = await buildPlanFromGraph(db, athleteId);
@@ -325,7 +349,7 @@ export async function generateAutopilotPlan(
   const needsReview = plan.humanReviewRequired;
   const confidenceScore = plan.confidenceScore;
 
-  if (existing && options?.forceRegenerate) {
+  if (existing) {
     await db
       .update(autopilotPlans)
       .set({
@@ -337,7 +361,7 @@ export async function generateAutopilotPlan(
       })
       .where(eq(autopilotPlans.id, existing.id));
 
-    await createActionsFromPlan(db, athleteId, existing.id, plan, {
+    await replaceActionsFromPlan(db, athleteId, existing.id, plan, {
       agentRunIds,
       includeRecovery: weakest === "performance",
     });
@@ -364,10 +388,17 @@ export async function generateAutopilotPlan(
     planRow?.id ?? (await loadExistingPlanForToday(db, athleteId))?.id;
 
   if (planId) {
-    await createActionsFromPlan(db, athleteId, planId, plan, {
-      agentRunIds,
-      includeRecovery: weakest === "performance",
-    });
+    if (planRow?.id) {
+      await createActionsFromPlan(db, athleteId, planId, plan, {
+        agentRunIds,
+        includeRecovery: weakest === "performance",
+      });
+    } else {
+      await replaceActionsFromPlan(db, athleteId, planId, plan, {
+        agentRunIds,
+        includeRecovery: weakest === "performance",
+      });
+    }
   }
 
   return plan;

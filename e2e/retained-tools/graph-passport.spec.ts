@@ -35,8 +35,15 @@ test.describe("Athlete Graph saves and Passport facts", () => {
       await expect(
         first.page.getByLabel("Measurement", { exact: true }),
       ).toHaveValue("height_in");
-      await first.page.getByLabel("Value", { exact: true }).fill(athlete.heightIn);
-      await first.page.getByRole("button", { name: "Save", exact: true }).click();
+      const valueField = first.page.getByLabel("Value", { exact: true });
+      await valueField.fill(athlete.heightIn);
+      await expect(valueField).toHaveValue(athlete.heightIn);
+      const saveMeasurement = first.page.getByRole("button", {
+        name: "Save",
+        exact: true,
+      });
+      await expect(saveMeasurement).toBeEnabled({ timeout: 15_000 });
+      await saveMeasurement.click();
       await expect(
         first.page.getByText(/is now on the Evidence tab as self-reported/i),
       ).toBeVisible();
@@ -114,10 +121,20 @@ test.describe("Athlete Graph saves and Passport facts", () => {
       });
       await expect(draft).toBeVisible();
       await draft.click();
+      const draftOutcome = second.page
+        .getByText(/draft (creation|refresh) complete\./i)
+        .or(second.page.getByRole("alert"));
       await expect(
-        second.page.getByText(/draft (creation|refresh) complete\./i),
+        draftOutcome,
         "passport generation reports a definite outcome",
       ).toBeVisible({ timeout: 60_000 });
+      const alertText = (
+        (await second.page.getByRole("alert").first().textContent().catch(() => null)) ??
+        ""
+      ).trim();
+      expect(alertText, `passport draft must succeed, got: ${alertText}`).toBe(
+        "",
+      );
 
       await second.page.goto("/dashboard/passport?tab=preview", {
         waitUntil: "domcontentloaded",

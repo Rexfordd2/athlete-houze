@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { selectActiveAthleteAction } from "@/app/actions/select-active-athlete";
 import type { WorkspaceAthleteOption } from "@/lib/athlete-houze/workspace-context-types";
@@ -14,7 +13,7 @@ import type { WorkspaceAthleteOption } from "@/lib/athlete-houze/workspace-conte
  * appears only when there is genuinely more than one authorized athlete.
  *
  * The selection is applied server-side against stored relationships, then the
- * route is refreshed so every surface re-reads under the new athlete rather
+ * page is hard-navigated so every surface re-reads under the new athlete rather
  * than mixing one athlete's data with another's controls.
  */
 export function ActiveAthleteBadge({
@@ -28,7 +27,6 @@ export function ActiveAthleteBadge({
   viewerRoleLabel: string | null;
   athletes: readonly WorkspaceAthleteOption[];
 }) {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -68,15 +66,21 @@ export function ActiveAthleteBadge({
         data-active-athlete-id={activeId ?? ""}
         className="min-h-11 max-w-[14rem] truncate rounded-sm border border-white/15 bg-black/40 px-2 text-xs text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:opacity-60"
         onChange={(event) => {
-          const athleteId = event.target.value;
+          const nextAthleteId = event.target.value;
           setError(null);
           startTransition(async () => {
-            const result = await selectActiveAthleteAction({ athleteId });
+            const result = await selectActiveAthleteAction({
+              athleteId: nextAthleteId,
+            });
             if (!result.success) {
               setError(result.error);
               return;
             }
-            router.refresh();
+            // Hard navigation so every surface reloads under the new athlete.
+            // Soft refresh alone left stale badge props in Playwright runs.
+            window.location.assign(
+              `${window.location.pathname}${window.location.search}`,
+            );
           });
         }}
       >

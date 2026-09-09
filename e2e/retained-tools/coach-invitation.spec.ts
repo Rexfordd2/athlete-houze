@@ -20,6 +20,7 @@ import {
   FIXTURE_IDENTITY,
   gateAuthenticatedAcceptance,
   offeredToolNames,
+  selectFixtureAthleteIfNeeded,
   signInWithAthleteRecord,
 } from "../helpers/authenticated-acceptance";
 
@@ -84,6 +85,9 @@ test.describe("coach invitation and its ceiling", () => {
 
       // --- Home is not a dead end: the landing path is a tool they can open
       await coach.page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      await expect
+        .poll(() => coach.page.url(), { timeout: 15_000 })
+        .not.toMatch(/\/dashboard$/);
       expect(
         coach.page.url(),
         "a coach who cannot read journey is sent to their first usable tool",
@@ -144,6 +148,10 @@ test.describe("coach invitation and its ceiling", () => {
 
       // --- The withheld URLs still fail closed ---------------------------
       // Hiding a menu item is presentation; the guard is what enforces it.
+      // Re-scope to the invited athlete so athlete_self on the coach's own
+      // record cannot accidentally open journey surfaces.
+      await selectFixtureAthleteIfNeeded(coach.page, athleteName);
+      expect(await activeAthleteName(coach.page)).toBe(athleteName);
       for (const path of [
         "/dashboard/athlete-graph",
         "/dashboard/intelligence",
@@ -151,11 +159,18 @@ test.describe("coach invitation and its ceiling", () => {
         "/dashboard/passport",
       ]) {
         await coach.page.goto(path, { waitUntil: "domcontentloaded" });
-        expect(
-          /access-denied/.test(coach.page.url()) ||
-            !new RegExp(`${path}$`).test(new URL(coach.page.url()).pathname),
-          `${path} fails closed for a coach`,
-        ).toBeTruthy();
+        await expect
+          .poll(() => {
+            const url = coach.page.url();
+            const pathname = new URL(url).pathname;
+            return (
+              /access-denied/.test(url) ||
+              !new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`).test(
+                pathname,
+              )
+            );
+          }, { timeout: 15_000 })
+          .toBeTruthy();
       }
     } finally {
       await coach.context.close().catch(() => undefined);

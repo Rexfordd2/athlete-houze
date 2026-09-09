@@ -98,9 +98,16 @@ export function SupportMembersPanel({
           </h2>
           <p className="mt-2 text-sm text-muted">{deliveryHonestyNote}</p>
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-            <label className="flex flex-1 flex-col gap-1 text-sm text-muted">
-              Role
+            {/*
+              Keep the label text outside the select. Nesting options inside a
+              wrapping <label> makes Playwright's exact getByLabel("Role") miss
+              because the label's textContent includes every option name.
+            */}
+            <div className="flex flex-1 flex-col gap-1 text-sm text-muted">
+              <label htmlFor="support-invite-role">Role</label>
               <select
+                id="support-invite-role"
+                aria-label="Role"
                 className="min-h-11 rounded-sm border border-white/15 bg-black/40 px-3 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
                 value={role}
                 onChange={(event) =>
@@ -113,7 +120,7 @@ export function SupportMembersPanel({
                   </option>
                 ))}
               </select>
-            </label>
+            </div>
             <button
               type="button"
               disabled={pending}

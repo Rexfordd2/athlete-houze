@@ -190,7 +190,7 @@ export async function signInWithAthleteRecord(
     email,
   );
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
-  await completeSetupIfOffered(page, fixtureNameForEmail(email));
+  await settleAthleteGateway(page, fixtureNameForEmail(email));
   await selectFixtureAthleteIfNeeded(page, fixtureNameForEmail(email));
   return { context, page };
 }
@@ -209,32 +209,71 @@ export async function completeSetupIfOffered(
 ): Promise<boolean> {
   if (!/\/dashboard\/setup/.test(page.url())) return false;
 
+  const form = page.locator('[data-testid="canonical-setup-form"]');
+  const formVisible = await form
+    .waitFor({ state: "visible", timeout: 15_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!formVisible) return false;
+
+  const consentUpdate =
+    (await form.getAttribute("data-mode")) === "consent_update" ||
+    (await page
+      .getByRole("button", { name: /accept updated notices/i })
+      .isVisible()
+      .catch(() => false));
+
   const submit = page.getByRole("button", {
-    name: /create athlete profile|save profile/i,
+    name: consentUpdate
+      ? /accept updated notices/i
+      : /create athlete profile|save profile/i,
   });
   if (!(await submit.isVisible().catch(() => false))) return false;
 
-  // Prefer the canonical display-name field. A bare /name/i match can hit
-  // unrelated labels and leave the fixture named the form default ("Athlete").
-  const name = page
-    .getByLabel(/display name|^name$/i)
-    .first();
-  if (await name.isVisible().catch(() => false)) {
-    await name.fill(displayName);
-  }
-
-  for (const consent of await page
-    .getByRole("checkbox")
-    .all()
-    .catch(() => [])) {
-    if (!(await consent.isChecked().catch(() => true))) {
-      await consent.check().catch(() => undefined);
+  // Consent-update keeps the existing athlete record. Do not re-run intake.
+  if (!consentUpdate) {
+    const name = page
+      .getByLabel(/display name|^name$/i)
+      .first();
+    if (await name.isVisible().catch(() => false)) {
+      await name.fill(displayName);
     }
   }
 
+  // Check the native inputs only. The legal label wraps Privacy/Terms links, so
+  // clicking the label can miss the box or toggle it back off.
+  const boxes = form.locator('input[type="checkbox"]');
+  const boxCount = await boxes.count();
+  for (let index = 0; index < boxCount; index += 1) {
+    await boxes.nth(index).setChecked(true, { force: true });
+  }
+
+  await expect(submit).toBeEnabled({ timeout: 10_000 });
   await submit.click();
   await page.waitForURL(/\/dashboard(?!\/setup)/, { timeout: 60_000 });
   return true;
+}
+
+async function settleAthleteGateway(page: Page, displayName: string): Promise<void> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await page.waitForLoadState("domcontentloaded");
+    const alreadyOnSetup = /\/dashboard\/setup/.test(page.url());
+    const setupRedirect =
+      alreadyOnSetup ||
+      (await page
+        .waitForURL(/\/dashboard\/setup/, { timeout: 3_000 })
+        .then(() => true)
+        .catch(() => false));
+    if (!setupRedirect) return;
+    const completed = await completeSetupIfOffered(page, displayName);
+    if (!completed) {
+      await page
+        .locator('[data-testid="canonical-setup-form"]')
+        .waitFor({ state: "visible", timeout: 5_000 })
+        .catch(() => undefined);
+      continue;
+    }
+  }
 }
 
 /**
@@ -247,17 +286,68 @@ export async function selectFixtureAthleteIfNeeded(
   page: Page,
   displayName: string,
 ): Promise<void> {
+  // Coach/trainer Home redirects away from /dashboard; wait for the shell.
+  await page.waitForLoadState("domcontentloaded");
+  await expect
+    .poll(async () => page.locator("[data-active-athlete]").count(), {
+      timeout: 30_000,
+    })
+    .toBeGreaterThan(0);
+
   const selector = page.locator("#active-athlete-select");
-  if (!(await selector.isVisible().catch(() => false))) return;
+  // Hydration can briefly render the single-athlete badge before the selector.
+  const selectorVisible = await selector
+    .waitFor({ state: "visible", timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!selectorVisible) {
+    // No selector means a single active athlete — assert it is the fixture.
+    const current = await activeAthleteName(page).catch(() => "");
+    if (current && current !== displayName) {
+      throw new Error(
+        `Expected fixture athlete "${displayName}" but workspace is scoped to "${current}" with no athlete selector.`,
+      );
+    }
+    return;
+  }
 
   const option = selector.locator("option", { hasText: displayName }).first();
-  if (!(await option.count().catch(() => 0))) return;
+  if (!(await option.count().catch(() => 0))) {
+    throw new Error(
+      `Athlete selector has no option for fixture "${displayName}".`,
+    );
+  }
   const value = await option.getAttribute("value");
   if (!value) return;
   const current = await selector.inputValue().catch(() => "");
-  if (current === value) return;
-  await selector.selectOption(value);
-  await page.waitForLoadState("domcontentloaded");
+  if (current === value) {
+    await expect(page.locator("[data-active-athlete]").first()).toHaveAttribute(
+      "data-active-athlete",
+      displayName,
+    );
+    return;
+  }
+
+  // Use Playwright's trusted selectOption so React's controlled onChange runs.
+  // Synthetic change events from evaluate() do not update ActiveAthleteBadge.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await selector.selectOption(value);
+      break;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!/Execution context was destroyed|Target closed/i.test(message) || attempt === 2) {
+        throw error;
+      }
+      await page.waitForLoadState("domcontentloaded");
+    }
+  }
+
+  await expect(page.locator("[data-active-athlete]").first()).toHaveAttribute(
+    "data-active-athlete",
+    displayName,
+    { timeout: 45_000 },
+  );
 }
 
 /** The athlete name the workspace badge is currently scoped to. */
@@ -303,7 +393,12 @@ export async function createSupportInvite(
   });
   await expectNoLoadOrDenial(athletePage, "members tab");
 
-  await athletePage.getByLabel("Role", { exact: true }).selectOption(role);
+  const roleSelect = athletePage.getByRole("combobox", { name: /^Role$/i });
+  await expect(
+    roleSelect,
+    "athlete member managers see the invite Role control",
+  ).toBeVisible();
+  await roleSelect.selectOption(role);
   await athletePage.getByRole("button", { name: /create secure invite/i }).click();
 
   const link = athletePage.getByLabel("Invite link");
@@ -334,7 +429,43 @@ export async function acceptSupportInvite(
     "the invite page offers Accept or Continue — not a dead already-used screen",
   ).toBeVisible();
   await accept.click();
-  await page.waitForURL(/\/dashboard\/support-team/, { timeout: 60_000 });
+  // Pending disables the control while the server action runs.
+  await expect(accept).toBeDisabled({ timeout: 5_000 }).catch(() => undefined);
+  try {
+    await page.waitForURL(/\/dashboard\/support-team/, {
+      timeout: 60_000,
+      waitUntil: "domcontentloaded",
+    });
+  } catch (error) {
+    const alertText = (
+      (await page.getByRole("alert").first().textContent().catch(() => null)) ??
+      ""
+    ).trim();
+    if (alertText) {
+      throw new Error(`invite acceptance failed: ${alertText}`);
+    }
+    // One retry if the first click never left the invite page (hydration race).
+    if (/\/invite\//.test(page.url()) && (await accept.isEnabled().catch(() => false))) {
+      await accept.click();
+      try {
+        await page.waitForURL(/\/dashboard\/support-team/, {
+          timeout: 60_000,
+          waitUntil: "domcontentloaded",
+        });
+        return;
+      } catch (retryError) {
+        const retryAlert = (
+          (await page.getByRole("alert").first().textContent().catch(() => null)) ??
+          ""
+        ).trim();
+        if (retryAlert) {
+          throw new Error(`invite acceptance failed: ${retryAlert}`);
+        }
+        throw retryError;
+      }
+    }
+    throw error;
+  }
 }
 
 /**
@@ -350,7 +481,21 @@ export async function resumeSupportInviteIfOffered(
   });
   if (await continueButton.isVisible().catch(() => false)) {
     await continueButton.click();
-    await page.waitForURL(/\/dashboard\/support-team/, { timeout: 60_000 });
+    try {
+      await page.waitForURL(/\/dashboard\/support-team/, {
+        timeout: 60_000,
+        waitUntil: "domcontentloaded",
+      });
+    } catch (error) {
+      const alertText = (
+        (await page.getByRole("alert").first().textContent().catch(() => null)) ??
+        ""
+      ).trim();
+      if (alertText) {
+        throw new Error(`invite resume failed: ${alertText}`);
+      }
+      throw error;
+    }
     return;
   }
   await expect(
@@ -366,7 +511,16 @@ export async function resumeSupportInviteIfOffered(
  * ends at Access denied" claim has to be checked against.
  */
 export async function offeredToolNames(page: Page): Promise<string[]> {
+  // Prefer the desktop sidebar: the compact drawer keeps the same aria name
+  // but only exposes links while its dialog is open.
+  const sidebar = page.locator("[data-athlete-tool-sidebar='true']");
+  if (await sidebar.isVisible().catch(() => false)) {
+    const names = await sidebar.getByRole("link").allTextContents();
+    return names.map((name) => name.trim()).filter(Boolean);
+  }
+
   const nav = page.getByRole("navigation", { name: "Athlete tools" }).first();
+  await expect(nav).toBeVisible();
   const names = await nav.getByRole("link").allTextContents();
   return names.map((name) => name.trim()).filter(Boolean);
 }

@@ -59,15 +59,25 @@ test.describe("athlete Home to Board to FitMap and back", () => {
       await page.waitForLoadState("domcontentloaded");
       expect(page.url(), "next step destination").not.toMatch(/access-denied/);
 
+      // The Best 25 document chrome intentionally omits the tool sidebar, so
+      // assert the rail from a full dashboard surface after the CTA lands.
+      await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "Home after next-step CTA");
+
       // --- Every offered tool is one this athlete may actually open ---------
       const offered = await offeredToolNames(page);
       expect(offered.length, "tool rail offers destinations").toBeGreaterThan(1);
       for (const name of offered) {
         const link = page
-          .getByRole("navigation", { name: "Athlete tools" })
-          .first()
+          .locator("[data-athlete-tool-sidebar='true']")
           .getByRole("link", { name, exact: true })
+          .or(
+            page
+              .getByRole("navigation", { name: "Athlete tools" })
+              .getByRole("link", { name, exact: true }),
+          )
           .first();
+        await expect(link, `tool rail offers ${name}`).toBeVisible();
         const href = await link.getAttribute("href");
         if (!href) continue;
         const response = await page.request.get(href);
@@ -135,6 +145,19 @@ test.describe("athlete Home to Board to FitMap and back", () => {
         page.getByText(/added to your football shortlist/i).first(),
       ).toBeVisible({ timeout: 30_000 });
 
+      // Prove the save round-trip at the API before trusting the shortlist UI.
+      const saves = await page.request.get("/api/college-universe/research-saves", {
+        headers: { Accept: "application/json" },
+      });
+      expect(saves.status(), "research-saves GET after shortlist POST").toBe(200);
+      const savedBody = (await saves.json()) as {
+        saves?: Array<{ listKind?: string; institutionPublicKey?: string }>;
+      };
+      expect(
+        (savedBody.saves ?? []).some((row) => row.listKind === "shortlist"),
+        "POST persistence must leave a shortlist row for GET",
+      ).toBe(true);
+
       await page.goto(
         `/dashboard/recruiting-fitmap/shortlist?session=${encodeURIComponent(sessionId)}`,
         { waitUntil: "domcontentloaded" },
@@ -143,8 +166,13 @@ test.describe("athlete Home to Board to FitMap and back", () => {
         page.getByRole("heading", { name: "Football shortlist" }),
       ).toBeVisible();
       await expect(
-        page.getByRole("button", { name: /on football shortlist/i }).first(),
-      ).toBeVisible();
+        page.getByRole("alert").filter({ hasText: /could not be loaded/i }),
+        "shortlist load failures must surface as recoverable errors, not empty lists",
+      ).toHaveCount(0);
+      await expect(
+        page.getByText(/nothing saved here yet/i),
+        "the football shortlist lists the program just saved",
+      ).toHaveCount(0);
 
       const compareLink = page.getByRole("link", { name: /compare programs/i });
       await expect(compareLink).toBeVisible();
@@ -152,7 +180,7 @@ test.describe("athlete Home to Board to FitMap and back", () => {
       await page.waitForURL(/recruiting-fitmap\/compare/, { timeout: 60_000 });
       await expectNoLoadOrDenial(page, "FitMap compare");
       await expect(
-        page.getByRole("heading", { name: /choose programs|compare/i }),
+        page.getByRole("heading", { name: "Choose programs", exact: true }),
       ).toBeVisible();
       expect(
         page.url(),

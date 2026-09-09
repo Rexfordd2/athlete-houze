@@ -643,12 +643,16 @@ export async function runLiveRecruitingEngineExternalQa(
   }
 
   const serviceUrl = (
-    options.serviceUrl ?? process.env.RECRUITING_ENGINE_SERVICE_URL ?? ""
+    options.serviceUrl === undefined
+      ? process.env.RECRUITING_ENGINE_SERVICE_URL ?? ""
+      : options.serviceUrl ?? ""
   )
     .trim()
     .replace(/\/+$/, "");
   const serviceToken = (
-    options.serviceToken ?? process.env.RECRUITING_ENGINE_SERVICE_TOKEN ?? ""
+    options.serviceToken === undefined
+      ? process.env.RECRUITING_ENGINE_SERVICE_TOKEN ?? ""
+      : options.serviceToken ?? ""
   ).trim();
   const fetchImpl = options.fetchImpl ?? fetch;
   const pollIntervalMs = options.pollIntervalMs ?? LIVE_QA_POLL_INTERVAL_MS;

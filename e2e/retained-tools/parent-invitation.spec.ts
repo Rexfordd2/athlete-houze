@@ -126,7 +126,7 @@ test.describe("parent invitation with another athlete already active", () => {
         waitUntil: "domcontentloaded",
       });
       await expect(
-        parent.page.getByText(/parents cannot send athlete outreach/i),
+        parent.page.getByText(/parents cannot send athlete outreach/i).first(),
       ).toBeVisible();
 
       for (const surface of [

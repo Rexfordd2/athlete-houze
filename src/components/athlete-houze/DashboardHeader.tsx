@@ -168,7 +168,14 @@ export function DashboardHeader({
           ) : null}
           {CLERK_CONFIGURED ? (
             <>
-              <UserButton />
+              <UserButton
+                appearance={{
+                  elements: {
+                    userButtonTrigger: "h-11 w-11 min-h-11 min-w-11",
+                    userButtonAvatarBox: "h-8 w-8",
+                  },
+                }}
+              />
               <SignOutButton redirectUrl="/football">
                 <button
                   type="button"

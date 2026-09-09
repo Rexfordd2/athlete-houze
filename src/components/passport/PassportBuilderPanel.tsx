@@ -77,7 +77,10 @@ export function PassportBuilderPanel({
           onClick={() =>
             run(
               passportId ? "Draft refresh" : "Draft creation",
-              () => generatePassportDraftAction(athleteId),
+              () =>
+                generatePassportDraftAction(athleteId, {
+                  forceRegenerate: Boolean(passportId),
+                }),
             )
           }
         >

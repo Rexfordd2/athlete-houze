@@ -5,9 +5,10 @@
  * Legacy alias: repo-root `.env.clerk.testing.local`, read only when the
  * canonical file is absent. Values are never logged.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
+import { TEST_SETTINGS_KEYS } from "../../src/lib/deployment/local-preview-settings";
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 
@@ -29,7 +30,15 @@ export function loadClerkTestingEnv(): void {
   const file = existsSync(CLERK_TESTING_ENV_CANONICAL)
     ? CLERK_TESTING_ENV_CANONICAL
     : CLERK_TESTING_ENV_LEGACY;
-  if (existsSync(file)) dotenv.config({ path: file, override: false });
+  if (existsSync(file)) {
+    dotenv.config({ path: file, override: false, quiet: true });
+    const saved = dotenv.parse(readFileSync(file));
+    // Explicitly saved test credentials beat stale exports, like preview builds.
+    // Runtime acceptance requirements (e.g. required mode) keep their precedence.
+    for (const key of TEST_SETTINGS_KEYS) {
+      if (saved[key] !== undefined) process.env[key] = saved[key];
+    }
+  }
 }
 
 export function clerkTestingEnvPathForDocs(): string {

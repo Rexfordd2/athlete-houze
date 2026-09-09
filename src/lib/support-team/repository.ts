@@ -703,6 +703,54 @@ export async function completeCheckInRequest(
     );
 }
 
+export async function revokeOrphanInvitedLinksForRole(
+  db: DbExecutor,
+  input: { athleteId: string; role: StakeholderRole; now: Date },
+): Promise<LinkRow[]> {
+  const orphans = await db
+    .select()
+    .from(athleteStakeholderLinks)
+    .where(
+      and(
+        eq(athleteStakeholderLinks.athleteId, input.athleteId),
+        eq(athleteStakeholderLinks.role, input.role),
+        eq(athleteStakeholderLinks.status, "invited"),
+        isNull(athleteStakeholderLinks.userId),
+        isNull(athleteStakeholderLinks.revokedAt),
+      ),
+    );
+
+  const revoked: LinkRow[] = [];
+  for (const orphan of orphans) {
+    const row = await revokeStakeholderLinkRecord(db, {
+      linkId: orphan.id,
+      athleteId: input.athleteId,
+      now: input.now,
+    });
+    if (row) revoked.push(row);
+  }
+  return revoked;
+}
+
+export async function supersedePendingInvitationsForRole(
+  db: DbExecutor,
+  input: { athleteId: string; role: StakeholderRole; now: Date },
+): Promise<InvitationRow[]> {
+  return db
+    .update(athleteStakeholderInvitations)
+    .set({ status: "superseded", updatedAt: input.now })
+    .where(
+      and(
+        eq(athleteStakeholderInvitations.athleteId, input.athleteId),
+        eq(athleteStakeholderInvitations.role, input.role),
+        eq(athleteStakeholderInvitations.status, "pending"),
+        isNull(athleteStakeholderInvitations.revokedAt),
+        isNull(athleteStakeholderInvitations.acceptedUserId),
+      ),
+    )
+    .returning();
+}
+
 /**
  * Load one link and require it to belong to the athlete in play. Every
  * client-submitted `linkId` goes through this before it is trusted.

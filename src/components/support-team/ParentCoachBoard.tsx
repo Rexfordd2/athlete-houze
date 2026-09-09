@@ -34,6 +34,7 @@ export function ParentCoachBoard({
   activeTab: SupportBoardTabId;
 }) {
   const openTasks = board.openRequests.length;
+  const isCoachViewer = /coach/i.test(board.viewerRoleLabel);
 
   return (
     <div className="space-y-6">
@@ -122,7 +123,9 @@ export function ParentCoachBoard({
                 </ul>
               </GlassPanel>
             ) : null}
-            <FamilySummaryPanel summary={board.familySummary} />
+            {!isCoachViewer ? (
+              <FamilySummaryPanel summary={board.familySummary} />
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -208,17 +211,19 @@ export function ParentCoachBoard({
         </div>
       ) : null}
 
-      <p className="text-xs text-muted">
-        Need the printable version for a family meeting?{" "}
-        <Link
-          href="/dashboard/parent-summary"
-          prefetch={false}
-          className="text-electric hover:underline"
-        >
-          Open the family summary
-        </Link>
-        .
-      </p>
+      {!isCoachViewer ? (
+        <p className="text-xs text-muted">
+          Need the printable version for a family meeting?{" "}
+          <Link
+            href="/dashboard/parent-summary"
+            prefetch={false}
+            className="text-electric underline underline-offset-2 hover:underline"
+          >
+            Open the family summary
+          </Link>
+          .
+        </p>
+      ) : null}
     </div>
   );
 }

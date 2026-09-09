@@ -245,7 +245,7 @@ export function GraphIdentityForm({ identity }: { identity: GraphIdentityDraft }
         <label className="flex min-h-11 items-start gap-2 text-sm text-white/90">
           <input
             type="checkbox"
-            className="mt-1"
+            className="mt-0.5 h-11 w-11 shrink-0 accent-gold"
             checked={guardianAcknowledged}
             onChange={(event) => setGuardianAcknowledged(event.target.checked)}
           />

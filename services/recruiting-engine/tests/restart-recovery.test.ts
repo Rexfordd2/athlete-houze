@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { RecruitingEngineBuildRequest } from "@/lib/recruiting-board/recruiting-engine-contract";
@@ -155,6 +155,24 @@ describe("recruiting engine restart recovery", () => {
       const job = queue.getJob(created.jobId);
       expect(job?.status).toBe("completed");
       expect(job?.result?.best_25_targets).toEqual([]);
+    });
+
+    // The public API maps completed_empty → completed in memory before the
+    // job file is guaranteed durable. Opening a store too early treats a
+    // still-running file as interrupted and persists failed.
+    await vi.waitFor(async () => {
+      const jobsDir = path.join(dataDir, "jobs");
+      const files = await readdir(jobsDir).catch(() => []);
+      const raw = await Promise.all(
+        files
+          .filter((file) => file.endsWith(".json"))
+          .map(async (file) => {
+            const text = await readFile(path.join(jobsDir, file), "utf8");
+            return JSON.parse(text) as { jobId?: string; status?: string };
+          }),
+      );
+      const persisted = raw.find((job) => job.jobId === created.jobId);
+      expect(persisted?.status).toBe("completed_empty");
     });
 
     const store = new DurableJobStore(dataDir);

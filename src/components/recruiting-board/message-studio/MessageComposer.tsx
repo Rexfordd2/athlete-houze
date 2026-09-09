@@ -264,7 +264,7 @@ export function MessageComposer({ studio, onReloadConflict }: MessageComposerPro
                   checked={draft.checklist[item.id]}
                   onChange={() => toggleChecklist(item.id)}
                   disabled={isPractice}
-                  className="mt-0.5 h-5 w-5 shrink-0 accent-gold"
+                  className="mt-0.5 h-11 w-11 shrink-0 accent-gold"
                 />
                 <span>{item.label}</span>
               </label>

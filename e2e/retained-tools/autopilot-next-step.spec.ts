@@ -31,25 +31,58 @@ function actionCard(page: Page, actionId: string): Locator {
 }
 
 async function ensurePlanExists(page: Page): Promise<void> {
+  // Autopilot can sit on the dashboard Suspense shell under Worker load.
+  await expect(
+    page.getByText(/getting this page ready/i),
+  ).toHaveCount(0, { timeout: 90_000 });
+
   const generate = page.getByRole("button", {
     name: /generate my first plan|regenerate plan/i,
   });
-  const hasAction = await page
-    .locator("[data-autopilot-action-id]")
-    .first()
-    .isVisible()
-    .catch(() => false);
-  const hasStep = (await emphasizedStep(page)) !== null;
-  if (hasAction || hasStep) return;
-  if (!(await generate.isVisible().catch(() => false))) {
-    throw new Error(
-      "Autopilot has no plan, no saved action, and no generate control.",
-    );
+  const hasAction = async () =>
+    page
+      .locator(
+        '[data-autopilot-action-status="todo"], [data-autopilot-action-status="in_progress"]',
+      )
+      .first()
+      .isVisible()
+      .catch(() => false);
+
+  if (await hasAction()) return;
+
+  // A temporary load failure still offers Retry rather than Generate.
+  const retry = page.getByRole("button", { name: /retry/i });
+  if (await retry.isVisible().catch(() => false)) {
+    await retry.click();
+    await expect(
+      page.getByText(/getting this page ready|temporary problem/i),
+    ).toHaveCount(0, { timeout: 90_000 });
   }
-  await generate.click();
-  await expect(page.locator("[data-next-step-id]").first()).toBeVisible({
-    timeout: 90_000,
-  });
+
+  // Prior runs may have finished every action. Regenerate until a saved todo
+  // exists — a recruiting next-step card alone is not enough.
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (await hasAction()) return;
+    if (!(await generate.isVisible().catch(() => false))) {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(
+        page.getByText(/getting this page ready/i),
+      ).toHaveCount(0, { timeout: 90_000 });
+      if (!(await generate.isVisible().catch(() => false))) break;
+    }
+    await generate.click();
+    await expect
+      .poll(async () => hasAction(), { timeout: 90_000 })
+      .toBeTruthy()
+      .catch(() => undefined);
+    if (await hasAction()) return;
+  }
+
+  if (await hasAction()) return;
+
+  throw new Error(
+    "Autopilot has no completable saved action after generate/regenerate. A next-step card alone is not enough.",
+  );
 }
 
 /**
@@ -116,6 +149,9 @@ test.describe("Autopilot next step", () => {
       ).not.toBeNull();
 
       await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      await expect(page.locator("[data-next-step-id]").first()).toBeVisible({
+        timeout: 60_000,
+      });
       const homeStep = await emphasizedStep(page);
       expect(homeStep?.id, "Home and Autopilot emphasize one step").toBe(
         autopilotStep!.id,
@@ -149,6 +185,14 @@ test.describe("Autopilot next step", () => {
         "the identified task offers Complete or Submit — not a first-button elsewhere",
       ).toBeVisible();
       await finish.click();
+      await expect(
+        actionCard(page, taskId),
+        `task ${taskId} reaches a finished status before reload`,
+      ).toHaveAttribute(
+        "data-autopilot-action-status",
+        /^(completed|submitted)$/,
+        { timeout: 30_000 },
+      );
 
       await page.reload({ waitUntil: "domcontentloaded" });
       await expectNoLoadOrDenial(page, "Autopilot after finish");
@@ -173,6 +217,9 @@ test.describe("Autopilot next step", () => {
       ).toBeTruthy();
 
       await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      await expect(page.locator("[data-next-step-id]").first()).toBeVisible({
+        timeout: 60_000,
+      });
       const homeAfter = await emphasizedStep(page);
       expect(
         homeAfter?.id,

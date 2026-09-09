@@ -73,10 +73,16 @@ export function GraphMeasurementForm({ athleteId }: { athleteId: string }) {
           </select>
         </label>
 
-        <label className="flex flex-1 flex-col gap-1 text-xs uppercase tracking-wider text-muted">
+        <label
+          htmlFor="graph-measurement-value"
+          className="flex flex-1 flex-col gap-1 text-xs uppercase tracking-wider text-muted"
+        >
           Value
           {field.kind === "number" ? (
             <input
+              id="graph-measurement-value"
+              name="value"
+              aria-label="Value"
               type="number"
               inputMode="decimal"
               value={value}
@@ -89,6 +95,9 @@ export function GraphMeasurementForm({ athleteId }: { athleteId: string }) {
             />
           ) : (
             <select
+              id="graph-measurement-value"
+              name="value"
+              aria-label="Value"
               value={value}
               onChange={(event) => setValue(event.target.value)}
               className="min-h-11 rounded-sm border border-white/15 bg-black/40 px-3 text-sm normal-case tracking-normal text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"

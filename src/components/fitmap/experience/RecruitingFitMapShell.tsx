@@ -63,7 +63,7 @@ export function RecruitingFitMapShell({
         </div>
 
         <nav
-          className="flex shrink-0 gap-1 rounded-sm border border-white/10 bg-black/25 p-1"
+          className="flex w-full max-w-full shrink-0 gap-1 overflow-x-auto rounded-sm border border-white/10 bg-black/25 p-1"
           aria-label="Recruiting FitMap sections"
         >
           {SUBNAV.map((item) => {
@@ -77,7 +77,7 @@ export function RecruitingFitMapShell({
                 prefetch={false}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-11 items-center rounded-sm px-4 font-hud text-sm font-semibold uppercase tracking-[0.08em] transition focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/70",
+                  "flex min-h-11 shrink-0 items-center rounded-sm px-3 font-hud text-sm font-semibold uppercase tracking-[0.08em] transition focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/70 sm:px-4",
                   active
                     ? "bg-electric/15 text-electric shadow-[inset_0_0_0_1px_rgba(0,180,255,0.28)]"
                     : "text-white/55 hover:bg-white/5 hover:text-white",

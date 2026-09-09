@@ -8,6 +8,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
 import type { PreviewCheckResult } from "./preview-environment";
+import { PREVIEW_REPOSITORY_ROOT } from "./local-preview-settings";
 
 export const PREVIEW_ENV_FILENAME = ".env.preview.local";
 
@@ -39,7 +40,7 @@ export function loadPreviewEnv(options?: {
   filename?: string;
   override?: boolean;
 }): LoadPreviewEnvResult {
-  const cwd = options?.cwd ?? process.cwd();
+  const cwd = options?.cwd ?? PREVIEW_REPOSITORY_ROOT;
   const filename = options?.filename ?? PREVIEW_ENV_FILENAME;
   const absolutePath = path.resolve(cwd, filename);
   if (!existsSync(absolutePath)) {
@@ -48,6 +49,7 @@ export function loadPreviewEnv(options?: {
   dotenv.config({
     path: absolutePath,
     override: options?.override ?? true,
+    quiet: true,
   });
   return { loaded: true, path: filename, absolutePath };
 }

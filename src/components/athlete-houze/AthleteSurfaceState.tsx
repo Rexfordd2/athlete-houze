@@ -65,9 +65,9 @@ export function AthleteSurfaceState({
       <p className={cn("font-hud text-xs uppercase tracking-[0.2em]", style.kicker)}>
         {style.kickerLabel}
       </p>
-      <h2 id={headingId} className="font-display text-2xl text-white">
+      <h1 id={headingId} className="font-display text-2xl text-white">
         {title}
-      </h2>
+      </h1>
       <p className="text-sm text-muted">{body}</p>
       {children ? <div className="flex flex-wrap gap-3">{children}</div> : null}
     </div>

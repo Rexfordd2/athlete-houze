@@ -231,7 +231,7 @@ export function TargetCard({
               onChange={() => {
                 if (!verified) void handleConfirm();
               }}
-              className="mt-1 h-5 w-5 shrink-0 accent-gold"
+              className="mt-0.5 h-11 w-11 shrink-0 accent-gold"
             />
             <span>I confirmed this source is current</span>
           </label>
