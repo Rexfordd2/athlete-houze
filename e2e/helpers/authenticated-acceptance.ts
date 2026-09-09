@@ -190,11 +190,7 @@ export async function signInWithAthleteRecord(
     email,
   );
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
-  await Promise.race([
-    page.locator('[data-testid="canonical-setup-form"]').waitFor({ timeout: 15_000 }),
-    page.locator("[data-active-athlete]").first().waitFor({ timeout: 15_000 }),
-  ]).catch(() => undefined);
-  await completeSetupIfOffered(page, fixtureNameForEmail(email));
+  await settleAthleteGateway(page, fixtureNameForEmail(email));
   await selectFixtureAthleteIfNeeded(page, fixtureNameForEmail(email));
   return { context, page };
 }
@@ -244,19 +240,40 @@ export async function completeSetupIfOffered(
     }
   }
 
-  for (const consent of await page
-    .getByRole("checkbox")
-    .all()
-    .catch(() => [])) {
-    if (!(await consent.isChecked().catch(() => true))) {
-      await consent.check().catch(() => undefined);
-    }
+  // Check the native inputs only. The legal label wraps Privacy/Terms links, so
+  // clicking the label can miss the box or toggle it back off.
+  const boxes = form.locator('input[type="checkbox"]');
+  const boxCount = await boxes.count();
+  for (let index = 0; index < boxCount; index += 1) {
+    await boxes.nth(index).setChecked(true, { force: true });
   }
 
   await expect(submit).toBeEnabled({ timeout: 10_000 });
   await submit.click();
   await page.waitForURL(/\/dashboard(?!\/setup)/, { timeout: 60_000 });
   return true;
+}
+
+async function settleAthleteGateway(page: Page, displayName: string): Promise<void> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await page.waitForLoadState("domcontentloaded");
+    const alreadyOnSetup = /\/dashboard\/setup/.test(page.url());
+    const setupRedirect =
+      alreadyOnSetup ||
+      (await page
+        .waitForURL(/\/dashboard\/setup/, { timeout: 3_000 })
+        .then(() => true)
+        .catch(() => false));
+    if (!setupRedirect) return;
+    const completed = await completeSetupIfOffered(page, displayName);
+    if (!completed) {
+      await page
+        .locator('[data-testid="canonical-setup-form"]')
+        .waitFor({ state: "visible", timeout: 5_000 })
+        .catch(() => undefined);
+      continue;
+    }
+  }
 }
 
 /**

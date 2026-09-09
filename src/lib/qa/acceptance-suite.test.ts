@@ -187,6 +187,8 @@ describe("synthetic acceptance records are labeled as synthetic", () => {
     expect(helper).not.toContain("Acceptance Test Athlete");
     expect(helper).toContain("consent_update");
     expect(helper).toContain("accept updated notices");
+    expect(helper).toContain('input[type="checkbox"]');
+    expect(helper).toContain("settleAthleteGateway");
   });
 
   it("says so in the screenshot manifest the authenticated pass writes", () => {
