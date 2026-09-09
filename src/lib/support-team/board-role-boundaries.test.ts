@@ -358,7 +358,7 @@ describe("invitation acceptance carries the resolved athlete (R3)", () => {
     );
     expect(invitations).toContain("const resuming =");
     // An already-active link belonging to this user counts as activated.
-    expect(invitations).toContain("link.userId === input.userId");
+    expect(invitations).toMatch(/\blink!?\.userId === input\.userId\b/);
     // The claim is only released on a genuinely fresh, failed attempt.
     expect(invitations).toContain("if (!resuming) {");
   });
