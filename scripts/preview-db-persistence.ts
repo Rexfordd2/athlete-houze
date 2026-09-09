@@ -3,6 +3,7 @@
  * Labeled preview-qa rows only. Never prints secrets.
  */
 import dotenv from "dotenv";
+import { PRODUCTION_DATABASE_HOST_FINGERPRINT_DEFAULT } from "@/lib/deployment/preview-environment";
 import { createHash, randomUUID } from "node:crypto";
 import postgres from "postgres";
 
@@ -10,7 +11,7 @@ dotenv.config({ path: ".env.preview.local", override: true });
 
 const PROD_HOST =
   process.env.PRODUCTION_DATABASE_HOST_FINGERPRINT?.trim().toLowerCase() ??
-  "ep-rough-shadow-adoal8x9-pooler.c-2.us-east-1.aws.neon.tech";
+  PRODUCTION_DATABASE_HOST_FINGERPRINT_DEFAULT;
 const EXPECTED_DB = "athlete_houze_football_beta_preview";
 const EXPECTED_HOST_FRAGMENT = "ep-spring-base-atxgcqmq";
 

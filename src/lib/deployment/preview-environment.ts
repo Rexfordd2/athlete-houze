@@ -14,6 +14,13 @@ export const PRODUCTION_WRANGLER_CONFIG = "wrangler.jsonc";
 export const PREVIEW_WRANGLER_CONFIG = "wrangler.preview.jsonc";
 export const PREVIEW_APP_ENV = "preview";
 
+/**
+ * Production Neon pooled hostname (fingerprint only; no credentials).
+ * Must identify production, never the football-beta preview host family.
+ */
+export const PRODUCTION_DATABASE_HOST_FINGERPRINT_DEFAULT =
+  "ep-rough-shadow-adoal8x9-pooler.c-2.us-east-1.aws.neon.tech";
+
 /** Documented workers.dev pattern for this Cloudflare account. */
 export const PREVIEW_WORKERS_DEV_URL_PATTERN =
   "https://athlete-houze-football-beta-preview.athlete-houze.workers.dev";
