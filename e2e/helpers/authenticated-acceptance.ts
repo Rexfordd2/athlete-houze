@@ -276,12 +276,30 @@ export async function selectFixtureAthleteIfNeeded(
     return;
   }
   await selector.selectOption(value);
-  await page.waitForLoadState("domcontentloaded");
-  await expect(page.locator("[data-active-athlete]").first()).toHaveAttribute(
-    "data-active-athlete",
-    displayName,
-    { timeout: 30_000 },
-  );
+  // Controlled select + router.refresh(): wait for the server action, not just DOM.
+  await expect(selector).toBeEnabled({ timeout: 30_000 });
+  const alertText = (
+    (await page.getByRole("alert").first().textContent().catch(() => null)) ??
+    ""
+  ).trim();
+  if (alertText) {
+    throw new Error(`athlete switch failed: ${alertText}`);
+  }
+  try {
+    await expect(page.locator("[data-active-athlete]").first()).toHaveAttribute(
+      "data-active-athlete",
+      displayName,
+      { timeout: 15_000 },
+    );
+  } catch {
+    // Hard reload if soft refresh left stale badge props.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.locator("[data-active-athlete]").first()).toHaveAttribute(
+      "data-active-athlete",
+      displayName,
+      { timeout: 30_000 },
+    );
+  }
 }
 
 /** The athlete name the workspace badge is currently scoped to. */
@@ -366,7 +384,10 @@ export async function acceptSupportInvite(
   // Pending disables the control while the server action runs.
   await expect(accept).toBeDisabled({ timeout: 5_000 }).catch(() => undefined);
   try {
-    await page.waitForURL(/\/dashboard\/support-team/, { timeout: 60_000 });
+    await page.waitForURL(/\/dashboard\/support-team/, {
+      timeout: 60_000,
+      waitUntil: "domcontentloaded",
+    });
   } catch (error) {
     const alertText = (
       (await page.getByRole("alert").first().textContent().catch(() => null)) ??
@@ -379,7 +400,10 @@ export async function acceptSupportInvite(
     if (/\/invite\//.test(page.url()) && (await accept.isEnabled().catch(() => false))) {
       await accept.click();
       try {
-        await page.waitForURL(/\/dashboard\/support-team/, { timeout: 60_000 });
+        await page.waitForURL(/\/dashboard\/support-team/, {
+          timeout: 60_000,
+          waitUntil: "domcontentloaded",
+        });
         return;
       } catch (retryError) {
         const retryAlert = (
@@ -409,7 +433,21 @@ export async function resumeSupportInviteIfOffered(
   });
   if (await continueButton.isVisible().catch(() => false)) {
     await continueButton.click();
-    await page.waitForURL(/\/dashboard\/support-team/, { timeout: 60_000 });
+    try {
+      await page.waitForURL(/\/dashboard\/support-team/, {
+        timeout: 60_000,
+        waitUntil: "domcontentloaded",
+      });
+    } catch (error) {
+      const alertText = (
+        (await page.getByRole("alert").first().textContent().catch(() => null)) ??
+        ""
+      ).trim();
+      if (alertText) {
+        throw new Error(`invite resume failed: ${alertText}`);
+      }
+      throw error;
+    }
     return;
   }
   await expect(

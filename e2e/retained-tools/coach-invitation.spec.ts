@@ -84,6 +84,9 @@ test.describe("coach invitation and its ceiling", () => {
 
       // --- Home is not a dead end: the landing path is a tool they can open
       await coach.page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      await expect
+        .poll(() => coach.page.url(), { timeout: 15_000 })
+        .not.toMatch(/\/dashboard$/);
       expect(
         coach.page.url(),
         "a coach who cannot read journey is sent to their first usable tool",

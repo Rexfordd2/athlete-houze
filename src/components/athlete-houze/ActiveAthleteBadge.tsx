@@ -76,7 +76,10 @@ export function ActiveAthleteBadge({
               setError(result.error);
               return;
             }
-            router.refresh();
+            await router.refresh();
+            router.replace(
+              `${window.location.pathname}${window.location.search}`,
+            );
           });
         }}
       >
