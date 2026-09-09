@@ -61,6 +61,16 @@ function main() {
   // OpenNext's deploy helper can exit successfully without uploading a new
   // Worker version on Windows. Always publish the built `.open-next/worker.js`
   // through wrangler so preview routes match the local build.
+  const extraVars: string[] = [];
+  const assertion = process.env.PREVIEW_DATABASE_ASSERTION?.trim();
+  const fingerprint = process.env.PRODUCTION_DATABASE_HOST_FINGERPRINT?.trim();
+  if (assertion) {
+    extraVars.push("--var", `PREVIEW_DATABASE_ASSERTION:${assertion}`);
+  }
+  if (fingerprint) {
+    extraVars.push("--var", `PRODUCTION_DATABASE_HOST_FINGERPRINT:${fingerprint}`);
+  }
+
   run("npx", [
     "wrangler",
     "deploy",
@@ -68,6 +78,7 @@ function main() {
     PREVIEW_WRANGLER_CONFIG,
     "--keep-vars",
     "--minify",
+    ...extraVars,
   ]);
 
   console.log("\nPreview deploy command finished.");

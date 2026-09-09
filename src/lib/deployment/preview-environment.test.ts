@@ -151,6 +151,9 @@ describe("football-beta preview environment isolation", () => {
     }
     expect(buildScript).toContain('env.NEXT_PUBLIC_DEMO_MODE = "false"');
     expect(buildScript).toContain("withBakedReleaseMarker");
+    expect(deployScript).toContain("process.env.PREVIEW_DATABASE_ASSERTION");
+    expect(deployScript).toContain("process.env.PRODUCTION_DATABASE_HOST_FINGERPRINT");
+    expect(deployScript).toContain('"--var"');
   });
 
   it("tools/ is absent from preview deployment inputs", () => {
