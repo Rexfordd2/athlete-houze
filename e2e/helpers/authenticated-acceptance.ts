@@ -275,7 +275,12 @@ export async function selectFixtureAthleteIfNeeded(
     );
     return;
   }
-  await selector.selectOption(value);
+  await selector.evaluate((el, nextValue) => {
+    const select = el as HTMLSelectElement;
+    select.value = nextValue;
+    select.dispatchEvent(new Event("input", { bubbles: true }));
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  }, value);
   // Controlled select + router.refresh(): wait for the server action, not just DOM.
   await expect(selector).toBeEnabled({ timeout: 30_000 });
   const alertText = (

@@ -342,9 +342,6 @@ export async function acceptSupportInvitation(
         athleteId: invitation.athleteId,
       })
     : resolved.link;
-  if (!link || link.status === "revoked") {
-    return { ok: false, reason: "revoked" };
-  }
 
   const existing = await store.findActiveRelationship(
     input.userId,
@@ -353,6 +350,26 @@ export async function acceptSupportInvitation(
   if (existing?.relationshipType === "athlete_self") {
     // An athlete cannot join their own support team as a member.
     return { ok: false, reason: "self_invite" };
+  }
+
+  /*
+   * Parent/coach re-invites used to mint a second link for the same role. The
+   * unique (athlete, user, role) index then failed on activate. If this user
+   * already holds an active link for the invited role, finish against that
+   * link and retire the unused invite row — no manual DB cleanup required.
+   *
+   * On resume, the invite's own link may already have been revoked by that
+   * reuse path. An active same-role link for this user is still success.
+   */
+  const alreadyActive = await findActiveStakeholderLinkForUser(db, {
+    athleteId: invitation.athleteId,
+    userId: input.userId,
+  });
+  const canReuseActive =
+    Boolean(alreadyActive) && alreadyActive!.role === invitation.role;
+
+  if ((!link || link.status === "revoked") && !canReuseActive) {
+    return { ok: false, reason: "revoked" };
   }
 
   if (!resuming) {
@@ -367,23 +384,13 @@ export async function acceptSupportInvitation(
     }
   }
 
-  /*
-   * Parent/coach re-invites used to mint a second link for the same role. The
-   * unique (athlete, user, role) index then failed on activate. If this user
-   * already holds an active link for the invited role, finish against that
-   * link and retire the unused invite row — no manual DB cleanup required.
-   */
-  const alreadyActive = await findActiveStakeholderLinkForUser(db, {
-    athleteId: invitation.athleteId,
-    userId: input.userId,
-  });
-  let resolvedLinkId = link.id;
+  let resolvedLinkId = link?.id ?? alreadyActive!.id;
   let linkReady = false;
 
-  if (alreadyActive && alreadyActive.role === invitation.role) {
+  if (canReuseActive && alreadyActive) {
     resolvedLinkId = alreadyActive.id;
     linkReady = true;
-    if (link.id !== alreadyActive.id) {
+    if (link && link.id !== alreadyActive.id && link.status !== "revoked") {
       await revokeStakeholderLinkRecord(db, {
         linkId: link.id,
         athleteId: invitation.athleteId,
@@ -397,13 +404,13 @@ export async function acceptSupportInvitation(
      * but only when the active row belongs to this user.
      */
     const activated = await activateStakeholderLink(db, {
-      linkId: link.id,
+      linkId: link!.id,
       userId: input.userId,
       now,
     });
     linkReady =
       activated !== null ||
-      (link.status === "active" && link.userId === input.userId);
+      (link!.status === "active" && link!.userId === input.userId);
     if (activated) resolvedLinkId = activated.id;
   }
 
@@ -450,7 +457,7 @@ export async function acceptSupportInvitation(
       : alreadyActive && alreadyActive.role === invitation.role
         ? `Re-accepted ${invitation.role} invite against existing active link`
         : `Accepted ${invitation.role} invite`,
-    beforeJson: { status: link.status },
+    beforeJson: { status: link?.status ?? alreadyActive?.status ?? null },
     afterJson: { status: "active", role: invitation.role },
     metadata: {
       relationshipType,

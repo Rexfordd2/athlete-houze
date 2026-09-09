@@ -326,4 +326,44 @@ describe("resumable acceptance after injected failures", () => {
     const user = await store.findUserById(userId);
     expect(user?.activeAthleteId).toBe(ATHLETE_ID);
   });
+
+  it("resumes after the invite link was revoked in favor of an existing active link", async () => {
+    const userId = await seedUser();
+    await store.insertRelationship({
+      athleteId: ATHLETE_ID,
+      userId,
+      relationshipType: "guardian",
+      permissionScope: defaultScopeForRelationship("guardian"),
+      status: "active",
+      createdByUserId: "owner-1",
+      acceptedAt: NOW,
+    });
+
+    findActiveStakeholderLinkForUser.mockResolvedValue(
+      link({ id: "existing-active", status: "active", userId, role: "guardian" }),
+    );
+    findStakeholderLinkForAthlete.mockResolvedValue(
+      link({ id: "link-1", status: "revoked", userId }),
+    );
+    resolveInvitationByTokenHash.mockResolvedValue({
+      outcome: "already_accepted",
+      invitation: invitation({
+        status: "accepted",
+        acceptedUserId: userId,
+        stakeholderLinkId: "link-1",
+      }),
+    });
+
+    const outcome = await acceptSupportInvitation({} as never, store, {
+      rawToken: "token",
+      userId,
+      userLabel: "Preview Parent",
+      now: NOW,
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.linkId).toBe("existing-active");
+    expect(outcome.resumed).toBe(true);
+    expect(activateStakeholderLink).not.toHaveBeenCalled();
+  });
 });
