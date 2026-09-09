@@ -152,7 +152,12 @@ describe("save command and test loader", () => {
   function run(root: string, file: string, args: string[] = [], values: Record<string, string> = {}) {
     return spawnSync(process.execPath, ["--import", "tsx", path.join(root, file), ...args], {
       cwd: path.join(root, "e2e"), encoding: "utf8",
-      env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ...values },
+      env: {
+        PATH: process.env.PATH,
+        SystemRoot: process.env.SystemRoot,
+        NODE_ENV: process.env.NODE_ENV ?? "test",
+        ...values,
+      },
     });
   }
 
