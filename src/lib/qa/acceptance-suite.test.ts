@@ -185,6 +185,8 @@ describe("synthetic acceptance records are labeled as synthetic", () => {
     expect(helper).toContain("Preview Coach Hayes");
     expect(helper).toContain('currentSchool: "Not recorded"');
     expect(helper).not.toContain("Acceptance Test Athlete");
+    expect(helper).toContain("consent_update");
+    expect(helper).toContain("accept updated notices");
   });
 
   it("says so in the screenshot manifest the authenticated pass writes", () => {

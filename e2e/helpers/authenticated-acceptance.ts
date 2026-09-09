@@ -190,6 +190,10 @@ export async function signInWithAthleteRecord(
     email,
   );
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+  await Promise.race([
+    page.locator('[data-testid="canonical-setup-form"]').waitFor({ timeout: 15_000 }),
+    page.locator("[data-active-athlete]").first().waitFor({ timeout: 15_000 }),
+  ]).catch(() => undefined);
   await completeSetupIfOffered(page, fixtureNameForEmail(email));
   await selectFixtureAthleteIfNeeded(page, fixtureNameForEmail(email));
   return { context, page };
@@ -209,18 +213,35 @@ export async function completeSetupIfOffered(
 ): Promise<boolean> {
   if (!/\/dashboard\/setup/.test(page.url())) return false;
 
+  const form = page.locator('[data-testid="canonical-setup-form"]');
+  const formVisible = await form
+    .waitFor({ state: "visible", timeout: 15_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!formVisible) return false;
+
+  const consentUpdate =
+    (await form.getAttribute("data-mode")) === "consent_update" ||
+    (await page
+      .getByRole("button", { name: /accept updated notices/i })
+      .isVisible()
+      .catch(() => false));
+
   const submit = page.getByRole("button", {
-    name: /create athlete profile|save profile/i,
+    name: consentUpdate
+      ? /accept updated notices/i
+      : /create athlete profile|save profile/i,
   });
   if (!(await submit.isVisible().catch(() => false))) return false;
 
-  // Prefer the canonical display-name field. A bare /name/i match can hit
-  // unrelated labels and leave the fixture named the form default ("Athlete").
-  const name = page
-    .getByLabel(/display name|^name$/i)
-    .first();
-  if (await name.isVisible().catch(() => false)) {
-    await name.fill(displayName);
+  // Consent-update keeps the existing athlete record. Do not re-run intake.
+  if (!consentUpdate) {
+    const name = page
+      .getByLabel(/display name|^name$/i)
+      .first();
+    if (await name.isVisible().catch(() => false)) {
+      await name.fill(displayName);
+    }
   }
 
   for (const consent of await page
@@ -232,6 +253,7 @@ export async function completeSetupIfOffered(
     }
   }
 
+  await expect(submit).toBeEnabled({ timeout: 10_000 });
   await submit.click();
   await page.waitForURL(/\/dashboard(?!\/setup)/, { timeout: 60_000 });
   return true;
