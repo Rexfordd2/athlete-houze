@@ -23,6 +23,7 @@ import {
   vantaSessionFixture,
   nilProfileFixture,
   nilOpportunityFixture,
+  gamespeedRoundFixture,
   checkRateLimit,
   resetRateLimitBuckets,
 } from "@/lib/intelligence-spine";
@@ -63,6 +64,39 @@ describe("intelligence spine contract", () => {
   it("accepts valid Vanta and NIL fixtures", () => {
     expect(validateAppReport(vantaAssessmentFixture()).ok).toBe(true);
     expect(validateAppReport(nilOpportunityFixture()).ok).toBe(true);
+  });
+
+  it("accepts a GameSpeed completed-round fixture and rejects a missing score", () => {
+    expect(validateAppReport(gamespeedRoundFixture()).ok).toBe(true);
+    const missingScore = validateAppReport(
+      gamespeedRoundFixture({
+        payload: {
+          title: "GameSpeed round",
+          metrics: { misses: 1 },
+          attributes: { client_round_id: "client-round-001" },
+        },
+      }),
+    );
+    expect(missingScore.ok).toBe(false);
+  });
+
+  it("keeps distinct nil.opportunity.updated revisions distinct by event identity", () => {
+    const first = nilOpportunityFixture({
+      eventId: "nil-evt-opportunity-001",
+      idempotencyKey: "nil:opportunity:001:rev-001",
+    });
+    const laterReturn = nilOpportunityFixture({
+      eventId: "nil-evt-opportunity-002",
+      idempotencyKey: "nil:opportunity:001:rev-002",
+      payload: {
+        ...nilOpportunityFixture().payload,
+        attributes: { sourceRevision: "rev-002" },
+      },
+    });
+    expect(validateAppReport(first).ok).toBe(true);
+    expect(validateAppReport(laterReturn).ok).toBe(true);
+    expect(first.eventId).not.toBe(laterReturn.eventId);
+    expect(first.idempotencyKey).not.toBe(laterReturn.idempotencyKey);
   });
 
   it("rejects unknown source apps and bad event pairings", () => {

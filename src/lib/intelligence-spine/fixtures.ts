@@ -119,13 +119,62 @@ export function nilOpportunityFixture(
       title: "Demo NIL opportunity",
       summary: "Local brand interest recorded (fixture — not a live deal)",
       metrics: { readinessScore: 62, interestLevel: 55 },
+      attributes: { sourceRevision: "rev-001" },
     },
     units: { readinessScore: "score" },
     provenance: {
       sourceReferences: [{ type: "nil_opportunity", id: "opp-fixture-1" }],
+      sourceRecordId: "opp-fixture-1",
     },
     confidence: { dataQuality: "medium", score: 0.65 },
     consent: { sharingScope: "restricted" },
+    ...overrides,
+  };
+}
+
+export function gamespeedRoundFixture(
+  overrides?: Partial<AppReportInput>,
+): AppReportInput {
+  const ts = now();
+  return {
+    schemaVersion: "1.0.0",
+    eventId: "gamespeed-evt-round-001",
+    eventType: "gamespeed.round.completed",
+    sourceApp: "gamespeed",
+    sourceEnvironment: "test",
+    externalAthleteId: "gamespeed-user-demo-1",
+    occurredAt: ts,
+    reportedAt: ts,
+    idempotencyKey: "gamespeed:round:client-round-001",
+    payload: {
+      title: "GameSpeed round",
+      summary: "App-recorded practice round (fixture — not verified football performance)",
+      metrics: {
+        score: 84,
+        misses: 3,
+        accuracy: 0.91,
+        best_streak: 12,
+      },
+      attributes: {
+        client_round_id: "client-round-001",
+        mode: "reaction",
+        sport: "football",
+      },
+    },
+    units: {
+      score: "points",
+      misses: "count",
+      accuracy: "ratio",
+      best_streak: "count",
+    },
+    provenance: {
+      sourceReferences: [{ type: "gamespeed_round", id: "client-round-001" }],
+      sourceRecordId: "client-round-001",
+      deviceOrSystem: "gamespeed",
+      verificationStatus: "source_attested",
+    },
+    confidence: { dataQuality: "medium", score: 0.7, notes: "Device and sample limits apply." },
+    consent: { athleteConsent: true, sharingScope: "internal" },
     ...overrides,
   };
 }
@@ -137,4 +186,5 @@ export const DEMO_FIXTURES = {
   vantaSession: vantaSessionFixture,
   nilProfile: nilProfileFixture,
   nilOpportunity: nilOpportunityFixture,
+  gamespeedRound: gamespeedRoundFixture,
 } as const;

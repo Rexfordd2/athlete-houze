@@ -66,6 +66,7 @@ export function inferEvidenceCategory(eventType: string): EvidenceCategory {
     return "brand_nil";
   }
   if (eventType.startsWith("session.")) return "session_intake";
+  if (eventType.startsWith("gamespeed.")) return "performance";
   if (eventType.startsWith("academic.")) return "academic_status";
   return "other";
 }

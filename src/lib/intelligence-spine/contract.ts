@@ -11,7 +11,7 @@ export const INTELLIGENCE_SPINE_SCHEMA_VERSION = "1.0.0" as const;
 
 export const SUPPORTED_SCHEMA_VERSIONS = ["1.0.0"] as const;
 
-export const SOURCE_APPS = ["vanta", "nil_roster", "athlete_houze"] as const;
+export const SOURCE_APPS = ["vanta", "nil_roster", "athlete_houze", "gamespeed"] as const;
 export type SourceApp = (typeof SOURCE_APPS)[number];
 
 export const SOURCE_ENVIRONMENTS = [
@@ -48,10 +48,14 @@ export const ATHLETE_HOUZE_EVENT_TYPES = [
   "session.command_center.updated",
 ] as const;
 
+/** App-recorded GameSpeed practice rounds — not independently verified football performance. */
+export const GAMESPEED_EVENT_TYPES = ["gamespeed.round.completed"] as const;
+
 export const ALL_EVENT_TYPES = [
   ...VANTA_EVENT_TYPES,
   ...NIL_ROSTER_EVENT_TYPES,
   ...ATHLETE_HOUZE_EVENT_TYPES,
+  ...GAMESPEED_EVENT_TYPES,
 ] as const;
 
 export { EVIDENCE_CATEGORIES, VERIFICATION_STATUSES };
@@ -205,6 +209,34 @@ export const appReportSchema = z
         });
       }
     }
+    if (data.sourceApp === "gamespeed") {
+      if (
+        !(GAMESPEED_EVENT_TYPES as readonly string[]).includes(data.eventType)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "eventType is not valid for sourceApp=gamespeed",
+          path: ["eventType"],
+        });
+      }
+      const metrics = data.payload.metrics ?? {};
+      const attributes = data.payload.attributes ?? {};
+      if (typeof metrics.score !== "number" || !Number.isFinite(metrics.score)) {
+        ctx.addIssue({
+          code: "custom",
+          message: "gamespeed.round.completed requires payload.metrics.score",
+          path: ["payload", "metrics", "score"],
+        });
+      }
+      if (typeof attributes.client_round_id !== "string" || !attributes.client_round_id) {
+        ctx.addIssue({
+          code: "custom",
+          message:
+            "gamespeed.round.completed requires payload.attributes.client_round_id",
+          path: ["payload", "attributes", "client_round_id"],
+        });
+      }
+    }
     const occurred = Date.parse(data.occurredAt);
     const reported = Date.parse(data.reportedAt);
     if (occurred > reported + 60_000) {
@@ -269,6 +301,7 @@ export function getPublicContractDocument() {
       vanta: [...VANTA_EVENT_TYPES],
       nil_roster: [...NIL_ROSTER_EVENT_TYPES],
       athlete_houze: [...ATHLETE_HOUZE_EVENT_TYPES],
+      gamespeed: [...GAMESPEED_EVENT_TYPES],
     },
     canonicalFields: [
       "eventId",
@@ -328,7 +361,14 @@ export function getPublicContractDocument() {
     identityResolution: {
       mode: "stable_identifier_or_operator_mapping",
       fuzzyPersonalDataMatching: false,
+      autoLinkOnClaimedAthleteId: false,
       unmappedBehavior: "quarantine_unresolved",
+    },
+    producerNotes: {
+      nil_opportunity_updated:
+        "Each status/revision change needs a distinct eventId and idempotencyKey. Hashing opportunity+status without a source revision can suppress a later legitimate return to an earlier state.",
+      gamespeed_round_completed:
+        "Import only saved round fields. This is app-recorded practice evidence, not independently verified football performance. Coach-facing use requires a separate athlete share choice.",
     },
     maxPayloadBytes: APP_REPORT_MAX_BYTES,
     auth: {

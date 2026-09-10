@@ -95,7 +95,7 @@ export async function listReportsForAthlete(
 }
 
 export function buildSyncStatus(reports: AppReportRow[], now = new Date()): SyncStatus[] {
-  const apps = ["vanta", "nil_roster", "athlete_houze"] as const;
+  const apps = ["vanta", "nil_roster", "athlete_houze", "gamespeed"] as const;
   return apps.map((sourceApp) => {
     const subset = reports.filter((r) => r.sourceApp === sourceApp);
     const last = subset[0]?.occurredAt ?? null;

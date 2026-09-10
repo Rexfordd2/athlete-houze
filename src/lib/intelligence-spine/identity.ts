@@ -26,7 +26,7 @@ export type IdentityResolution =
 
 /**
  * Resolve external app athlete IDs to canonical Athlete Houze UUIDs.
- * Never merges by name alone.
+ * Never merges by name alone. Never auto-links from a claimed Houze athleteId.
  */
 export async function resolveAthleteIdentity(
   db: DbExecutor,
@@ -106,34 +106,13 @@ export async function resolveAthleteIdentity(
       };
     }
 
-    // Auto-link only when the payload already knows the canonical ID.
-    const [created] = await db
-      .insert(athleteExternalIdentities)
-      .values({
-        athleteId: athlete.id,
-        sourceApp: input.sourceApp,
-        externalAthleteId: input.externalAthleteId,
-        status: "linked",
-        linkedBy: "report_claim",
-        metadata: { autoLinked: true },
-      })
-      .onConflictDoNothing()
-      .returning();
-
-    if (created) {
-      return {
-        status: "linked",
-        athleteId: created.athleteId,
-        identityId: created.id,
-      };
-    }
-
-    // Race: re-read
-    return resolveAthleteIdentity(db, {
-      sourceApp: input.sourceApp,
-      externalAthleteId: input.externalAthleteId,
-      claimedAthleteId: input.claimedAthleteId,
-    });
+    // Authenticated reporting alone must not claim an arbitrary Houze athlete.
+    // Consented Connect bindings call `linkExternalIdentity` explicitly.
+    return {
+      status: "unresolved",
+      athleteId: null,
+      reason: "no_mapping",
+    };
   }
 
   // Unmapped — store for operator review (caller inserts review row if needed).

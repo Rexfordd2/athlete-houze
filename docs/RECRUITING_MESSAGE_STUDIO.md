@@ -1,6 +1,8 @@
 # Recruiting Message Studio
 
-Athlete-facing workspace at `/dashboard/recruiting-board/drafts` (stable URL).
+Athlete-facing workspace at `/dashboard/recruiting-board/drafts` (stable URL). Message Studio is a primary athlete-nav destination. Direct entry without `?session=` resumes the single authorized recruiting session, or shows a session picker / empty state. It does not redirect to FitMap and never opens another athlete's session.
+
+Copy is not send. An approved Passport link can be inserted only when it is owned, published, unexpired, and unrevoked.
 
 ## Persistence
 

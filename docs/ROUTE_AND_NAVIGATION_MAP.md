@@ -29,18 +29,19 @@ Best 25 (`/dashboard/recruiting-board/board`) keeps minimal chrome for Worker CP
 |---|-------|------|--------|-------|
 | 1 | Home | `/dashboard` | `live_beta` | One suggested next action, projected from Autopilot |
 | 2 | Recruiting Board | `/dashboard/recruiting-board/board` | `live_beta` | Needs a validated `?session=`; without one, navigates to `/dashboard/recruiting-board` |
-| 3 | Recruiting FitMap | `/dashboard/recruiting-fitmap` | `live_beta` | Session-aware (`?session=`); opens the college search |
-| 4 | Athlete Graph | `/dashboard/athlete-graph` | `live_beta` | Profile / Evidence / Progress; owns `/dashboard/profile` and `/dashboard/progress` active states |
-| 5 | Intelligence | `/dashboard/intelligence` | `live_beta` | Findings / Evidence / Trends; no `?role=` switcher |
-| 6 | Athlete Passport | `/dashboard/passport` | `live_beta` | Owner-authorized workspace (was `demo`) |
-| 7 | AI Autopilot | `/dashboard/autopilot` | `live_beta` | Today / Plan / History |
-| 8 | Parent/Coach Board | `/dashboard/support-team` | `live_beta` | Reviews / Tasks / Members; owns `/dashboard/parent-summary` active state |
-| 9 | Highlight Library | `/dashboard/highlights` | `live_beta` | Curated public Hudl and X film; no athlete data |
+| 3 | Message Studio | `/dashboard/recruiting-board/drafts` | `live_beta` | Session-aware. Direct entry without `?session=` resumes the one authorized session, or offers a picker / empty state |
+| 4 | Recruiting FitMap | `/dashboard/recruiting-fitmap` | `live_beta` | Session-aware (`?session=`); opens the college search |
+| 5 | Athlete Graph | `/dashboard/athlete-graph` | `live_beta` | Profile / Evidence / Progress; owns `/dashboard/profile` and `/dashboard/progress` active states |
+| 6 | Intelligence | `/dashboard/intelligence` | `live_beta` | Findings / Evidence / Trends; no `?role=` switcher |
+| 7 | Athlete Passport | `/dashboard/passport` | `live_beta` | Owner-authorized workspace (was `demo`) |
+| 8 | AI Autopilot | `/dashboard/autopilot` | `live_beta` | Today / Plan / History |
+| 9 | Parent/Coach Board | `/dashboard/support-team` | `live_beta` | Reviews / Tasks / Members; owns `/dashboard/parent-summary` active state |
+| 10 | Highlight Library | `/dashboard/highlights` | `live_beta` | Curated public Hudl and X film; no athlete data |
 | — | Settings | `/dashboard/settings` | `live_beta` | Account utility, rendered apart from the tools. Signed-in users without an athlete can still open it |
 
 Recruiting Board and Recruiting FitMap own **disjoint** active-route prefixes, so opening the board never highlights FitMap.
 
-**Preserved but not promoted** (`ATHLETE_NAV_COMPAT`, aliased as `ATHLETE_NAV_PRESERVED`) — live URLs, reachable as nested workflows of a retained tool: Build board, Message Studio, Weekly Plan, Profile, Progress, Family summary, Athlete Journey, Proof Sprint.
+**Preserved but not promoted** (`ATHLETE_NAV_COMPAT`, aliased as `ATHLETE_NAV_PRESERVED`) — live URLs, reachable as nested workflows of a retained tool: Build board, Weekly Plan, Profile, Progress, Family summary, Athlete Journey, Proof Sprint.
 
 **Omitted (not production-ready athlete destinations):** Secrets of Athleticism (ecosystem catalog only), Ecosystem Vision Map (`/ecosystem-demo` stays public).
 
@@ -64,7 +65,7 @@ Source of truth: `src/lib/athlete-houze/athlete-nav.ts`. `ATHLETE_NAV_GROUPS` is
 | `/dashboard/recruiting-board/plan` | Weekly Plan |
 | `/dashboard/recruiting-board/review/[sessionId]` | Coach review (flag-gated) |
 
-FitMap tabs: Explore / Shortlist / Compare. The promotional Overview hub is no longer part of the normal journey; the root renders the college-search surface. Board subnav: `RecruitingBoardNav` (preserves `?session=`). Missing `?session=` on drafts/plan redirects to Recruiting FitMap.
+FitMap tabs: Explore / Shortlist / Compare. The promotional Overview hub is no longer part of the normal journey; the root renders the college-search surface. Board subnav: `RecruitingBoardNav` (preserves `?session=`). Missing `?session=` on Weekly Plan still redirects to Recruiting FitMap. Missing `?session=` on Message Studio resumes the one authorized session or shows a session picker / empty state — it does not redirect to FitMap.
 
 ## Highlight Library
 

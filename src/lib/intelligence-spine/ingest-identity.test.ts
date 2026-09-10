@@ -216,6 +216,23 @@ describe("identity resolution", () => {
     }
   });
 
+  it("does not auto-link when a report claims a known Houze athlete id", async () => {
+    const { db, recorded } = scriptedDb([
+      [], // no mapping
+      [{ id: CANARY_ATHLETE }], // claimed athlete exists
+    ]);
+
+    const resolution = await resolveAthleteIdentity(db, {
+      sourceApp: "gamespeed",
+      externalAthleteId: "gamespeed-user-unbound",
+      claimedAthleteId: CANARY_ATHLETE,
+    });
+
+    expect(resolution.status).toBe("unresolved");
+    expect(resolution.athleteId).toBeNull();
+    expect(recorded.inserts).toHaveLength(0);
+  });
+
   it("never merges identities using athlete names", () => {
     const source = readFileSync(
       join(process.cwd(), "src/lib/intelligence-spine/identity.ts"),
@@ -225,6 +242,8 @@ describe("identity resolution", () => {
     expect(source).toContain("externalAthleteId");
     expect(source).not.toMatch(/\bfullName\b|\bathleteName\b|\bfirstName\b/);
     expect(source).toContain("Never merges by name alone");
+    expect(source).toContain("Never auto-links from a claimed Houze athleteId");
+    expect(source).not.toContain("autoLinked");
   });
 });
 

@@ -14,7 +14,7 @@ export type CapabilityLabel =
   | "Disabled";
 
 export type SourceConnectivity = {
-  sourceApp: "vanta" | "nil_roster" | "athlete_houze";
+  sourceApp: "vanta" | "nil_roster" | "athlete_houze" | "gamespeed";
   label: string;
   status: CapabilityLabel;
   reportCount: number;
@@ -53,6 +53,7 @@ export function buildSourceConnectivity(opts: {
     { sourceApp: "vanta", label: "Vanta" },
     { sourceApp: "nil_roster", label: "NILRoster" },
     { sourceApp: "athlete_houze", label: "Athlete Houze session" },
+    { sourceApp: "gamespeed", label: "GameSpeed" },
   ];
 
   return defs.map((def) => {
@@ -71,6 +72,31 @@ export function buildSourceConnectivity(opts: {
         reason:
           "Session evidence is available in-memory for the public journey and is not a durable production source connection.",
       };
+    }
+
+    if (def.sourceApp === "gamespeed") {
+      if (!credentialsConfigured) {
+        return {
+          ...def,
+          status: "Disabled",
+          reportCount,
+          lastSuccessAt,
+          stale: true,
+          reason:
+            "GameSpeed is disabled until ingest credentials and a consented account binding exist. Opening GameSpeed is not a data integration.",
+        };
+      }
+      if (reportCount === 0) {
+        return {
+          ...def,
+          status: "Not connected",
+          reportCount: 0,
+          lastSuccessAt: null,
+          stale: true,
+          reason:
+            "No linked GameSpeed completed-round report for this athlete. Synced requires confirmed ingestion attached to the correct athlete.",
+        };
+      }
     }
 
     if (!credentialsConfigured) {

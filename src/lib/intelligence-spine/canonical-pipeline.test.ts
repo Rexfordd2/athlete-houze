@@ -125,6 +125,9 @@ describe("canonical evidence contract", () => {
   it("documents fuzzy personal-data matching as disabled", () => {
     const doc = getPublicContractDocument();
     expect(doc.identityResolution.fuzzyPersonalDataMatching).toBe(false);
+    expect(doc.identityResolution.autoLinkOnClaimedAthleteId).toBe(false);
+    expect(doc.sourceApps).toContain("gamespeed");
+    expect(doc.eventTypes.gamespeed).toContain("gamespeed.round.completed");
     expect(doc.canonicalFields).toContain("canonicalAthleteId");
     expect(doc.canonicalFields).toContain("correlationId");
   });
@@ -210,6 +213,9 @@ describe("source connectivity honesty", () => {
     expect(
       connectivity.find((c) => c.sourceApp === "vanta")?.status,
     ).toBe("Not connected");
+    expect(
+      connectivity.find((c) => c.sourceApp === "gamespeed")?.status,
+    ).toBe("Disabled");
   });
 });
 
