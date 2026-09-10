@@ -28,6 +28,7 @@ jobs:
       NEXT_PUBLIC_SITE_URL: https://athletehouze.com
       PROOF_SPRINT_CHECKOUT_URL: ""
 
+    steps:
       - name: Guard production dispatch to main
         shell: bash
         run: |

@@ -50,8 +50,11 @@ export function AgentRunsList({ runs }: AgentRunsListProps) {
                 </p>
               </div>
               <div className="flex flex-col items-end gap-1">
-                <p className="font-hud text-gold">
-                  {Math.round(run.confidenceScore * 100)}%
+                <p className="font-hud text-[10px] uppercase tracking-wider text-muted">
+                  Model confidence {Math.round(run.confidenceScore * 100)}%
+                  <span className="mt-0.5 block font-sans normal-case tracking-normal">
+                    Not talent, safety, or a college forecast
+                  </span>
                 </p>
                 <ReviewBadge
                   approvalStatus={run.approvalStatus ?? "draft"}

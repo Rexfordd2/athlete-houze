@@ -307,26 +307,22 @@ async function runCompleteAutopilotAction(
     throw new Error("Action requires human review approval before completion");
   }
 
-  const { domainIds, alumniCreditResult } = await createDomainRecord(
-    tx,
-    action,
-    payload,
-  );
-  const mergedMetadata = {
+  // Claim the row first so a concurrent Neon HTTP retry cannot insert a second
+  // domain record. Interactive transactions are not available on that path.
+  const pendingMetadata = {
     ...(action.metadata ?? {}),
     ...payload,
-    ...domainIds,
     completedVia: "athlete-recorded",
   };
 
-  const [completedAction] = await tx
+  const [claimed] = await tx
     .update(autopilotActions)
     .set({
       status: "completed",
       completedAt: new Date(),
       approvalStatus:
         action.category === "parent" ? "approved" : action.approvalStatus,
-      metadata: mergedMetadata,
+      metadata: pendingMetadata,
       updatedAt: new Date(),
     })
     .where(
@@ -337,7 +333,7 @@ async function runCompleteAutopilotAction(
     )
     .returning();
 
-  if (!completedAction) {
+  if (!claimed) {
     const [already] = await tx
       .select()
       .from(autopilotActions)
@@ -348,6 +344,25 @@ async function runCompleteAutopilotAction(
     }
     throw new Error("Failed to update action");
   }
+
+  const { domainIds, alumniCreditResult } = await createDomainRecord(
+    tx,
+    action,
+    payload,
+  );
+  const mergedMetadata = {
+    ...pendingMetadata,
+    ...domainIds,
+  };
+
+  const [completedAction] = await tx
+    .update(autopilotActions)
+    .set({
+      metadata: mergedMetadata,
+      updatedAt: new Date(),
+    })
+    .where(eq(autopilotActions.id, actionId))
+    .returning();
 
   if (action.humanReviewRequired) {
     const eventId = await createReviewEvent(tx, {
@@ -381,7 +396,7 @@ async function runCompleteAutopilotAction(
     .limit(1);
 
   return {
-    completedAction,
+    completedAction: completedAction ?? { ...claimed, metadata: mergedMetadata },
     updatedMomentumScores: snapshot.momentum,
     scoreDeltas,
     newSnapshotId: snapshot.snapshotId,

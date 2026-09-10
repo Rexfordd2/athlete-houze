@@ -421,7 +421,7 @@ export const houzeGmAgent: AgentDefinition = {
     // TODO: OpenAI integration
     const { graph } = ctx;
     return stubResult({
-      orchestrationSummary: `Daily plan for ${graph.displayName}: train separation → capture content → recruiting outreach → sponsor readiness.`,
+      orchestrationSummary: `Daily plan for ${graph.displayName}: plan training from saved notes, organize existing proof, and research one school-fit pathway.`,
       priorityOrder: [
         "training-prescription",
         "content-director",

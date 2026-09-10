@@ -60,6 +60,16 @@ describe("generateDailyAutopilotPlan shape", () => {
     expect(source).toContain("trainingHumanReviewRequired");
   });
 
+  it("does not hardcode WR/slot workouts in agent stubs", () => {
+    const source = readFileSync(
+      path.join(process.cwd(), "src/lib/agents/definitions/index.ts"),
+      "utf8",
+    );
+    expect(source).not.toContain("train separation");
+    expect(source).not.toContain("SlotWR");
+    expect(source).not.toContain("No overload flags");
+  });
+
   it("gives sparse non-WR profiles a planning step", () => {
     const graph = createMockAthleteGraphContext({
       displayName: "Preview Athlete Reed",

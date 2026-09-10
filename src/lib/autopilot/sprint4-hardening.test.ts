@@ -682,6 +682,206 @@ describe("FitMap completion recordkeeping", () => {
     await completeAutopilotAction(db, "action-fitmap-1");
     expect(insert).not.toHaveBeenCalled();
   });
+
+  it("does not insert domain records when a concurrent completion already claimed the row", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/athlete-graph/create-graph-snapshot", () => ({
+      createGraphSnapshot: vi.fn().mockResolvedValue({
+        snapshotId: "snap-existing",
+        momentum: {
+          performance: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+          content: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+          audience: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+          recruiting: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+          opportunity: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+        },
+        previousMomentum: {
+          performance: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+          content: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+          audience: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+          recruiting: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+          opportunity: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+        },
+      }),
+      computeScoreDeltas: vi.fn().mockReturnValue({
+        performance: 0,
+        content: 0,
+        audience: 0,
+        recruiting: 0,
+        opportunity: 0,
+      }),
+    }));
+
+    const todo = {
+      id: "action-1",
+      athleteId: "athlete-1",
+      status: "todo",
+      humanReviewRequired: false,
+      approvalStatus: "draft",
+      category: "training",
+      actionKey: ACTION_KEYS.training,
+      metadata: {},
+      title: "Train",
+      description: "Drill",
+    };
+    const completed = {
+      ...todo,
+      status: "completed",
+      metadata: { trainingSessionId: "session-existing" },
+    };
+    const insert = vi.fn();
+    const update = vi.fn().mockReturnValue({
+      set: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue([]),
+        }),
+      }),
+    });
+    const tx = {
+      select: vi
+        .fn()
+        .mockReturnValueOnce({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              for: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([todo]),
+              }),
+            }),
+          }),
+        })
+        .mockReturnValueOnce({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([completed]),
+            }),
+          }),
+        })
+        .mockReturnValueOnce({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              for: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([completed]),
+              }),
+            }),
+          }),
+        })
+        .mockReturnValueOnce({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              orderBy: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([]),
+              }),
+            }),
+          }),
+        }),
+      insert,
+      update,
+    };
+    const db = {
+      transaction: vi.fn(async (callback: (innerTx: unknown) => Promise<unknown>) =>
+        callback(tx),
+      ),
+    } as never;
+
+    const { completeAutopilotAction } = await import("@/lib/autopilot/complete-action");
+    const result = await completeAutopilotAction(db, "action-1");
+    expect(result.completedAction.status).toBe("completed");
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("does not invent a training duration when the athlete did not report one", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/athlete-graph/create-graph-snapshot", () => ({
+      createGraphSnapshot: vi.fn().mockResolvedValue({
+        snapshotId: "snap-1",
+        momentum: {
+          performance: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+          content: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+          audience: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+          recruiting: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+          opportunity: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+        },
+        previousMomentum: {
+          performance: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+          content: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+          audience: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+          recruiting: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+          opportunity: { score: 50, status: "building", explanation: "", topSignals: [], nextBestAction: "" },
+        },
+      }),
+      computeScoreDeltas: vi.fn().mockReturnValue({
+        performance: 0,
+        content: 0,
+        audience: 0,
+        recruiting: 0,
+        opportunity: 0,
+      }),
+    }));
+
+    const action = {
+      id: "action-train-1",
+      athleteId: "athlete-1",
+      status: "todo",
+      humanReviewRequired: false,
+      approvalStatus: "draft",
+      category: "training",
+      actionKey: ACTION_KEYS.training,
+      metadata: {},
+      title: "Plan today's training",
+      description: "Planning step",
+      planId: null,
+    };
+    const values = vi.fn().mockReturnValue({
+      returning: vi.fn().mockResolvedValue([{ id: "session-1" }]),
+    });
+    const insert = vi.fn().mockReturnValue({ values });
+    const update = vi.fn().mockReturnValue({
+      set: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue([{ ...action, status: "completed" }]),
+        }),
+      }),
+    });
+    const tx = {
+      select: vi
+        .fn()
+        .mockReturnValueOnce({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              for: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([action]),
+              }),
+            }),
+          }),
+        })
+        .mockReturnValueOnce({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              orderBy: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([]),
+              }),
+            }),
+          }),
+        }),
+      insert,
+      update,
+    };
+    const db = {
+      transaction: vi.fn(async (callback: (innerTx: unknown) => Promise<unknown>) =>
+        callback(tx),
+      ),
+    } as never;
+
+    const { completeAutopilotAction } = await import("@/lib/autopilot/complete-action");
+    await completeAutopilotAction(db, "action-train-1");
+    expect(values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        durationMinutes: null,
+        sessionType: "autopilot",
+        completed: true,
+      }),
+    );
+  });
 });
 
 describe("review service", () => {

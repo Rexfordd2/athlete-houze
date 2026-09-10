@@ -33,5 +33,7 @@ describe("completeAutopilotAction contracts", () => {
     expect(source).toContain('status: "draft"');
     expect(source).toContain("sentAt: null");
     expect(source).toContain("existingDomainId");
+    expect(source).toContain("Claim the row first");
+    expect(source).not.toContain('status: "sent"');
   });
 });
