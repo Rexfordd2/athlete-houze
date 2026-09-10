@@ -54,8 +54,13 @@ export async function createFreshAuthenticatedContextForExistingUser(
   // Supported testing API: finds user by email, creates a sign-in token, ticket strategy.
   // Does not drive the client-trust OTP UI.
   await clerk.signIn({ page, emailAddress });
+  await page.waitForFunction(
+    () => Boolean((window as { Clerk?: { session?: unknown } }).Clerk?.session),
+    null,
+    { timeout: 30_000 },
+  );
 
-  const auth = await page.request.get(`${PREVIEW_BASE}/api/auth/check`);
+  const auth = await page.request.get("/api/auth/check");
   if (auth.status() !== 200) {
     await context.close().catch(() => undefined);
     throw new Error(`fresh-context auth/check expected 200, got ${auth.status()}`);

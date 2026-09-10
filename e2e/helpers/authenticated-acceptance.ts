@@ -190,6 +190,11 @@ async function isClerkSignInScreen(page: Page): Promise<boolean> {
 async function recoverDashboardSession(page: Page, email: string): Promise<void> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     if (!(await isClerkSignInScreen(page))) return;
+    await page.waitForFunction(
+      () => Boolean((window as { Clerk?: unknown }).Clerk),
+      null,
+      { timeout: 30_000 },
+    );
     await clerk.signIn({ page, emailAddress: email });
     await expect
       .poll(async () => (await page.request.get("/api/auth/check")).status(), {
@@ -224,7 +229,7 @@ export async function signInWithAthleteRecord(
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
   await recoverDashboardSession(page, email);
   await settleAthleteGateway(page, fixtureNameForEmail(email));
-  await selectFixtureAthleteIfNeeded(page, fixtureNameForEmail(email));
+  await selectFixtureAthleteIfNeeded(page, fixtureNameForEmail(email), email);
   return { context, page };
 }
 
@@ -322,7 +327,7 @@ async function signedInDashboardChrome(page: Page): Promise<boolean> {
  * the page, and `[data-active-athlete]` is missing. Missing loading copy is
  * not a ready signal — reload (and a light route) so the layout re-resolves.
  */
-async function waitForActiveAthleteBadge(page: Page): Promise<void> {
+async function waitForActiveAthleteBadge(page: Page, emailForRecovery?: string): Promise<void> {
   const badge = page.locator("[data-active-athlete]").first();
   const appeared = async (timeout: number) =>
     badge
@@ -330,17 +335,25 @@ async function waitForActiveAthleteBadge(page: Page): Promise<void> {
       .then(() => true)
       .catch(() => false);
 
-  if (await appeared(20_000)) return;
-  if (await isClerkSignInScreen(page)) {
-    throw new Error(
-      `Expected the dashboard athlete shell; landed on Sign in (${page.url()}).`,
-    );
-  }
-  if (await signedInDashboardChrome(page)) {
-    await page.reload({ waitUntil: "domcontentloaded" });
-    if (await appeared(45_000)) return;
-    await page.goto("/dashboard/settings", { waitUntil: "domcontentloaded" });
-    if (await appeared(45_000)) return;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (await appeared(8_000)) return;
+
+    if (await isClerkSignInScreen(page)) {
+      if (!emailForRecovery) {
+        throw new Error(
+          `Expected the dashboard athlete shell; landed on Sign in (${page.url()}).`,
+        );
+      }
+      await recoverDashboardSession(page, emailForRecovery);
+      continue;
+    }
+
+    if (await signedInDashboardChrome(page)) {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      if (await appeared(20_000)) return;
+      await page.goto("/dashboard/settings", { waitUntil: "domcontentloaded" });
+      continue;
+    }
   }
   await expect(badge).toBeVisible({ timeout: 15_000 });
 }
@@ -354,15 +367,19 @@ async function waitForActiveAthleteBadge(page: Page): Promise<void> {
 export async function selectFixtureAthleteIfNeeded(
   page: Page,
   displayName: string,
+  emailForRecovery?: string,
 ): Promise<void> {
   // Coach/trainer Home redirects away from /dashboard; wait for the shell.
   await page.waitForLoadState("domcontentloaded");
+  if (await isClerkSignInScreen(page) && emailForRecovery) {
+    await recoverDashboardSession(page, emailForRecovery);
+  }
   if (await isClerkSignInScreen(page)) {
     throw new Error(
       `Expected the dashboard athlete shell for "${displayName}"; landed on Sign in (${page.url()}).`,
     );
   }
-  await waitForActiveAthleteBadge(page);
+  await waitForActiveAthleteBadge(page, emailForRecovery);
 
   const selector = page.locator("#active-athlete-select");
   // Hydration can briefly render the single-athlete badge before the selector.
