@@ -56,7 +56,11 @@ export default async function AthleteGraphPage({
         withDbTimeout(loadGraphEvidenceTab(db, graphAccess), 6_000, "Athlete Graph"),
       ]);
       identity = profile;
-      content = { tab: "evidence", ...evidence };
+      content = {
+        tab: "evidence",
+        ...evidence,
+        canApprovePassport: access.effectiveScope.write.includes("passport_config"),
+      };
     } else if (tab === "progress") {
       const [profile, progress, graph] = await Promise.all([
         withDbTimeout(loadGraphProfileTab(db, access.athleteId), 6_000, "Athlete Graph"),

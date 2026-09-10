@@ -62,9 +62,17 @@ export function projectIntelligenceForRole(opts: {
   );
   const withheldGraphNodeCount = bundle.graph.nodes.length - visibleNodes.length;
 
-  const visibleReports = bundle.reports.filter((report) =>
-    canRoleReadEventType(viewerRole, report.eventType),
-  );
+  const visibleReports = bundle.reports.filter((report) => {
+    if (!canRoleReadEventType(viewerRole, report.eventType)) return false;
+    if (report.sourceApp === "gamespeed") {
+      const privateOk =
+        viewerRole === "athlete" ||
+        viewerRole === "parent" ||
+        viewerRole === "administrator";
+      if (!privateOk && report.sharingScope !== "share_safe") return false;
+    }
+    return true;
+  });
   const withheldReportCount = bundle.reports.length - visibleReports.length;
 
   /*
@@ -75,12 +83,40 @@ export function projectIntelligenceForRole(opts: {
   const readableEvidenceIds = new Set(visibleReports.map((report) => report.eventId));
   const keepEvidence = (ids: string[]) => ids.filter((id) => readableEvidenceIds.has(id));
 
+  const gamespeedPrivateOk =
+    viewerRole === "athlete" ||
+    viewerRole === "parent" ||
+    viewerRole === "administrator";
+
   const graph = {
     ...bundle.graph,
-    nodes: visibleNodes.map((node) => ({
-      ...node,
-      evidenceEventIds: keepEvidence(node.evidenceEventIds),
-    })),
+    nodes: visibleNodes
+      .map((node) => {
+        const evidenceEventIds = keepEvidence(node.evidenceEventIds);
+        if (node.id === "gamespeed_practice") {
+          return {
+            ...node,
+            evidenceEventIds,
+            evidenceCount: evidenceEventIds.length,
+            currentState:
+              evidenceEventIds.length === 0
+                ? "no_evidence"
+                : evidenceEventIds.length >= 3
+                  ? "active"
+                  : "emerging",
+          };
+        }
+        return {
+          ...node,
+          evidenceEventIds,
+        };
+      })
+      .filter(
+        (node) =>
+          node.id !== "gamespeed_practice" ||
+          node.evidenceCount > 0 ||
+          gamespeedPrivateOk,
+      ),
     totalEvidence: visibleReports.length,
     sourceApps: [...new Set(visibleNodes.flatMap((node) => node.sourceApps))],
   };
@@ -110,6 +146,19 @@ export function projectIntelligenceForRole(opts: {
     briefs,
     sync: includeDiagnostics ? bundle.sync : [],
     connectivity: includeDiagnostics ? bundle.connectivity : [],
+    gamespeedConnection: gamespeedPrivateOk
+      ? bundle.gamespeedConnection
+      : {
+          sourceApp: "gamespeed" as const,
+          status: "not_connected" as const,
+          externalAthleteId: null,
+          consentedAt: null,
+          backfillConsentedAt: null,
+          lastSyncAt: null,
+          disconnectedAt: null,
+          linkedReportCount: 0,
+          reason: "GameSpeed connection details are private to the athlete.",
+        },
     ai: includeDiagnostics
       ? bundle.ai
       : { used: bundle.ai.used, fallbackReason: null, stale: bundle.ai.stale },

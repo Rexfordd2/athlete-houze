@@ -26,6 +26,7 @@ function bundle(): IntelligenceBundle {
         sourceApp: "vanta",
         occurredAt: "2026-01-01T00:00:00.000Z",
         identityStatus: "matched",
+        sharingScope: "internal",
       },
       {
         eventId: "evt-brand",
@@ -33,6 +34,7 @@ function bundle(): IntelligenceBundle {
         sourceApp: "nil_roster",
         occurredAt: "2026-01-02T00:00:00.000Z",
         identityStatus: "conflict",
+        sharingScope: "internal",
       },
     ],
     sync: [
@@ -49,6 +51,17 @@ function bundle(): IntelligenceBundle {
         stale: false,
       },
     ],
+    gamespeedConnection: {
+      sourceApp: "gamespeed",
+      status: "disabled",
+      externalAthleteId: null,
+      consentedAt: null,
+      backfillConsentedAt: null,
+      lastSyncAt: null,
+      disconnectedAt: null,
+      linkedReportCount: 0,
+      reason: "test fixture",
+    },
     graph: {
       nodes: [
         {
@@ -182,6 +195,65 @@ describe("field-level projection beyond passport", () => {
     expect(projected.briefs.map((b) => b.role)).toEqual(["coach"]);
     expect(projected.briefs[0]!.evidenceEventIds).toEqual(["evt-perf"]);
     expect(JSON.stringify(projected)).not.toContain("evt-brand");
+  });
+
+  it("withholds private GameSpeed rounds and connection ids from a coach", () => {
+    const base = bundle();
+    const projected = projectIntelligenceForRole({
+      bundle: {
+        ...base,
+        reports: [
+          ...base.reports,
+          {
+            eventId: "evt-gs",
+            eventType: "gamespeed.round.completed",
+            sourceApp: "gamespeed",
+            occurredAt: "2026-01-03T00:00:00.000Z",
+            identityStatus: "linked",
+            sharingScope: "internal",
+          },
+        ],
+        gamespeedConnection: {
+          ...base.gamespeedConnection,
+          status: "connected",
+          externalAthleteId: "gs-user-secret",
+          linkedReportCount: 1,
+        },
+        graph: {
+          ...base.graph,
+          nodes: [
+            ...base.graph.nodes,
+            {
+              id: "gamespeed_practice",
+              label: "GameSpeed practice rounds",
+              domain: "physical_capacity",
+              currentState: "emerging",
+              trend: "flat",
+              evidenceCount: 1,
+              lastUpdatedAt: null,
+              sourceApps: ["gamespeed"],
+              dataCompleteness: 0.3,
+              confidence: null,
+              relatedGoals: [],
+              relatedRisks: [],
+              relatedOpportunities: [],
+              evidenceEventIds: ["evt-gs"],
+            },
+          ],
+        },
+      },
+      viewerRole: "coach",
+      includeDiagnostics: false,
+    });
+    expect(projected.reports.some((report) => report.sourceApp === "gamespeed")).toBe(
+      false,
+    );
+    expect(projected.graph.nodes.some((node) => node.id === "gamespeed_practice")).toBe(
+      false,
+    );
+    expect(projected.gamespeedConnection.externalAthleteId).toBeNull();
+    expect(JSON.stringify(projected)).not.toContain("gs-user-secret");
+    expect(JSON.stringify(projected)).not.toContain("evt-gs");
   });
 
   it("hides identity conflict status and platform diagnostics from non-operators", () => {

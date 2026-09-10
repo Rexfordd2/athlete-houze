@@ -232,6 +232,13 @@
       "when": 1784000000032,
       "tag": "0032_authenticated_athlete_link_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1784000000033,
+      "tag": "0033_gamespeed_source_connections",
+      "breakpoints": true
     }
   ]
 }

@@ -29,6 +29,10 @@ export const athleteExternalIdentities = pgTable(
     linkedByUserId: uuid("linked_by_user_id").references(() => users.id),
     conflictNote: text("conflict_note"),
     metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}).notNull(),
+    consentedAt: timestamp("consented_at", { withTimezone: true }),
+    backfillConsentedAt: timestamp("backfill_consented_at", { withTimezone: true }),
+    disconnectedAt: timestamp("disconnected_at", { withTimezone: true }),
+    lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -44,6 +48,34 @@ export const athleteExternalIdentities = pgTable(
     ),
     index("athlete_external_identities_athlete_idx").on(t.athleteId),
     index("athlete_external_identities_status_idx").on(t.status),
+  ],
+);
+
+/**
+ * Short-lived pairing codes. Redeemed only by the GameSpeed server after it
+ * verifies the signed-in GameSpeed user. The code is bound to a Houze athlete
+ * owned by the Clerk user who created it — not to a client-claimed athlete id.
+ */
+export const athleteSourceConnectIntents = pgTable(
+  "athlete_source_connect_intents",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    athleteId: uuid("athlete_id")
+      .notNull()
+      .references(() => athletes.id, { onDelete: "cascade" }),
+    sourceApp: text("source_app").notNull(),
+    codeHash: text("code_hash").notNull(),
+    createdByUserId: uuid("created_by_user_id").references(() => users.id),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    consumedByExternalId: text("consumed_by_external_id"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    uniqueIndex("athlete_source_connect_intents_code_hash_uidx").on(t.codeHash),
+    index("athlete_source_connect_intents_athlete_idx").on(t.athleteId, t.sourceApp),
   ],
 );
 
@@ -174,6 +206,8 @@ export const intelligenceSnapshots = pgTable(
 
 export type AthleteExternalIdentityRow =
   typeof athleteExternalIdentities.$inferSelect;
+export type AthleteSourceConnectIntentRow =
+  typeof athleteSourceConnectIntents.$inferSelect;
 export type AppReportRow = typeof appReports.$inferSelect;
 export type IntelligenceBriefRow = typeof intelligenceBriefs.$inferSelect;
 export type AppReportAuditEventRow = typeof appReportAuditEvents.$inferSelect;

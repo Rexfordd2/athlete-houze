@@ -1,3 +1,7 @@
+import {
+  gamespeedIngestConfigured,
+} from "./auth";
+
 /**
  * Honest source-connectivity labels for Intelligence surfaces.
  * Code existence or fixtures never count as "Connected".
@@ -30,9 +34,18 @@ function ingestCredentialsConfigured(): boolean {
   );
 }
 
+export type SourceConnectionHint = {
+  sourceApp: string;
+  status: string;
+  consentedAt?: string | null;
+  lastSyncAt?: string | null;
+};
+
 /**
  * Production connection requires both ingest credentials and at least one
  * accepted linked report from that source. Absence of either is Not connected.
+ * GameSpeed additionally requires source-scoped credentials and a consented
+ * mapping. Connected is never claimed from a pairing code or unresolved 202.
  */
 export function buildSourceConnectivity(opts: {
   sync: Array<{
@@ -42,9 +55,13 @@ export function buildSourceConnectivity(opts: {
     stale: boolean;
   }>;
   credentialsConfigured?: boolean;
+  gamespeedScopedConfigured?: boolean;
+  connections?: SourceConnectionHint[];
 }): SourceConnectivity[] {
   const credentialsConfigured =
     opts.credentialsConfigured ?? ingestCredentialsConfigured();
+  const gamespeedScopedConfigured =
+    opts.gamespeedScopedConfigured ?? gamespeedIngestConfigured();
 
   const defs: Array<{
     sourceApp: SourceConnectivity["sourceApp"];
@@ -61,11 +78,12 @@ export function buildSourceConnectivity(opts: {
     const reportCount = sync?.reportCount ?? 0;
     const lastSuccessAt = sync?.lastSuccessAt ?? null;
     const stale = sync?.stale ?? true;
+    const connection = opts.connections?.find((c) => c.sourceApp === def.sourceApp);
 
     if (def.sourceApp === "athlete_houze") {
       return {
         ...def,
-        status: reportCount > 0 ? "Session-only" : "Session-only",
+        status: "Session-only",
         reportCount,
         lastSuccessAt,
         stale,
@@ -75,7 +93,7 @@ export function buildSourceConnectivity(opts: {
     }
 
     if (def.sourceApp === "gamespeed") {
-      if (!credentialsConfigured) {
+      if (!gamespeedScopedConfigured) {
         return {
           ...def,
           status: "Disabled",
@@ -83,7 +101,40 @@ export function buildSourceConnectivity(opts: {
           lastSuccessAt,
           stale: true,
           reason:
-            "GameSpeed is disabled until ingest credentials and a consented account binding exist. Opening GameSpeed is not a data integration.",
+            "GameSpeed is disabled until source-scoped ingest credentials and a consented account binding exist. Opening GameSpeed is not a data integration.",
+        };
+      }
+      if (connection?.status === "disconnected") {
+        return {
+          ...def,
+          status: "Not connected",
+          reportCount,
+          lastSuccessAt,
+          stale: true,
+          reason:
+            "GameSpeed was disconnected. Stored private evidence remains; new rounds are not attached.",
+        };
+      }
+      if (connection?.status === "pending") {
+        return {
+          ...def,
+          status: "Not connected",
+          reportCount: 0,
+          lastSuccessAt: null,
+          stale: true,
+          reason:
+            "A pairing code is outstanding. Mapping is pending until GameSpeed redeems it for the signed-in GameSpeed user.",
+        };
+      }
+      if (connection?.status !== "linked" && connection?.status !== "connected") {
+        return {
+          ...def,
+          status: "Not connected",
+          reportCount: 0,
+          lastSuccessAt: null,
+          stale: true,
+          reason:
+            "No consented GameSpeed account is linked. A claimed Houze athlete ID is not ownership proof.",
         };
       }
       if (reportCount === 0) {
@@ -94,9 +145,19 @@ export function buildSourceConnectivity(opts: {
           lastSuccessAt: null,
           stale: true,
           reason:
-            "No linked GameSpeed completed-round report for this athlete. Synced requires confirmed ingestion attached to the correct athlete.",
+            "Accounts are linked with consent, but no saved GameSpeed round has been stored for this athlete yet.",
         };
       }
+      return {
+        ...def,
+        status: "Connected",
+        reportCount,
+        lastSuccessAt: lastSuccessAt ?? connection.lastSyncAt ?? null,
+        stale,
+        reason: stale
+          ? "GameSpeed previously delivered a linked round, but the freshest linked report is older than the stale window."
+          : "Consented GameSpeed account is linked and saved rounds are stored for this athlete.",
+      };
     }
 
     if (!credentialsConfigured) {
@@ -124,7 +185,7 @@ export function buildSourceConnectivity(opts: {
 
     return {
       ...def,
-      status: stale ? "Connected" : "Connected",
+      status: "Connected",
       reportCount,
       lastSuccessAt,
       stale,
@@ -134,3 +195,4 @@ export function buildSourceConnectivity(opts: {
     };
   });
 }
+

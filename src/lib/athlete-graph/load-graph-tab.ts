@@ -77,6 +77,8 @@ export type GraphSupportingEvidence = {
   visibility: string;
   createdAt: string;
   uri: string | null;
+  recordedByLabel: string | null;
+  sourceEntityType: string | null;
 };
 
 export type GraphTrendRow = {
@@ -249,6 +251,8 @@ export async function loadGraphEvidenceTab(
         visibility: athleteGraphEvidence.visibility,
         createdAt: athleteGraphEvidence.createdAt,
         uri: athleteGraphEvidence.uri,
+        recordedByLabel: athleteGraphEvidence.recordedByLabel,
+        sourceEntityType: athleteGraphEvidence.sourceEntityType,
       })
       .from(athleteGraphEvidence)
       .where(
@@ -295,6 +299,8 @@ export async function loadGraphEvidenceTab(
       visibility: row.visibility,
       createdAt: row.createdAt.toISOString(),
       uri: row.uri ?? null,
+      recordedByLabel: row.recordedByLabel ?? null,
+      sourceEntityType: row.sourceEntityType ?? null,
     })),
     observationsTruncated: observationRows.length > GRAPH_OBSERVATION_LIMIT,
     supportingTruncated: evidenceRows.length > GRAPH_EVIDENCE_LIMIT,

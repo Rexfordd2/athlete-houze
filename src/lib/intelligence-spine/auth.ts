@@ -7,6 +7,7 @@ export type AuthFailureCode =
   | "AUTH_INVALID"
   | "AUTH_REPLAY"
   | "AUTH_NOT_CONFIGURED"
+  | "SOURCE_SCOPE_REQUIRED"
   | "ORIGIN_DENIED"
   | "RATE_LIMITED"
   | "PAYLOAD_TOO_LARGE";
@@ -40,6 +41,37 @@ export function getAppReportHmacSecret(): string | null {
     process.env.APP_REPORT_HMAC_SECRET?.trim() ||
     process.env.APP_REPORT_TOKEN?.trim();
   return secret || null;
+}
+
+export function getGamespeedAppReportToken(): string | null {
+  return process.env.APP_REPORT_TOKEN_GAMESPEED?.trim() || null;
+}
+
+export function getGamespeedAppReportHmacSecret(): string | null {
+  return (
+    process.env.APP_REPORT_HMAC_SECRET_GAMESPEED?.trim() ||
+    getGamespeedAppReportToken()
+  );
+}
+
+/** GameSpeed ingest stays disabled until source-scoped credentials exist. */
+export function gamespeedIngestConfigured(): boolean {
+  return Boolean(
+    getGamespeedAppReportToken() ||
+      process.env.APP_REPORT_HMAC_SECRET_GAMESPEED?.trim(),
+  );
+}
+
+export function parseSourceScopeHeader(
+  header: string | null | undefined,
+): "gamespeed" | "shared" | null {
+  const raw = header?.trim().toLowerCase();
+  if (!raw) return "shared";
+  if (raw === "gamespeed") return "gamespeed";
+  if (raw === "vanta" || raw === "nil_roster" || raw === "athlete_houze") {
+    return "shared";
+  }
+  return null;
 }
 
 export function verifyBearerToken(
@@ -108,17 +140,40 @@ export function verifyHmacSignature(opts: {
   return { ok: true };
 }
 
+export type AppReportAuthSuccess = {
+  ok: true;
+  mode: "hmac" | "bearer";
+  sourceScope: "gamespeed" | "shared";
+};
+
 /**
  * Accept either Bearer token OR valid HMAC.
  * Prefer HMAC when both headers are present.
+ * GameSpeed must present `X-AH-Source: gamespeed` and source-scoped secrets.
+ * Shared Vanta/NIL credentials never authenticate a GameSpeed report.
  */
 export function authenticateAppReportRequest(opts: {
   authorizationHeader: string | null | undefined;
   signatureHeader: string | null | undefined;
   timestampHeader: string | null | undefined;
   rawBody: string;
+  sourceHeader?: string | null | undefined;
   nowMs?: number;
-}): { ok: true; mode: "hmac" | "bearer" } | { ok: false; errorCode: AuthFailureCode } {
+}): AppReportAuthSuccess | { ok: false; errorCode: AuthFailureCode } {
+  const sourceScope = parseSourceScopeHeader(opts.sourceHeader);
+  if (sourceScope === null) {
+    return { ok: false, errorCode: "AUTH_INVALID" };
+  }
+
+  const token =
+    sourceScope === "gamespeed"
+      ? getGamespeedAppReportToken()
+      : getAppReportToken();
+  const hmacSecret =
+    sourceScope === "gamespeed"
+      ? getGamespeedAppReportHmacSecret()
+      : getAppReportHmacSecret();
+
   const hasHmacHeaders =
     Boolean(opts.signatureHeader?.trim()) ||
     Boolean(opts.timestampHeader?.trim());
@@ -128,19 +183,38 @@ export function authenticateAppReportRequest(opts: {
       rawBody: opts.rawBody,
       signatureHeader: opts.signatureHeader,
       timestampHeader: opts.timestampHeader,
+      secret: hmacSecret,
       nowMs: opts.nowMs,
     });
-    if (hmac.ok) return { ok: true, mode: "hmac" };
-    // If HMAC headers were attempted, do not silently fall through to a weak path
-    // unless bearer is also valid (dual-mode MVP).
-    const bearer = verifyBearerToken(opts.authorizationHeader);
-    if (bearer.ok) return { ok: true, mode: "bearer" };
+    if (hmac.ok) return { ok: true, mode: "hmac", sourceScope };
+    const bearer = verifyBearerToken(opts.authorizationHeader, token);
+    if (bearer.ok) return { ok: true, mode: "bearer", sourceScope };
     return hmac;
   }
 
-  const bearer = verifyBearerToken(opts.authorizationHeader);
+  const bearer = verifyBearerToken(opts.authorizationHeader, token);
   if (!bearer.ok) return bearer;
-  return { ok: true, mode: "bearer" };
+  return { ok: true, mode: "bearer", sourceScope };
+}
+
+/**
+ * After JSON parse: GameSpeed events must have been authenticated with
+ * GameSpeed-scoped credentials. A claimed athleteId is never an auth factor.
+ */
+export function assertSourceScopeMatchesPayload(opts: {
+  sourceScope: "gamespeed" | "shared";
+  payloadSourceApp: string;
+}): { ok: true } | { ok: false; errorCode: AuthFailureCode } {
+  if (opts.payloadSourceApp === "gamespeed") {
+    if (opts.sourceScope !== "gamespeed") {
+      return { ok: false, errorCode: "SOURCE_SCOPE_REQUIRED" };
+    }
+    return { ok: true };
+  }
+  if (opts.sourceScope === "gamespeed") {
+    return { ok: false, errorCode: "AUTH_INVALID" };
+  }
+  return { ok: true };
 }
 
 export function hashRawBody(rawBody: string): string {

@@ -152,19 +152,20 @@ export function gamespeedRoundFixture(
       metrics: {
         score: 84,
         misses: 3,
-        accuracy: 0.91,
+        accuracy: 91,
         best_streak: 12,
       },
       attributes: {
         client_round_id: "client-round-001",
-        mode: "reaction",
+        mode: "reactionBenchmark",
         sport: "football",
+        round_ts: ts,
       },
     },
     units: {
       score: "points",
       misses: "count",
-      accuracy: "ratio",
+      accuracy: "percent",
       best_streak: "count",
     },
     provenance: {
