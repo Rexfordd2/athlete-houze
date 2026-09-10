@@ -15,7 +15,7 @@ export type IdentityResolution =
   | {
       status: "unresolved";
       athleteId: null;
-      reason: "no_mapping";
+      reason: "no_mapping" | "disconnected";
     }
   | {
       status: "conflict";
@@ -51,6 +51,14 @@ export async function resolveAthleteIdentity(
     .limit(1);
 
   if (mapping) {
+    if (mapping.status === "disconnected" || mapping.status === "revoked") {
+      return {
+        status: "unresolved",
+        athleteId: null,
+        reason: "disconnected",
+      };
+    }
+
     if (mapping.status === "conflict" || mapping.status === "review") {
       return {
         status: "conflict",
@@ -131,8 +139,12 @@ export async function linkExternalIdentity(
     externalAthleteId: string;
     linkedBy: string;
     linkedByUserId?: string | null;
+    consentedAt?: Date | null;
+    backfillConsentedAt?: Date | null;
+    metadata?: Record<string, unknown>;
   },
 ) {
+  const now = new Date();
   const [row] = await db
     .insert(athleteExternalIdentities)
     .values({
@@ -142,8 +154,144 @@ export async function linkExternalIdentity(
       status: "linked",
       linkedBy: input.linkedBy,
       linkedByUserId: input.linkedByUserId ?? null,
+      consentedAt: input.consentedAt ?? now,
+      backfillConsentedAt: input.backfillConsentedAt ?? null,
+      disconnectedAt: null,
+      metadata: input.metadata ?? {},
+      updatedAt: now,
     })
     .onConflictDoNothing()
     .returning();
   return row ?? null;
+}
+
+export async function upsertConsentedIdentity(
+  db: DbExecutor,
+  input: {
+    athleteId: string;
+    sourceApp: string;
+    externalAthleteId: string;
+    linkedBy: string;
+    linkedByUserId?: string | null;
+    backfillConsented?: boolean;
+    metadata?: Record<string, unknown>;
+  },
+): Promise<
+  | { ok: true; identityId: string; reconnected: boolean }
+  | { ok: false; reason: "athlete_id_mismatch" }
+> {
+  const existing = await db
+    .select()
+    .from(athleteExternalIdentities)
+    .where(
+      and(
+        eq(athleteExternalIdentities.sourceApp, input.sourceApp),
+        eq(
+          athleteExternalIdentities.externalAthleteId,
+          input.externalAthleteId,
+        ),
+      ),
+    )
+    .limit(1);
+
+  const now = new Date();
+  const backfillConsentedAt = input.backfillConsented ? now : null;
+
+  if (existing[0]) {
+    const previouslyDisconnected =
+      existing[0].status === "disconnected" || existing[0].status === "revoked";
+    if (existing[0].athleteId !== input.athleteId) {
+      if (!previouslyDisconnected) {
+        await db
+          .update(athleteExternalIdentities)
+          .set({
+            status: "conflict",
+            conflictNote: `Connect attempt for athlete ${input.athleteId} conflicts with linked ${existing[0].athleteId}`,
+            updatedAt: now,
+          })
+          .where(eq(athleteExternalIdentities.id, existing[0].id));
+        return { ok: false, reason: "athlete_id_mismatch" };
+      }
+    }
+
+    const reconnected =
+      previouslyDisconnected || existing[0].athleteId !== input.athleteId;
+    await db
+      .update(athleteExternalIdentities)
+      .set({
+        athleteId: input.athleteId,
+        status: "linked",
+        linkedBy: input.linkedBy,
+        linkedByUserId: input.linkedByUserId ?? existing[0].linkedByUserId,
+        consentedAt: now,
+        backfillConsentedAt:
+          backfillConsentedAt ?? existing[0].backfillConsentedAt,
+        disconnectedAt: null,
+        conflictNote: null,
+        metadata: {
+          ...(existing[0].metadata ?? {}),
+          ...(input.metadata ?? {}),
+        },
+        updatedAt: now,
+      })
+      .where(eq(athleteExternalIdentities.id, existing[0].id));
+    return { ok: true, identityId: existing[0].id, reconnected };
+  }
+
+  const inserted = await linkExternalIdentity(db, {
+    ...input,
+    consentedAt: now,
+    backfillConsentedAt,
+  });
+  if (!inserted) {
+    return { ok: false, reason: "athlete_id_mismatch" };
+  }
+  return { ok: true, identityId: inserted.id, reconnected: false };
+}
+
+export async function disconnectExternalIdentity(
+  db: DbExecutor,
+  input: {
+    athleteId: string;
+    sourceApp: string;
+    externalAthleteId?: string;
+  },
+) {
+  const now = new Date();
+  const filters = [
+    eq(athleteExternalIdentities.athleteId, input.athleteId),
+    eq(athleteExternalIdentities.sourceApp, input.sourceApp),
+  ];
+  if (input.externalAthleteId) {
+    filters.push(
+      eq(athleteExternalIdentities.externalAthleteId, input.externalAthleteId),
+    );
+  }
+  const rows = await db
+    .update(athleteExternalIdentities)
+    .set({
+      status: "disconnected",
+      disconnectedAt: now,
+      updatedAt: now,
+    })
+    .where(and(...filters))
+    .returning();
+  return rows;
+}
+
+export async function touchIdentityLastSync(
+  db: DbExecutor,
+  input: { sourceApp: string; externalAthleteId: string; at?: Date },
+) {
+  const now = input.at ?? new Date();
+  await db
+    .update(athleteExternalIdentities)
+    .set({ lastSyncAt: now, updatedAt: now })
+    .where(
+      and(
+        eq(athleteExternalIdentities.sourceApp, input.sourceApp),
+        eq(athleteExternalIdentities.externalAthleteId, input.externalAthleteId),
+        eq(athleteExternalIdentities.status, "linked"),
+      ),
+    );
 }

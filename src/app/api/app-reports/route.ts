@@ -11,6 +11,7 @@ import {
   publicErrorMessage,
   writeAppReportAudit,
   recordIntelligenceMetric,
+  assertSourceScopeMatchesPayload,
 } from "@/lib/intelligence-spine";
 import {
   ownershipErrorResponse,
@@ -89,6 +90,7 @@ export async function POST(request: Request) {
     authorizationHeader: request.headers.get("authorization"),
     signatureHeader: request.headers.get("x-ah-signature"),
     timestampHeader: request.headers.get("x-ah-timestamp"),
+    sourceHeader: request.headers.get("x-ah-source"),
     rawBody,
   });
   if (!auth.ok) {
@@ -121,6 +123,35 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: publicErrorMessage("VALIDATION_FAILED"), code: "VALIDATION_FAILED" },
       { status: 400 },
+    );
+  }
+
+  const payloadSourceApp =
+    parsedJson &&
+    typeof parsedJson === "object" &&
+    "sourceApp" in parsedJson &&
+    typeof (parsedJson as { sourceApp?: unknown }).sourceApp === "string"
+      ? (parsedJson as { sourceApp: string }).sourceApp
+      : parsedJson &&
+          typeof parsedJson === "object" &&
+          "sourceSystem" in parsedJson &&
+          typeof (parsedJson as { sourceSystem?: unknown }).sourceSystem === "string"
+        ? (parsedJson as { sourceSystem: string }).sourceSystem
+        : "";
+  const scope = assertSourceScopeMatchesPayload({
+    sourceScope: auth.sourceScope,
+    payloadSourceApp,
+  });
+  if (!scope.ok) {
+    recordIntelligenceMetric("ingest_auth_failures");
+    await writeAppReportAudit(db, {
+      outcome: "rejected",
+      errorCode: scope.errorCode,
+      requestId,
+    });
+    return NextResponse.json(
+      { error: publicErrorMessage(scope.errorCode), code: scope.errorCode },
+      { status: 401 },
     );
   }
 

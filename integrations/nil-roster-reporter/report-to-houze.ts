@@ -1,6 +1,6 @@
 /**
  * Server-only Athlete Houze reporter for NIL Roster-compatible apps
- * (Monster Collective / NIL Roster product surface).
+ * (Monster Collective / NIL Roster / Athlete Ledger).
  * Never import from client bundles.
  */
 
@@ -12,6 +12,7 @@ export type ReporterConfig = {
   hmacSecret?: string;
   maxAttempts?: number;
   fetchImpl?: typeof fetch;
+  sourceHeader?: "nil_roster";
 };
 
 export type DeliveryResult =
@@ -54,6 +55,9 @@ export async function sendAppReport(
       "content-type": "application/json",
       accept: "application/json",
     };
+    if (config.sourceHeader) {
+      headers["x-ah-source"] = config.sourceHeader;
+    }
     if (config.hmacSecret) {
       const ts = Math.floor(Date.now() / 1000);
       headers["x-ah-timestamp"] = String(ts);
@@ -119,7 +123,78 @@ export function loadReporterConfigFromEnv(
     env.ATHLETE_HOUZE_REPORT_TOKEN?.trim() || env.APP_REPORT_TOKEN?.trim();
   const hmacSecret = env.ATHLETE_HOUZE_REPORT_HMAC_SECRET?.trim();
   if (!endpoint || (!token && !hmacSecret)) return null;
-  return { endpoint, token, hmacSecret };
+  return { endpoint, token, hmacSecret, sourceHeader: "nil_roster" };
+}
+
+export type NilRosterOpportunityReport = {
+  externalAthleteId: string;
+  sourceRecordId: string;
+  occurredAt: string;
+  status: string;
+  category: string;
+  sourceRevision: string;
+  environment?: "local" | "test" | "staging" | "preview" | "production";
+  enrollmentKind?: "canary" | "production";
+};
+
+export function buildNilRosterOpportunityReport(
+  input: NilRosterOpportunityReport,
+) {
+  const enrollmentKind = input.enrollmentKind ?? "production";
+  const digest = createHash("sha256")
+    .update(
+      [
+        "nil.opportunity.updated",
+        input.sourceRecordId,
+        input.sourceRevision,
+      ].join("|"),
+    )
+    .digest("hex")
+    .slice(0, 40);
+  const reportedAt = new Date().toISOString();
+  const isCanary = enrollmentKind === "canary";
+
+  return {
+    schemaVersion: "1.0.0",
+    eventId: `nil-opportunity-${digest}`,
+    eventType: "nil.opportunity.updated" as const,
+    sourceSystem: "nil_roster",
+    sourceEnvironment: input.environment ?? "production",
+    externalAthleteId: input.externalAthleteId,
+    occurredAt: input.occurredAt,
+    receivedAt: reportedAt,
+    sourceRecordId: input.sourceRecordId,
+    evidenceCategory: "brand_nil",
+    verificationStatus: "source_attested",
+    consentScope: isCanary ? "support_team" : "restricted",
+    idempotencyKey: `nil_roster:${digest}`,
+    evidencePayload: {
+      title: "NIL opportunity updated",
+      summary:
+        "Opportunity activity recorded. Not athletic merit and not guaranteed earnings.",
+      metrics: {
+        status: input.status,
+        category: input.category,
+      },
+      domainHints: ["nil_market"],
+      attributes: {
+        sourceRevision: input.sourceRevision,
+        enrollmentKind,
+        ...(isCanary ? { synthetic_test_data: true } : {}),
+        notAthleticMerit: true,
+        notGuaranteedEarnings: true,
+      },
+    },
+    units: {},
+    provenance: {
+      sourceReferences: [
+        { type: "nil_roster_opportunity", id: input.sourceRecordId },
+      ],
+      deviceOrSystem: "nil_roster",
+      sourceRecordId: input.sourceRecordId,
+    },
+    confidence: { dataQuality: "high" as const },
+  };
 }
 
 export type NilRosterReportInput = {
@@ -139,6 +214,9 @@ export type NilRosterReportInput = {
   metrics?: Record<string, number | string | boolean>;
   idempotencyKey?: string;
   environment?: "local" | "test" | "staging" | "preview" | "production";
+  sourceRecordId?: string;
+  sourceRevision?: string;
+  enrollmentKind?: "canary" | "production";
 };
 
 /** Call only after the NIL Roster source write has committed. */
@@ -148,6 +226,24 @@ export async function reportNilRosterEventToAthleteHouze(
   const config = loadReporterConfigFromEnv();
   if (!config) {
     return { ok: false, skipped: true, reason: "reporter_env_not_configured" };
+  }
+
+  if (input.eventType === "nil.opportunity.updated") {
+    const sourceRecordId = input.sourceRecordId ?? input.nilAthleteId;
+    const sourceRevision =
+      input.sourceRevision ??
+      `${input.occurredAt}:${String(input.metrics?.status ?? "updated")}`;
+    const report = buildNilRosterOpportunityReport({
+      externalAthleteId: input.nilAthleteId,
+      sourceRecordId,
+      occurredAt: input.occurredAt,
+      status: String(input.metrics?.status ?? "updated"),
+      category: String(input.metrics?.category ?? "other"),
+      sourceRevision,
+      environment: input.environment,
+      enrollmentKind: input.enrollmentKind ?? "production",
+    });
+    return sendAppReport(report, config);
   }
 
   const eventId = `nil-${input.eventType}-${randomUUID()}`;
@@ -185,7 +281,7 @@ export async function reportNilRosterEventToAthleteHouze(
       deviceOrSystem: "nil_roster",
     },
     confidence: { dataQuality: "medium" as const },
-    consent: { sharingScope: "share_safe" as const },
+    consent: { sharingScope: "restricted" as const },
   };
 
   return sendAppReport(report, config);

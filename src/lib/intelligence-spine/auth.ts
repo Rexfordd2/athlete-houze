@@ -7,6 +7,7 @@ export type AuthFailureCode =
   | "AUTH_INVALID"
   | "AUTH_REPLAY"
   | "AUTH_NOT_CONFIGURED"
+  | "SOURCE_SCOPE_REQUIRED"
   | "ORIGIN_DENIED"
   | "RATE_LIMITED"
   | "PAYLOAD_TOO_LARGE";
@@ -40,6 +41,41 @@ export function getAppReportHmacSecret(): string | null {
     process.env.APP_REPORT_HMAC_SECRET?.trim() ||
     process.env.APP_REPORT_TOKEN?.trim();
   return secret || null;
+}
+
+export function getNilRosterAppReportToken(): string | null {
+  return process.env.APP_REPORT_TOKEN_NIL_ROSTER?.trim() || null;
+}
+
+export function getNilRosterAppReportHmacSecret(): string | null {
+  return (
+    process.env.APP_REPORT_HMAC_SECRET_NIL_ROSTER?.trim() ||
+    getNilRosterAppReportToken() ||
+    getAppReportHmacSecret()
+  );
+}
+
+export function nilRosterIngestConfigured(): boolean {
+  return Boolean(
+    getNilRosterAppReportToken() ||
+      process.env.APP_REPORT_HMAC_SECRET_NIL_ROSTER?.trim() ||
+      getAppReportToken() ||
+      process.env.APP_REPORT_HMAC_SECRET?.trim(),
+  );
+}
+
+export type AppReportSourceScope = "nil_roster" | "shared";
+
+export function parseSourceScopeHeader(
+  header: string | null | undefined,
+): AppReportSourceScope | null {
+  const raw = header?.trim().toLowerCase();
+  if (!raw) return "shared";
+  if (raw === "nil_roster") return "nil_roster";
+  if (raw === "vanta" || raw === "athlete_houze" || raw === "gamespeed") {
+    return "shared";
+  }
+  return null;
 }
 
 export function verifyBearerToken(
@@ -108,17 +144,47 @@ export function verifyHmacSignature(opts: {
   return { ok: true };
 }
 
+export type AppReportAuthSuccess = {
+  ok: true;
+  mode: "hmac" | "bearer";
+  sourceScope: AppReportSourceScope;
+};
+
 /**
  * Accept either Bearer token OR valid HMAC.
  * Prefer HMAC when both headers are present.
+ *
+ * Existing Vanta/canary senders omit X-AH-Source and keep using shared secrets.
+ * NIL Roster production enrollment may send `X-AH-Source: nil_roster`. When
+ * scoped NIL secrets exist they are required for that header; otherwise the
+ * shared secret is accepted so the synthetic canary path still works.
  */
 export function authenticateAppReportRequest(opts: {
   authorizationHeader: string | null | undefined;
   signatureHeader: string | null | undefined;
   timestampHeader: string | null | undefined;
   rawBody: string;
+  sourceHeader?: string | null | undefined;
   nowMs?: number;
-}): { ok: true; mode: "hmac" | "bearer" } | { ok: false; errorCode: AuthFailureCode } {
+}): AppReportAuthSuccess | { ok: false; errorCode: AuthFailureCode } {
+  const sourceScope = parseSourceScopeHeader(opts.sourceHeader);
+  if (sourceScope === null) {
+    return { ok: false, errorCode: "AUTH_INVALID" };
+  }
+
+  const scopedNilSecretsConfigured = Boolean(
+    process.env.APP_REPORT_TOKEN_NIL_ROSTER?.trim() ||
+      process.env.APP_REPORT_HMAC_SECRET_NIL_ROSTER?.trim(),
+  );
+  const token =
+    sourceScope === "nil_roster" && scopedNilSecretsConfigured
+      ? getNilRosterAppReportToken()
+      : getAppReportToken();
+  const hmacSecret =
+    sourceScope === "nil_roster"
+      ? getNilRosterAppReportHmacSecret()
+      : getAppReportHmacSecret();
+
   const hasHmacHeaders =
     Boolean(opts.signatureHeader?.trim()) ||
     Boolean(opts.timestampHeader?.trim());
@@ -128,19 +194,32 @@ export function authenticateAppReportRequest(opts: {
       rawBody: opts.rawBody,
       signatureHeader: opts.signatureHeader,
       timestampHeader: opts.timestampHeader,
+      secret: hmacSecret,
       nowMs: opts.nowMs,
     });
-    if (hmac.ok) return { ok: true, mode: "hmac" };
-    // If HMAC headers were attempted, do not silently fall through to a weak path
-    // unless bearer is also valid (dual-mode MVP).
-    const bearer = verifyBearerToken(opts.authorizationHeader);
-    if (bearer.ok) return { ok: true, mode: "bearer" };
+    if (hmac.ok) return { ok: true, mode: "hmac", sourceScope };
+    const bearer = verifyBearerToken(opts.authorizationHeader, token);
+    if (bearer.ok) return { ok: true, mode: "bearer", sourceScope };
     return hmac;
   }
 
-  const bearer = verifyBearerToken(opts.authorizationHeader);
+  const bearer = verifyBearerToken(opts.authorizationHeader, token);
   if (!bearer.ok) return bearer;
-  return { ok: true, mode: "bearer" };
+  return { ok: true, mode: "bearer", sourceScope };
+}
+
+/**
+ * A claimed athleteId is never an auth factor. Shared credentials may ingest
+ * nil_roster canary events. Production enrollment should send X-AH-Source.
+ */
+export function assertSourceScopeMatchesPayload(opts: {
+  sourceScope: AppReportSourceScope;
+  payloadSourceApp: string;
+}): { ok: true } | { ok: false; errorCode: AuthFailureCode } {
+  if (opts.sourceScope === "nil_roster" && opts.payloadSourceApp !== "nil_roster") {
+    return { ok: false, errorCode: "AUTH_INVALID" };
+  }
+  return { ok: true };
 }
 
 export function hashRawBody(rawBody: string): string {

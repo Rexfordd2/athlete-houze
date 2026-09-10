@@ -363,10 +363,12 @@ export function getPublicContractDocument() {
       fuzzyPersonalDataMatching: false,
       autoLinkOnClaimedAthleteId: false,
       unmappedBehavior: "quarantine_unresolved",
+      nilRosterProductionEnrollment: "pairing_code_plus_signed_in_source_user",
+      canaryDoesNotMarkConnected: true,
     },
     producerNotes: {
       nil_opportunity_updated:
-        "Each status/revision change needs a distinct eventId and idempotencyKey. Hashing opportunity+status without a source revision can suppress a later legitimate return to an earlier state.",
+        "Each status/revision change needs a distinct eventId and idempotencyKey derived from the stable source record plus an immutable sourceRevision. Hashing opportunity+status without a source revision can suppress a later legitimate return to an earlier state. Synthetic canary delivery never marks Connected. Production Connected requires consented account ownership plus an actual production nil.opportunity.updated delivery. Private deal amounts, contracts, and business contacts stay out of public Passports and college drafts. Opportunity activity is not athletic merit or guaranteed earnings.",
       gamespeed_round_completed:
         "Import only saved round fields. This is app-recorded practice evidence, not independently verified football performance. Coach-facing use requires a separate athlete share choice.",
     },
@@ -379,6 +381,7 @@ export function getPublicContractDocument() {
           "X-AH-Signature: sha256=<hex>",
           "X-AH-Timestamp: <unix-seconds>",
           "X-AH-Key-Id: <optional>",
+          "X-AH-Source: nil_roster (production enrollment; canary may omit)",
         ],
       },
       replayWindowSeconds: 300,

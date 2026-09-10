@@ -8,9 +8,14 @@ import {
   APP_REPORT_MAX_BYTES,
 } from "./contract";
 import { hashRawBody } from "./auth";
-import { resolveAthleteIdentity } from "./identity";
+import { resolveAthleteIdentity, touchIdentityLastSync } from "./identity";
 import { normalizePayloadMeasurements } from "./units";
 import { sanitizeUntrustedReportText } from "./redaction";
+import {
+  forceNilOpportunityConsent,
+  isNilCanaryReport,
+  sanitizeNilRosterPayload,
+} from "./nil-roster-privacy";
 import {
   recordHealthySourceSync,
   recordIngestLatency,
@@ -49,6 +54,30 @@ function sanitizePayload(data: AppReportInput): AppReportInput {
       normalizedUnit: m.normalizedUnit,
       normalizedValue: m.normalizedValue,
     }));
+  }
+  if (data.sourceApp === "nil_roster") {
+    const cleaned = sanitizeNilRosterPayload(payload as Record<string, unknown>);
+    const enrollmentKind = isNilCanaryReport({
+      externalAthleteId: data.externalAthleteId,
+      payload: cleaned,
+    })
+      ? "canary"
+      : "production";
+    if (data.eventType === "nil.opportunity.updated") {
+      data = {
+        ...data,
+        payload: cleaned,
+        consent: {
+          ...data.consent,
+          ...forceNilOpportunityConsent({
+            sharingScope: data.consent?.sharingScope,
+            enrollmentKind,
+          }),
+        },
+      };
+      return data;
+    }
+    return { ...data, payload: cleaned };
   }
   return { ...data, payload };
 }
@@ -242,6 +271,12 @@ export async function ingestAppReport(
   if (outcome === "accepted") {
     recordIntelligenceMetric("source_events_accepted");
     recordHealthySourceSync();
+    if (identityStatus === "linked" && data.sourceApp === "nil_roster") {
+      await touchIdentityLastSync(db, {
+        sourceApp: data.sourceApp,
+        externalAthleteId: data.externalAthleteId,
+      });
+    }
   }
   recordIngestLatency(Date.now() - started);
 

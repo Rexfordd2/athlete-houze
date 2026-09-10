@@ -224,6 +224,20 @@ function bundleFixture() {
         stale: false,
       },
     ],
+    nilRosterConnection: {
+      sourceApp: "nil_roster",
+      status: "not_connected",
+      enrollmentKind: "none",
+      externalAthleteId: null,
+      consentedAt: null,
+      backfillConsentedAt: null,
+      lastSyncAt: null,
+      disconnectedAt: null,
+      linkedReportCount: 0,
+      productionReportCount: 0,
+      canaryReportCount: 0,
+      reason: "fixture",
+    },
     graph: {
       nodes: [
         { id: "movement_performance", sourceApps: ["vanta"], evidenceEventIds: ["evt-perf"] },

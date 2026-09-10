@@ -110,6 +110,17 @@ export function projectIntelligenceForRole(opts: {
     briefs,
     sync: includeDiagnostics ? bundle.sync : [],
     connectivity: includeDiagnostics ? bundle.connectivity : [],
+    nilRosterConnection:
+      viewerRole === "athlete" ||
+      viewerRole === "parent" ||
+      viewerRole === "administrator"
+        ? bundle.nilRosterConnection
+        : {
+            ...bundle.nilRosterConnection,
+            externalAthleteId: null,
+            reason:
+              "NIL Roster connection details are available only to the athlete, parent, or administrator.",
+          },
     ai: includeDiagnostics
       ? bundle.ai
       : { used: bundle.ai.used, fallbackReason: null, stale: bundle.ai.stale },

@@ -1,6 +1,8 @@
 import type { AppReportRow } from "@/db/schema";
 import type { StakeholderRole } from "./contract";
 import { ROLE_FIELD_ACCESS } from "./role-access";
+import { publicSafeNilSummary } from "./nil-roster-privacy";
+import { currentNilOpportunityReport } from "./nil-roster-revisions";
 
 export type PassportField =
   | {
@@ -69,6 +71,42 @@ function latestOf(
     .sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime())[0];
 }
 
+function nilReadinessField(
+  reports: AppReportRow[],
+  allowed: boolean,
+): PassportField {
+  if (!allowed) {
+    return {
+      key: "nil_readiness",
+      label: "NIL activity",
+      value: null,
+      reason: "unauthorized",
+      restricted: true,
+    };
+  }
+  const current =
+    currentNilOpportunityReport(reports) ??
+    latestOf(reports, (x) => x.eventType === "nil.readiness.updated");
+  if (!current) {
+    return {
+      key: "nil_readiness",
+      label: "NIL activity",
+      value: null,
+      reason: "missing",
+      restricted: true,
+    };
+  }
+  return {
+    key: "nil_readiness",
+    label: "NIL activity",
+    value: publicSafeNilSummary(current.payload),
+    sourceApp: current.sourceApp,
+    evidenceEventId: current.eventId,
+    occurredAt: current.occurredAt.toISOString(),
+    restricted: false,
+  };
+}
+
 /**
  * Permission-aware passport projection from spine reports.
  * Restricted categories (health/recovery/education/private contact/compliance/minor)
@@ -119,17 +157,7 @@ export function buildPassportFromReports(opts: {
       latestOf(r, (x) => x.eventType === "brand.metric.updated"),
       access.has("brand_metrics"),
     ),
-    fieldFromReport(
-      "nil_readiness",
-      "NIL readiness",
-      latestOf(
-        r,
-        (x) =>
-          x.eventType === "nil.readiness.updated" ||
-          x.eventType === "nil.opportunity.updated",
-      ),
-      access.has("nil_readiness"),
-    ),
+    nilReadinessField(r, access.has("nil_readiness")),
   ];
 
   const readinessIndicators = [

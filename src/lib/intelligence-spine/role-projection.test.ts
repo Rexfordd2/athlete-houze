@@ -49,6 +49,20 @@ function bundle(): IntelligenceBundle {
         stale: false,
       },
     ],
+    nilRosterConnection: {
+      sourceApp: "nil_roster",
+      status: "not_connected",
+      enrollmentKind: "none",
+      externalAthleteId: null,
+      consentedAt: null,
+      backfillConsentedAt: null,
+      lastSyncAt: null,
+      disconnectedAt: null,
+      linkedReportCount: 0,
+      productionReportCount: 0,
+      canaryReportCount: 0,
+      reason: "No consented NIL Roster production account is linked.",
+    },
     graph: {
       nodes: [
         {

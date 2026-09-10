@@ -153,12 +153,14 @@ The canary passes only if **all** hold:
 - no outreach is sent;
 - cleanup leaves no residue.
 
+Canary success is **not** production Connected. Production NIL enrollment is a separate consented ownership path. See [NIL_ROSTER_SENDER_GUIDE.md](./NIL_ROSTER_SENDER_GUIDE.md).
+
 ## 7. Current blockers
 
 | Blocker | Needed |
 |---------|--------|
 | Vanta repository unavailable | Local path or clone URL |
-| NIL Roster repository unavailable | Local path or clone URL behind `athlete-ledger-beta.vercel.app/app` |
+| NIL Roster repository | `Rexfordd2/nil-biz-matcher` production project `athlete-ledger`. Do not publish this integration through `athlete-ledger-beta` or `beta.athletehouze.com`. |
 | Migrations `0015`-`0020` unapplied | Founder approval |
 | `APP_REPORT_TOKEN` unset | Founder configuration |
 | Clerk production configuration unconfirmed | Founder configuration |

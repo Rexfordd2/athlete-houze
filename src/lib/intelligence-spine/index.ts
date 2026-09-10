@@ -19,3 +19,6 @@ export * from "./fixtures";
 export * from "./observability";
 export * from "./connectivity";
 export * from "./session-adapter";
+export * from "./nil-roster-privacy";
+export * from "./nil-roster-revisions";
+export * from "./nil-roster-connect";

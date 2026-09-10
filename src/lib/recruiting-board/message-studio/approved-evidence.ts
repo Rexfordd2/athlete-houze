@@ -21,6 +21,12 @@ const PRIVATE_ATTRIBUTE_KEYS = new Set([
   "parent_email",
   "medical_note",
   "financial_record",
+  "deal_amount",
+  "deal_value",
+  "nil_contract",
+  "business_contact",
+  "nil_compensation",
+  "contract_value",
 ]);
 
 function verificationFromSource(
@@ -131,6 +137,12 @@ export async function loadApprovedAthleteEvidence(
   const items: ApprovedEvidenceItem[] = [];
   for (const row of rows) {
     if (PRIVATE_ATTRIBUTE_KEYS.has(row.attributeKey)) continue;
+    if (
+      row.attributeKey.startsWith("nil_") &&
+      row.attributeKey !== "nil_readiness_status"
+    ) {
+      continue;
+    }
     if (row.visibility === "athlete_private" || row.visibility === "operator_only") {
       continue;
     }

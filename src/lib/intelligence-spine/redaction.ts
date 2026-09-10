@@ -31,6 +31,8 @@ export function publicErrorMessage(errorCode: string): string {
       return "Request timestamp outside replay window";
     case "AUTH_NOT_CONFIGURED":
       return "Ingestion is not configured";
+    case "SOURCE_SCOPE_REQUIRED":
+      return "Unauthorized";
     case "ORIGIN_DENIED":
       return "Origin not allowed";
     case "RATE_LIMITED":

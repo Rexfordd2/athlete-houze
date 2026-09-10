@@ -99,9 +99,14 @@ export function normalizeIncomingEvidenceEvent(input: unknown): unknown {
   }
 
   const eventType = asString(input.eventType) ?? "";
+  const requestedCategory = asString(input.evidenceCategory);
   const evidenceCategory =
-    asString(input.evidenceCategory) ??
-    (eventType ? inferEvidenceCategory(eventType) : undefined);
+    requestedCategory &&
+    (EVIDENCE_CATEGORIES as readonly string[]).includes(requestedCategory)
+      ? requestedCategory
+      : eventType
+        ? inferEvidenceCategory(eventType)
+        : undefined;
   const verificationStatus =
     asString(input.verificationStatus) ?? "source_attested";
   const sourceRecordId =

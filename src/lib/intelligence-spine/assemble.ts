@@ -21,6 +21,10 @@ import {
   type SourceConnectivity,
 } from "./connectivity";
 import {
+  loadNilRosterConnectionView,
+  type NilRosterConnectionView,
+} from "./nil-roster-connect";
+import {
   recordProjectionFailure,
   recordProjectionSuccess,
   recordIntelligenceMetric,
@@ -58,6 +62,7 @@ export type IntelligenceBundle = {
   }>;
   sync: SyncStatus[];
   connectivity: SourceConnectivity[];
+  nilRosterConnection: NilRosterConnectionView;
   graph: ReturnType<typeof buildAthleteGraphFromReports>;
   passport: ReturnType<typeof buildPassportFromReports>;
   momentum: ReturnType<typeof computeSpineMomentum>;
@@ -203,7 +208,29 @@ export async function assembleAthleteIntelligence(
     }
 
     const sync = buildSyncStatus(reports);
-    const connectivity = buildSourceConnectivity({ sync });
+    let nilConnection: Awaited<ReturnType<typeof loadNilRosterConnectionView>> | null =
+      null;
+    try {
+      nilConnection = await loadNilRosterConnectionView(db, opts.athleteId);
+    } catch {
+      nilConnection = null;
+    }
+    const connectivity = buildSourceConnectivity({
+      sync,
+      connections: nilConnection
+        ? [
+            {
+              sourceApp: "nil_roster",
+              status: nilConnection.status,
+              enrollmentKind: nilConnection.enrollmentKind,
+              consentedAt: nilConnection.consentedAt,
+              lastSyncAt: nilConnection.lastSyncAt,
+              productionReportCount: nilConnection.productionReportCount,
+              canaryReportCount: nilConnection.canaryReportCount,
+            },
+          ]
+        : [],
+    });
     const empty = reports.length === 0;
     const partial =
       sync
@@ -245,6 +272,21 @@ export async function assembleAthleteIntelligence(
       })),
       sync,
       connectivity,
+      nilRosterConnection: nilConnection ?? {
+        sourceApp: "nil_roster",
+        status: "not_connected",
+        enrollmentKind: "none",
+        externalAthleteId: null,
+        consentedAt: null,
+        backfillConsentedAt: null,
+        lastSyncAt: null,
+        disconnectedAt: null,
+        linkedReportCount: 0,
+        productionReportCount: 0,
+        canaryReportCount: 0,
+        reason:
+          "NIL Roster connection status could not be loaded. Connected is not claimed.",
+      },
       graph,
       passport,
       momentum,
