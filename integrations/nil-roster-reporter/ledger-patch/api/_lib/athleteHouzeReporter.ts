@@ -70,13 +70,22 @@ export function isAllowedHouzeEndpoint(
 ): boolean {
 	try {
 		const url = new URL(endpoint)
+		const host = url.hostname.toLowerCase()
+		if (host === 'beta.athletehouze.com') return false
+		const path = url.pathname.replace(/\/$/, '')
 		if (env.NODE_ENV === 'test' || env.ATHLETE_HOUZE_ALLOW_LOCAL_ENDPOINT === 'true') {
-			return url.protocol === 'http:' || url.protocol === 'https:'
+			const localHost =
+				host === 'localhost' ||
+				host === '127.0.0.1' ||
+				host === 'athletehouze.com' ||
+				host === 'www.athletehouze.com' ||
+				host.endsWith('.test')
+			return (url.protocol === 'http:' || url.protocol === 'https:') && localHost
 		}
 		return (
 			url.protocol === 'https:' &&
-			(url.hostname === 'athletehouze.com' || url.hostname === 'www.athletehouze.com') &&
-			url.pathname.replace(/\/$/, '') === '/api/app-reports'
+			(host === 'athletehouze.com' || host === 'www.athletehouze.com') &&
+			path === '/api/app-reports'
 		)
 	} catch {
 		return false

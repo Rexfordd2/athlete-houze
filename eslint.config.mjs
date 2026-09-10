@@ -16,6 +16,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Node service CommonJS preload (must use require for Module hook)
     "services/recruiting-engine/**/*.cjs",
+    "integrations/nil-roster-reporter/ledger-patch/**",
   ]),
 ]);
 

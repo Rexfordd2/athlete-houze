@@ -31,5 +31,10 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "services/recruiting-engine", "scripts/recruiting-board-production-integration-qa.ts"]
+  "exclude": [
+    "node_modules",
+    "services/recruiting-engine",
+    "scripts/recruiting-board-production-integration-qa.ts",
+    "integrations/nil-roster-reporter/ledger-patch"
+  ]
 }
