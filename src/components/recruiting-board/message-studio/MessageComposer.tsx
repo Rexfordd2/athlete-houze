@@ -22,16 +22,19 @@ const OUTCOME_LABELS: Partial<Record<MessageOutcome, string>> = {
   wrong_contact_path: "Wrong contact path",
 };
 
-const PASSPORT_SHARE_URL_RE =
-  /https?:\/\/[^\s]+\/passport\/share\/[A-Za-z0-9_-]+/gi;
+const PASSPORT_SHARE_PATH_RE = /\/passport\/share\/[A-Za-z0-9_-]+/gi;
 
 function retainedPassportShareUrls(
   body: string,
   activeUrl: string | null | undefined,
 ): string[] {
-  const found = body.match(PASSPORT_SHARE_URL_RE) ?? [];
-  const active = activeUrl?.split("?")[0] ?? null;
-  return [...new Set(found.filter((url) => !active || url.split("?")[0] !== active))];
+  const found = body.match(PASSPORT_SHARE_PATH_RE) ?? [];
+  const activePath = activeUrl?.split("?")[0]?.replace(/^https?:\/\/[^/]+/i, "") ?? null;
+  return [
+    ...new Set(
+      found.filter((path) => !activePath || path.split("?")[0] !== activePath),
+    ),
+  ];
 }
 
 function saveLabel(state: SaveUiState): string {

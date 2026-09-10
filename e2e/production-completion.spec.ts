@@ -793,6 +793,9 @@ test.describe("production completion Prompt 2", () => {
         .filter({ hasText: /message body/i })
         .locator("textarea");
       await expect(bodyArea).toHaveValue(/\/passport\/share\//);
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible({
+        timeout: 30_000,
+      });
 
       await page.goto(
         `/dashboard/recruiting-board/drafts?session=${encodeURIComponent(sessionId)}&target=${encodeURIComponent(secondSchool.targetId!)}`,
