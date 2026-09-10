@@ -39,4 +39,25 @@ describe("production deploy workflow", () => {
     expect(source).toContain("health.launchReady !== true");
     expect(source).toContain("authenticatedWorkflowReady");
   });
+
+  it("requires Production environment Cloudflare secrets and Clerk var with an owner settings action", () => {
+    const source = readFileSync(
+      path.join(process.cwd(), ".github/workflows/deploy-production.yml"),
+      "utf8",
+    );
+    expect(source).toContain("environment: production");
+    expect(source).toContain("secrets.CLOUDFLARE_ACCOUNT_ID");
+    expect(source).toContain("secrets.CLOUDFLARE_API_TOKEN");
+    expect(source).toContain("vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY");
+    expect(source).toContain("Missing production secret: CLOUDFLARE_ACCOUNT_ID");
+    expect(source).toContain("Missing production secret: CLOUDFLARE_API_TOKEN");
+    expect(source).toContain(
+      "Missing production variable: NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
+    );
+    expect(source).toContain("Settings → Environments → Production");
+    expect(source).toContain("settings/environments/17632088293/edit");
+    expect(source).toContain("do not rerun historical release 34437900072");
+    expect(source).toContain("deploy:sites");
+    expect(source).not.toContain("deploy:sites:preview");
+  });
 });
