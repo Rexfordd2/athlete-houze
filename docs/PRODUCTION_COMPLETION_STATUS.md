@@ -1,5 +1,108 @@
 # Production completion status
 
+**Prompt:** 2 — authenticated production journeys (Studio, Graph, Passport, next actions)  
+**Date:** 2026-09-10  
+**Branch:** `cursor/clerk-e2e-accounts-bd58`  
+**This document never contains credentials, emails, tokens, or Clerk subjects.**
+
+## Verdict
+
+| Gate | Status |
+| --- | --- |
+| Prompt 2 overall / core acceptance | **NOT PASS** |
+| Production release identity | **PASS** |
+| Beta freeze | **PASS** |
+| Quality gates (typecheck, lint, unit tests, Cloudflare build) | **PASS** |
+| Production deploy (`athlete-houze` only, secrets preserved) | **PASS** |
+| Ticket sign-in + `/api/auth/check` | **PASS** |
+| Athlete dashboard shell (`[data-active-athlete]`) | **FAIL** |
+| Message Studio navigation / session | **NOT RUN** |
+| Draft save (refresh, return, offline, conflict) | **NOT RUN** |
+| Graph values / units / dates / evidence / sharing | **NOT RUN** |
+| Two college-specific supported drafts | **NOT RUN** |
+| Invented measurement / roster / offer / scholarship rejection | **NOT RUN** |
+| Passport ownership, visibility, expiry, revocation | **NOT RUN** |
+| Cross-athlete denial + required parent review | **NOT RUN** |
+| Next actions across Home, Intelligence, Autopilot | **NOT RUN** |
+| Manual edit during AI failure; copy ≠ send | **NOT RUN** |
+
+Required journeys that are failed, blocked, or untested keep core acceptance at **NOT PASS**.
+
+## Current environment (verified after Prompt 2 deploy)
+
+| Surface | Host | `appMode` | `releaseSha` | `launchReady` |
+| --- | --- | --- | --- | --- |
+| Production | `athletehouze.com` | `production` | `4b0a1f082c97c5f8ecd288d95ea2b1581fac8bda` | `true` |
+| Production www | `www.athletehouze.com` | (apex alias, 301 to apex) | same Worker | — |
+| Beta (frozen) | `beta.athletehouze.com` | `preview` | `f68801d5e40da527fbd9ab1262db9d6078a30627` | `false` |
+| Preview Worker | `athlete-houze-football-beta-preview.athlete-houze.workers.dev` | `preview` | `f68801d5e40da527fbd9ab1262db9d6078a30627` | `false` |
+
+| Deploy field | Value |
+| --- | --- |
+| Command | `npm run deploy:sites` |
+| Worker | `athlete-houze` only |
+| Version ID | `f012aea5-7e9a-4087-b828-eb659fa2adba` |
+| Bindings shown | `SITE_URL`, `PROOF_SPRINT_CHECKOUT_URL` |
+| Runtime secrets | preserved (`keep_vars: true`; Clerk secret was not rotated) |
+| Production database | unchanged (no migration) |
+| Rollback SHA | `3c1137e93adc8d4f8d9ba809bcaeb6d206d2880f` |
+| Beta / preview Worker | not deployed, not authenticated against, not written |
+
+## Quality gates (this branch)
+
+| Gate | Result |
+| --- | --- |
+| `npx tsc --noEmit` | pass |
+| `npm run lint` | 0 errors (9 pre-existing warnings elsewhere) |
+| `npm test` | 2134 passed, 1 skipped |
+| `npm run build:sites` | pass, baked `releaseSha` `4b0a1f0…` |
+
+## Authenticated production evidence (Prompt 2)
+
+Target: `https://athletehouze.com`. Harness: Clerk testing token + `clerk.signIn({ emailAddress })` ticket path. Accounts A/B/C from Prompt 1. No passwords.
+
+Command:
+
+```
+PLAYWRIGHT_BASE_URL=https://athletehouze.com AH_AUTHENTICATED_ACCEPTANCE=required AH_PRODUCTION_COMPLETION=required npx playwright test e2e/production-completion.spec.ts --project=chromium
+```
+
+What actually ran:
+
+1. Clerk setup passed.
+2. Ticket sign-in completed. `/api/auth/check` returned 200 `authenticated: true`. `/dashboard/auth-check` HTML stayed authenticated (did not bounce to Sign in).
+3. The athlete Home/shell never exposed `[data-active-athlete]`.
+4. Repeated terminal state on `https://athletehouze.com/dashboard`: **`/api/athlete-context` 401 `SIGNED_OUT/signed_out` while `/api/auth/check` is 200**.
+5. Spec aborted before Message Studio, drafts, Graph, Passport, parent/coach, or next-action assertions. Parent and coach tickets were not minted on the latest run (lazy sign-in after the athlete board).
+
+One earlier run reached Settings chrome as Preview Athlete Reed with Sign out visible and the full tool rail, still without an athlete badge (unresolved workspace projection). Later runs bounced between Sign in and `/dashboard` without the badge.
+
+Youth parent-review of outreach was **not** exercised on the adult fixture. Unit coverage for pending parent-review blocking copy remains in `message-studio.test.ts`; that is not a substitute for the required production journey.
+
+## Fixes deployed in this prompt (not sufficient for journey PASS)
+
+- Message Studio author vs parent-reviewer gates, invented-claim copy block, parent-review endpoint, Passport share expiry, Graph evidence date/visibility attributes (live from `627364a`, still in `4b0a1f0`).
+- Home `loadNextStep` bounds owned-board first-paint with `withDbTimeout` (8s).
+- `/api/athlete-context` no longer uses `auth.protect()`; Clerk context without protect, handler still fail-closes (same pattern as Save Board claim). **Did not clear the SIGNED_OUT vs auth/check disagreement.**
+- Playwright: ticket retry, already-signed-in recovery, athlete-context branching, production host gate. E2E-only commits after `4b0a1f0` were not required for this SHA.
+
+## Blocker to clear before re-running journeys
+
+`resolveActiveAthleteContext` / `getOrCreateAuthenticatedUser` reports `SIGNED_OUT` on `/api/athlete-context` for a request whose `/api/auth/check` canary (same `auth()` helper, same Playwright cookie jar) is authenticated. Dashboard layout therefore renders unresolved chrome (no `[data-active-athlete]`). Until those two routes agree on a live session, Prompt 2 journeys cannot start.
+
+Do not treat unit tests or the ticket canary as journey PASS.
+
+## Explicitly not done
+
+- No beta deploy, beta authenticated test, beta data write, or preview config change
+- No Prompt 2 journey marked PASS
+- No live Stripe, no automated outreach
+- No passwords requested or committed
+
+---
+
+# Prompt 1 record (historical)
+
 **Prompt:** 1 — unblock existing synthetic Clerk accounts  
 **Date:** 2026-09-10  
 **Branch:** `cursor/clerk-e2e-accounts-bd58`  
@@ -20,7 +123,7 @@
 
 Authenticated product journeys (Studio, Autopilot, Graph, Passport, invitations) were **not** run in this prompt.
 
-## Current environment (read-only)
+## Current environment at Prompt 1 close (read-only)
 
 | Surface | Host | `appMode` | `releaseSha` | `launchReady` |
 | --- | --- | --- | --- | --- |
