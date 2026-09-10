@@ -75,6 +75,14 @@ A repository **owner/admin** (not the Cursor GitHub App) must set GitHub Environ
 
 The workflow still deploys only `athlete-houze` via `npm run deploy:sites`, still runs typecheck/lint/test/`build:sites`, still refuses non-main refs, and still smoke-checks `/api/healthz`, `/opportunity-scan`, and `/proof-sprint` in manual checkout mode.
 
+## Local verification (this agent)
+
+| Check | Result |
+| --- | --- |
+| `npx vitest run src/lib/deployment/launch-readiness.test.ts src/lib/launch/launch-offer.test.ts` | **12 passed** |
+| Production `GET /api/healthz` after this prompt | `releaseSha` still `20ccc52e29421a14d5a1507e213f71a46f06e486`, `launchReady: true` |
+| Beta `GET /api/healthz` after this prompt | `releaseSha` still `f68801d5e40da527fbd9ab1262db9d6078a30627`, `appMode: preview` |
+
 ## Workflow exercise result
 
 | Action | Result |
