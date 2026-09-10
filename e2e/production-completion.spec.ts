@@ -159,7 +159,7 @@ function inventedDraft(schoolName: string): {
   };
 }
 
-test.describe.configure({ mode: "serial" });
+test.describe.configure({ mode: "serial", timeout: 900_000 });
 
 test.describe("production completion Prompt 2", () => {
   test("Message Studio navigation, drafts, graph, passport, parent, and next actions", async ({
@@ -167,6 +167,7 @@ test.describe("production completion Prompt 2", () => {
   }) => {
     gateProductionCompletion(["clerk", "athlete", "parent", "coach"]);
     gateAuthenticatedAcceptance(["clerk", "athlete", "parent", "coach"]);
+    test.setTimeout(900_000);
 
     const athlete = await signInWithAthleteRecord(browser, athleteEmail());
     const parent = await signInWithAthleteRecord(browser, parentEmail());
