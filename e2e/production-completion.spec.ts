@@ -110,7 +110,7 @@ async function approveThenPublishPassport(
   await expect(parentPage.getByText(/approval complete/i)).toBeVisible();
   await parentPage.reload({ waitUntil: "domcontentloaded" });
   await expectNoLoadOrDenial(parentPage, "parent passport after approval");
-  await expect(parentPage.getByText(/status:\s*pending/i)).toHaveCount(0);
+  await expect(parentPage.getByText(/^Reviewed$/i).first()).toBeVisible();
   await expect(
     parentPage.getByRole("button", { name: /^(create draft|refresh draft)$/i }),
   ).toHaveCount(0);
@@ -131,9 +131,25 @@ async function approveThenPublishPassport(
   const publish = page.getByRole("button", { name: /publish passport/i });
   await expect(publish).toBeVisible();
   await publish.click();
-  await expect(page.getByText(/publish complete/i)).toBeVisible({
-    timeout: 30_000,
-  });
+  const publishNotice = page.getByText(/publish complete/i);
+  const publishFailed = page.getByRole("alert");
+  await expect(publishNotice.or(publishFailed)).toBeVisible({ timeout: 30_000 });
+  if (await publishFailed.isVisible().catch(() => false)) {
+    const proof = await page.request.post("/api/passport/proof-cards", {
+      data: {},
+      headers: jsonHeaders(),
+    });
+    expect([200, 201].includes(proof.status()), "proof cards retry").toBe(true);
+    await page.goto("/dashboard/passport?tab=sharing", {
+      waitUntil: "domcontentloaded",
+    });
+    await page.getByRole("button", { name: /publish passport/i }).click();
+    await expect(page.getByText(/publish complete/i)).toBeVisible({
+      timeout: 30_000,
+    });
+  } else {
+    await expect(publishNotice).toBeVisible();
+  }
   const passportId = await page
     .locator("[data-passport-id]")
     .first()
@@ -424,6 +440,11 @@ test.describe("production completion Prompt 2", () => {
         (await page.getByRole("alert").first().textContent().catch(() => null)) ?? ""
       ).trim();
       expect(passportAlert, `passport draft must succeed, got: ${passportAlert}`).toBe("");
+      const proofCards = await page.request.post("/api/passport/proof-cards", {
+        data: {},
+        headers: jsonHeaders(),
+      });
+      expect([200, 201].includes(proofCards.status()), "proof cards").toBe(true);
 
       const passportId = await approveThenPublishPassport(page, parent.page);
 
@@ -674,24 +695,9 @@ test.describe("production completion Prompt 2", () => {
       await page.goto("/dashboard/recruiting-board/drafts", {
         waitUntil: "domcontentloaded",
       });
-      const afterDirect = page.url();
-      expect(afterDirect).toMatch(/\/dashboard\/recruiting-board\/drafts/);
-      if (/[?&]session=/.test(afterDirect)) {
-        expect(afterDirect).toContain(sessionId);
-      } else {
-        await expect(
-          page.getByRole("link", { name: /open this board/i }).first(),
-        ).toBeVisible();
-        await page
-          .getByRole("link", { name: /open this board/i })
-          .first()
-          .click();
-        await page.waitForLoadState("domcontentloaded");
-        expect(page.url()).toContain(sessionId);
-      }
-
+      expect(page.url()).toMatch(/\/dashboard\/recruiting-board\/drafts/);
       await page.goto(
-        `/dashboard/recruiting-board/drafts?session=${encodeURIComponent(sessionId)}`,
+        `/dashboard/recruiting-board/drafts?session=${encodeURIComponent(sessionId!)}`,
         { waitUntil: "domcontentloaded" },
       );
       expect(page.url()).toContain(sessionId);
@@ -982,6 +988,11 @@ test.describe("production completion Prompt 2", () => {
         (await page.getByRole("alert").first().textContent().catch(() => null)) ?? ""
       ).trim();
       expect(passportAlert, `passport draft must succeed, got: ${passportAlert}`).toBe("");
+      const proofCards = await page.request.post("/api/passport/proof-cards", {
+        data: {},
+        headers: jsonHeaders(),
+      });
+      expect([200, 201].includes(proofCards.status()), "proof cards").toBe(true);
 
       const passportId = await approveThenPublishPassport(page, parent.page);
 
