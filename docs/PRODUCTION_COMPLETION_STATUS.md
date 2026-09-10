@@ -91,7 +91,7 @@ drafts are preserved.
 | Migration `0033_athlete_source_connections` | **NOT RUN** | intentionally unapplied |
 | Real-data bulk-approve impact | **UNKNOWN** | this environment’s `DATABASE_URL` is `athlete_houze_football_beta_preview`, not production. No production proof-card audit. No mass-revoke. |
 | Real three-athlete pilot | **NOT RUN** | not contacted; starts only after owner-led observation |
-| GitHub Production `CLOUDFLARE_ACCOUNT_ID` automation | **NOT RUN** | Wrangler path used; historical Actions gap is separate |
+| GitHub Production `CLOUDFLARE_ACCOUNT_ID` automation | **FAIL** | Push to `main` ran [Deploy Athlete Houze production](https://github.com/Rexfordd2/athlete-houze/actions/runs/34541366013) job `verify-deploy-smoke`. Stopped at “Verify required deployment configuration”: `Missing production secret: CLOUDFLARE_ACCOUNT_ID`. No `build:sites` / `deploy:sites` in that run. Live SHA stayed `f1a8b40`. This session cannot write GitHub environment secrets (API 403). |
 | Targeted Vitest (share scope + eligibility + passport) | **PASS** | 64 passed |
 | Full live Playwright suite | **PASS** | 3 passed in 3.9m (setup + eligible + below-threshold) |
 | `npm run build:sites` + `npm run deploy:sites` | **PASS** | baked and live `releaseSha=f1a8b4029ca2ac5155d10de84e84644e4f75ce8a` (Worker `a10b39bb-…`). Not rebuilt after e2e-only commits. |
@@ -101,9 +101,11 @@ below-threshold denial both succeeded on the final live product SHA.
 
 ## Remaining gaps
 
-- GitHub Production deploy automation still lacks a verified
-  `CLOUDFLARE_ACCOUNT_ID` in Actions. Wrangler from this session is the
-  working production path.
+- GitHub Production deploy automation failed on missing
+  `CLOUDFLARE_ACCOUNT_ID` in the `production` environment (run
+  `34541366013`). This agent cannot set that secret (Actions secrets API
+  403). Wrangler from this session remains the working production path.
+  Do not re-dispatch that workflow until the secret is present.
 - GameSpeed and Ledger remain not Connected; `0033` stays unapplied.
 - Sponsor dimension remains 0; eligibility does not require it.
 - Production proof-card rows that may have been blanket-approved before
