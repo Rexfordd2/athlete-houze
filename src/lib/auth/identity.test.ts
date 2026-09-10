@@ -10,6 +10,7 @@ vi.mock("@clerk/nextjs/server", () => ({
 
 import {
   AuthenticationRequiredError,
+  AuthRuntimeError,
   authenticatedCanaryPayload,
   getAuthenticatedIdentity,
   getOptionalAuthenticatedIdentity,
@@ -55,7 +56,7 @@ describe("auth identity helpers", () => {
     });
     await expect(getAuthenticatedIdentity()).resolves.toBeNull();
     await expect(requireAuthenticatedIdentity()).rejects.toBeInstanceOf(
-      AuthenticationRequiredError,
+      AuthRuntimeError,
     );
   });
 

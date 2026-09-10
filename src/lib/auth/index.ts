@@ -2,18 +2,22 @@ import "server-only";
 
 export {
   AuthenticationRequiredError,
+  AuthRuntimeError,
   authenticatedCanaryPayload,
   getAuthenticatedIdentity,
   getOptionalAuthenticatedIdentity,
   requireAuthenticatedIdentity,
+  resolveAuthenticatedIdentity,
   unauthorizedJsonResponse,
   type AuthenticatedIdentity,
+  type IdentityResolution,
   type OptionalAuthenticatedIdentity,
   type UnauthenticatedIdentity,
 } from "./identity";
 
 export {
   AccountDisabledError,
+  InternalUserProvisioningError,
   OwnershipAuthorizationError,
   assertNotDemoAthleteOwnership,
   getCurrentInternalUser,

@@ -128,12 +128,17 @@ export type InsertPolicyAcknowledgementsInput = {
 export interface OwnershipStore {
   findUserById(id: string): Promise<InternalUserRecord | null>;
   findUserByClerkSubject(subject: string): Promise<InternalUserRecord | null>;
+  findUserByEmail(email: string): Promise<InternalUserRecord | null>;
   insertUser(input: {
     email: string;
     fullName: string;
-    clerkSubject: string;
+    clerkSubject?: string | null;
     role?: "athlete" | "guardian" | "admin";
   }): Promise<InternalUserRecord>;
+  linkClerkSubject(
+    id: string,
+    clerkSubject: string,
+  ): Promise<InternalUserRecord>;
   updateUserProfile(
     id: string,
     patch: { email?: string; fullName?: string },

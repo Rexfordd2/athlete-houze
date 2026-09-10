@@ -1,9 +1,10 @@
 import "server-only";
 
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
-import { AuthenticationRequiredError } from "./identity";
+import { AuthenticationRequiredError, AuthRuntimeError } from "./identity";
 import {
   AccountDisabledError,
+  InternalUserProvisioningError,
   OwnershipAuthorizationError,
   getOrCreateAuthenticatedUser,
 } from "./internal-user";
@@ -57,6 +58,8 @@ export type AthleteContextReasonCode =
   | "db_unavailable"
   | "schema_not_ready"
   | "auth_forwarding_failed"
+  | "auth_runtime_failed"
+  | "user_provisioning_failed"
   | "parse_failed"
   | "network_failed"
   | "forbidden"
@@ -161,18 +164,23 @@ function asPrefill(
 
 function reasonFromUnknown(err: unknown): AthleteContextReasonCode {
   if (isSchemaNotReadyError(err)) return "schema_not_ready";
+  if (err instanceof AuthRuntimeError) return "auth_runtime_failed";
+  if (err instanceof InternalUserProvisioningError) {
+    return "user_provisioning_failed";
+  }
   const message = err instanceof Error ? err.message : String(err);
   if (/fetch|network|ECONN|ETIMEDOUT|timeout/i.test(message)) return "network_failed";
   if (/JSON|parse|syntax/i.test(message)) return "parse_failed";
   return "db_unavailable";
 }
 
-function logGateway(context: ActiveAthleteContext): void {
+function logGateway(context: ActiveAthleteContext, stage?: string): void {
   console.info(
     "[athlete-context]",
     context.correlationId,
     context.status,
     context.reasonCode,
+    stage ? `stage=${stage}` : "",
   );
 }
 
@@ -221,7 +229,25 @@ export async function resolveActiveAthleteContext(
   } catch (err) {
     if (err instanceof AuthenticationRequiredError) {
       const ctx = emptyContext("SIGNED_OUT", "signed_out", correlationId);
-      logGateway(ctx);
+      logGateway(ctx, "session_missing");
+      return ctx;
+    }
+    if (err instanceof AuthRuntimeError) {
+      const ctx = emptyContext(
+        "SERVER_ERROR",
+        "auth_runtime_failed",
+        correlationId,
+      );
+      logGateway(ctx, "auth_runtime");
+      return ctx;
+    }
+    if (err instanceof InternalUserProvisioningError) {
+      const ctx = emptyContext(
+        "SERVER_ERROR",
+        "user_provisioning_failed",
+        correlationId,
+      );
+      logGateway(ctx, `${err.stage}:${err.sqlState ?? "none"}`);
       return ctx;
     }
     if (err instanceof AccountDisabledError) {

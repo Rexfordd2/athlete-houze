@@ -10,8 +10,15 @@ import {
 } from "@/lib/auth";
 import { ClaimValidationError } from "./anonymous-claims";
 import { authorizeRecruitingBoardSession } from "./authorize-board-session";
-import { AuthenticationRequiredError, unauthorizedJsonResponse } from "@/lib/auth/identity";
-import { AccountDisabledError } from "@/lib/auth/internal-user";
+import {
+  AuthenticationRequiredError,
+  AuthRuntimeError,
+  unauthorizedJsonResponse,
+} from "@/lib/auth/identity";
+import {
+  AccountDisabledError,
+  InternalUserProvisioningError,
+} from "@/lib/auth/internal-user";
 import { AthleteGatewayError } from "./active-athlete-context";
 import { isSchemaNotReadyError } from "@/lib/db/schema-readiness";
 import { applyPrivateApiResponseHeaders } from "@/lib/http/private-no-store";
@@ -76,6 +83,15 @@ export function ownershipErrorResponse(err: unknown, request?: Request): NextRes
   }
   if (isSchemaNotReadyError(err)) {
     return schemaNotReadyJsonResponse(request);
+  }
+  if (
+    err instanceof AuthRuntimeError ||
+    err instanceof InternalUserProvisioningError ||
+    (err instanceof Error &&
+      (err.name === "AuthRuntimeError" ||
+        err.name === "InternalUserProvisioningError"))
+  ) {
+    return serverErrorJsonResponse(request, correlationId);
   }
   if (err instanceof AthleteGatewayError) {
     return serverErrorJsonResponse(request, err.correlationId);

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import {
   db,
   dbSupportsTransactions,
@@ -267,19 +267,42 @@ export function createDrizzleOwnershipStore(
         .limit(1);
       return row ? mapUser(row) : null;
     },
+    async findUserByEmail(email) {
+      const [row] = await executor
+        .select()
+        .from(users)
+        .where(eq(users.email, email))
+        .limit(1);
+      return row ? mapUser(row) : null;
+    },
     async insertUser(input) {
       const [row] = await executor
         .insert(users)
         .values({
           email: input.email,
           fullName: input.fullName,
-          clerkSubject: input.clerkSubject,
+          clerkSubject: input.clerkSubject ?? null,
           role: input.role ?? "athlete",
           accountStatus: "active",
         })
         .returning();
-      if (!row) throw new Error("insert_user_failed");
-      return mapUser(row);
+      if (row) return mapUser(row);
+      if (input.clerkSubject) {
+        const existing = await store.findUserByClerkSubject(input.clerkSubject);
+        if (existing) return existing;
+      }
+      throw new Error("insert_user_failed");
+    },
+    async linkClerkSubject(id, clerkSubject) {
+      const [row] = await executor
+        .update(users)
+        .set({ clerkSubject, updatedAt: new Date() })
+        .where(and(eq(users.id, id), isNull(users.clerkSubject)))
+        .returning();
+      if (row) return mapUser(row);
+      const existing = await store.findUserById(id);
+      if (existing?.clerkSubject === clerkSubject) return existing;
+      throw new Error("unique_clerk_subject");
     },
     async updateUserProfile(id, patch) {
       const [row] = await executor

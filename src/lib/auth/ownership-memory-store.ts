@@ -93,9 +93,23 @@ export function createMemoryOwnershipStore(): OwnershipStore {
       const id = usersBySubject.get(subject);
       return id ? (users.get(id) ?? null) : null;
     },
+    async findUserByEmail(email) {
+      const needle = email.trim().toLowerCase();
+      for (const row of users.values()) {
+        if (row.email.toLowerCase() === needle) return { ...row };
+      }
+      return null;
+    },
     async insertUser(input) {
-      if (usersBySubject.has(input.clerkSubject)) {
+      const clerkSubject = input.clerkSubject?.trim() || null;
+      if (clerkSubject && usersBySubject.has(clerkSubject)) {
         throw new Error("unique_clerk_subject");
+      }
+      const emailKey = input.email.trim().toLowerCase();
+      for (const row of users.values()) {
+        if (row.email.toLowerCase() === emailKey) {
+          throw new Error("unique_email");
+        }
       }
       const now = new Date();
       const row: InternalUserRecord = {
@@ -103,15 +117,30 @@ export function createMemoryOwnershipStore(): OwnershipStore {
         email: input.email,
         fullName: input.fullName,
         role: input.role ?? "athlete",
-        clerkSubject: input.clerkSubject,
+        clerkSubject,
         accountStatus: "active",
         activeAthleteId: null,
         createdAt: now,
         updatedAt: now,
       };
       users.set(row.id, row);
-      usersBySubject.set(input.clerkSubject, row.id);
+      if (clerkSubject) usersBySubject.set(clerkSubject, row.id);
       return { ...row };
+    },
+    async linkClerkSubject(id, clerkSubject) {
+      const existing = users.get(id);
+      if (!existing) throw new Error("user_not_found");
+      if (existing.clerkSubject && existing.clerkSubject !== clerkSubject) {
+        throw new Error("unique_clerk_subject");
+      }
+      const next = {
+        ...existing,
+        clerkSubject,
+        updatedAt: new Date(),
+      };
+      users.set(id, next);
+      usersBySubject.set(clerkSubject, id);
+      return { ...next };
     },
     async updateUserProfile(id, patch) {
       const existing = users.get(id);

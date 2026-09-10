@@ -305,6 +305,7 @@ describe("Save Board claim stability", () => {
     expect(intake).not.toMatch(/select\s+\*\s+from\s+recruiting_board_sessions/i);
     expect(internal).toContain("isCloudflareWorkersRuntime");
     expect(internal).toContain("currentUser");
+    expect(internal).toContain("WebSocketPair");
   });
 
   it("panel posts claim to dedicated API route instead of football server action", () => {
