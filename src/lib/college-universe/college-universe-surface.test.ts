@@ -57,6 +57,7 @@ describe("college universe surface contracts", () => {
     expect(backfillSql).not.toContain("INSERT INTO college_universe_athletic_programs");
     expect(backfillSql).not.toContain("INSERT INTO college_universe_athletic_program_sources");
     expect(getMigrationJournalTags()).toContain("0032_authenticated_athlete_link_backfill");
+    expect(getMigrationJournalTags()).toContain("0033_athlete_source_connections");
   });
 
   it("ships Browse All Colleges inside the FitMap shell", () => {
