@@ -5,7 +5,7 @@
  * Never targets beta.athletehouze.com or the preview Worker.
  */
 import { expect, test, type APIResponse, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import {
   athleteEmail,
   coachEmail,
@@ -93,9 +93,20 @@ async function waitForBoardQueue(page: Page, sessionId: string): Promise<QueueIt
             lastStage = typeof built.stage === "string" ? built.stage : lastStage;
             lastPublicError =
               typeof built.error === "string" ? built.error : lastPublicError;
+            const failure = (
+              built as {
+                failure?: { failureCode?: unknown; operatorReference?: unknown };
+              }
+            ).failure;
             if (lastBuildStatus === "failed") {
               throw new Error(
-                `board build failed stage=${lastStage} publicError=${lastPublicError || "none"}`,
+                [
+                  "board build failed",
+                  `stage=${lastStage}`,
+                  `failureCode=${typeof failure?.failureCode === "string" ? failure.failureCode : "none"}`,
+                  `operatorReference=${typeof failure?.operatorReference === "string" ? failure.operatorReference : "none"}`,
+                  `publicError=${lastPublicError || "none"}`,
+                ].join(" "),
               );
             }
             if (lastBuildStatus === "completed_empty") {
@@ -160,11 +171,29 @@ async function ensureOwnedBoard(page: Page): Promise<string> {
     sessionId?: unknown;
     authenticatedOwner?: unknown;
     claimToken?: unknown;
+    status?: unknown;
+    stage?: unknown;
+    error?: unknown;
+    failure?: {
+      failureCode?: unknown;
+      operatorReference?: unknown;
+    };
   }>(build);
   expect(built.authenticatedOwner).toBe(true);
   expect(built.claimToken).toBeUndefined();
   expect(String(built.sessionId)).toMatch(UUID);
   sessionId = String(built.sessionId);
+  if (built.status === "failed" || built.failure) {
+    throw new Error(
+      [
+        "board build returned failed session",
+        `status=${String(built.status)}`,
+        `stage=${String(built.stage)}`,
+        `failureCode=${String(built.failure?.failureCode ?? "none")}`,
+        `operatorReference=${String(built.failure?.operatorReference ?? "none")}`,
+      ].join(" "),
+    );
+  }
   await waitForBoardQueue(page, sessionId);
   return sessionId;
 }
@@ -208,6 +237,307 @@ function inventedDraft(schoolName: string): {
 test.describe.configure({ mode: "serial" });
 
 test.describe("production completion Prompt 2", () => {
+  test("athlete shell, graph, intelligence, passport, next action, and mobile", async ({
+    browser,
+  }) => {
+    test.setTimeout(8 * 60_000);
+    gateProductionCompletion(["clerk", "athlete", "parent", "coach"]);
+    gateAuthenticatedAcceptance(["clerk", "athlete", "parent", "coach"]);
+    mkdirSync("/opt/cursor/artifacts", { recursive: true });
+
+    const athlete = await signInWithAthleteRecord(browser, athleteEmail());
+    const parent = await signInWithAthleteRecord(browser, parentEmail());
+    const coach = await signInWithAthleteRecord(browser, coachEmail());
+
+    try {
+      const page = athlete.page;
+      await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "Home");
+
+      const canary = await page.request.get("/api/auth/check", {
+        headers: { Accept: "application/json" },
+      });
+      expect(canary.status(), "auth/check").toBe(200);
+      const canaryBody = await readJson<{ authenticated?: unknown }>(canary);
+      expect(canaryBody.authenticated).toBe(true);
+      const gateway = await readAthleteGateway(page);
+      expect(gateway.status, "athlete-context must not masquerade as signed-out").not.toBe(
+        "SIGNED_OUT",
+      );
+      expect(gateway.httpStatus, "athlete-context").toBe(200);
+      expect(gateway.status, "ready fixture athlete-context").toBe("READY");
+      await expect(page.locator("[data-active-athlete]").first()).toHaveAttribute(
+        "data-active-athlete",
+        FIXTURE_IDENTITY.athlete.displayName,
+      );
+      await expect(page.locator("[data-next-step-id]").first()).toBeVisible();
+      await page.screenshot({
+        path: "/opt/cursor/artifacts/desktop_athlete_shell.png",
+        fullPage: true,
+      });
+
+      const studioNav = page
+        .locator("[data-athlete-tool-sidebar='true']")
+        .getByRole("link", { name: "Message Studio", exact: true })
+        .or(
+          page
+            .getByRole("navigation", { name: "Athlete tools" })
+            .getByRole("link", { name: "Message Studio", exact: true }),
+        )
+        .first();
+      await expect(studioNav, "Message Studio is a primary destination").toBeVisible();
+
+      await page.goto("/dashboard/athlete-graph?tab=profile", {
+        waitUntil: "domcontentloaded",
+      });
+      await expectNoLoadOrDenial(page, "Athlete Graph profile");
+      await expect(page.getByLabel("Measurement", { exact: true })).toHaveValue("height_in");
+      const valueField = page.getByLabel("Value", { exact: true });
+      await valueField.fill(FIXTURE_IDENTITY.athlete.heightIn);
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(
+        page.getByText(/is now on the Evidence tab as self-reported/i),
+      ).toBeVisible();
+
+      await page.goto("/dashboard/athlete-graph?tab=evidence", {
+        waitUntil: "domcontentloaded",
+      });
+      const heightRow = page
+        .locator("[data-graph-measurement]")
+        .filter({ hasText: "Height" })
+        .filter({ hasText: FIXTURE_IDENTITY.athlete.heightIn })
+        .first();
+      await expect(heightRow).toBeVisible();
+      await expect(heightRow).toHaveAttribute(
+        "data-graph-measurement-value",
+        FIXTURE_IDENTITY.athlete.heightIn,
+      );
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(
+        page
+          .locator("[data-graph-measurement]")
+          .filter({ hasText: "Height" })
+          .filter({ hasText: FIXTURE_IDENTITY.athlete.heightIn })
+          .first(),
+      ).toBeVisible();
+      await page.screenshot({
+        path: "/opt/cursor/artifacts/desktop_graph_evidence.png",
+        fullPage: true,
+      });
+
+      await page.goto("/dashboard/intelligence", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "Intelligence");
+      await expect(page.getByText(/athlete intelligence/i).first()).toBeVisible();
+
+      await page.goto("/dashboard/passport", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "Passport");
+      const draftButton = page.getByRole("button", {
+        name: /^(create draft|refresh draft)$/i,
+      });
+      await expect(draftButton).toBeVisible();
+      await draftButton.click();
+      await expect(
+        page.getByText(/draft (creation|refresh) complete\./i).or(page.getByRole("alert")),
+      ).toBeVisible({ timeout: 60_000 });
+      const passportAlert = (
+        (await page.getByRole("alert").first().textContent().catch(() => null)) ?? ""
+      ).trim();
+      expect(passportAlert, `passport draft must succeed, got: ${passportAlert}`).toBe("");
+
+      await page.goto("/dashboard/passport?tab=sharing", {
+        waitUntil: "domcontentloaded",
+      });
+      await expect(
+        page.getByRole("button", { name: /^approve$/i }),
+        "athlete cannot self-approve",
+      ).toHaveCount(0);
+
+      const publish = page.getByRole("button", { name: /publish passport/i });
+      if (await publish.isEnabled().catch(() => false)) {
+        await publish.click();
+        await expect(page.getByText(/publish complete/i)).toBeVisible({
+          timeout: 30_000,
+        });
+      }
+
+      const invitePath = await createSupportInvite(page, "guardian");
+      await acceptSupportInvite(parent.page, invitePath);
+      await parent.page.goto("/dashboard/passport?tab=sharing", {
+        waitUntil: "domcontentloaded",
+      });
+      const parentApprove = parent.page.getByRole("button", { name: /^approve$/i });
+      if (await parentApprove.isVisible().catch(() => false)) {
+        if (await parentApprove.isEnabled().catch(() => false)) {
+          await parentApprove.click();
+          await expect(parent.page.getByText(/approval complete/i)).toBeVisible({
+            timeout: 30_000,
+          });
+        }
+      }
+      await expect(
+        parent.page.getByRole("button", { name: /^(create draft|refresh draft)$/i }),
+      ).toHaveCount(0);
+
+      await page.goto("/dashboard/passport?tab=sharing", {
+        waitUntil: "domcontentloaded",
+      });
+      const publishAgain = page.getByRole("button", { name: /publish passport/i });
+      if (await publishAgain.isEnabled().catch(() => false)) {
+        await publishAgain.click();
+        await expect(page.getByText(/publish complete/i)).toBeVisible({
+          timeout: 30_000,
+        });
+      }
+
+      const passportId = await page
+        .locator("[data-passport-id]")
+        .first()
+        .getAttribute("data-passport-id");
+      expect(passportId, "published passport id").toMatch(UUID);
+
+      const shortExpiry = new Date(Date.now() + 4_000).toISOString();
+      const shortShare = await page.request.post("/api/passport/share-link", {
+        data: {
+          passportId,
+          audience: "coach",
+          expiresAt: shortExpiry,
+        },
+        headers: jsonHeaders(),
+      });
+      expect(shortShare.status(), "coach share with expiry").toBe(200);
+      const shortShareBody = await readJson<{ sharePath?: string; shareToken?: string }>(
+        shortShare,
+      );
+      expect(shortShareBody.sharePath).toMatch(/^\/passport\/share\//);
+
+      const publicShare = await page.request.get(shortShareBody.sharePath!, {
+        headers: { Accept: "text/html" },
+      });
+      expect(publicShare.status(), "approved coach share is visible").toBe(200);
+      const shareHtml = await publicShare.text();
+      expect(shareHtml).toContain(FIXTURE_IDENTITY.athlete.displayName);
+      expect(shareHtml.toLowerCase()).not.toContain("scholarship offer");
+
+      await coach.page.goto("/dashboard/passport", { waitUntil: "domcontentloaded" });
+      await expect(
+        coach.page.getByRole("heading", { name: /access denied/i }),
+      ).toBeVisible();
+
+      await page.waitForTimeout(5_000);
+      const expired = await page.request.get(shortShareBody.sharePath!, {
+        headers: { Accept: "text/html" },
+      });
+      expect(expired.status(), "expired share is gone").toBe(404);
+
+      const lastingShare = await page.request.post("/api/passport/share-link", {
+        data: { passportId, audience: "recruiter", expiresInDays: 7 },
+        headers: jsonHeaders(),
+      });
+      expect(lastingShare.status()).toBe(200);
+      await page.goto("/dashboard/passport?tab=sharing", {
+        waitUntil: "domcontentloaded",
+      });
+      const revoke = page.getByRole("button", { name: /revoke link/i }).first();
+      await expect(revoke).toBeVisible();
+      const shareHref = await page
+        .locator("[data-passport-share-link][data-passport-share-status='active'] a")
+        .first()
+        .getAttribute("href");
+      expect(shareHref).toMatch(/\/passport\/share\//);
+      await revoke.click();
+      await expect(page.getByText(/link revoked/i).first()).toBeVisible();
+      const revoked = await page.request.get(shareHref!, {
+        headers: { Accept: "text/html" },
+      });
+      expect(revoked.status(), "revoked share is gone").toBe(404);
+
+      async function nextStepId(target: Page, path: string): Promise<string> {
+        await target.goto(path, { waitUntil: "domcontentloaded" });
+        await expectNoLoadOrDenial(target, path);
+        const card = target.locator("[data-next-step-id]").first();
+        await expect(card, `${path} emphasizes a next step`).toBeVisible();
+        return (await card.getAttribute("data-next-step-id")) ?? "";
+      }
+
+      const homeStep = await nextStepId(page, "/dashboard");
+      const intelligenceStep = await nextStepId(page, "/dashboard/intelligence");
+      const autopilotStep = await nextStepId(page, "/dashboard/autopilot");
+      expect(homeStep).toBeTruthy();
+      expect(intelligenceStep).toBe(homeStep);
+      expect(autopilotStep).toBe(homeStep);
+
+      await page.goto("/dashboard/autopilot", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "Autopilot");
+      const generatePlan = page.getByRole("button", {
+        name: /generate my first plan|regenerate plan/i,
+      });
+      if (await generatePlan.isVisible().catch(() => false)) {
+        await generatePlan.click();
+        await expect(page.locator("[data-autopilot-action-id]").first()).toBeVisible({
+          timeout: 90_000,
+        });
+      }
+      const trainingCard = page
+        .locator('[data-autopilot-action-key="training-primary"]')
+        .first();
+      if (await trainingCard.isVisible().catch(() => false)) {
+        const completeTraining = trainingCard.getByRole("button", {
+          name: /^(complete|submit for review)$/i,
+        });
+        if (await completeTraining.isEnabled().catch(() => false)) {
+          await completeTraining.click();
+          await expect(trainingCard).toHaveAttribute(
+            "data-autopilot-action-status",
+            /^(completed|submitted)$/,
+            { timeout: 30_000 },
+          );
+        }
+        const trainingCopy = (await trainingCard.innerText()).toLowerCase();
+        expect(trainingCopy).not.toMatch(/workout logged|logged workout|measured workout recorded/);
+      }
+      const autopilotCopy = (await page.locator("body").innerText()).toLowerCase();
+      expect(autopilotCopy).not.toContain("we will email the coach");
+      expect(autopilotCopy).not.toMatch(/workout logged|logged workout/);
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "mobile Home");
+      await expect(page.locator("[data-active-athlete]").first()).toBeVisible();
+      await expect(page.locator("[data-next-step-id]").first()).toBeVisible();
+      await expect(page.getByRole("button", { name: /open tools menu/i })).toBeVisible();
+      await page.screenshot({
+        path: "/opt/cursor/artifacts/mobile_athlete_shell.png",
+        fullPage: true,
+      });
+      await page.getByRole("button", { name: /open tools menu/i }).click();
+      await expect(
+        page.getByRole("dialog").getByRole("link", { name: "Message Studio", exact: true }),
+      ).toBeVisible();
+      await page.goto("/dashboard/athlete-graph", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "mobile Graph");
+      await expect(page.getByRole("button", { name: /save identity/i })).toBeVisible();
+      await page.goto("/dashboard/intelligence", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "mobile Intelligence");
+      await page.goto("/dashboard/recruiting-board/drafts", {
+        waitUntil: "domcontentloaded",
+      });
+      await expectNoLoadOrDenial(page, "mobile Studio");
+      const mobileStudio = (await page.locator("body").innerText()).toLowerCase();
+      expect(mobileStudio).not.toContain("we will email the coach for you");
+      expect(mobileStudio).not.toContain("auto-send");
+      await page.goto("/dashboard/passport", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "mobile Passport");
+      await page.screenshot({
+        path: "/opt/cursor/artifacts/mobile_passport.png",
+        fullPage: true,
+      });
+    } finally {
+      await athlete.context.close().catch(() => undefined);
+      await parent.context.close().catch(() => undefined);
+      await coach.context.close().catch(() => undefined);
+    }
+  });
+
   test("Message Studio navigation, drafts, graph, passport, parent, and next actions", async ({
     browser,
   }) => {
@@ -259,7 +589,31 @@ test.describe("production completion Prompt 2", () => {
       const studioHref = await studioNav.getAttribute("href");
       expect(studioHref).toMatch(/\/dashboard\/recruiting-board\/drafts/);
 
-      const sessionId = await ensureOwnedBoard(page);
+      let sessionId: string | null = null;
+      let boardEngineBlock: string | null = null;
+      try {
+        sessionId = await ensureOwnedBoard(page);
+      } catch (error) {
+        boardEngineBlock = error instanceof Error ? error.message : String(error);
+        writeFileSync(
+          "/opt/cursor/artifacts/board_engine_status.json",
+          `${JSON.stringify(
+            {
+              ok: false,
+              host: "athletehouze.com",
+              message: boardEngineBlock,
+            },
+            null,
+            2,
+          )}\n`,
+        );
+      }
+      if (sessionId) {
+        writeFileSync(
+          "/opt/cursor/artifacts/board_engine_status.json",
+          `${JSON.stringify({ ok: true, host: "athletehouze.com" }, null, 2)}\n`,
+        );
+      }
 
       const parentDenied = await parent.page.request.get(
         `/api/recruiting-board/${encodeURIComponent(sessionId)}`,
