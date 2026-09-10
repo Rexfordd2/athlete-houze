@@ -66,7 +66,7 @@ function jsonHeaders(): Record<string, string> {
 async function approveThenPublishPassport(
   page: Page,
   parentPage: Page,
-): Promise<string> {
+): Promise<{ passportId: string; published: boolean }> {
   await page.goto("/dashboard/passport?tab=sharing", {
     waitUntil: "domcontentloaded",
   });
@@ -125,7 +125,7 @@ async function approveThenPublishPassport(
       .first()
       .getAttribute("data-passport-id");
     expect(existing, "published passport id").toMatch(UUID);
-    return existing!;
+    return { passportId: existing!, published: true };
   }
   await expect(page.getByText(/needs reviewer approval/i)).toHaveCount(0);
   const publish = page.getByRole("button", { name: /publish passport/i });
@@ -144,7 +144,7 @@ async function approveThenPublishPassport(
       waitUntil: "domcontentloaded",
     });
     await page.getByRole("button", { name: /publish passport/i }).click();
-    await expect(page.getByText(/publish complete/i)).toBeVisible({
+    await expect(page.getByText(/publish complete|publish passport failed/i)).toBeVisible({
       timeout: 30_000,
     });
   } else {
@@ -154,8 +154,159 @@ async function approveThenPublishPassport(
     .locator("[data-passport-id]")
     .first()
     .getAttribute("data-passport-id");
-  expect(passportId, "published passport id").toMatch(UUID);
-  return passportId!;
+  expect(passportId, "passport id").toMatch(UUID);
+  const published = await page
+    .getByText(/publish complete/i)
+    .isVisible()
+    .catch(() => false);
+  if (!published) {
+    const alertText = (
+      (await page.getByRole("alert").first().textContent().catch(() => null)) ?? ""
+    ).trim();
+    writeFileSync(
+      "/opt/cursor/artifacts/passport_publish_block.json",
+      `${JSON.stringify({ ok: false, alert: alertText }, null, 2)}\n`,
+    );
+    await page.screenshot({
+      path: "/opt/cursor/artifacts/passport_publish_blocked.png",
+      fullPage: true,
+    });
+  }
+  return { passportId: passportId!, published };
+}
+
+async function capturePassportReadiness(page: Page, label: string) {
+  await page.goto("/dashboard/passport", { waitUntil: "domcontentloaded" });
+  const scoreText = (
+    (await page
+      .getByText("Readiness Score", { exact: true })
+      .locator("xpath=following-sibling::p[1]")
+      .textContent()
+      .catch(() => null)) ?? ""
+  ).trim();
+  const breakdown: Record<string, string> = {};
+  for (const name of [
+    "Profile",
+    "Performance",
+    "Content",
+    "Recruiting",
+    "Sponsor",
+    "Review",
+  ]) {
+    const value = (
+      (await page
+        .getByText(name, { exact: true })
+        .locator("xpath=following-sibling::p[1]")
+        .textContent()
+        .catch(() => null)) ?? ""
+    ).trim();
+    if (value) breakdown[name.toLowerCase()] = value;
+  }
+  const proofEmpty = await page
+    .getByText(/no proof cards yet/i)
+    .isVisible()
+    .catch(() => false);
+  const missing = (
+    await page
+      .locator("text=Missing Data")
+      .locator("xpath=following-sibling::ul[1]//li")
+      .allTextContents()
+      .catch(() => [])
+  ).map((item) => item.trim());
+  const payload = {
+    label,
+    readinessScoreText: scoreText,
+    breakdown,
+    proofEmpty,
+    missingItems: missing,
+  };
+  writeFileSync(
+    `/opt/cursor/artifacts/passport_readiness_${label}.json`,
+    `${JSON.stringify(payload, null, 2)}\n`,
+  );
+  await page.screenshot({
+    path: `/opt/cursor/artifacts/passport_readiness_${label}.png`,
+    fullPage: true,
+  });
+  return payload;
+}
+
+async function shareAndRevokeIfPublished(
+  page: Page,
+  coachPage: Page,
+  passport: { passportId: string; published: boolean },
+): Promise<boolean> {
+  await coachPage.goto("/dashboard/passport", { waitUntil: "domcontentloaded" });
+  await expect(
+    coachPage.getByRole("heading", { name: /access denied/i }),
+  ).toBeVisible();
+  if (!passport.published) {
+    writeFileSync(
+      "/opt/cursor/artifacts/passport_share_skipped.json",
+      `${JSON.stringify(
+        {
+          ok: false,
+          reason: "unpublished",
+          passportId: passport.passportId,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    return false;
+  }
+
+  const shortExpiry = new Date(Date.now() + 4_000).toISOString();
+  const shortShare = await page.request.post("/api/passport/share-link", {
+    data: {
+      passportId: passport.passportId,
+      audience: "coach",
+      expiresAt: shortExpiry,
+    },
+    headers: jsonHeaders(),
+  });
+  expect(shortShare.status(), "coach share with expiry").toBe(200);
+  const shortShareBody = await readJson<{ sharePath?: string; shareToken?: string }>(
+    shortShare,
+  );
+  expect(shortShareBody.sharePath).toMatch(/^\/passport\/share\//);
+
+  const publicShare = await page.request.get(shortShareBody.sharePath!, {
+    headers: { Accept: "text/html" },
+  });
+  expect(publicShare.status(), "approved coach share is visible").toBe(200);
+  const shareHtml = await publicShare.text();
+  expect(shareHtml).toContain(FIXTURE_IDENTITY.athlete.displayName);
+  expect(shareHtml.toLowerCase()).not.toContain("scholarship offer");
+
+  await page.waitForTimeout(5_000);
+  const expired = await page.request.get(shortShareBody.sharePath!, {
+    headers: { Accept: "text/html" },
+  });
+  expect(expired.status(), "expired share is gone").toBe(404);
+
+  const lastingShare = await page.request.post("/api/passport/share-link", {
+    data: { passportId: passport.passportId, audience: "recruiter", expiresInDays: 7 },
+    headers: jsonHeaders(),
+  });
+  expect(lastingShare.status()).toBe(200);
+  await page.goto("/dashboard/passport?tab=sharing", {
+    waitUntil: "domcontentloaded",
+  });
+  const revoke = page.getByRole("button", { name: /revoke link/i }).first();
+  await expect(revoke).toBeVisible();
+  const shareHref = await page
+    .locator("[data-passport-share-link][data-passport-share-status='active'] a")
+    .first()
+    .getAttribute("href");
+  expect(shareHref).toMatch(/\/passport\/share\//);
+  await revoke.click();
+  await expect(page.getByText(/link revoked/i).first()).toBeVisible();
+  const revoked = await page.request.get(shareHref!, {
+    headers: { Accept: "text/html" },
+  });
+  expect(revoked.status(), "revoked share is gone").toBe(404);
+  return true;
 }
 
 async function readJson<T>(res: APIResponse): Promise<T> {
@@ -425,6 +576,10 @@ test.describe("production completion Prompt 2", () => {
       await page.goto("/dashboard/intelligence", { waitUntil: "domcontentloaded" });
       await expectNoLoadOrDenial(page, "Intelligence");
       await expect(page.getByText(/athlete intelligence/i).first()).toBeVisible();
+      await page.screenshot({
+        path: "/opt/cursor/artifacts/desktop_intelligence.png",
+        fullPage: true,
+      });
 
       await page.goto("/dashboard/passport", { waitUntil: "domcontentloaded" });
       await expectNoLoadOrDenial(page, "Passport");
@@ -445,64 +600,11 @@ test.describe("production completion Prompt 2", () => {
         headers: jsonHeaders(),
       });
       expect([200, 201].includes(proofCards.status()), "proof cards").toBe(true);
+      await capturePassportReadiness(page, "shell_after_draft");
 
-      const passportId = await approveThenPublishPassport(page, parent.page);
-
-      const shortExpiry = new Date(Date.now() + 4_000).toISOString();
-      const shortShare = await page.request.post("/api/passport/share-link", {
-        data: {
-          passportId,
-          audience: "coach",
-          expiresAt: shortExpiry,
-        },
-        headers: jsonHeaders(),
-      });
-      expect(shortShare.status(), "coach share with expiry").toBe(200);
-      const shortShareBody = await readJson<{ sharePath?: string; shareToken?: string }>(
-        shortShare,
-      );
-      expect(shortShareBody.sharePath).toMatch(/^\/passport\/share\//);
-
-      const publicShare = await page.request.get(shortShareBody.sharePath!, {
-        headers: { Accept: "text/html" },
-      });
-      expect(publicShare.status(), "approved coach share is visible").toBe(200);
-      const shareHtml = await publicShare.text();
-      expect(shareHtml).toContain(FIXTURE_IDENTITY.athlete.displayName);
-      expect(shareHtml.toLowerCase()).not.toContain("scholarship offer");
-
-      await coach.page.goto("/dashboard/passport", { waitUntil: "domcontentloaded" });
-      await expect(
-        coach.page.getByRole("heading", { name: /access denied/i }),
-      ).toBeVisible();
-
-      await page.waitForTimeout(5_000);
-      const expired = await page.request.get(shortShareBody.sharePath!, {
-        headers: { Accept: "text/html" },
-      });
-      expect(expired.status(), "expired share is gone").toBe(404);
-
-      const lastingShare = await page.request.post("/api/passport/share-link", {
-        data: { passportId, audience: "recruiter", expiresInDays: 7 },
-        headers: jsonHeaders(),
-      });
-      expect(lastingShare.status()).toBe(200);
-      await page.goto("/dashboard/passport?tab=sharing", {
-        waitUntil: "domcontentloaded",
-      });
-      const revoke = page.getByRole("button", { name: /revoke link/i }).first();
-      await expect(revoke).toBeVisible();
-      const shareHref = await page
-        .locator("[data-passport-share-link][data-passport-share-status='active'] a")
-        .first()
-        .getAttribute("href");
-      expect(shareHref).toMatch(/\/passport\/share\//);
-      await revoke.click();
-      await expect(page.getByText(/link revoked/i).first()).toBeVisible();
-      const revoked = await page.request.get(shareHref!, {
-        headers: { Accept: "text/html" },
-      });
-      expect(revoked.status(), "revoked share is gone").toBe(404);
+      const passport = await approveThenPublishPassport(page, parent.page);
+      await capturePassportReadiness(page, "shell_after_approve");
+      await shareAndRevokeIfPublished(page, coach.page, passport);
 
       async function nextStepId(target: Page, path: string): Promise<string> {
         await target.goto(path, { waitUntil: "domcontentloaded" });
@@ -584,6 +686,11 @@ test.describe("production completion Prompt 2", () => {
         path: "/opt/cursor/artifacts/mobile_passport.png",
         fullPage: true,
       });
+      if (!passport.published) {
+        throw new Error(
+          "Passport publish did not complete after parent approval. See /opt/cursor/artifacts/passport_publish_block.json and passport_readiness_shell_after_approve.json.",
+        );
+      }
     } finally {
       await athlete.context.close().catch(() => undefined);
       await parent.context.close().catch(() => undefined);
@@ -993,64 +1100,11 @@ test.describe("production completion Prompt 2", () => {
         headers: jsonHeaders(),
       });
       expect([200, 201].includes(proofCards.status()), "proof cards").toBe(true);
+      await capturePassportReadiness(page, "studio_after_draft");
 
-      const passportId = await approveThenPublishPassport(page, parent.page);
-
-      const shortExpiry = new Date(Date.now() + 4_000).toISOString();
-      const shortShare = await page.request.post("/api/passport/share-link", {
-        data: {
-          passportId,
-          audience: "coach",
-          expiresAt: shortExpiry,
-        },
-        headers: jsonHeaders(),
-      });
-      expect(shortShare.status(), "coach share with expiry").toBe(200);
-      const shortShareBody = await readJson<{ sharePath?: string; shareToken?: string }>(
-        shortShare,
-      );
-      expect(shortShareBody.sharePath).toMatch(/^\/passport\/share\//);
-
-      const publicShare = await page.request.get(shortShareBody.sharePath!, {
-        headers: { Accept: "text/html" },
-      });
-      expect(publicShare.status(), "approved coach share is visible").toBe(200);
-      const shareHtml = await publicShare.text();
-      expect(shareHtml).toContain(FIXTURE_IDENTITY.athlete.displayName);
-      expect(shareHtml.toLowerCase()).not.toContain("scholarship offer");
-
-      await coach.page.goto("/dashboard/passport", { waitUntil: "domcontentloaded" });
-      await expect(
-        coach.page.getByRole("heading", { name: /access denied/i }),
-      ).toBeVisible();
-
-      await page.waitForTimeout(5_000);
-      const expired = await page.request.get(shortShareBody.sharePath!, {
-        headers: { Accept: "text/html" },
-      });
-      expect(expired.status(), "expired share is gone").toBe(404);
-
-      const lastingShare = await page.request.post("/api/passport/share-link", {
-        data: { passportId, audience: "recruiter", expiresInDays: 7 },
-        headers: jsonHeaders(),
-      });
-      expect(lastingShare.status()).toBe(200);
-      await page.goto("/dashboard/passport?tab=sharing", {
-        waitUntil: "domcontentloaded",
-      });
-      const revoke = page.getByRole("button", { name: /revoke link/i }).first();
-      await expect(revoke).toBeVisible();
-      const shareHref = await page
-        .locator("[data-passport-share-link][data-passport-share-status='active'] a")
-        .first()
-        .getAttribute("href");
-      expect(shareHref).toMatch(/\/passport\/share\//);
-      await revoke.click();
-      await expect(page.getByText(/link revoked/i).first()).toBeVisible();
-      const revoked = await page.request.get(shareHref!, {
-        headers: { Accept: "text/html" },
-      });
-      expect(revoked.status(), "revoked share is gone").toBe(404);
+      const passport = await approveThenPublishPassport(page, parent.page);
+      await capturePassportReadiness(page, "studio_after_approve");
+      await shareAndRevokeIfPublished(page, coach.page, passport);
 
       const parentMessages = await parent.page.request.get(
         `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages`,
@@ -1200,6 +1254,11 @@ test.describe("production completion Prompt 2", () => {
         expect(persistedBody.message?.organizationName).toBe(secondSchool.organizationName);
       } finally {
         await returnVisit.context.close().catch(() => undefined);
+      }
+      if (!passport.published) {
+        throw new Error(
+          "Passport publish did not complete after parent approval. See /opt/cursor/artifacts/passport_publish_block.json and passport_readiness_studio_after_approve.json.",
+        );
       }
     } finally {
       await athlete.context.close().catch(() => undefined);
