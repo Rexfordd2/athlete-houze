@@ -95,10 +95,11 @@ async function drainActivePassportShares(page: Page): Promise<void> {
   ).toHaveCount(0);
 }
 
-async function expectDraftBodyContains(
+async function expectDraftFieldContains(
   page: Page,
   sessionId: string,
   messageId: string,
+  field: "body" | "subject",
   snippet: string,
 ): Promise<void> {
   await expect
@@ -110,12 +111,23 @@ async function expectDraftBodyContains(
         );
         if (res.status() !== 200) return "";
         const json = await readJson<{ message?: MessageRecord }>(res);
-        return json.message?.body ?? "";
+        return json.message?.[field] ?? "";
       },
       { timeout: 30_000 },
     )
     .toContain(snippet);
 }
+
+async function expectDraftBodyContains(
+  page: Page,
+  sessionId: string,
+  messageId: string,
+  snippet: string,
+): Promise<void> {
+  await expectDraftFieldContains(page, sessionId, messageId, "body", snippet);
+}
+
+const PARENT_APPROVE_NAME = /^(approve|re-approve new evidence)$/i;
 
 async function waitForBoardQueue(page: Page, sessionId: string): Promise<QueueItem[]> {
   let queue: QueueItem[] = [];
@@ -613,10 +625,21 @@ test.describe("production completion Prompt 2", () => {
         "manual subject edit while AI is down",
       ).toBeVisible();
       const manualSubject = `Manual edit while AI is down — ${secondSchool.organizationName}`;
-      await subjectField.fill(manualSubject);
-      await expect(page.getByText("Saved", { exact: true })).toBeVisible({
-        timeout: 30_000,
-      });
+      await subjectField.click();
+      await subjectField.press("ControlOrMeta+A");
+      await subjectField.press("Backspace");
+      await subjectField.pressSequentially(manualSubject, { delay: 20 });
+      await expect(subjectField, "ordinary typing populated the subject").toHaveValue(
+        manualSubject,
+      );
+      await subjectField.press("Tab");
+      await expectDraftFieldContains(
+        page,
+        sessionId,
+        draftTwo.id,
+        "subject",
+        "Manual edit while AI is down",
+      );
       await page.reload({ waitUntil: "domcontentloaded" });
       await expect(page.getByLabel(/^subject$/i)).toHaveValue(manualSubject);
       const afterAiOutage = await page.request.get(
@@ -759,7 +782,9 @@ test.describe("production completion Prompt 2", () => {
       await parent.page.goto("/dashboard/passport?tab=sharing", {
         waitUntil: "domcontentloaded",
       });
-      const parentApprove = parent.page.getByRole("button", { name: /^approve$/i });
+      const parentApprove = parent.page.getByRole("button", {
+        name: PARENT_APPROVE_NAME,
+      });
       await expect(
         parentApprove,
         "fresh parent approval control is required; leftover approved state is a failure",
@@ -1115,7 +1140,6 @@ test.describe("production completion Prompt 2", () => {
       await expect(sharingPanel).toBeVisible();
       const passportId = await sharingPanel.getAttribute("data-passport-id");
       expect(passportId, "incomplete passport id").toMatch(UUID);
-      const expectedUpdatedAt = await sharingPanel.getAttribute("data-passport-updated-at");
       const currentScore = Number(
         (await sharingPanel.getAttribute("data-readiness-score")) ?? "NaN",
       );
@@ -1141,8 +1165,11 @@ test.describe("production completion Prompt 2", () => {
       await reviewer.page.goto("/dashboard/passport?tab=sharing", {
         waitUntil: "domcontentloaded",
       });
-      const reviewerApprove = reviewer.page.getByRole("button", { name: /^approve$/i });
+      const reviewerApprove = reviewer.page.getByRole("button", {
+        name: PARENT_APPROVE_NAME,
+      });
       await expect(reviewerApprove, "incomplete fixture still requires review").toBeVisible();
+      await expect(reviewerApprove).toBeEnabled();
       await reviewerApprove.click();
       await expect(reviewer.page.getByText(/approval complete/i)).toBeVisible({
         timeout: 30_000,
@@ -1156,6 +1183,8 @@ test.describe("production completion Prompt 2", () => {
       await expect(afterReview).not.toHaveAttribute("data-passport-status", "published");
       await expect(afterReview).toHaveAttribute("data-publication-eligible", "false");
       await expect(page.getByRole("button", { name: /publish passport/i })).toBeDisabled();
+      const expectedUpdatedAt = await afterReview.getAttribute("data-passport-updated-at");
+      expect(expectedUpdatedAt, "post-review expectedUpdatedAt").toBeTruthy();
 
       const denied = await page.request.post("/api/passport/publish", {
         data: { passportId, expectedUpdatedAt },
