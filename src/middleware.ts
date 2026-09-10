@@ -70,7 +70,6 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/api/orchestration/run(.*)",
   "/api/agents/(.*)",
   "/api/autopilot-actions/(.*)",
-  "/api/athlete-context(.*)",
   "/api/ai/(.*)",
   "/api/college-universe/search(.*)",
   "/api/college-universe/institutions(.*)",
@@ -85,6 +84,15 @@ const isPrivateAthleteSurface = createRouteMatcher([
  */
 const isRecruitingBoardClaimSave = createRouteMatcher([
   "/api/ownership/claim-save",
+]);
+
+/**
+ * Athlete gateway JSON — Clerk session context without auth.protect().
+ * protect() on this route left the auth canary at 200 while the handler
+ * reported SIGNED_OUT, so the dashboard chrome never received an athlete.
+ */
+const isAthleteContextApi = createRouteMatcher([
+  "/api/athlete-context(.*)",
 ]);
 
 /** Operator FitMap research APIs — Clerk context without athlete-session protect(). */
@@ -186,7 +194,7 @@ function nextForRequest(request: NextRequest): NextResponse {
 
 function nextWithBetaRobots(request: NextRequest): NextResponse {
   const response = withBetaRobotsTag(request, nextForRequest(request));
-  if (isPrivateAthleteSurface(request) || isRecruitingBoardClaimSave(request)) {
+  if (isPrivateAthleteSurface(request) || isRecruitingBoardClaimSave(request) || isAthleteContextApi(request)) {
     applyPrivateNoStoreHeaders(response.headers);
   }
   return response;
@@ -232,6 +240,10 @@ const clerkEdgeMiddleware = clerkMiddleware(async (auth, request) => {
 
   // Save Board claim API: Clerk context without protect(); handler enforces auth.
   if (isRecruitingBoardClaimSave(request)) {
+    return nextWithBetaRobots(request);
+  }
+
+  if (isAthleteContextApi(request)) {
     return nextWithBetaRobots(request);
   }
 
@@ -288,7 +300,7 @@ function attachPrivateNoStoreIfNeeded(
   request: NextRequest,
   response: Response,
 ): Response {
-  if (isPrivateAthleteSurface(request) || isRecruitingBoardClaimSave(request)) {
+  if (isPrivateAthleteSurface(request) || isRecruitingBoardClaimSave(request) || isAthleteContextApi(request)) {
     applyPrivateNoStoreHeaders(response.headers);
   }
   return response;

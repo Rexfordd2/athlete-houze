@@ -276,6 +276,25 @@ async function settleAthleteGateway(page: Page, displayName: string): Promise<vo
   }
 }
 
+export async function readAthleteGateway(page: Page): Promise<{
+  httpStatus: number;
+  status: string;
+  reasonCode: string;
+}> {
+  const res = await page.request.get("/api/athlete-context", {
+    headers: { Accept: "application/json" },
+  });
+  const body = (await res.json().catch(() => ({}))) as {
+    status?: unknown;
+    reasonCode?: unknown;
+  };
+  return {
+    httpStatus: res.status(),
+    status: typeof body.status === "string" ? body.status : "unknown",
+    reasonCode: typeof body.reasonCode === "string" ? body.reasonCode : "unknown",
+  };
+}
+
 /**
  * Put this page on the named fixture athlete when a selector is present.
  *
