@@ -15,6 +15,7 @@ Use for technical problems, incorrect recruiting contacts, access problems, priv
 | [INCIDENT_TEMPLATE.md](./INCIDENT_TEMPLATE.md) | Safe incident fields |
 | [FEEDBACK_TEMPLATE.md](./FEEDBACK_TEMPLATE.md) | Participant feedback |
 | [../FOOTBALL_BETA_CONTROLLED_PILOT_READINESS.md](../FOOTBALL_BETA_CONTROLLED_PILOT_READINESS.md) | Capacity, pause/rollback, verified evidence |
+| [../ops/owner-led-athlete-pilot/README.md](../ops/owner-led-athlete-pilot/README.md) | Production three-athlete owner pack (Prompt 6). Athlete validation **NOT RUN**. |
 
 ## Hard rules
 

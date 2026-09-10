@@ -3,7 +3,8 @@
 **Classification:** Internal operator evidence pack  
 **Public product change:** None  
 **Canonical funnel:** `/founding-athlete`  
-**Operations runbook:** [../founding-athlete-pilot-runbook.md](../founding-athlete-pilot-runbook.md)
+**Operations runbook:** [../founding-athlete-pilot-runbook.md](../founding-athlete-pilot-runbook.md)  
+**Production three-athlete owner pack (Prompt 6):** [../owner-led-athlete-pilot/README.md](../owner-led-athlete-pilot/README.md) — not yet run.
 
 This pack helps the founder run 5–10 guided athlete/family sessions, document de-identified findings, identify the strongest customer problem, and decide whether Athlete Houze has earned the right to proceed toward a paid pilot.
 
