@@ -198,9 +198,12 @@ async function clerkBrowserSessionPresent(page: Page): Promise<boolean> {
 async function recoverDashboardSession(page: Page, email: string): Promise<void> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     if (await clerkBrowserSessionPresent(page)) {
-      if (!(await isClerkSignInScreen(page))) return;
-      await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
-      continue;
+      if (await isClerkSignInScreen(page)) {
+        await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      }
+      await page.waitForTimeout(1_500);
+      if (await isClerkSignInScreen(page)) continue;
+      return;
     }
     if (!(await isClerkSignInScreen(page))) return;
     await page.waitForFunction(
@@ -428,14 +431,6 @@ export async function selectFixtureAthleteIfNeeded(
 ): Promise<void> {
   // Coach/trainer Home redirects away from /dashboard; wait for the shell.
   await page.waitForLoadState("domcontentloaded");
-  if (await isClerkSignInScreen(page) && emailForRecovery) {
-    await recoverDashboardSession(page, emailForRecovery);
-  }
-  if (await isClerkSignInScreen(page)) {
-    throw new Error(
-      `Expected the dashboard athlete shell for "${displayName}"; landed on Sign in (${page.url()}).`,
-    );
-  }
   await waitForActiveAthleteBadge(page, displayName, emailForRecovery);
 
   const selector = page.locator("#active-athlete-select");
