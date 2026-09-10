@@ -40,8 +40,9 @@ export async function createFreshAuthenticatedContextForExistingUser(
   await setupClerkTestingToken({ context });
   await setupClerkTestingToken({ page });
 
-  // Public surface that boots Clerk without private board data.
-  await page.goto("/football", {
+  // Sign-in route always mounts Clerk; marketing /football can win the race
+  // where setActive succeeds in JS but the next private document still 302s.
+  await page.goto("/sign-in", {
     waitUntil: "domcontentloaded",
     timeout: 120_000,
   });
@@ -69,6 +70,24 @@ export async function createFreshAuthenticatedContextForExistingUser(
   if (!body.authenticated) {
     await context.close().catch(() => undefined);
     throw new Error("fresh-context auth/check not authenticated");
+  }
+
+  await page.goto("/dashboard/auth-check", { waitUntil: "domcontentloaded" });
+  if (/\/sign-in/i.test(page.url())) {
+    await clerk.signIn({ page, emailAddress }).catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!/already signed in/i.test(message)) throw error;
+    });
+    await page.goto("/dashboard/auth-check", { waitUntil: "domcontentloaded" });
+  }
+  if (/\/sign-in/i.test(page.url())) {
+    const cookieNames = (await context.cookies())
+      .map((cookie) => cookie.name)
+      .filter((name) => /clerk|session|client_uat/i.test(name));
+    await context.close().catch(() => undefined);
+    throw new Error(
+      `fresh-context HTML auth-check redirected to Sign in (api/auth/check was 200; cookie names: ${cookieNames.join(",") || "none"}).`,
+    );
   }
 
   // Fail fast if Clerk fell back to a client-trust challenge despite testing helpers.
