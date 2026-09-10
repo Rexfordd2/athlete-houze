@@ -383,13 +383,24 @@ async function waitForActiveAthleteBadge(
     if (await appeared(8_000)) return;
     gateway = await readAthleteGateway(page);
 
-    if (gateway.status === "SIGNED_OUT" || (await isClerkSignInScreen(page))) {
+    const authCheckOk =
+      (await page.request.get("/api/auth/check")).status() === 200;
+
+    if (
+      (gateway.status === "SIGNED_OUT" || (await isClerkSignInScreen(page))) &&
+      !authCheckOk
+    ) {
       if (!emailForRecovery) {
         throw new Error(
           `Expected the dashboard athlete shell; landed on Sign in (${page.url()}).`,
         );
       }
       await recoverDashboardSession(page, emailForRecovery);
+      continue;
+    }
+
+    if ((await isClerkSignInScreen(page)) && authCheckOk) {
+      await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
       continue;
     }
 
