@@ -332,20 +332,37 @@ async function settleAthleteGateway(page: Page, displayName: string): Promise<vo
   }
 }
 
-async function signedInDashboardChrome(page: Page): Promise<boolean> {
-  return (
-    (await page.getByRole("button", { name: /sign out/i }).count()) > 0 ||
-    (await page.getByRole("button", { name: /open user menu/i }).count()) > 0
-  );
+async function readAthleteGateway(page: Page): Promise<{
+  httpStatus: number;
+  status: string;
+  reasonCode: string;
+}> {
+  const res = await page.request.get("/api/athlete-context", {
+    headers: { Accept: "application/json" },
+  });
+  const body = (await res.json().catch(() => ({}))) as {
+    status?: unknown;
+    reasonCode?: unknown;
+  };
+  return {
+    httpStatus: res.status(),
+    status: typeof body.status === "string" ? body.status : "unknown",
+    reasonCode: typeof body.reasonCode === "string" ? body.reasonCode : "unknown",
+  };
 }
 
 /**
  * The first `/dashboard` document can stream chrome before the athlete
  * gateway is ready: Clerk's user menu is present, the loading slot is still
- * the page, and `[data-active-athlete]` is missing. Missing loading copy is
- * not a ready signal — reload (and a light route) so the layout re-resolves.
+ * the page, and `[data-active-athlete]` is missing. Follow the gateway
+ * (setup, reload, or ticket recovery) instead of treating an empty shell as
+ * success.
  */
-async function waitForActiveAthleteBadge(page: Page, emailForRecovery?: string): Promise<void> {
+async function waitForActiveAthleteBadge(
+  page: Page,
+  displayName: string,
+  emailForRecovery?: string,
+): Promise<void> {
   const badge = page.locator("[data-active-athlete]").first();
   const appeared = async (timeout: number) =>
     badge
@@ -353,10 +370,17 @@ async function waitForActiveAthleteBadge(page: Page, emailForRecovery?: string):
       .then(() => true)
       .catch(() => false);
 
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    if (await appeared(8_000)) return;
+  let gateway = {
+    httpStatus: 0,
+    status: "unknown",
+    reasonCode: "unknown",
+  };
 
-    if (await isClerkSignInScreen(page)) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    if (await appeared(8_000)) return;
+    gateway = await readAthleteGateway(page);
+
+    if (gateway.status === "SIGNED_OUT" || (await isClerkSignInScreen(page))) {
       if (!emailForRecovery) {
         throw new Error(
           `Expected the dashboard athlete shell; landed on Sign in (${page.url()}).`,
@@ -366,14 +390,29 @@ async function waitForActiveAthleteBadge(page: Page, emailForRecovery?: string):
       continue;
     }
 
-    if (await signedInDashboardChrome(page)) {
-      await page.reload({ waitUntil: "domcontentloaded" });
-      if (await appeared(20_000)) return;
-      await page.goto("/dashboard/settings", { waitUntil: "domcontentloaded" });
+    if (
+      gateway.status === "NO_ATHLETE_LINK" ||
+      gateway.status === "PROFILE_INCOMPLETE" ||
+      gateway.status === "CONSENT_UPDATE_REQUIRED"
+    ) {
+      await page.goto("/dashboard/setup", { waitUntil: "domcontentloaded" });
+      await completeSetupIfOffered(page, displayName);
+      await settleAthleteGateway(page, displayName);
       continue;
     }
+
+    if (gateway.status === "SERVER_ERROR") {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      continue;
+    }
+
+    await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+    if (await appeared(12_000)) return;
   }
-  await expect(badge).toBeVisible({ timeout: 15_000 });
+
+  throw new Error(
+    `Expected [data-active-athlete] for "${displayName}" on ${page.url()} (athlete-context ${gateway.httpStatus} ${gateway.status}/${gateway.reasonCode}).`,
+  );
 }
 
 /**
@@ -397,7 +436,7 @@ export async function selectFixtureAthleteIfNeeded(
       `Expected the dashboard athlete shell for "${displayName}"; landed on Sign in (${page.url()}).`,
     );
   }
-  await waitForActiveAthleteBadge(page, emailForRecovery);
+  await waitForActiveAthleteBadge(page, displayName, emailForRecovery);
 
   const selector = page.locator("#active-athlete-select");
   // Hydration can briefly render the single-athlete badge before the selector.
