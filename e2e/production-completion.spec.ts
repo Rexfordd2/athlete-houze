@@ -97,8 +97,29 @@ async function saveGraphField(
 ): Promise<void> {
   await page.getByLabel("Field", { exact: true }).selectOption(fieldId);
   const valueField = page.getByLabel("Value", { exact: true });
-  await valueField.fill(value);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(valueField).toBeVisible();
+  const tagName = await valueField.evaluate((el) => el.tagName);
+  if (tagName === "SELECT") {
+    await valueField.selectOption(value);
+  } else {
+    await valueField.fill(value);
+    await valueField.evaluate((el, next) => {
+      const input = el as HTMLInputElement;
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value",
+      )?.set;
+      setter?.call(input, next);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }, value);
+  }
+  const save = page
+    .locator("form")
+    .filter({ has: page.getByLabel("Field", { exact: true }) })
+    .getByRole("button", { name: /^save$/i });
+  await expect(save).toBeEnabled({ timeout: 10_000 });
+  await save.click();
   await expect(
     page.getByText(/is now on the Evidence tab as self-reported/i),
   ).toBeVisible();
