@@ -1095,7 +1095,10 @@ test.describe("production completion Prompt 2", () => {
       browser,
       parentEmail(),
     );
-    const reviewer = await signInWithAthleteRecord(browser, coachEmail());
+    // Coaches are withheld from Passport (`journey` ceiling). The authorized
+    // reviewer for this incomplete athlete is therefore another synthetic
+    // guardian — Preview Athlete Reed — not Preview Coach Hayes.
+    const reviewer = await signInWithAthleteRecord(browser, athleteEmail());
 
     try {
       const page = incomplete.page;
@@ -1153,7 +1156,7 @@ test.describe("production completion Prompt 2", () => {
       const nextCopy = (await page.content()).toLowerCase();
       expect(nextCopy).toMatch(/completeness|threshold|60|not yet eligible|next:/);
 
-      const invitePath = await createSupportInvite(page, "coach");
+      const invitePath = await createSupportInvite(page, "guardian");
       await acceptSupportInvite(reviewer.page, invitePath);
       await reviewer.page.goto("/dashboard/passport?tab=sharing", {
         waitUntil: "domcontentloaded",
@@ -1165,6 +1168,7 @@ test.describe("production completion Prompt 2", () => {
       await reviewer.page.goto("/dashboard/passport?tab=sharing", {
         waitUntil: "domcontentloaded",
       });
+      await expectNoLoadOrDenial(reviewer.page, "Incomplete Passport reviewer");
       const reviewerApprove = reviewer.page.getByRole("button", {
         name: PARENT_APPROVE_NAME,
       });

@@ -97,6 +97,7 @@ export const FIXTURE_IDENTITY = {
   /**
    * Separate incomplete synthetic used only for the live below-threshold
    * denial. Must not reuse or lower Preview Athlete Reed's eligible Passport.
+   * Reviewer is Reed as guardian: coaches cannot open Passport.
    */
   incompleteAthlete: {
     displayName: "Preview Parent Cole",
