@@ -5,6 +5,26 @@ import type { PublicHealthSafe } from "./types";
 import { STATIC_MVP_ROUTE_COUNT } from "./route-map";
 import { toLegalConfigurationHealthView } from "@/lib/privacy/policy-configuration";
 import { authenticatedWorkflowReadyFromEnvironment } from "@/lib/deployment/authenticated-workflow-ready";
+import { evaluateLaunchReadiness } from "@/lib/deployment/launch-readiness";
+
+export function attachLaunchReadiness(
+  payload: Omit<PublicHealthSafe, "launchReady" | "launchBlockers"> &
+    Partial<Pick<PublicHealthSafe, "launchReady" | "launchBlockers">>,
+): PublicHealthSafe {
+  const launch = evaluateLaunchReadiness({
+    dbConfigured: payload.dbConfigured,
+    dbReachable: payload.dbReachable,
+    legalReady: payload.legalConfiguration.ready,
+    privateOnboardingAllowed: payload.legalConfiguration.privateOnboardingAllowed,
+    authenticatedWorkflowReady: payload.authenticatedWorkflowReady,
+    releaseSha: payload.releaseSha,
+  });
+  return {
+    ...payload,
+    launchReady: launch.launchReady,
+    launchBlockers: [...launch.launchBlockers],
+  };
+}
 
 export function buildStaticHealthPayload(): PublicHealthSafe {
   const readiness = getDeploymentReadiness();
@@ -14,7 +34,8 @@ export function buildStaticHealthPayload(): PublicHealthSafe {
     process.env.APP_ENV === "preview_readonly" ||
     !readiness.demoMutationsEnabled;
 
-  return {
+  const legalConfiguration = toLegalConfigurationHealthView();
+  return attachLaunchReadiness({
     ok: true,
     status: "healthy",
     appName: "Athlete Houze",
@@ -32,7 +53,7 @@ export function buildStaticHealthPayload(): PublicHealthSafe {
     warningsCount: readiness.warnings.length,
     blockersCount: readiness.dbConfigured ? readiness.blockers.length : 0,
     releaseSha: resolveReleaseSha({ baked: BAKED_RELEASE_SHA }),
-    legalConfiguration: toLegalConfigurationHealthView(),
+    legalConfiguration,
     authenticatedWorkflowReady: authenticatedWorkflowReadyFromEnvironment(),
-  };
+  });
 }

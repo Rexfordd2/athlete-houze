@@ -151,6 +151,8 @@ describe("healthz public payload", () => {
       "releaseSha",
       "legalConfiguration",
       "authenticatedWorkflowReady",
+      "launchReady",
+      "launchBlockers",
     ]);
     for (const key of Object.keys(staticPayload)) {
       expect(allowedKeys.has(key), `unexpected key: ${key}`).toBe(true);
@@ -321,6 +323,7 @@ describe("healthz route file", () => {
     expect(source).toContain("buildStaticHealthPayload");
     expect(source).toContain("buildPublicHealthPayload");
     expect(source).toContain("authenticatedWorkflowReady");
+    expect(source).toContain("attachLaunchReadiness");
     expect(source).not.toContain("process.env.DATABASE_URL");
   });
 });

@@ -256,6 +256,12 @@ export interface PublicHealthSafe {
   };
   /** True only after production authenticated-workflow validation. */
   authenticatedWorkflowReady: boolean;
+  /**
+   * Stricter than `ok`. Public liveness may stay `ok: true` while launch
+   * blockers remain. Production deploy must require this flag.
+   */
+  launchReady: boolean;
+  launchBlockers: string[];
 }
 
 export function toLegacyModuleStatus(phase: ModulePhase): ModuleStatus {

@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { db, withDbTimeout } from "@/db/client";
 import { buildPublicHealthPayload } from "@/lib/deployment";
-import { buildStaticHealthPayload } from "@/lib/athlete-houze/health";
+import {
+  attachLaunchReadiness,
+  buildStaticHealthPayload,
+} from "@/lib/athlete-houze/health";
 import { STATIC_MVP_ROUTE_COUNT } from "@/lib/athlete-houze/route-map";
 import { getDeploymentReadiness } from "@/lib/deployment";
 
@@ -20,22 +23,22 @@ export async function GET() {
           "healthz database probe",
         );
         return NextResponse.json(
-          {
+          attachLaunchReadiness({
             ...staticPayload,
             dbConfigured: true,
             dbReachable: dbPayload.dbReachable,
             warningsCount: dbPayload.warningsCount,
             blockersCount: dbPayload.blockersCount,
-          },
+          }),
           { status: staticPayload.ok ? 200 : 503 },
         );
       } catch {
         return NextResponse.json(
-          {
+          attachLaunchReadiness({
             ...staticPayload,
             dbConfigured: true,
             dbReachable: false,
-          },
+          }),
           { status: 200 },
         );
       }
@@ -44,7 +47,7 @@ export async function GET() {
     return NextResponse.json(staticPayload, { status: 200 });
   } catch {
     return NextResponse.json(
-      {
+      attachLaunchReadiness({
         ok: true,
         status: "healthy",
         appName: "Athlete Houze",
@@ -65,7 +68,7 @@ export async function GET() {
           missing: [],
         },
         authenticatedWorkflowReady: false,
-      },
+      }),
       { status: 200 },
     );
   }

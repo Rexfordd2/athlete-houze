@@ -76,6 +76,9 @@ describe("launch offer contract", () => {
     expect(wrangler).toMatch(/"PROOF_SPRINT_CHECKOUT_URL"\s*:\s*""/);
     expect(workflow).toContain('PROOF_SPRINT_CHECKOUT_URL: ""');
     expect(workflow).toContain('data-proof-sprint-checkout="manual"');
+    expect(workflow).toContain("Production dispatch is only allowed from main");
+    expect(workflow).toContain("health.launchReady");
+    expect(workflow).toContain("health.dbReachable");
     expect(workflow).not.toContain("secrets.PROOF_SPRINT_CHECKOUT_URL");
   });
 
