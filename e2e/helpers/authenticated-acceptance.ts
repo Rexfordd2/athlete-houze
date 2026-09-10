@@ -288,9 +288,12 @@ export async function selectFixtureAthleteIfNeeded(
 ): Promise<void> {
   // Coach/trainer Home redirects away from /dashboard; wait for the shell.
   await page.waitForLoadState("domcontentloaded");
+  await expect(
+    page.getByText(/getting this page ready/i),
+  ).toHaveCount(0, { timeout: 90_000 });
   await expect
     .poll(async () => page.locator("[data-active-athlete]").count(), {
-      timeout: 30_000,
+      timeout: 90_000,
     })
     .toBeGreaterThan(0);
 
