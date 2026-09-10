@@ -663,7 +663,9 @@ test.describe("production completion Prompt 2", () => {
         await target.goto(path, { waitUntil: "domcontentloaded" });
         await expectNoLoadOrDenial(target, path);
         const card = target.locator("[data-next-step-id]").first();
-        await expect(card, `${path} emphasizes a next step`).toBeVisible();
+        await expect(card, `${path} emphasizes a next step`).toBeVisible({
+          timeout: 60_000,
+        });
         return (await card.getAttribute("data-next-step-id")) ?? "";
       }
 

@@ -24,6 +24,12 @@ describe("Home and Autopilot share one next-step decision (R5)", () => {
     expect(intelligence).toMatch(/loadNextStep/);
   });
 
+  it("bounds the owned-board read so Home cannot hang behind first-paint", () => {
+    const loader = read("src/lib/next-step/load-next-step.ts");
+    expect(loader).toMatch(/withDbTimeout/);
+    expect(loader).toMatch(/getOwnedRecruitingBoardFirstPaint/);
+  });
+
   it("leaves the recruiting decision to the loader on both surfaces", () => {
     // A second call site is a second opinion waiting to happen.
     expect(home).not.toMatch(/decideRecruitingNextAction/);

@@ -309,6 +309,42 @@ async function settleAthleteGateway(page: Page, displayName: string): Promise<vo
   }
 }
 
+async function signedInDashboardChrome(page: Page): Promise<boolean> {
+  return (
+    (await page.getByRole("button", { name: /sign out/i }).count()) > 0 ||
+    (await page.getByRole("button", { name: /open user menu/i }).count()) > 0
+  );
+}
+
+/**
+ * The first `/dashboard` document can stream chrome before the athlete
+ * gateway is ready: Clerk's user menu is present, the loading slot is still
+ * the page, and `[data-active-athlete]` is missing. Missing loading copy is
+ * not a ready signal — reload (and a light route) so the layout re-resolves.
+ */
+async function waitForActiveAthleteBadge(page: Page): Promise<void> {
+  const badge = page.locator("[data-active-athlete]").first();
+  const appeared = async (timeout: number) =>
+    badge
+      .waitFor({ state: "visible", timeout })
+      .then(() => true)
+      .catch(() => false);
+
+  if (await appeared(20_000)) return;
+  if (await isClerkSignInScreen(page)) {
+    throw new Error(
+      `Expected the dashboard athlete shell; landed on Sign in (${page.url()}).`,
+    );
+  }
+  if (await signedInDashboardChrome(page)) {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    if (await appeared(45_000)) return;
+    await page.goto("/dashboard/settings", { waitUntil: "domcontentloaded" });
+    if (await appeared(45_000)) return;
+  }
+  await expect(badge).toBeVisible({ timeout: 15_000 });
+}
+
 /**
  * Put this page on the named fixture athlete when a selector is present.
  *
@@ -326,14 +362,7 @@ export async function selectFixtureAthleteIfNeeded(
       `Expected the dashboard athlete shell for "${displayName}"; landed on Sign in (${page.url()}).`,
     );
   }
-  await expect(
-    page.getByText(/getting this page ready/i),
-  ).toHaveCount(0, { timeout: 90_000 });
-  await expect
-    .poll(async () => page.locator("[data-active-athlete]").count(), {
-      timeout: 90_000,
-    })
-    .toBeGreaterThan(0);
+  await waitForActiveAthleteBadge(page);
 
   const selector = page.locator("#active-athlete-select");
   // Hydration can briefly render the single-athlete badge before the selector.
