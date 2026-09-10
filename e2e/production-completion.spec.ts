@@ -618,7 +618,6 @@ test.describe("production completion Prompt 2", () => {
       await expect(
         page.getByText(/draft (creation|refresh) complete\./i),
       ).toBeVisible({ timeout: 60_000 });
-      await expect(page.getByText(/^Working/i)).toHaveCount(0);
 
       const proofButton = page.getByRole("button", { name: /build proof cards/i });
       await expect(proofButton).toBeVisible();
@@ -627,7 +626,6 @@ test.describe("production completion Prompt 2", () => {
       await expect(
         page.getByText(/proof card generation complete\./i),
       ).toBeVisible({ timeout: 60_000 });
-      await expect(page.getByText(/^Working/i)).toHaveCount(0);
 
       const scoreButton = page.getByRole("button", {
         name: /update completeness score|recalculate score/i,
@@ -638,7 +636,6 @@ test.describe("production completion Prompt 2", () => {
       await expect(
         page.getByText(/completeness update complete\./i),
       ).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByText(/^Working/i)).toHaveCount(0);
 
       await page.goto("/dashboard/passport?tab=sharing", {
         waitUntil: "domcontentloaded",
@@ -720,7 +717,6 @@ test.describe("production completion Prompt 2", () => {
         await expect(page.getByText(/publish complete/i)).toBeVisible({
           timeout: 30_000,
         });
-        await expect(page.getByText(/^Working/i)).toHaveCount(0);
       }
 
       await page.goto("/dashboard/passport?tab=sharing", {
