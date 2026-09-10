@@ -1,0 +1,691 @@
+/**
+ * Prompt 2 — authenticated production completion against athletehouze.com.
+ *
+ * Gated by AH_PRODUCTION_COMPLETION=required plus the Clerk ticket identities.
+ * Never targets beta.athletehouze.com or the preview Worker.
+ */
+import { expect, test, type APIResponse, type Page } from "@playwright/test";
+import {
+  athleteEmail,
+  coachEmail,
+  createSupportInvite,
+  acceptSupportInvite,
+  expectNoLoadOrDenial,
+  FIXTURE_IDENTITY,
+  gateAuthenticatedAcceptance,
+  parentEmail,
+  signInWithAthleteRecord,
+} from "./helpers/authenticated-acceptance";
+import { gateProductionCompletion } from "./helpers/production-completion";
+import {
+  buildRecruitingBoardPayload,
+  RECRUITING_INTAKE_DEFAULTS,
+} from "../src/lib/recruiting-board/intake-wizard";
+import { createEmptyReviewChecklist } from "../src/lib/recruiting-board/message-studio/types";
+
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const COMPLETE_CHECKLIST = Object.fromEntries(
+  Object.keys(createEmptyReviewChecklist()).map((key) => [key, true]),
+);
+
+type QueueItem = {
+  targetId?: string;
+  organizationName?: string;
+  actionable?: boolean;
+  doNotUse?: boolean;
+  isPracticeOnly?: boolean;
+  messageId?: string | null;
+};
+
+type MessageRecord = {
+  id: string;
+  targetId: string;
+  organizationName: string;
+  subject: string;
+  body: string;
+  versionToken: string;
+  status: string;
+  copiedAt: string | null;
+  manuallySentAt: string | null;
+  parentReviewRequired: boolean;
+  parentReviewStatus: string;
+  isPracticeDraft: boolean;
+};
+
+function jsonHeaders(): Record<string, string> {
+  return { Accept: "application/json", "Content-Type": "application/json" };
+}
+
+async function readJson<T>(res: APIResponse): Promise<T> {
+  return (await res.json()) as T;
+}
+
+async function waitForBoardQueue(page: Page, sessionId: string): Promise<QueueItem[]> {
+  let queue: QueueItem[] = [];
+  await expect
+    .poll(
+      async () => {
+        const res = await page.request.get(
+          `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages`,
+          { headers: { Accept: "application/json" } },
+        );
+        if (res.status() !== 200) return 0;
+        const body = await readJson<{ queue?: QueueItem[] }>(res);
+        queue = body.queue ?? [];
+        return queue.length;
+      },
+      { timeout: 120_000 },
+    )
+    .toBeGreaterThan(0);
+  return queue;
+}
+
+async function ensureOwnedBoard(page: Page): Promise<string> {
+  const resume = await page.request.get("/api/recruiting-board/resume", {
+    headers: { Accept: "application/json" },
+  });
+  let sessionId: string | null = null;
+  if (resume.status() === 200) {
+    const body = await readJson<{ sessionId?: unknown }>(resume);
+    if (typeof body.sessionId === "string" && UUID.test(body.sessionId)) {
+      sessionId = body.sessionId;
+    }
+  }
+  if (!sessionId) {
+    const build = await page.request.post("/api/recruiting-board/build", {
+      data: buildRecruitingBoardPayload({
+        ...RECRUITING_INTAKE_DEFAULTS,
+        position: "QB",
+        gradYear: String(new Date().getUTCFullYear() + 1),
+        desiredLevels: ["college_fbs", "college_fcs", "college_d2"],
+        statesRegions: ["CA", "TX"],
+        academicGpaOptional: "3.5+",
+        urgency: "medium",
+      }),
+      headers: { Accept: "application/json" },
+    });
+    expect(build.status(), "authenticated board build").toBe(202);
+    const built = await readJson<{
+      sessionId?: unknown;
+      authenticatedOwner?: unknown;
+      claimToken?: unknown;
+    }>(build);
+    expect(built.authenticatedOwner).toBe(true);
+    expect(built.claimToken).toBeUndefined();
+    expect(String(built.sessionId)).toMatch(UUID);
+    sessionId = String(built.sessionId);
+  }
+  await waitForBoardQueue(page, sessionId);
+  return sessionId;
+}
+
+function supportedDraft(schoolName: string): {
+  subject: string;
+  greeting: string;
+  body: string;
+  closing: string;
+} {
+  const athlete = FIXTURE_IDENTITY.athlete;
+  return {
+    subject: `${athlete.position} interest in ${schoolName}`,
+    greeting: `Hello ${schoolName} recruiting staff`,
+    body: [
+      `My name is ${athlete.displayName}.`,
+      `I am a ${athlete.position} in the class of ${new Date().getUTCFullYear() + 1}.`,
+      `I am ${athlete.heightIn} ${athlete.heightUnit} as recorded on my Athlete Graph.`,
+      `I am writing only to ${schoolName} because the verified board listed this program as a fit.`,
+      "I would like to complete your official recruiting questionnaire when you are ready.",
+      "Thank you for your time.",
+    ].join(" "),
+    closing: "Thank you",
+  };
+}
+
+function inventedDraft(schoolName: string): {
+  subject: string;
+  greeting: string;
+  body: string;
+  closing: string;
+} {
+  return {
+    subject: `Guaranteed offer at ${schoolName}`,
+    greeting: `Hello ${schoolName} staff`,
+    body: "I run a 4.4s forty and weigh 185 lbs. You need a QB and I have scholarship offers from three schools. The roster spot is available.",
+    closing: "Thanks",
+  };
+}
+
+test.describe.configure({ mode: "serial" });
+
+test.describe("production completion Prompt 2", () => {
+  test("Message Studio navigation, drafts, graph, passport, parent, and next actions", async ({
+    browser,
+  }) => {
+    gateProductionCompletion(["clerk", "athlete", "parent", "coach"]);
+    gateAuthenticatedAcceptance(["clerk", "athlete", "parent", "coach"]);
+
+    const athlete = await signInWithAthleteRecord(browser, athleteEmail());
+    const parent = await signInWithAthleteRecord(browser, parentEmail());
+    const coach = await signInWithAthleteRecord(browser, coachEmail());
+
+    try {
+      const page = athlete.page;
+      await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "Home");
+
+      const studioNav = page
+        .locator("[data-athlete-tool-sidebar='true']")
+        .getByRole("link", { name: "Message Studio", exact: true })
+        .or(
+          page
+            .getByRole("navigation", { name: "Athlete tools" })
+            .getByRole("link", { name: "Message Studio", exact: true }),
+        )
+        .first();
+      await expect(studioNav, "Message Studio is a primary destination").toBeVisible();
+      const studioHref = await studioNav.getAttribute("href");
+      expect(studioHref).toMatch(/\/dashboard\/recruiting-board\/drafts/);
+
+      const sessionId = await ensureOwnedBoard(page);
+
+      const parentDenied = await parent.page.request.get(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}`,
+        { headers: { Accept: "application/json" } },
+      );
+      expect(parentDenied.status(), "parent cannot read the athlete board before invite").toBe(
+        404,
+      );
+      expect(await parentDenied.text()).not.toMatch(
+        /claimToken|clerkSubject|authenticatedOwnerUserId|SELECT |INSERT |stack/i,
+      );
+
+      const coachDenied = await coach.page.request.get(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages`,
+        { headers: { Accept: "application/json" } },
+      );
+      expect(coachDenied.status(), "uninvited coach cannot read studio messages").toBe(404);
+
+      await studioNav.click();
+      await page.waitForLoadState("domcontentloaded");
+      expect(page.url()).toMatch(/\/dashboard\/recruiting-board\/drafts/);
+      await expect(
+        page.getByRole("heading", { name: /Message Studio/i }).first(),
+      ).toBeVisible();
+
+      await page.goto("/dashboard/recruiting-board/drafts", {
+        waitUntil: "domcontentloaded",
+      });
+      const afterDirect = page.url();
+      expect(afterDirect).toMatch(/\/dashboard\/recruiting-board\/drafts/);
+      if (/[?&]session=/.test(afterDirect)) {
+        expect(afterDirect).toContain(sessionId);
+      } else {
+        await expect(
+          page.getByRole("link", { name: /open this board/i }).first(),
+        ).toBeVisible();
+        await page
+          .getByRole("link", { name: /open this board/i })
+          .first()
+          .click();
+        await page.waitForLoadState("domcontentloaded");
+        expect(page.url()).toContain(sessionId);
+      }
+
+      await page.goto(
+        `/dashboard/recruiting-board/drafts?session=${encodeURIComponent(sessionId)}`,
+        { waitUntil: "domcontentloaded" },
+      );
+      expect(page.url()).toContain(sessionId);
+      await expectNoLoadOrDenial(page, "Message Studio direct session");
+      await expect(page.getByRole("heading", { name: /Schools/i })).toBeVisible();
+
+      const foreign = await page.request.get(
+        `/api/recruiting-board/${encodeURIComponent("00000000-0000-4000-8000-000000000099")}/messages`,
+        { headers: { Accept: "application/json" } },
+      );
+      expect(foreign.status()).toBe(404);
+
+      const queue = await waitForBoardQueue(page, sessionId);
+      const actionable = queue.filter(
+        (item) =>
+          item.actionable &&
+          !item.doNotUse &&
+          !item.isPracticeOnly &&
+          typeof item.targetId === "string" &&
+          typeof item.organizationName === "string",
+      );
+      expect(actionable.length, "two college targets are available").toBeGreaterThanOrEqual(2);
+      const firstSchool = actionable[0]!;
+      const secondSchool = actionable[1]!;
+      expect(firstSchool.organizationName).not.toBe(secondSchool.organizationName);
+
+      async function createAndSaveDraft(
+        target: QueueItem,
+        draft: ReturnType<typeof supportedDraft>,
+      ): Promise<MessageRecord> {
+        const created = await page.request.post(
+          `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages`,
+          {
+            data: { targetId: target.targetId, createFromScratch: true },
+            headers: jsonHeaders(),
+          },
+        );
+        expect(created.status(), `create draft for ${target.organizationName}`).toBe(200);
+        const createdBody = await readJson<{ message?: MessageRecord }>(created);
+        expect(createdBody.message?.id).toBeTruthy();
+        const message = createdBody.message!;
+        const saved = await page.request.patch(
+          `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(message.id)}`,
+          {
+            data: {
+              versionToken: message.versionToken,
+              subject: draft.subject,
+              greeting: draft.greeting,
+              body: draft.body,
+              closing: draft.closing,
+              checklist: COMPLETE_CHECKLIST,
+              explicitSave: true,
+            },
+            headers: jsonHeaders(),
+          },
+        );
+        expect(saved.status(), "draft save").toBe(200);
+        const savedBody = await readJson<{ message?: MessageRecord }>(saved);
+        expect(savedBody.message?.body).toContain(target.organizationName!);
+        return savedBody.message!;
+      }
+
+      const draftOne = await createAndSaveDraft(
+        firstSchool,
+        supportedDraft(firstSchool.organizationName!),
+      );
+      const draftTwo = await createAndSaveDraft(
+        secondSchool,
+        supportedDraft(secondSchool.organizationName!),
+      );
+
+      await page.reload({ waitUntil: "domcontentloaded" });
+      const afterReload = await page.request.get(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(draftOne.id)}`,
+        { headers: { Accept: "application/json" } },
+      );
+      expect(afterReload.status()).toBe(200);
+      const reloaded = await readJson<{ message?: MessageRecord }>(afterReload);
+      expect(reloaded.message?.body).toContain(firstSchool.organizationName!);
+
+      const staleToken = draftTwo.versionToken;
+      const conflictBody = `${draftTwo.body} Concurrent edit from another tab.`;
+      const firstWrite = await page.request.patch(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(draftTwo.id)}`,
+        {
+          data: {
+            versionToken: staleToken,
+            subject: draftTwo.subject,
+            greeting: draftTwo.greeting,
+            body: conflictBody,
+            closing: draftTwo.closing,
+            explicitSave: true,
+          },
+          headers: jsonHeaders(),
+        },
+      );
+      expect(firstWrite.status()).toBe(200);
+      const firstWriteBody = await readJson<{ message?: MessageRecord }>(firstWrite);
+      const conflict = await page.request.patch(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(draftTwo.id)}`,
+        {
+          data: {
+            versionToken: staleToken,
+            subject: draftTwo.subject,
+            greeting: draftTwo.greeting,
+            body: `${draftTwo.body} Stale token should lose.`,
+            closing: draftTwo.closing,
+            explicitSave: true,
+          },
+          headers: jsonHeaders(),
+        },
+      );
+      expect(conflict.status(), "stale edit is a version conflict").toBe(409);
+      const conflictJson = await readJson<{ code?: string }>(conflict);
+      expect(conflictJson.code).toBe("VERSION_CONFLICT");
+      expect(firstWriteBody.message?.body).toContain("Concurrent edit");
+
+      await page.goto(
+        `/dashboard/recruiting-board/drafts?session=${encodeURIComponent(sessionId)}&target=${encodeURIComponent(firstSchool.targetId!)}`,
+        { waitUntil: "domcontentloaded" },
+      );
+      const bodyField = page.getByLabel(/message body/i);
+      await expect(bodyField).toBeVisible({ timeout: 60_000 });
+      await page.context().setOffline(true);
+      await bodyField.fill(`${draftOne.body} Offline note.`);
+      await expect(page.getByText("Offline — changes not saved")).toBeVisible({
+        timeout: 15_000,
+      });
+      await page.context().setOffline(false);
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 30_000 });
+
+      const invented = inventedDraft(firstSchool.organizationName!);
+      const latest = await page.request.get(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(draftOne.id)}`,
+        { headers: { Accept: "application/json" } },
+      );
+      const latestBody = await readJson<{ message?: MessageRecord }>(latest);
+      const inventedSave = await page.request.patch(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(draftOne.id)}`,
+        {
+          data: {
+            versionToken: latestBody.message!.versionToken,
+            subject: invented.subject,
+            greeting: invented.greeting,
+            body: invented.body,
+            closing: invented.closing,
+            checklist: COMPLETE_CHECKLIST,
+            status: "ready_to_copy",
+            explicitSave: true,
+          },
+          headers: jsonHeaders(),
+        },
+      );
+      expect(inventedSave.status(), "invented claims cannot be marked ready to copy").toBe(400);
+
+      const restored = await createAndSaveDraft(
+        firstSchool,
+        supportedDraft(firstSchool.organizationName!),
+      );
+      const copyOutcome = await page.request.post(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(restored.id)}/outcome`,
+        {
+          data: { versionToken: restored.versionToken, outcome: "copied" },
+          headers: jsonHeaders(),
+        },
+      );
+      expect(copyOutcome.status(), "supported draft can be copied").toBe(200);
+      const copied = await readJson<{
+        message?: MessageRecord;
+        copyOnlyReminder?: string | null;
+      }>(copyOutcome);
+      expect(copied.copyOnlyReminder).toMatch(/send it yourself/i);
+      expect(copied.message?.status).toBe("copied");
+      expect(copied.message?.copiedAt).toBeTruthy();
+      expect(copied.message?.manuallySentAt).toBeNull();
+
+      await page.route("**/messages/**/assist", (route) =>
+        route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({
+            error:
+              "AI help is temporarily unavailable. Your message is saved and you can continue editing.",
+          }),
+        }),
+      );
+      await page.goto(
+        `/dashboard/recruiting-board/drafts?session=${encodeURIComponent(sessionId)}&target=${encodeURIComponent(secondSchool.targetId!)}`,
+        { waitUntil: "domcontentloaded" },
+      );
+      const aiButton = page.getByRole("button", { name: /improve this message/i });
+      if (await aiButton.isVisible().catch(() => false)) {
+        await aiButton.click();
+        await expect(
+          page.getByText(/temporarily unavailable|continue editing/i).first(),
+        ).toBeVisible();
+      }
+      const subjectField = page.getByLabel(/^subject$/i);
+      await expect(subjectField).toBeVisible();
+      await subjectField.fill(`Manual edit while AI is down — ${secondSchool.organizationName}`);
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 30_000 });
+      await page.unroute("**/messages/**/assist");
+
+      await page.goto("/dashboard/athlete-graph?tab=profile", {
+        waitUntil: "domcontentloaded",
+      });
+      await expectNoLoadOrDenial(page, "Athlete Graph profile");
+      await expect(page.getByLabel("Measurement", { exact: true })).toHaveValue("height_in");
+      const valueField = page.getByLabel("Value", { exact: true });
+      await valueField.fill(FIXTURE_IDENTITY.athlete.heightIn);
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(
+        page.getByText(/is now on the Evidence tab as self-reported/i),
+      ).toBeVisible();
+
+      await page.goto("/dashboard/athlete-graph?tab=evidence", {
+        waitUntil: "domcontentloaded",
+      });
+      const heightRow = page
+        .locator("[data-graph-measurement]")
+        .filter({ hasText: "Height" })
+        .filter({ hasText: FIXTURE_IDENTITY.athlete.heightIn })
+        .first();
+      await expect(heightRow).toBeVisible();
+      await expect(heightRow).toHaveAttribute(
+        "data-graph-measurement-value",
+        FIXTURE_IDENTITY.athlete.heightIn,
+      );
+      await expect(heightRow).toHaveAttribute(
+        "data-graph-measurement-unit",
+        FIXTURE_IDENTITY.athlete.heightUnit,
+      );
+      await expect(heightRow).toHaveAttribute(
+        "data-graph-measurement-source",
+        "athlete_self",
+      );
+      await expect(heightRow).toHaveAttribute(
+        "data-graph-measurement-observed-at",
+        /.T/,
+      );
+      await expect(heightRow).toHaveAttribute(
+        "data-graph-measurement-visibility",
+        /support_team|coach_relevant|share_safe_passport|athlete/,
+      );
+      await expect(heightRow).toContainText(/observed/i);
+      await expect(heightRow).toContainText(/visible to/i);
+
+      await page.goto("/dashboard/passport", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "Passport");
+      const draftButton = page.getByRole("button", {
+        name: /^(create draft|refresh draft)$/i,
+      });
+      await expect(draftButton).toBeVisible();
+      await draftButton.click();
+      await expect(
+        page.getByText(/draft (creation|refresh) complete\./i).or(page.getByRole("alert")),
+      ).toBeVisible({ timeout: 60_000 });
+      const passportAlert = (
+        (await page.getByRole("alert").first().textContent().catch(() => null)) ?? ""
+      ).trim();
+      expect(passportAlert, `passport draft must succeed, got: ${passportAlert}`).toBe("");
+
+      await page.goto("/dashboard/passport?tab=sharing", {
+        waitUntil: "domcontentloaded",
+      });
+      await expect(
+        page.getByRole("button", { name: /^approve$/i }),
+        "athlete cannot self-approve",
+      ).toHaveCount(0);
+
+      const publish = page.getByRole("button", { name: /publish passport/i });
+      if (await publish.isEnabled().catch(() => false)) {
+        await publish.click();
+        await expect(page.getByText(/publish complete/i)).toBeVisible({
+          timeout: 30_000,
+        });
+      }
+
+      const invitePath = await createSupportInvite(page, "guardian");
+      await acceptSupportInvite(parent.page, invitePath);
+      await parent.page.goto("/dashboard/passport?tab=sharing", {
+        waitUntil: "domcontentloaded",
+      });
+      const parentApprove = parent.page.getByRole("button", { name: /^approve$/i });
+      if (await parentApprove.isVisible().catch(() => false)) {
+        if (await parentApprove.isEnabled().catch(() => false)) {
+          await parentApprove.click();
+          await expect(parent.page.getByText(/approval complete/i)).toBeVisible({
+            timeout: 30_000,
+          });
+        }
+      }
+      await expect(
+        parent.page.getByRole("button", { name: /^(create draft|refresh draft)$/i }),
+      ).toHaveCount(0);
+
+      await page.goto("/dashboard/passport?tab=sharing", {
+        waitUntil: "domcontentloaded",
+      });
+      const publishAgain = page.getByRole("button", { name: /publish passport/i });
+      if (await publishAgain.isEnabled().catch(() => false)) {
+        await publishAgain.click();
+        await expect(page.getByText(/publish complete/i)).toBeVisible({
+          timeout: 30_000,
+        });
+      }
+
+      const passportId = await page
+        .locator("[data-passport-id]")
+        .first()
+        .getAttribute("data-passport-id");
+      expect(passportId, "published passport id").toMatch(UUID);
+
+      const shortExpiry = new Date(Date.now() + 4_000).toISOString();
+      const shortShare = await page.request.post("/api/passport/share-link", {
+        data: {
+          passportId,
+          audience: "coach",
+          expiresAt: shortExpiry,
+        },
+        headers: jsonHeaders(),
+      });
+      expect(shortShare.status(), "coach share with expiry").toBe(200);
+      const shortShareBody = await readJson<{ sharePath?: string; shareToken?: string }>(
+        shortShare,
+      );
+      expect(shortShareBody.sharePath).toMatch(/^\/passport\/share\//);
+
+      const publicShare = await page.request.get(shortShareBody.sharePath!, {
+        headers: { Accept: "text/html" },
+      });
+      expect(publicShare.status(), "approved coach share is visible").toBe(200);
+      const shareHtml = await publicShare.text();
+      expect(shareHtml).toContain(FIXTURE_IDENTITY.athlete.displayName);
+      expect(shareHtml.toLowerCase()).not.toContain("scholarship offer");
+
+      await coach.page.goto("/dashboard/passport", { waitUntil: "domcontentloaded" });
+      await expect(
+        coach.page.getByRole("heading", { name: /access denied/i }),
+      ).toBeVisible();
+
+      await page.waitForTimeout(5_000);
+      const expired = await page.request.get(shortShareBody.sharePath!, {
+        headers: { Accept: "text/html" },
+      });
+      expect(expired.status(), "expired share is gone").toBe(404);
+
+      const lastingShare = await page.request.post("/api/passport/share-link", {
+        data: { passportId, audience: "recruiter", expiresInDays: 7 },
+        headers: jsonHeaders(),
+      });
+      expect(lastingShare.status()).toBe(200);
+      await page.goto("/dashboard/passport?tab=sharing", {
+        waitUntil: "domcontentloaded",
+      });
+      const revoke = page.getByRole("button", { name: /revoke link/i }).first();
+      await expect(revoke).toBeVisible();
+      const shareHref = await page
+        .locator("[data-passport-share-link][data-passport-share-status='active'] a")
+        .first()
+        .getAttribute("href");
+      expect(shareHref).toMatch(/\/passport\/share\//);
+      await revoke.click();
+      await expect(page.getByText(/link revoked/i).first()).toBeVisible();
+      const revoked = await page.request.get(shareHref!, {
+        headers: { Accept: "text/html" },
+      });
+      expect(revoked.status(), "revoked share is gone").toBe(404);
+
+      const parentMessages = await parent.page.request.get(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages`,
+        { headers: { Accept: "application/json" } },
+      );
+      expect(
+        [200, 404].includes(parentMessages.status()),
+        "parent board read is existence-hiding or authorized",
+      ).toBe(true);
+      const parentCreate = await parent.page.request.post(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages`,
+        {
+          data: { targetId: firstSchool.targetId, createFromScratch: true },
+          headers: jsonHeaders(),
+        },
+      );
+      expect(parentCreate.status(), "parent cannot author outreach").toBe(404);
+      const parentReview = await parent.page.request.post(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(restored.id)}/parent-review`,
+        {
+          data: { versionToken: copied.message!.versionToken, decision: "approved" },
+          headers: jsonHeaders(),
+        },
+      );
+      expect(
+        [400, 404, 409].includes(parentReview.status()),
+        "adult fixture does not silently approve outreach",
+      ).toBe(true);
+      if (parentReview.status() === 400) {
+        const reviewBody = await readJson<{ error?: string }>(parentReview);
+        expect(reviewBody.error).toMatch(/not required|parent review/i);
+      }
+
+      const invitedRead = await parent.page.request.get(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}`,
+        { headers: { Accept: "application/json" } },
+      );
+      expect(
+        invitedRead.status(),
+        "after invite the parent may read the board they were invited to",
+      ).toBe(200);
+      expect(await invitedRead.text()).not.toMatch(
+        /claimToken|clerkSubject|SELECT |INSERT /i,
+      );
+
+      const stillCoachDenied = await coach.page.request.get(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages`,
+        { headers: { Accept: "application/json" } },
+      );
+      expect(stillCoachDenied.status(), "coach stays denied without an invite").toBe(404);
+
+      async function nextStepId(target: Page, path: string): Promise<string> {
+        await target.goto(path, { waitUntil: "domcontentloaded" });
+        await expectNoLoadOrDenial(target, path);
+        const card = target.locator("[data-next-step-id]").first();
+        await expect(card, `${path} emphasizes a next step`).toBeVisible();
+        return (await card.getAttribute("data-next-step-id")) ?? "";
+      }
+
+      const homeStep = await nextStepId(page, "/dashboard");
+      const intelligenceStep = await nextStepId(page, "/dashboard/intelligence");
+      const autopilotStep = await nextStepId(page, "/dashboard/autopilot");
+      expect(homeStep).toBeTruthy();
+      expect(intelligenceStep).toBe(homeStep);
+      expect(autopilotStep).toBe(homeStep);
+
+      const returnVisit = await signInWithAthleteRecord(browser, athleteEmail());
+      try {
+        const persisted = await returnVisit.page.request.get(
+          `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(draftTwo.id)}`,
+          { headers: { Accept: "application/json" } },
+        );
+        expect(persisted.status()).toBe(200);
+        const persistedBody = await readJson<{ message?: MessageRecord }>(persisted);
+        expect(persistedBody.message?.body).toContain("Concurrent edit");
+        expect(persistedBody.message?.organizationName).toBe(secondSchool.organizationName);
+      } finally {
+        await returnVisit.context.close().catch(() => undefined);
+      }
+    } finally {
+      await athlete.context.close().catch(() => undefined);
+      await parent.context.close().catch(() => undefined);
+      await coach.context.close().catch(() => undefined);
+    }
+  });
+});

@@ -5,6 +5,40 @@ import { athletePassports, passportShareLinks } from "@/db/schema";
 import { assertPassportMutationAllowed } from "./passport-mutation-guard";
 import type { PassportActor, ShareLinkResult } from "./types";
 
+export const SHARE_EXPIRY_DAY_OPTIONS = [7, 30, 90] as const;
+
+export function resolveShareExpiresAt(input: {
+  expiresAt?: Date | string | null;
+  expiresInDays?: number | null;
+}): Date | undefined {
+  if (input.expiresAt) {
+    const date =
+      input.expiresAt instanceof Date
+        ? input.expiresAt
+        : new Date(input.expiresAt);
+    if (Number.isNaN(date.getTime())) {
+      throw new Error("Share expiry is invalid");
+    }
+    if (date.getTime() <= Date.now()) {
+      throw new Error("Share expiry must be in the future");
+    }
+    const max = Date.now() + 90 * 24 * 60 * 60 * 1000;
+    if (date.getTime() > max) {
+      throw new Error("Share expiry cannot exceed 90 days");
+    }
+    return date;
+  }
+  if (input.expiresInDays == null) return undefined;
+  if (
+    !SHARE_EXPIRY_DAY_OPTIONS.includes(
+      input.expiresInDays as (typeof SHARE_EXPIRY_DAY_OPTIONS)[number],
+    )
+  ) {
+    throw new Error("Share expiry must be 7, 30, or 90 days");
+  }
+  return new Date(Date.now() + input.expiresInDays * 24 * 60 * 60 * 1000);
+}
+
 export interface CreatePassportShareLinkInput {
   athleteId: string;
   passportId: string;

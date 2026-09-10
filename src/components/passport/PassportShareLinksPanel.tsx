@@ -49,11 +49,17 @@ export function PassportShareLinksPanel({ shareLinks }: PassportShareLinksPanelP
             <li
               key={link.id}
               className="rounded-sm border border-white/10 p-3 text-sm"
+              data-passport-share-link
+              data-passport-share-status={link.status}
+              data-passport-share-audience={link.audience}
             >
               <p className="text-white">{link.title ?? "Share link"}</p>
               <p className="mt-1 text-xs text-muted">
                 Audience: {link.audience} · Status: {link.status} · Views:{" "}
                 {link.accessCount}
+                {link.expiresAt
+                  ? ` · Expires ${new Date(link.expiresAt).toLocaleDateString()}`
+                  : " · No expiry"}
               </p>
               {link.status === "active" ? (
                 <a

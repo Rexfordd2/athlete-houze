@@ -58,6 +58,10 @@ const UNSUPPORTED_ACHIEVEMENT_PATTERNS: Array<{ re: RegExp; label: string }> = [
     label: "Unverified roster-need claim",
   },
   {
+    re: /\byou need (?:a |an )?(?:wr|rb|qb|te|db|lb|ol|dl|athlete)\b/i,
+    label: "Unverified roster-need claim",
+  },
+  {
     re: /\b\d{3,4}\s+(?:receiving|rushing|passing)\s+yards?\b/i,
     label: "Unverified statistics claim",
   },
@@ -118,6 +122,31 @@ export function assembleBodyFromSections(sections: ComposerSections): string {
     .join("\n\n");
 }
 
+export function approvedFactStringsFromAthlete(athlete: {
+  displayName?: string | null;
+  position?: string | null;
+  graduationYear?: string | null;
+  gpaOrBand?: string | null;
+  filmUrl?: string | null;
+  profileUrl?: string | null;
+  verifiedMeasurables?: readonly string[];
+  verifiedAccomplishments?: readonly string[];
+  selectedStrengths?: readonly string[];
+} | null | undefined): string[] {
+  if (!athlete) return [];
+  return [
+    athlete.displayName,
+    athlete.position,
+    athlete.graduationYear,
+    athlete.gpaOrBand,
+    athlete.filmUrl,
+    athlete.profileUrl,
+    ...(athlete.verifiedMeasurables ?? []),
+    ...(athlete.verifiedAccomplishments ?? []),
+    ...(athlete.selectedStrengths ?? []),
+  ].filter((value): value is string => Boolean(value?.trim()));
+}
+
 export function validateMessageForCopy(input: {
   subject: string;
   greeting: string;
@@ -130,6 +159,8 @@ export function validateMessageForCopy(input: {
   filmUrl?: string | null;
   profileUrl?: string | null;
   approvedPassportShareUrl?: string | null;
+  /** Graph / Passport facts only. Athlete typing does not authorize measurables. */
+  approvedFactStrings?: readonly string[];
 }): MessageSafetyResult {
   const preview = assembleMessagePreview(input);
   const issues: string[] = [];
@@ -209,6 +240,15 @@ export function validateMessageForCopy(input: {
     warnings.push("Add a clear subject line.");
   }
 
+  const invented = detectInventedFacts({
+    revisedText: preview,
+    approvedFactStrings: [...(input.approvedFactStrings ?? [])],
+    athleteTypedText: "",
+  });
+  for (const issue of invented) {
+    issues.push(issue);
+  }
+
   const passportUrls = extractHttpUrls(preview).filter(
     (url) => isSafeHttpUrl(url) && isPassportSharePath(url),
   );
@@ -260,6 +300,28 @@ export function canCopyFinalMessage(input: {
     return false;
   }
   return input.safety.ok;
+}
+
+export function copiedOutcomeBlockedReason(input: {
+  isPracticeDraft: boolean;
+  parentReviewRequired: boolean;
+  parentReviewStatus: string;
+  safety: MessageSafetyResult;
+}): string | null {
+  if (input.isPracticeDraft) {
+    return "Practice drafts cannot be copied as ready messages.";
+  }
+  if (
+    input.parentReviewRequired &&
+    input.parentReviewStatus !== "approved" &&
+    input.parentReviewStatus !== "not_required"
+  ) {
+    return "Parent review is required before copying this message.";
+  }
+  if (!input.safety.ok) {
+    return input.safety.issues[0] ?? "Remove unsupported claims before copying.";
+  }
+  return null;
 }
 
 /**

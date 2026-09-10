@@ -31,7 +31,9 @@ export async function createFreshAuthenticatedContextForExistingUser(
   browser: Browser,
   emailAddress: string,
 ): Promise<FreshAuthenticatedContext> {
-  const context = await browser.newContext();
+  const context = await browser.newContext({
+    baseURL: PREVIEW_BASE,
+  });
   const page = await context.newPage();
 
   // Token must be registered before any Clerk or application navigation.

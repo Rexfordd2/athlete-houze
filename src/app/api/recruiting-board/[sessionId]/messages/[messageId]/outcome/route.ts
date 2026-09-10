@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  ownershipErrorResponse,
-  requireApiOwnedSession,
-} from "@/lib/auth/api-guards";
+import { ownershipErrorResponse } from "@/lib/auth/api-guards";
 import {
   assertRecruitingBoardAthleteMutationsAllowed,
   redactErrorForClient,
 } from "@/lib/dev/mvp-guards";
+import { getRecruitingSessionStore } from "@/lib/recruiting-board/get-session-store";
+import { loadAthleteMessageContext } from "@/lib/recruiting-board/message-studio/load-athlete-message-context";
 import { getRecruitingMessageStore } from "@/lib/recruiting-board/message-studio/get-message-store";
 import {
   MessageConcurrencyError,
@@ -19,6 +18,12 @@ import {
   MESSAGE_OUTCOMES,
 } from "@/lib/recruiting-board/message-studio/types";
 import { suggestedFollowUpIso } from "@/lib/recruiting-board/message-studio/weekly-plan-mapping";
+import { requireStudioAuthor } from "@/lib/recruiting-board/message-studio/studio-auth";
+import {
+  approvedFactStringsFromAthlete,
+  copiedOutcomeBlockedReason,
+  validateMessageForCopy,
+} from "@/lib/recruiting-board/message-studio/safety";
 
 interface RouteContext {
   params: Promise<{ sessionId: string; messageId: string }>;
@@ -44,7 +49,7 @@ export async function POST(request: Request, context: RouteContext) {
 
   let access;
   try {
-    access = await requireApiOwnedSession(sessionId, "write", request);
+    access = await requireStudioAuthor(sessionId, request);
   } catch (error) {
     return ownershipErrorResponse(error);
   }
@@ -66,11 +71,35 @@ export async function POST(request: Request, context: RouteContext) {
     if (!existing) {
       return NextResponse.json({ error: "Message not found." }, { status: 404 });
     }
-    if (existing.isPracticeDraft && body.outcome === "copied") {
-      return NextResponse.json(
-        { error: "Practice drafts cannot be copied as ready messages." },
-        { status: 400 },
+    if (body.outcome === "copied") {
+      const session = await getRecruitingSessionStore().getSession(sessionId);
+      const athleteContext = await loadAthleteMessageContext(
+        session?.intake,
+        access.athleteId,
       );
+      const safety = validateMessageForCopy({
+        subject: existing.subject,
+        greeting: existing.greeting,
+        body: existing.body,
+        closing: existing.closing,
+        schoolName: existing.organizationName,
+        athleteName: athleteContext.displayName,
+        position: athleteContext.position,
+        graduationYear: athleteContext.graduationYear,
+        filmUrl: athleteContext.filmUrl,
+        profileUrl: athleteContext.profileUrl,
+        approvedPassportShareUrl: athleteContext.approvedPassportShareUrl,
+        approvedFactStrings: approvedFactStringsFromAthlete(athleteContext),
+      });
+      const blocked = copiedOutcomeBlockedReason({
+        isPracticeDraft: existing.isPracticeDraft,
+        parentReviewRequired: existing.parentReviewRequired,
+        parentReviewStatus: existing.parentReviewStatus,
+        safety,
+      });
+      if (blocked) {
+        return NextResponse.json({ error: blocked }, { status: 400 });
+      }
     }
 
     const message = await store.logOutcome({
