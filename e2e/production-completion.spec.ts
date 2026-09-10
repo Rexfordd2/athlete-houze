@@ -62,6 +62,63 @@ function jsonHeaders(): Record<string, string> {
   return { Accept: "application/json", "Content-Type": "application/json" };
 }
 
+async function approveThenPublishPassport(
+  page: Page,
+  parentPage: Page,
+): Promise<string> {
+  await page.goto("/dashboard/passport?tab=sharing", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(
+    page.getByRole("button", { name: /^approve$/i }),
+    "athlete cannot self-approve",
+  ).toHaveCount(0);
+
+  const invitePath = await createSupportInvite(page, "guardian");
+  await acceptSupportInvite(parentPage, invitePath);
+  await parentPage.goto("/dashboard/passport?tab=sharing", {
+    waitUntil: "domcontentloaded",
+  });
+  await expectNoLoadOrDenial(parentPage, "parent passport sharing");
+  const parentApprove = parentPage.getByRole("button", { name: /^approve$/i });
+  await expect(parentApprove, "invited parent can approve").toBeVisible({
+    timeout: 30_000,
+  });
+  await parentApprove.click();
+  await expect(parentPage.getByText(/approval complete/i)).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(
+    parentPage.getByRole("button", { name: /^(create draft|refresh draft)$/i }),
+  ).toHaveCount(0);
+
+  await page.goto("/dashboard/passport?tab=sharing", {
+    waitUntil: "domcontentloaded",
+  });
+  const alreadyPublished = page.getByRole("button", { name: /^published$/i });
+  if (await alreadyPublished.isVisible().catch(() => false)) {
+    const existing = await page
+      .locator("[data-passport-id]")
+      .first()
+      .getAttribute("data-passport-id");
+    expect(existing, "published passport id").toMatch(UUID);
+    return existing!;
+  }
+  await expect(page.getByText(/needs reviewer approval/i)).toHaveCount(0);
+  const publish = page.getByRole("button", { name: /publish passport/i });
+  await expect(publish).toBeVisible();
+  await publish.click();
+  await expect(page.getByText(/publish complete/i)).toBeVisible({
+    timeout: 30_000,
+  });
+  const passportId = await page
+    .locator("[data-passport-id]")
+    .first()
+    .getAttribute("data-passport-id");
+  expect(passportId, "published passport id").toMatch(UUID);
+  return passportId!;
+}
+
 async function readJson<T>(res: APIResponse): Promise<T> {
   return (await res.json()) as T;
 }
@@ -234,8 +291,6 @@ function inventedDraft(schoolName: string): {
   };
 }
 
-test.describe.configure({ mode: "serial" });
-
 test.describe("production completion Prompt 2", () => {
   test("athlete shell, graph, intelligence, passport, next action, and mobile", async ({
     browser,
@@ -347,56 +402,7 @@ test.describe("production completion Prompt 2", () => {
       ).trim();
       expect(passportAlert, `passport draft must succeed, got: ${passportAlert}`).toBe("");
 
-      await page.goto("/dashboard/passport?tab=sharing", {
-        waitUntil: "domcontentloaded",
-      });
-      await expect(
-        page.getByRole("button", { name: /^approve$/i }),
-        "athlete cannot self-approve",
-      ).toHaveCount(0);
-
-      const publish = page.getByRole("button", { name: /publish passport/i });
-      if (await publish.isEnabled().catch(() => false)) {
-        await publish.click();
-        await expect(page.getByText(/publish complete/i)).toBeVisible({
-          timeout: 30_000,
-        });
-      }
-
-      const invitePath = await createSupportInvite(page, "guardian");
-      await acceptSupportInvite(parent.page, invitePath);
-      await parent.page.goto("/dashboard/passport?tab=sharing", {
-        waitUntil: "domcontentloaded",
-      });
-      const parentApprove = parent.page.getByRole("button", { name: /^approve$/i });
-      if (await parentApprove.isVisible().catch(() => false)) {
-        if (await parentApprove.isEnabled().catch(() => false)) {
-          await parentApprove.click();
-          await expect(parent.page.getByText(/approval complete/i)).toBeVisible({
-            timeout: 30_000,
-          });
-        }
-      }
-      await expect(
-        parent.page.getByRole("button", { name: /^(create draft|refresh draft)$/i }),
-      ).toHaveCount(0);
-
-      await page.goto("/dashboard/passport?tab=sharing", {
-        waitUntil: "domcontentloaded",
-      });
-      const publishAgain = page.getByRole("button", { name: /publish passport/i });
-      if (await publishAgain.isEnabled().catch(() => false)) {
-        await publishAgain.click();
-        await expect(page.getByText(/publish complete/i)).toBeVisible({
-          timeout: 30_000,
-        });
-      }
-
-      const passportId = await page
-        .locator("[data-passport-id]")
-        .first()
-        .getAttribute("data-passport-id");
-      expect(passportId, "published passport id").toMatch(UUID);
+      const passportId = await approveThenPublishPassport(page, parent.page);
 
       const shortExpiry = new Date(Date.now() + 4_000).toISOString();
       const shortShare = await page.request.post("/api/passport/share-link", {
@@ -954,56 +960,7 @@ test.describe("production completion Prompt 2", () => {
       ).trim();
       expect(passportAlert, `passport draft must succeed, got: ${passportAlert}`).toBe("");
 
-      await page.goto("/dashboard/passport?tab=sharing", {
-        waitUntil: "domcontentloaded",
-      });
-      await expect(
-        page.getByRole("button", { name: /^approve$/i }),
-        "athlete cannot self-approve",
-      ).toHaveCount(0);
-
-      const publish = page.getByRole("button", { name: /publish passport/i });
-      if (await publish.isEnabled().catch(() => false)) {
-        await publish.click();
-        await expect(page.getByText(/publish complete/i)).toBeVisible({
-          timeout: 30_000,
-        });
-      }
-
-      const invitePath = await createSupportInvite(page, "guardian");
-      await acceptSupportInvite(parent.page, invitePath);
-      await parent.page.goto("/dashboard/passport?tab=sharing", {
-        waitUntil: "domcontentloaded",
-      });
-      const parentApprove = parent.page.getByRole("button", { name: /^approve$/i });
-      if (await parentApprove.isVisible().catch(() => false)) {
-        if (await parentApprove.isEnabled().catch(() => false)) {
-          await parentApprove.click();
-          await expect(parent.page.getByText(/approval complete/i)).toBeVisible({
-            timeout: 30_000,
-          });
-        }
-      }
-      await expect(
-        parent.page.getByRole("button", { name: /^(create draft|refresh draft)$/i }),
-      ).toHaveCount(0);
-
-      await page.goto("/dashboard/passport?tab=sharing", {
-        waitUntil: "domcontentloaded",
-      });
-      const publishAgain = page.getByRole("button", { name: /publish passport/i });
-      if (await publishAgain.isEnabled().catch(() => false)) {
-        await publishAgain.click();
-        await expect(page.getByText(/publish complete/i)).toBeVisible({
-          timeout: 30_000,
-        });
-      }
-
-      const passportId = await page
-        .locator("[data-passport-id]")
-        .first()
-        .getAttribute("data-passport-id");
-      expect(passportId, "published passport id").toMatch(UUID);
+      const passportId = await approveThenPublishPassport(page, parent.page);
 
       const shortExpiry = new Date(Date.now() + 4_000).toISOString();
       const shortShare = await page.request.post("/api/passport/share-link", {
