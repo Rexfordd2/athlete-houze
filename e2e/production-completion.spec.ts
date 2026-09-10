@@ -790,9 +790,11 @@ test.describe("production completion Prompt 2", () => {
       const insertLink = page.getByRole("button", { name: /insert passport link/i });
       await expect(insertLink).toBeVisible();
       await insertLink.click();
-      await expect(page.getByLabel(/^message body$/i)).toContainText(
-        /\/passport\/share\//,
-      );
+      const bodyArea = page
+        .locator("label")
+        .filter({ hasText: /message body/i })
+        .locator("textarea");
+      await expect(bodyArea).toHaveValue(/\/passport\/share\//);
 
       await page.goto(
         `/dashboard/recruiting-board/drafts?session=${encodeURIComponent(sessionId)}&target=${encodeURIComponent(secondSchool.targetId!)}`,
