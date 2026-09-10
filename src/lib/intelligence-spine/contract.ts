@@ -374,20 +374,31 @@ export function getPublicContractDocument() {
     auth: {
       modes: ["bearer_token", "hmac_sha256"],
       headers: {
-        bearer: "Authorization: Bearer <APP_REPORT_TOKEN>",
+        bearer: "Authorization: Bearer <APP_REPORT_TOKEN or APP_REPORT_TOKEN_GAMESPEED>",
         hmac: [
           "X-AH-Signature: sha256=<hex>",
           "X-AH-Timestamp: <unix-seconds>",
-          "X-AH-Key-Id: <optional>",
+          "X-AH-Source: gamespeed",
         ],
       },
       replayWindowSeconds: 300,
+      sourceScoped: {
+        gamespeed: [
+          "APP_REPORT_TOKEN_GAMESPEED",
+          "APP_REPORT_HMAC_SECRET_GAMESPEED",
+        ],
+      },
     },
     endpoints: {
       ingest: "POST /api/app-reports",
       list: "GET /api/app-reports?athleteId=<uuid>",
       intelligence: "GET /api/athletes/<athleteId>/intelligence",
       contract: "GET /api/integrations/contract",
+      gamespeedStatus: "GET /api/integrations/gamespeed/status?athleteId=<uuid>",
+      gamespeedConnectIntent: "POST /api/integrations/gamespeed/connect-intent",
+      gamespeedCompleteLink: "POST /api/integrations/gamespeed/complete-link",
+      gamespeedDisconnect: "POST /api/integrations/gamespeed/disconnect",
+      gamespeedServerDisconnect: "POST /api/integrations/gamespeed/server-disconnect",
     },
   };
 }

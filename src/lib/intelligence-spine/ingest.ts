@@ -9,6 +9,7 @@ import {
 } from "./contract";
 import { hashRawBody } from "./auth";
 import { resolveAthleteIdentity } from "./identity";
+import { persistLinkedGamespeedEvidence } from "./gamespeed-evidence";
 import { normalizePayloadMeasurements } from "./units";
 import { sanitizeUntrustedReportText } from "./redaction";
 import {
@@ -53,6 +54,27 @@ function sanitizePayload(data: AppReportInput): AppReportInput {
   return { ...data, payload };
 }
 
+async function persistIfLinkedGamespeed(
+  db: DbExecutor,
+  data: AppReportInput,
+  result: {
+    reportId: string;
+    athleteId: string | null;
+    identityStatus: string;
+  },
+) {
+  if (data.sourceApp !== "gamespeed") return;
+  if (result.identityStatus !== "linked" || !result.athleteId) return;
+  await persistLinkedGamespeedEvidence(db, {
+    reportId: result.reportId,
+    athleteId: result.athleteId,
+    eventId: data.eventId,
+    occurredAt: new Date(data.occurredAt),
+    payload: data.payload as Record<string, unknown>,
+    units: data.units,
+  });
+}
+
 export async function ingestAppReport(
   db: DbExecutor,
   opts: {
@@ -91,6 +113,10 @@ export async function ingestAppReport(
   }
 
   const data = sanitizePayload(validated.data);
+  if (data.sourceApp === "gamespeed") {
+    // Sender-claimed share_safe is ignored. Passport inclusion is athlete-approved.
+    data.consent = { ...data.consent, athleteConsent: true, sharingScope: "internal" };
+  }
   const bodyHash = hashRawBody(opts.rawBody);
 
   const existing = await db
@@ -121,6 +147,11 @@ export async function ingestAppReport(
       requestId: opts.requestId,
     });
     recordIngestLatency(Date.now() - started);
+    await persistIfLinkedGamespeed(db, data, {
+      reportId: existing[0].id,
+      athleteId: existing[0].athleteId,
+      identityStatus: existing[0].identityStatus,
+    });
     return {
       status: "duplicated",
       reportId: existing[0].id,
@@ -204,6 +235,11 @@ export async function ingestAppReport(
         externalAthleteId: data.externalAthleteId,
         requestId: opts.requestId,
       });
+      await persistIfLinkedGamespeed(db, data, {
+        reportId: race.id,
+        athleteId: race.athleteId,
+        identityStatus: race.identityStatus,
+      });
       return {
         status: "duplicated",
         reportId: race.id,
@@ -244,6 +280,12 @@ export async function ingestAppReport(
     recordHealthySourceSync();
   }
   recordIngestLatency(Date.now() - started);
+
+  await persistIfLinkedGamespeed(db, data, {
+    reportId: inserted.id,
+    athleteId,
+    identityStatus,
+  });
 
   return {
     status: outcome,

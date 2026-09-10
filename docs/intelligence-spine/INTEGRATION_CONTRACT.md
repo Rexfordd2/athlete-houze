@@ -29,7 +29,7 @@ Fuzzy matching on name, school, email, phone, or social handles is **disabled**.
 | `schemaVersion` | `"1.0.0"` | Unsupported versions rejected |
 | `eventId` | string 8–120 | Unique per `sourceApp` |
 | `eventType` | enum | Must match `sourceApp` taxonomy |
-| `sourceApp` | `vanta` \| `nil_roster` \| `athlete_houze` | Unknown apps rejected |
+| `sourceApp` | `vanta` \| `nil_roster` \| `athlete_houze` \| `gamespeed` | Unknown apps rejected |
 | `sourceEnvironment` | `local`\|`test`\|`staging`\|`preview`\|`production` | |
 | `externalAthleteId` | string | Source-app athlete id |
 | `occurredAt` | ISO-8601 | |
@@ -47,8 +47,10 @@ plus canonical aliases above.
    - `X-AH-Timestamp: <unix-seconds>`  
    - `X-AH-Signature: sha256=<hex>` over `${timestamp}.${rawBody}`  
    - Replay window: 300 seconds
+3. **GameSpeed source scope:** `X-AH-Source: gamespeed` plus `APP_REPORT_TOKEN_GAMESPEED` / `APP_REPORT_HMAC_SECRET_GAMESPEED`. Shared Vanta/NIL credentials never authenticate `sourceApp=gamespeed`.
 
 Never put tokens in client bundles, fixtures, or error responses.
+Never treat a claimed Houze `athleteId` as ownership proof.
 
 ## Limits
 

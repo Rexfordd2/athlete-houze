@@ -19,3 +19,6 @@ export * from "./fixtures";
 export * from "./observability";
 export * from "./connectivity";
 export * from "./session-adapter";
+export * from "./gamespeed-connect";
+export * from "./gamespeed-evidence";
+export * from "./gamespeed-round-payload";

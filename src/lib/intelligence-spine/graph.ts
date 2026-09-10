@@ -73,6 +73,13 @@ const NODE_DEFS: Array<{
     eventPrefixes: ["portfolio.", "brand.", "athlete.profile"],
     sourceApp: "nil_roster",
   },
+  {
+    id: "gamespeed_practice",
+    label: "GameSpeed practice rounds",
+    domain: "physical_capacity",
+    eventPrefixes: ["gamespeed."],
+    sourceApp: "gamespeed",
+  },
 ];
 
 function matchesNode(report: AppReportRow, def: (typeof NODE_DEFS)[number]): boolean {

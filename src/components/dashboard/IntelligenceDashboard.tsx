@@ -12,6 +12,7 @@ import {
 } from "@/components/next-step/NextStepCard";
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
 import type { NextStepModel } from "@/lib/next-step/types";
+import { GameSpeedConnectionCard } from "@/components/dashboard/GameSpeedConnectionCard";
 import { MESSAGE_STUDIO_PATH } from "@/lib/recruiting-board/message-studio/studio-href";
 
 const ROLE_LABELS: Record<StakeholderRole, string> = {
@@ -236,9 +237,26 @@ function FindingsTab({ bundle }: { bundle: ProjectedIntelligenceBundle }) {
   );
 }
 
-function EvidenceTab({ bundle }: { bundle: ProjectedIntelligenceBundle }) {
+function EvidenceTab({
+  bundle,
+  canWrite,
+}: {
+  bundle: ProjectedIntelligenceBundle;
+  canWrite: boolean;
+}) {
+  const showGamespeedConnection =
+    bundle.projection.viewerRole === "athlete" ||
+    bundle.projection.viewerRole === "parent" ||
+    bundle.projection.viewerRole === "administrator";
   return (
     <div className="space-y-8">
+      {showGamespeedConnection ? (
+        <GameSpeedConnectionCard
+          athleteId={bundle.athleteId}
+          canManage={canWrite}
+          initial={bundle.gamespeedConnection}
+        />
+      ) : null}
       <section aria-labelledby="graph-heading" className="space-y-3">
         <SectionHeading id="graph-heading">Evidence areas</SectionHeading>
         <ul className="grid gap-3 sm:grid-cols-2">
@@ -534,7 +552,7 @@ export function IntelligenceDashboard({
       />
 
       {activeTab === "evidence" ? (
-        <EvidenceTab bundle={bundle} />
+        <EvidenceTab bundle={bundle} canWrite={canWrite} />
       ) : activeTab === "trends" ? (
         <TrendsTab bundle={bundle} />
       ) : (

@@ -8,6 +8,7 @@ import {
   ATHLETE_GRAPH_TABS,
   type AthleteGraphTabId,
 } from "@/lib/athlete-graph/graph-tabs";
+import { GamespeedPassportApprovalButton } from "@/components/dashboard/GamespeedPassportApprovalButton";
 import type {
   GraphBarrierRow,
   GraphEvidenceRow,
@@ -210,11 +211,15 @@ function ProfileTab({
 }
 
 function EvidenceTab({
+  athleteId,
+  canApprovePassport,
   observations,
   supporting,
   observationsTruncated,
   supportingTruncated,
 }: {
+  athleteId: string;
+  canApprovePassport: boolean;
   observations: GraphEvidenceRow[];
   supporting: GraphSupportingEvidence[];
   observationsTruncated: boolean;
@@ -309,7 +314,18 @@ function EvidenceTab({
                 <p className="mt-1 text-xs text-muted">
                   Added {formatDate(row.createdAt)} · {domainLabel(row.domain)} ·
                   visible to {VISIBILITY_LABELS[row.visibility] ?? row.visibility}
+                  {row.recordedByLabel ? ` · ${row.recordedByLabel}` : ""}
                 </p>
+                {canApprovePassport && row.recordedByLabel === "GameSpeed" ? (
+                  <GamespeedPassportApprovalButton
+                    athleteId={athleteId}
+                    evidenceId={row.id}
+                    approved={
+                      row.approvalStatus === "approved" &&
+                      row.visibility === "share_safe_passport"
+                    }
+                  />
+                ) : null}
               </li>
             ))}
           </ul>
@@ -426,6 +442,7 @@ export type AthleteGraphTabContent =
       supporting: GraphSupportingEvidence[];
       observationsTruncated: boolean;
       supportingTruncated: boolean;
+      canApprovePassport: boolean;
     }
   | {
       tab: "progress";
@@ -472,6 +489,8 @@ export function AthleteGraphWorkspace({
 
       {content.tab === "evidence" ? (
         <EvidenceTab
+          athleteId={athleteId}
+          canApprovePassport={content.canApprovePassport}
           observations={content.observations}
           supporting={content.supporting}
           observationsTruncated={content.observationsTruncated}

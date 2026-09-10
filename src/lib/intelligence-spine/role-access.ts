@@ -15,6 +15,7 @@ export const INTELLIGENCE_FIELD_KEYS = [
   "brand_metrics",
   "nil_readiness",
   "goals",
+  "gamespeed_practice",
 ] as const;
 
 export type IntelligenceFieldKey = (typeof INTELLIGENCE_FIELD_KEYS)[number];
@@ -28,6 +29,7 @@ export const ROLE_FIELD_ACCESS: Record<StakeholderRole, Set<string>> = {
     "brand_metrics",
     "nil_readiness",
     "goals",
+    "gamespeed_practice",
   ]),
   parent: new Set([
     "performance_summary",
@@ -35,18 +37,21 @@ export const ROLE_FIELD_ACCESS: Record<StakeholderRole, Set<string>> = {
     "recruiting_profile",
     "nil_readiness",
     "goals",
+    "gamespeed_practice",
   ]),
   coach: new Set([
     "performance_summary",
     "achievements",
     "recruiting_profile",
     "goals",
+    "gamespeed_practice",
   ]),
   recruiter: new Set([
     "performance_summary",
     "achievements",
     "recruiting_profile",
     "portfolio",
+    "gamespeed_practice",
   ]),
   sponsor: new Set(["portfolio", "brand_metrics", "nil_readiness", "achievements"]),
   administrator: new Set([
@@ -57,6 +62,7 @@ export const ROLE_FIELD_ACCESS: Record<StakeholderRole, Set<string>> = {
     "brand_metrics",
     "nil_readiness",
     "goals",
+    "gamespeed_practice",
   ]),
 };
 
@@ -77,6 +83,7 @@ export const GRAPH_NODE_FIELD_KEYS: Record<string, IntelligenceFieldKey> = {
   recruiting_signal: "recruiting_profile",
   nil_readiness: "nil_readiness",
   brand_portfolio: "portfolio",
+  gamespeed_practice: "gamespeed_practice",
 };
 
 export function canRoleReadGraphNode(role: StakeholderRole, nodeId: string): boolean {
@@ -91,6 +98,7 @@ export function canRoleReadGraphNode(role: StakeholderRole, nodeId: string): boo
  * `achievements`, not the broader `recruiting_profile`.
  */
 const EVENT_FIELD_RULES: Array<{ prefix: string; field: IntelligenceFieldKey }> = [
+  { prefix: "gamespeed.", field: "gamespeed_practice" },
   { prefix: "recruiting.achievement", field: "achievements" },
   { prefix: "performance.", field: "performance_summary" },
   { prefix: "recruiting.", field: "recruiting_profile" },

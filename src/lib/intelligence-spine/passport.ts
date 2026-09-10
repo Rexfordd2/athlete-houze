@@ -130,6 +130,17 @@ export function buildPassportFromReports(opts: {
       ),
       access.has("nil_readiness"),
     ),
+    fieldFromReport(
+      "gamespeed_practice",
+      "GameSpeed practice (app-recorded, not verified football performance)",
+      latestOf(
+        r,
+        (x) =>
+          x.sourceApp === "gamespeed" &&
+          (x.consent as { sharingScope?: string }).sharingScope === "share_safe",
+      ),
+      access.has("gamespeed_practice"),
+    ),
   ];
 
   const readinessIndicators = [

@@ -2,6 +2,7 @@ import { and, desc, eq, isNotNull } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import {
   appReports,
+  athleteExternalIdentities,
   athletes,
   intelligenceBriefs,
   intelligenceSnapshots,
@@ -20,6 +21,9 @@ import {
   buildSourceConnectivity,
   type SourceConnectivity,
 } from "./connectivity";
+import type { GamespeedConnectionView } from "./gamespeed-connect";
+import { loadGamespeedConnectionView } from "./gamespeed-connect";
+import { gamespeedIngestConfigured } from "./auth";
 import {
   recordProjectionFailure,
   recordProjectionSuccess,
@@ -55,9 +59,11 @@ export type IntelligenceBundle = {
     sourceApp: string;
     occurredAt: string;
     identityStatus: string;
+    sharingScope: string;
   }>;
   sync: SyncStatus[];
   connectivity: SourceConnectivity[];
+  gamespeedConnection: GamespeedConnectionView;
   graph: ReturnType<typeof buildAthleteGraphFromReports>;
   passport: ReturnType<typeof buildPassportFromReports>;
   momentum: ReturnType<typeof computeSpineMomentum>;
@@ -202,8 +208,29 @@ export async function assembleAthleteIntelligence(
       }
     }
 
+    const mappings = await db
+      .select({
+        sourceApp: athleteExternalIdentities.sourceApp,
+        status: athleteExternalIdentities.status,
+        consentedAt: athleteExternalIdentities.consentedAt,
+        lastSyncAt: athleteExternalIdentities.lastSyncAt,
+      })
+      .from(athleteExternalIdentities)
+      .where(eq(athleteExternalIdentities.athleteId, opts.athleteId));
+
     const sync = buildSyncStatus(reports);
-    const connectivity = buildSourceConnectivity({ sync });
+    const gamespeedConnection = await loadGamespeedConnectionView(db, opts.athleteId, {
+      ingestConfigured: gamespeedIngestConfigured(),
+    });
+    const connectivity = buildSourceConnectivity({
+      sync,
+      connections: mappings.map((row) => ({
+        sourceApp: row.sourceApp,
+        status: row.status,
+        consentedAt: row.consentedAt?.toISOString() ?? null,
+        lastSyncAt: row.lastSyncAt?.toISOString() ?? null,
+      })),
+    });
     const empty = reports.length === 0;
     const partial =
       sync
@@ -242,9 +269,15 @@ export async function assembleAthleteIntelligence(
         sourceApp: r.sourceApp,
         occurredAt: r.occurredAt.toISOString(),
         identityStatus: r.identityStatus,
+        sharingScope:
+          typeof (r.consent as { sharingScope?: string } | null)?.sharingScope ===
+          "string"
+            ? (r.consent as { sharingScope: string }).sharingScope
+            : "unknown",
       })),
       sync,
       connectivity,
+      gamespeedConnection,
       graph,
       passport,
       momentum,
