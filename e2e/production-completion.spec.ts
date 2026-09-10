@@ -1119,22 +1119,22 @@ test.describe("production completion Prompt 2", () => {
       ).toBeVisible({ timeout: 60_000 });
 
       const proofButton = page.getByRole("button", { name: /build proof cards/i });
-      if (await proofButton.isEnabled().catch(() => false)) {
-        await proofButton.click();
-        await expect(
-          page.getByText(/proof card generation complete\./i),
-        ).toBeVisible({ timeout: 60_000 });
-      }
+      await expect(proofButton).toBeVisible();
+      await expect(proofButton).toBeEnabled({ timeout: 30_000 });
+      await proofButton.click();
+      await expect(
+        page.getByText(/proof card generation complete\./i),
+      ).toBeVisible({ timeout: 60_000 });
 
       const scoreButton = page.getByRole("button", {
         name: /update completeness score|recalculate score/i,
       });
-      if (await scoreButton.isVisible().catch(() => false)) {
-        await scoreButton.click();
-        await expect(
-          page.getByText(/completeness update complete\./i),
-        ).toBeVisible({ timeout: 30_000 });
-      }
+      await expect(scoreButton).toBeVisible();
+      await expect(scoreButton).toBeEnabled({ timeout: 30_000 });
+      await scoreButton.click();
+      await expect(
+        page.getByText(/completeness update complete\./i),
+      ).toBeVisible({ timeout: 30_000 });
 
       await page.goto("/dashboard/passport?tab=sharing", {
         waitUntil: "domcontentloaded",
