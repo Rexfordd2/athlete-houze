@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  ownershipErrorResponse,
-  requireApiOwnedSession,
-} from "@/lib/auth/api-guards";
+import { ownershipErrorResponse } from "@/lib/auth/api-guards";
 import { requireStudioAuthor } from "@/lib/recruiting-board/message-studio/studio-auth";
 import {
   assertRecruitingBoardAthleteMutationsAllowed,
