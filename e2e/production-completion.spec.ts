@@ -237,9 +237,36 @@ async function shareAndRevokeIfPublished(
   passport: { passportId: string; published: boolean },
 ): Promise<boolean> {
   await coachPage.goto("/dashboard/passport", { waitUntil: "domcontentloaded" });
+  await expectNoLoadOrDenial(coachPage, "coach own passport");
   await expect(
-    coachPage.getByRole("heading", { name: /access denied/i }),
+    coachPage.getByRole("heading", { name: FIXTURE_IDENTITY.coach.displayName }),
   ).toBeVisible();
+  await expect(
+    coachPage.getByRole("heading", { name: FIXTURE_IDENTITY.athlete.displayName }),
+  ).toHaveCount(0);
+
+  const foreignPublish = await coachPage.request.post("/api/passport/publish", {
+    data: { passportId: passport.passportId },
+    headers: jsonHeaders(),
+  });
+  expect(foreignPublish.status(), "coach cannot publish another athlete passport").toBe(
+    404,
+  );
+  expect(await foreignPublish.text()).not.toMatch(
+    /claimToken|clerkSubject|SELECT |INSERT |stack/i,
+  );
+  const foreignShare = await coachPage.request.post("/api/passport/share-link", {
+    data: {
+      passportId: passport.passportId,
+      audience: "coach",
+      expiresInDays: 7,
+    },
+    headers: jsonHeaders(),
+  });
+  expect(foreignShare.status(), "coach cannot mint another athlete share link").toBe(
+    404,
+  );
+
   if (!passport.published) {
     writeFileSync(
       "/opt/cursor/artifacts/passport_share_skipped.json",
@@ -248,6 +275,8 @@ async function shareAndRevokeIfPublished(
           ok: false,
           reason: "unpublished",
           passportId: passport.passportId,
+          publishThreshold: 60,
+          note: "Live readiness is captured in passport_readiness_*.json. Share links require status=published.",
         },
         null,
         2,
