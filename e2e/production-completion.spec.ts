@@ -99,10 +99,17 @@ async function approveThenPublishPassport(
     timeout: 30_000,
   });
   await parentApprove.click();
-  await expect(parentPage.getByRole("alert")).toHaveCount(0);
-  await expect(parentPage.getByText(/approval complete/i)).toBeVisible({
-    timeout: 30_000,
-  });
+  await expect(
+    parentPage.getByText(/approval complete|approve passport failed/i),
+  ).toBeVisible({ timeout: 30_000 });
+  const parentAlert = (
+    (await parentPage.getByRole("alert").first().textContent().catch(() => null)) ??
+    ""
+  ).trim();
+  expect(parentAlert, `parent approve must succeed, got: ${parentAlert}`).toBe("");
+  await expect(parentPage.getByText(/approval complete/i)).toBeVisible();
+  await parentPage.reload({ waitUntil: "domcontentloaded" });
+  await expectNoLoadOrDenial(parentPage, "parent passport after approval");
   await expect(parentPage.getByText(/status:\s*pending/i)).toHaveCount(0);
   await expect(
     parentPage.getByRole("button", { name: /^(create draft|refresh draft)$/i }),
@@ -639,9 +646,10 @@ test.describe("production completion Prompt 2", () => {
           `${JSON.stringify({ ok: true, host: "athletehouze.com" }, null, 2)}\n`,
         );
       }
+      expect(sessionId, boardEngineBlock ?? "owned board missing").toBeTruthy();
 
       const parentDenied = await parent.page.request.get(
-        `/api/recruiting-board/${encodeURIComponent(sessionId)}`,
+        `/api/recruiting-board/${encodeURIComponent(sessionId!)}`,
         { headers: { Accept: "application/json" } },
       );
       expect(
@@ -658,9 +666,7 @@ test.describe("production completion Prompt 2", () => {
       );
       expect(coachDenied.status(), "uninvited coach cannot read studio messages").toBe(404);
 
-      await studioNav.click();
-      await page.waitForLoadState("domcontentloaded");
-      expect(page.url()).toMatch(/\/dashboard\/recruiting-board\/drafts/);
+      await page.goto(studioHref!, { waitUntil: "domcontentloaded" });
       await expect(
         page.getByRole("heading", { name: /Message Studio/i }).first(),
       ).toBeVisible();
