@@ -45,6 +45,8 @@ type MessageRecord = {
   organizationName: string;
   subject: string;
   body: string;
+  greeting: string;
+  closing: string;
   versionToken: string;
   status: string;
   copiedAt: string | null;
