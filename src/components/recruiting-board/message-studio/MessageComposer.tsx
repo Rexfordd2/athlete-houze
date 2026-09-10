@@ -10,6 +10,7 @@ import {
   type MessageOutcome,
 } from "@/lib/recruiting-board/message-studio/types";
 import type { MessageStudioController, SaveUiState } from "./useMessageStudio";
+import { retainedPassportSharePaths } from "@/lib/recruiting-board/message-studio/passport-share-draft";
 
 const OUTCOME_LABELS: Partial<Record<MessageOutcome, string>> = {
   sent_manually: "I sent it myself",
@@ -21,21 +22,6 @@ const OUTCOME_LABELS: Partial<Record<MessageOutcome, string>> = {
   do_not_contact: "Do not contact again",
   wrong_contact_path: "Wrong contact path",
 };
-
-const PASSPORT_SHARE_PATH_RE = /\/passport\/share\/[A-Za-z0-9_-]+/gi;
-
-function retainedPassportShareUrls(
-  body: string,
-  activeUrl: string | null | undefined,
-): string[] {
-  const found = body.match(PASSPORT_SHARE_PATH_RE) ?? [];
-  const activePath = activeUrl?.split("?")[0]?.replace(/^https?:\/\/[^/]+/i, "") ?? null;
-  return [
-    ...new Set(
-      found.filter((path) => !activePath || path.split("?")[0] !== activePath),
-    ),
-  ];
-}
 
 function saveLabel(state: SaveUiState): string {
   switch (state) {
@@ -65,6 +51,7 @@ export function MessageComposer({ studio, onReloadConflict }: MessageComposerPro
     message,
     draft,
     updateDraft,
+    insertApprovedPassportShare,
     toggleChecklist,
     detailLoading,
     detailError,
@@ -149,7 +136,7 @@ export function MessageComposer({ studio, onReloadConflict }: MessageComposerPro
   const isPractice = message.isPracticeDraft || selectedQueueItem.isPracticeOnly;
   const destinationUrl =
     studio.actionablePath?.destinationUrl ?? selectedQueueItem.destinationUrl;
-  const retainedShareUrls = retainedPassportShareUrls(
+  const retainedShareUrls = retainedPassportSharePaths(
     draft.body,
     athleteContext?.approvedPassportShareUrl,
   );
@@ -279,13 +266,7 @@ export function MessageComposer({ studio, onReloadConflict }: MessageComposerPro
           <button
             type="button"
             onClick={() => {
-              const url = athleteContext.approvedPassportShareUrl!;
-              if (draft.body.includes(url)) return;
-              updateDraft({
-                body: draft.body.trim()
-                  ? `${draft.body.trim()}\n\nPassport: ${url}`
-                  : `Passport: ${url}`,
-              });
+              void insertApprovedPassportShare();
             }}
             className="min-h-11 rounded-sm border border-gold/40 bg-gold/10 px-4 text-sm font-medium text-gold transition hover:bg-gold/20"
           >

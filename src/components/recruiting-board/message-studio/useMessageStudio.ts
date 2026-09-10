@@ -30,6 +30,7 @@ import type {
 } from "@/lib/recruiting-board/message-studio/message-quality";
 import type { CampaignSnapshot } from "@/lib/recruiting-board/message-studio/campaign";
 import { AI_UNAVAILABLE_PUBLIC } from "@/lib/recruiting-board/message-studio/types";
+import { appendPassportShareToDraftBody } from "@/lib/recruiting-board/message-studio/passport-share-draft";
 
 export type SaveUiState =
   | "idle"
@@ -423,8 +424,13 @@ export function useMessageStudio(
   }, [selectedTargetId, queue, ensureMessage, loadMessageDetail]);
 
   const saveNow = useCallback(
-    async (opts?: { status?: MessageStatus; explicitSave?: boolean }) => {
-      if (!sessionId || !message || !draft || !versionTokenRef.current) return false;
+    async (opts?: {
+      status?: MessageStatus;
+      explicitSave?: boolean;
+      draftOverride?: StudioDraft;
+    }) => {
+      const payload = opts?.draftOverride ?? draft;
+      if (!sessionId || !message || !payload || !versionTokenRef.current) return false;
       if (!online) {
         setSaveState("offline");
         return false;
@@ -440,11 +446,11 @@ export function useMessageStudio(
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               versionToken: versionTokenRef.current,
-              subject: draft.subject,
-              body: draft.body,
-              greeting: draft.greeting,
-              closing: draft.closing,
-              checklist: draft.checklist,
+              subject: payload.subject,
+              body: payload.body,
+              greeting: payload.greeting,
+              closing: payload.closing,
+              checklist: payload.checklist,
               status: opts?.status,
               explicitSave: opts?.explicitSave ?? false,
             }),
@@ -483,6 +489,23 @@ export function useMessageStudio(
     setDraft((prev) => (prev ? { ...prev, ...patch } : prev));
     setCopyNotice(null);
   }, []);
+
+  const insertApprovedPassportShare = useCallback(async () => {
+    const url = athleteContext?.approvedPassportShareUrl;
+    if (!url || !draft) return false;
+    const nextDraft = {
+      ...draft,
+      body: appendPassportShareToDraftBody(draft.body, url),
+    };
+    skipAutosaveRef.current = true;
+    setDraft(nextDraft);
+    setCopyNotice(null);
+    const ok = await saveNow({ explicitSave: true, draftOverride: nextDraft });
+    queueMicrotask(() => {
+      skipAutosaveRef.current = false;
+    });
+    return ok;
+  }, [athleteContext?.approvedPassportShareUrl, draft, saveNow]);
 
   const toggleChecklist = useCallback((id: keyof MessageReviewChecklistState) => {
     setDraft((prev) => {
@@ -805,6 +828,7 @@ export function useMessageStudio(
     message,
     draft,
     updateDraft,
+    insertApprovedPassportShare,
     toggleChecklist,
     versions,
     athleteContext,

@@ -26,6 +26,10 @@ import {
   aiAssistOutputSchema,
 } from "./ai-assist";
 import { buildAthleteMessageContext, buildTargetMessageContext } from "./context";
+import {
+  appendPassportShareToDraftBody,
+  retainedPassportSharePaths,
+} from "./passport-share-draft";
 import { resetAIProviderCache } from "@/lib/ai/provider";
 
 function makeTarget(overrides: Partial<RecruitingTarget> = {}): RecruitingTarget {
@@ -410,6 +414,17 @@ describe("safety and checklist", () => {
     });
     expect(result.ok).toBe(false);
     expect(result.issues.some((issue) => /Passport link/i.test(issue))).toBe(true);
+  });
+
+  it("appends an approved Passport URL once and flags it after revoke", () => {
+    const approved = "https://athletehouze.com/passport/share/owned-token";
+    const withLink = appendPassportShareToDraftBody("Hello coach.", approved);
+    expect(withLink).toContain(approved);
+    expect(appendPassportShareToDraftBody(withLink, approved)).toBe(withLink);
+    expect(retainedPassportSharePaths(withLink, approved)).toEqual([]);
+    expect(retainedPassportSharePaths(withLink, null)).toEqual([
+      "/passport/share/owned-token",
+    ]);
   });
 
   it("accepts the owned approved Passport share URL", () => {

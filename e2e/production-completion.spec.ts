@@ -95,6 +95,28 @@ async function drainActivePassportShares(page: Page): Promise<void> {
   ).toHaveCount(0);
 }
 
+async function expectDraftBodyContains(
+  page: Page,
+  sessionId: string,
+  messageId: string,
+  snippet: string,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const res = await page.request.get(
+          `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}`,
+          { headers: { Accept: "application/json" } },
+        );
+        if (res.status() !== 200) return "";
+        const json = await readJson<{ message?: MessageRecord }>(res);
+        return json.message?.body ?? "";
+      },
+      { timeout: 30_000 },
+    )
+    .toContain(snippet);
+}
+
 async function waitForBoardQueue(page: Page, sessionId: string): Promise<QueueItem[]> {
   let queue: QueueItem[] = [];
   await expect
@@ -826,9 +848,12 @@ test.describe("production completion Prompt 2", () => {
         await bodyArea.inputValue(),
         "Studio inserted the lasting recruiter share",
       ).toContain(lastingBody.sharePath!);
-      await expect(page.getByText("Saved", { exact: true })).toBeVisible({
-        timeout: 30_000,
-      });
+      await expectDraftBodyContains(
+        page,
+        sessionId,
+        draftOne.id,
+        lastingBody.sharePath!,
+      );
 
       await page.goto(
         `/dashboard/recruiting-board/drafts?session=${encodeURIComponent(sessionId)}&target=${encodeURIComponent(secondSchool.targetId!)}`,
@@ -837,7 +862,12 @@ test.describe("production completion Prompt 2", () => {
       const insertSecond = page.getByRole("button", { name: /insert passport link/i });
       await expect(insertSecond).toBeVisible();
       await insertSecond.click();
-      await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 30_000 });
+      await expectDraftBodyContains(
+        page,
+        sessionId,
+        draftTwo.id,
+        lastingBody.sharePath!,
+      );
 
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto("/dashboard/passport?tab=sharing", {
@@ -882,6 +912,7 @@ test.describe("production completion Prompt 2", () => {
       await expect(
         page.getByText(/create a published coach or recruiter passport share first/i),
       ).toBeVisible();
+      await expect(page.getByLabel(/message body/i)).toHaveValue(/\/passport\/share\//);
       await expect(
         page.getByText(/no longer the active share|replace it before you copy/i),
       ).toBeVisible();
