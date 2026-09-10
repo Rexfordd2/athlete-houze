@@ -6,6 +6,13 @@ import type {
 } from "@/lib/intelligence-spine";
 import type { IntelligenceTabId } from "@/lib/intelligence-spine/intelligence-tabs";
 import { SurfaceTabLinks, type SurfaceTabLink } from "@/components/ui/SurfaceTabLinks";
+import {
+  AwaitingOthersList,
+  NextStepCard,
+} from "@/components/next-step/NextStepCard";
+import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
+import type { NextStepModel } from "@/lib/next-step/types";
+import { MESSAGE_STUDIO_PATH } from "@/lib/recruiting-board/message-studio/studio-href";
 
 const ROLE_LABELS: Record<StakeholderRole, string> = {
   athlete: "Athlete",
@@ -444,10 +451,18 @@ export function IntelligenceDashboard({
   bundle,
   tabs,
   activeTab,
+  nextStep = null,
+  nextStepAction = null,
+  canWrite = false,
+  canReview = false,
 }: {
   bundle: ProjectedIntelligenceBundle;
   tabs: readonly SurfaceTabLink[];
   activeTab: IntelligenceTabId;
+  nextStep?: NextStepModel | null;
+  nextStepAction?: AutopilotActionRow | null;
+  canWrite?: boolean;
+  canReview?: boolean;
 }) {
   const surface = SURFACE_COPY[bundle.states.surface];
   const lastUpdated = bundle.reports[0]?.occurredAt ?? null;
@@ -465,7 +480,24 @@ export function IntelligenceDashboard({
           What changed, what evidence supports it, what is missing, and what to do
           next — derived only from accepted evidence you are authorized to read.
         </p>
+        <Link
+          href={MESSAGE_STUDIO_PATH}
+          prefetch={false}
+          className="inline-flex min-h-11 items-center rounded-sm border border-gold/40 bg-gold/10 px-4 font-hud text-xs uppercase tracking-wider text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+        >
+          Open Message Studio
+        </Link>
       </header>
+
+      {nextStep?.step ? (
+        <NextStepCard
+          step={nextStep.step}
+          action={nextStepAction}
+          canWrite={canWrite}
+          canReview={canReview}
+        />
+      ) : null}
+      {nextStep ? <AwaitingOthersList items={nextStep.awaiting} /> : null}
 
       <div
         role="status"

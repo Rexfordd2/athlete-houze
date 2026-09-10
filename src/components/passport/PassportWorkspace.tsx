@@ -10,6 +10,7 @@ import { PassportReviewControls } from "./PassportReviewControls";
 import { PassportShareLinksPanel } from "./PassportShareLinksPanel";
 import { PassportSharingActions } from "./PassportSharingActions";
 import type { AthletePassportBundle } from "@/lib/passport/types";
+import { MESSAGE_STUDIO_PATH } from "@/lib/recruiting-board/message-studio/studio-href";
 import {
   PASSPORT_TABS,
   passportTabHref,
@@ -56,6 +57,13 @@ export function PassportWorkspace({
             ? (STATUS_COPY[passport.status] ?? passport.status)
             : "No passport draft yet. Your saved records stay where they are until you create one."}
         </p>
+        <Link
+          href={MESSAGE_STUDIO_PATH}
+          prefetch={false}
+          className="inline-flex min-h-11 items-center rounded-sm border border-gold/40 bg-gold/10 px-4 font-hud text-xs uppercase tracking-wider text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+        >
+          Open Message Studio
+        </Link>
       </header>
 
       <SurfaceTabLinks

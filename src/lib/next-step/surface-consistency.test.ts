@@ -17,9 +17,11 @@ describe("Home and Autopilot share one next-step decision (R5)", () => {
   const home = read("src/app/dashboard/page.tsx");
   const autopilot = read("src/app/dashboard/autopilot/page.tsx");
 
-  it("loads the step from the shared loader on both surfaces", () => {
+  it("loads the step from the shared loader on Home, Autopilot, and Intelligence", () => {
     expect(home).toMatch(/loadNextStep/);
     expect(autopilot).toMatch(/loadNextStep/);
+    const intelligence = read("src/app/dashboard/intelligence/page.tsx");
+    expect(intelligence).toMatch(/loadNextStep/);
   });
 
   it("leaves the recruiting decision to the loader on both surfaces", () => {
@@ -33,6 +35,10 @@ describe("Home and Autopilot share one next-step decision (R5)", () => {
     const workspace = read("src/components/dashboard/AutopilotWorkspace.tsx");
     expect(overview).toMatch(/NextStepCard/);
     expect(workspace).toMatch(/NextStepCard/);
+    const intelligenceDash = read(
+      "src/components/dashboard/IntelligenceDashboard.tsx",
+    );
+    expect(intelligenceDash).toMatch(/NextStepCard/);
     // Autopilot no longer takes the first row of its own queue.
     expect(workspace).not.toMatch(/openActions\[0\]/);
   });

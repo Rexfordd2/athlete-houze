@@ -25,9 +25,14 @@ import {
   resolveActionablePath,
 } from "@/lib/recruiting-board/message-studio/actionable-path";
 
-function DraftsContent() {
+function DraftsContent({
+  initialTargetId,
+}: {
+  initialTargetId?: string | null;
+}) {
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session");
+  const targetId = initialTargetId ?? searchParams.get("target");
   const { data, loading, error } = useRecruitingSession(sessionId, {
     surface: "drafts",
   });
@@ -222,18 +227,22 @@ function DraftsContent() {
 
       <TargetStatusProgressSummary progress={data.targetStatusProgress} />
 
-      <MessageStudio sessionId={sessionId} />
+      <MessageStudio sessionId={sessionId} initialTargetId={targetId} />
     </div>
   );
 }
 
-export function RecruitingDraftsPage() {
+export function RecruitingDraftsPage({
+  initialTargetId = null,
+}: {
+  initialTargetId?: string | null;
+}) {
   return (
     <div className="overflow-x-hidden space-y-6">
       <SafetyBanner />
       <RecruitingBoardNav />
       <Suspense fallback={<p className="text-sm text-muted">Loading...</p>}>
-        <DraftsContent />
+        <DraftsContent initialTargetId={initialTargetId} />
       </Suspense>
     </div>
   );

@@ -63,15 +63,27 @@ describe("athlete recruiting navigation", () => {
     const fitmap = ATHLETE_PRODUCT_NAV.find((i) => i.id === "fitmap")!;
     const board = ATHLETE_PRODUCT_NAV.find((i) => i.id === "recruiting-board")!;
 
+    const studio = ATHLETE_PRODUCT_NAV.find((i) => i.id === "message-studio")!;
+
     for (const boardPath of [
       "/dashboard/recruiting-board",
       "/dashboard/recruiting-board/board",
-      "/dashboard/recruiting-board/drafts",
       "/dashboard/recruiting-board/plan",
     ]) {
       expect(isAthleteNavPathActive(board, boardPath)).toBe(true);
       expect(isAthleteNavPathActive(fitmap, boardPath)).toBe(false);
+      expect(isAthleteNavPathActive(studio, boardPath)).toBe(false);
     }
+
+    expect(isAthleteNavPathActive(studio, "/dashboard/recruiting-board/drafts")).toBe(
+      true,
+    );
+    expect(isAthleteNavPathActive(board, "/dashboard/recruiting-board/drafts")).toBe(
+      false,
+    );
+    expect(isAthleteNavPathActive(fitmap, "/dashboard/recruiting-board/drafts")).toBe(
+      false,
+    );
 
     for (const fitmapPath of [
       "/dashboard/recruiting-fitmap",
@@ -328,6 +340,7 @@ describe("athlete recruiting navigation", () => {
     expect(ATHLETE_PRODUCT_NAV.filter((i) => i.id !== "settings").map((i) => i.id)).toEqual([
       "home",
       "recruiting-board",
+      "message-studio",
       "fitmap",
       "athlete-graph",
       "intelligence",
@@ -336,6 +349,12 @@ describe("athlete recruiting navigation", () => {
       "support-team",
       "highlights",
     ]);
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "message-studio")?.href).toBe(
+      "/dashboard/recruiting-board/drafts",
+    );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "message-studio")?.sessionAware).toBe(
+      true,
+    );
     expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "highlights")?.label).toBe(
       "Highlight Library",
     );

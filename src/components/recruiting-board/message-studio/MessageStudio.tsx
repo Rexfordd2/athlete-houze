@@ -21,10 +21,11 @@ type MobileStep = (typeof MOBILE_STEPS)[number]["id"];
 
 interface MessageStudioProps {
   sessionId: string;
+  initialTargetId?: string | null;
 }
 
-export function MessageStudio({ sessionId }: MessageStudioProps) {
-  const studio = useMessageStudio(sessionId);
+export function MessageStudio({ sessionId, initialTargetId = null }: MessageStudioProps) {
+  const studio = useMessageStudio(sessionId, { initialTargetId });
   const [mobileStep, setMobileStep] = useState<MobileStep>("school");
 
   function handleSelectSchool(targetId: string) {

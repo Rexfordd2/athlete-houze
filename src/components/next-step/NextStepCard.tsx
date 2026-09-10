@@ -3,6 +3,7 @@ import { AutopilotActionButtons } from "@/components/dashboard/AutopilotActionBu
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
 import type { AwaitingOthers, NextStep } from "@/lib/next-step/types";
+import { NEXT_STEP_KIND_LABELS, nextStepKind } from "@/lib/next-step/types";
 
 /**
  * The one emphasized next step, rendered identically on Home and Autopilot.
@@ -34,12 +35,19 @@ export function NextStepCard({
   const dueLabel = step.dueAt
     ? new Date(step.dueAt).toLocaleDateString()
     : null;
+  const kind = nextStepKind(step);
+  const doneWhen =
+    action?.expectedOutcome?.trim() ||
+    (step.blocking
+      ? "This is complete when the required review or missing input is finished."
+      : "This is complete when you have done the action and saved it. Copying a draft is not sending a message.");
 
   return (
     <GlassPanel
       className="space-y-4 border border-gold/30 bg-gold/5 p-4 sm:p-6"
       data-next-step-id={step.id}
       data-next-step-tier={step.tier}
+      data-next-step-kind={kind}
       data-autopilot-action-id={action?.id ?? step.autopilotActionId ?? undefined}
       data-autopilot-action-status={action?.status}
       data-autopilot-action-key={action?.actionKey}
@@ -47,6 +55,9 @@ export function NextStepCard({
       <div className="space-y-2">
         <p className="font-hud text-[10px] uppercase tracking-[0.2em] text-gold">
           Do this next
+        </p>
+        <p className="font-hud text-[10px] uppercase tracking-[0.18em] text-electric">
+          {NEXT_STEP_KIND_LABELS[kind]}
         </p>
         <h2 className="font-display text-xl text-white sm:text-2xl">
           {step.title}
@@ -59,11 +70,9 @@ export function NextStepCard({
             Why this matters: {action.whyItMatters}
           </p>
         ) : null}
-        {action?.expectedOutcome ? (
-          <p className="text-xs text-muted">
-            Done when: {action.expectedOutcome}
-          </p>
-        ) : null}
+        <p className="text-xs text-muted">
+          Done when: {doneWhen}
+        </p>
         <p className="text-xs text-muted">
           {[
             dueLabel ? `Due ${dueLabel}` : null,

@@ -19,6 +19,7 @@ import {
 } from "@/lib/fitmap/experience/provenance";
 import { recordFitMapSafeEventClient } from "@/lib/fitmap/experience/record-event-client";
 import { cn } from "@/lib/cn";
+import { studioDraftsHref } from "@/lib/recruiting-board/message-studio/studio-href";
 import { FamilyDecisionPanel } from "./FamilyDecisionPanel";
 import { RecruitingFitMapShell } from "./RecruitingFitMapShell";
 import { useFitMapExperience } from "./useFitMapExperience";
@@ -203,6 +204,16 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                <Link
+                  href={studioDraftsHref({
+                    sessionId: exp.sessionId,
+                    targetId: resolvedProgramId,
+                  })}
+                  prefetch={false}
+                  className="inline-flex min-h-11 items-center rounded-md border border-gold/40 bg-gold/10 px-3 font-hud text-xs uppercase tracking-wider text-gold"
+                >
+                  Write in Message Studio
+                </Link>
                 <Link
                   href={withFitMapSession(FITMAP_SHORTLIST_PATH, exp.sessionId)}
                   prefetch={false}

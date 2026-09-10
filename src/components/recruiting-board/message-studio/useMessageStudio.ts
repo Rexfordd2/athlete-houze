@@ -102,7 +102,10 @@ async function readJson<T>(res: Response): Promise<T & { error?: string; code?: 
   return (await res.json()) as T & { error?: string; code?: string };
 }
 
-export function useMessageStudio(sessionId: string | null) {
+export function useMessageStudio(
+  sessionId: string | null,
+  options?: { initialTargetId?: string | null },
+) {
   const [queueLoading, setQueueLoading] = useState(false);
   const [queueError, setQueueError] = useState<string | null>(null);
   const [queue, setQueue] = useState<MessageQueueItem[]>([]);
@@ -112,7 +115,9 @@ export function useMessageStudio(sessionId: string | null) {
     null,
   );
 
-  const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
+  const [selectedTargetId, setSelectedTargetId] = useState<string | null>(
+    options?.initialTargetId?.trim() || null,
+  );
   const [message, setMessage] = useState<RecruitingMessageRecord | null>(null);
   const [versions, setVersions] = useState<RecruitingMessageVersionRecord[]>([]);
   const [targetContext, setTargetContext] = useState<TargetMessageContext | null>(null);
@@ -157,6 +162,8 @@ export function useMessageStudio(sessionId: string | null) {
   const lastSavedDraftRef = useRef<StudioDraft | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const skipAutosaveRef = useRef(false);
+  const initialTargetAppliedRef = useRef(false);
+  const initialTargetId = options?.initialTargetId?.trim() || null;
 
   const selectedQueueItem = useMemo(
     () => queue.find((q) => q.targetId === selectedTargetId) ?? null,
@@ -198,6 +205,7 @@ export function useMessageStudio(sessionId: string | null) {
       graduationYear: athleteContext?.graduationYear,
       filmUrl: athleteContext?.filmUrl,
       profileUrl: athleteContext?.profileUrl,
+      approvedPassportShareUrl: athleteContext?.approvedPassportShareUrl,
     });
   }, [draft, message, selectedQueueItem, athleteContext]);
 
@@ -224,31 +232,6 @@ export function useMessageStudio(sessionId: string | null) {
     if (!draft) return "";
     return assembleMessagePreview(draft);
   }, [draft]);
-
-  const refreshQueue = useCallback(async () => {
-    if (!sessionId) return;
-    setQueueLoading(true);
-    setQueueError(null);
-    try {
-      const res = await fetch(
-        `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages`,
-        { credentials: "include" },
-      );
-      const data = await readJson<QueueResponse>(res);
-      if (!res.ok) {
-        setQueueError(data.error ?? "Could not load message studio.");
-        return;
-      }
-      setQueue(data.queue ?? []);
-      setMessages(data.messages ?? []);
-      setAiAvailable(data.aiAvailable !== false);
-      setAthleteContext(data.athleteContext ?? null);
-    } catch {
-      setQueueError("Could not load message studio.");
-    } finally {
-      setQueueLoading(false);
-    }
-  }, [sessionId]);
 
   const loadMessageDetail = useCallback(
     async (messageId: string) => {
@@ -300,6 +283,41 @@ export function useMessageStudio(sessionId: string | null) {
     },
     [sessionId],
   );
+
+  const refreshQueue = useCallback(async () => {
+    if (!sessionId) return;
+    setQueueLoading(true);
+    setQueueError(null);
+    try {
+      const res = await fetch(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages`,
+        { credentials: "include" },
+      );
+      const data = await readJson<QueueResponse>(res);
+      if (!res.ok) {
+        setQueueError(data.error ?? "Could not load message studio.");
+        return;
+      }
+      const nextQueue = data.queue ?? [];
+      setQueue(nextQueue);
+      setMessages(data.messages ?? []);
+      setAiAvailable(data.aiAvailable !== false);
+      setAthleteContext(data.athleteContext ?? null);
+      if (initialTargetId && !initialTargetAppliedRef.current) {
+        const match = nextQueue.find((item) => item.targetId === initialTargetId);
+        if (match) {
+          initialTargetAppliedRef.current = true;
+          if (match.messageId) {
+            await loadMessageDetail(match.messageId);
+          }
+        }
+      }
+    } catch {
+      setQueueError("Could not load message studio.");
+    } finally {
+      setQueueLoading(false);
+    }
+  }, [sessionId, initialTargetId, loadMessageDetail]);
 
   const applyMessage = useCallback((next: RecruitingMessageRecord) => {
     skipAutosaveRef.current = true;

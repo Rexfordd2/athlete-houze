@@ -46,6 +46,12 @@ export interface AthleteNavItem {
    * disjoint prefixes so their selected states never collide.
    */
   activePrefixes?: readonly string[];
+  /**
+   * Path prefixes this destination must not claim even when a broader
+   * fallback or prefix would otherwise match. Used so Message Studio can
+   * live under `/dashboard/recruiting-board/drafts` without highlighting Board.
+   */
+  excludePrefixes?: readonly string[];
   requiresCapability?: AthleteNavCapability;
   /**
    * The athlete resource this destination's page guard checks, or `null` when
@@ -96,6 +102,19 @@ export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
     subtitle: "School targets, filters, and source verification",
     detail: "Ranked school targets with filters and verification.",
     activePrefixes: [RECRUITING_BOARD_START_PATH],
+    excludePrefixes: ["/dashboard/recruiting-board/drafts"],
+  },
+  {
+    id: "message-studio",
+    readResource: "recruiting_board",
+    label: "Message Studio",
+    href: "/dashboard/recruiting-board/drafts",
+    status: "live_beta",
+    sessionAware: true,
+    title: "Message Studio",
+    subtitle: "Write, review, and copy one school message at a time",
+    detail: "Write and copy one school message at a time. Draft only.",
+    activePrefixes: ["/dashboard/recruiting-board/drafts"],
   },
   {
     id: "fitmap",
@@ -205,14 +224,6 @@ export const ATHLETE_NAV_COMPAT: readonly AthleteNavItem[] = [
     status: "live_beta",
     sessionAware: true,
     detail: "Create or resume the board Recruiting FitMap uses.",
-  },
-  {
-    id: "message-studio",
-    label: "Message Studio",
-    href: "/dashboard/recruiting-board/drafts",
-    status: "live_beta",
-    sessionAware: true,
-    detail: "Write and copy one school message at a time. Draft only.",
   },
   {
     id: "weekly-plan",
@@ -435,6 +446,13 @@ export const athleteToolHref = athleteNavHref;
  */
 export function isAthleteNavPathActive(item: AthleteNavItem, pathname: string): boolean {
   if (item.id === "home") return pathname === "/dashboard";
+  if (
+    (item.excludePrefixes ?? []).some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    )
+  ) {
+    return false;
+  }
   const owned = [item.href, ...(item.activePrefixes ?? [])];
   if (item.fallbackHref) owned.push(item.fallbackHref);
   return owned.some(

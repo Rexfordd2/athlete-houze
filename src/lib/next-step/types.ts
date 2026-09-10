@@ -90,3 +90,24 @@ export interface NextStepModel {
   /** Present when some input could not be loaded. */
   loadError: string | null;
 }
+
+export type NextStepKind =
+  | "missing_inputs"
+  | "review_required"
+  | "ready_to_act"
+  | "waiting";
+
+export const NEXT_STEP_KIND_LABELS: Record<NextStepKind, string> = {
+  missing_inputs: "Missing inputs",
+  review_required: "Review required",
+  ready_to_act: "Ready to act",
+  waiting: "Waiting for a response",
+};
+
+/** Honest status for the emphasized card. Completing a task is not a workout or a sent message. */
+export function nextStepKind(step: NextStep): NextStepKind {
+  if (step.tier === "unavailable") return "missing_inputs";
+  if (step.tier === "recruiting_blocking" || step.blocking) return "review_required";
+  if (step.tier === "planned_complete") return "waiting";
+  return "ready_to_act";
+}

@@ -20,6 +20,11 @@ import {
   resolveIntelligenceTab,
 } from "@/lib/intelligence-spine/intelligence-tabs";
 import { RECRUITING_FITMAP_PATH } from "@/lib/athlete-houze/athlete-nav";
+import { loadNextStep } from "@/lib/next-step/load-next-step";
+import {
+  canReviewAutopilotForAthlete,
+  canWriteAutopilotForAthlete,
+} from "@/app/actions/autopilot-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -111,6 +116,19 @@ export default async function IntelligencePage({
     includeDiagnostics,
   );
 
+  const [nextStep, canWrite, canReview] = await Promise.all([
+    withDbTimeout(
+      loadNextStep({
+        athleteId: access.athleteId,
+        userId: access.user.id,
+      }),
+      8_000,
+      "intelligence next step",
+    ).catch(() => null),
+    canWriteAutopilotForAthlete(access.athleteId),
+    canReviewAutopilotForAthlete(access.athleteId),
+  ]);
+
   if (!outcome.ok) {
     if (outcome.kind === "schema_not_ready") {
       return (
@@ -135,6 +153,10 @@ export default async function IntelligencePage({
       bundle={outcome.bundle}
       tabs={INTELLIGENCE_TABS}
       activeTab={tab}
+      nextStep={nextStep?.model ?? null}
+      nextStepAction={nextStep?.stepAction ?? null}
+      canWrite={canWrite}
+      canReview={canReview}
     />
   );
 }
