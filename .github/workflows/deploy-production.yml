@@ -16,6 +16,9 @@ jobs:
   verify-deploy-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # GitHub Environment name is "Production" (id 17632088293). Names are
+    # case-insensitive; this job must keep using that environment so future
+    # deploys read Environment secrets/vars rather than empty repository values.
     environment: production
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -55,10 +58,32 @@ jobs:
       - name: Verify required deployment configuration
         shell: bash
         run: |
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing production secret: CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing production secret: CLOUDFLARE_API_TOKEN"; exit 1; }
-          test -n "$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY" || { echo "Missing production variable: NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"; exit 1; }
-          test -z "$PROOF_SPRINT_CHECKOUT_URL" || { echo "Proof Sprint checkout must remain disabled for this release"; exit 1; }
+          missing=0
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Missing production secret: CLOUDFLARE_ACCOUNT_ID"
+            missing=1
+          fi
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "Missing production secret: CLOUDFLARE_API_TOKEN"
+            missing=1
+          fi
+          if [ -z "$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY" ]; then
+            echo "Missing production variable: NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
+            missing=1
+          fi
+          if [ -n "$PROOF_SPRINT_CHECKOUT_URL" ]; then
+            echo "Proof Sprint checkout must remain disabled for this release"
+            missing=1
+          fi
+          if [ "$missing" -ne 0 ]; then
+            echo "Owner action required (do not rerun historical release 34437900072):"
+            echo "GitHub → Settings → Environments → Production"
+            echo "https://github.com/${GITHUB_REPOSITORY}/settings/environments/17632088293/edit"
+            echo "Add Environment secrets: CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN"
+            echo "Add Environment variable: NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
+            echo "Use authorized production Worker athlete-houze credentials only. Do not change beta."
+            exit 1
+          fi
 
       - name: Install dependencies
         run: npm ci
