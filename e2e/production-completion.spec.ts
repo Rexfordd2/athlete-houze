@@ -170,8 +170,8 @@ test.describe("production completion Prompt 2", () => {
     test.setTimeout(900_000);
 
     const athlete = await signInWithAthleteRecord(browser, athleteEmail());
-    const parent = await signInWithAthleteRecord(browser, parentEmail());
-    const coach = await signInWithAthleteRecord(browser, coachEmail());
+    let parent: Awaited<ReturnType<typeof signInWithAthleteRecord>> | undefined;
+    let coach: Awaited<ReturnType<typeof signInWithAthleteRecord>> | undefined;
 
     try {
       const page = athlete.page;
@@ -193,6 +193,7 @@ test.describe("production completion Prompt 2", () => {
 
       const sessionId = await ensureOwnedBoard(page);
 
+      parent = await signInWithAthleteRecord(browser, parentEmail());
       const parentDenied = await parent.page.request.get(
         `/api/recruiting-board/${encodeURIComponent(sessionId)}`,
         { headers: { Accept: "application/json" } },
@@ -204,6 +205,7 @@ test.describe("production completion Prompt 2", () => {
         /claimToken|clerkSubject|authenticatedOwnerUserId|SELECT |INSERT |stack/i,
       );
 
+      coach = await signInWithAthleteRecord(browser, coachEmail());
       const coachDenied = await coach.page.request.get(
         `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages`,
         { headers: { Accept: "application/json" } },
@@ -687,8 +689,8 @@ test.describe("production completion Prompt 2", () => {
       }
     } finally {
       await athlete.context.close().catch(() => undefined);
-      await parent.context.close().catch(() => undefined);
-      await coach.context.close().catch(() => undefined);
+      await parent?.context.close().catch(() => undefined);
+      await coach?.context.close().catch(() => undefined);
     }
   });
 });

@@ -45,6 +45,11 @@ export async function createFreshAuthenticatedContextForExistingUser(
     waitUntil: "domcontentloaded",
     timeout: 120_000,
   });
+  await page.waitForFunction(
+    () => Boolean((window as { Clerk?: unknown }).Clerk),
+    null,
+    { timeout: 60_000 },
+  );
 
   // Supported testing API: finds user by email, creates a sign-in token, ticket strategy.
   // Does not drive the client-trust OTP UI.

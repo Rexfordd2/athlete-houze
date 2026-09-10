@@ -15,6 +15,7 @@
  * Credentials load from `e2e/.env.clerk.testing.local` — the same file
  * `playwright.config.ts` reads. See `clerk-testing-env.ts`.
  */
+import { clerk } from "@clerk/testing/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createFreshAuthenticatedContextForExistingUser } from "./fresh-authenticated-context";
 import {
@@ -173,6 +174,37 @@ export function fixtureNameForEmail(email: string): string {
   return FIXTURE_IDENTITY.athlete.displayName;
 }
 
+async function isClerkSignInScreen(page: Page): Promise<boolean> {
+  if (/\/sign-in(?:\/|$|\?)/i.test(page.url())) return true;
+  return (
+    (await page.getByRole("heading", { name: /^sign in$/i }).count()) > 0
+  );
+}
+
+/**
+ * Ticket sign-in can complete `/api/auth/check` on a public page while the
+ * following `/dashboard` document still lands on Clerk's Sign in screen.
+ * Retry the supported ticket helper on that screen before treating the
+ * identity as ready.
+ */
+async function recoverDashboardSession(page: Page, email: string): Promise<void> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (!(await isClerkSignInScreen(page))) return;
+    await clerk.signIn({ page, emailAddress: email });
+    await expect
+      .poll(async () => (await page.request.get("/api/auth/check")).status(), {
+        timeout: 30_000,
+      })
+      .toBe(200);
+    await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+  }
+  if (await isClerkSignInScreen(page)) {
+    throw new Error(
+      `Expected an authenticated dashboard after ticket sign-in; still on ${page.url()}.`,
+    );
+  }
+}
+
 /**
  * Sign in and open a dashboard surface, resolving the athlete gateway first.
  *
@@ -190,6 +222,7 @@ export async function signInWithAthleteRecord(
     email,
   );
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+  await recoverDashboardSession(page, email);
   await settleAthleteGateway(page, fixtureNameForEmail(email));
   await selectFixtureAthleteIfNeeded(page, fixtureNameForEmail(email));
   return { context, page };
@@ -288,6 +321,11 @@ export async function selectFixtureAthleteIfNeeded(
 ): Promise<void> {
   // Coach/trainer Home redirects away from /dashboard; wait for the shell.
   await page.waitForLoadState("domcontentloaded");
+  if (await isClerkSignInScreen(page)) {
+    throw new Error(
+      `Expected the dashboard athlete shell for "${displayName}"; landed on Sign in (${page.url()}).`,
+    );
+  }
   await expect(
     page.getByText(/getting this page ready/i),
   ).toHaveCount(0, { timeout: 90_000 });
