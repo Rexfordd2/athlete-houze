@@ -8,14 +8,17 @@ import {
   generateProofCardsAction,
   generateAssessmentReportAction,
   submitPassportForReviewAction,
+  refreshPassportReadinessAction,
 } from "@/app/actions/passport-actions";
 
 interface PassportBuilderPanelProps {
   athleteId: string;
   passportId: string | null;
   status: string | null;
+  approvalStatus: string | null;
   /** False when the caller may read the passport but not author it. */
   canManage: boolean;
+  scoreStale: boolean;
 }
 
 type ActionResult = { success: boolean; error?: string };
@@ -29,7 +32,9 @@ export function PassportBuilderPanel({
   athleteId,
   passportId,
   status,
+  approvalStatus,
   canManage,
+  scoreStale,
 }: PassportBuilderPanelProps) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -69,8 +74,17 @@ export function PassportBuilderPanel({
       </h2>
       <p className="mt-2 text-sm text-muted">
         Status: {status ?? "no draft yet"}. Nothing regenerates on its own — each
-        step runs only when you choose it.
+        step runs only when you choose it. Refreshing the draft rewrites the
+        narrative and requires reviewer approval again. Updating the completeness
+        score does not change approved wording.
       </p>
+      {approvalStatus === "approved" ? (
+        <p className="mt-2 text-xs text-amber-200">
+          This draft is approved. Refreshing it will send it back for review.
+          Use Update completeness score if you only need the current evidence
+          counted.
+        </p>
+      ) : null}
       <div className="mt-4 flex flex-wrap gap-2">
         <GlowButton
           disabled={pending}
@@ -85,6 +99,17 @@ export function PassportBuilderPanel({
           }
         >
           {passportId ? "Refresh draft" : "Create draft"}
+        </GlowButton>
+        <GlowButton
+          variant="ghost"
+          disabled={pending || !passportId}
+          onClick={() =>
+            run("Completeness update", () =>
+              refreshPassportReadinessAction(athleteId),
+            )
+          }
+        >
+          {scoreStale ? "Update completeness score" : "Recalculate score"}
         </GlowButton>
         <GlowButton
           variant="ghost"

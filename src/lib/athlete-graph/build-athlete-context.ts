@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import {
   agentRuns,
@@ -19,6 +19,8 @@ import {
   paymentsOrRewards,
   performanceAssessments,
   recoveryLogs,
+  recruitingBoardSessions,
+  recruitingBoardTargets,
   recruitingTargets,
   schools,
   socialMetrics,
@@ -27,6 +29,17 @@ import {
   trainingSessions,
   weeklyReports,
 } from "@/db/schema";
+import {
+  athleteGraphAttributeDefinitions,
+  athleteObservations,
+} from "@/db/schema/athlete-graph";
+import {
+  boardTargetsToRecruitingRows,
+  canonicalArchetype,
+  filmObservationsToContentAssets,
+  uniqueNonEmpty,
+  voiceValuesFromObservations,
+} from "./supported-passport-inputs";
 import type { AthleteGraphContext } from "./types";
 
 export async function buildAthleteContext(
@@ -221,7 +234,78 @@ export async function buildAthleteContext(
       .limit(10),
   ]);
 
-  const topTarget = targets[0];
+  const [latestBoardSession] = await db
+    .select({ id: recruitingBoardSessions.id })
+    .from(recruitingBoardSessions)
+    .where(
+      and(
+        eq(recruitingBoardSessions.athleteId, athleteId),
+        inArray(recruitingBoardSessions.status, ["completed", "completed_empty"]),
+      ),
+    )
+    .orderBy(desc(recruitingBoardSessions.updatedAt))
+    .limit(1);
+
+  const boardTargetRows = latestBoardSession
+    ? await db
+        .select({
+          id: recruitingBoardTargets.id,
+          organizationName: recruitingBoardTargets.organizationName,
+          rank: recruitingBoardTargets.rank,
+          fitReason: recruitingBoardTargets.fitReason,
+          doNotUseAt: recruitingBoardTargets.doNotUseAt,
+          rawSafeJson: recruitingBoardTargets.rawSafeJson,
+        })
+        .from(recruitingBoardTargets)
+        .where(eq(recruitingBoardTargets.sessionId, latestBoardSession.id))
+        .orderBy(asc(recruitingBoardTargets.rank))
+    : [];
+
+  const voiceAndFilm = await db
+    .select({
+      id: athleteObservations.id,
+      attributeKey: athleteGraphAttributeDefinitions.attributeKey,
+      valueText: athleteObservations.valueText,
+      observedAt: athleteObservations.observedAt,
+    })
+    .from(athleteObservations)
+    .innerJoin(
+      athleteGraphAttributeDefinitions,
+      eq(
+        athleteObservations.attributeDefinitionId,
+        athleteGraphAttributeDefinitions.id,
+      ),
+    )
+    .where(
+      and(
+        eq(athleteObservations.athleteId, athleteId),
+        isNull(athleteObservations.archivedAt),
+        inArray(athleteGraphAttributeDefinitions.attributeKey, [
+          "athlete_strength",
+          "development_goal",
+          "film_url",
+        ]),
+      ),
+    )
+    .orderBy(desc(athleteObservations.observedAt));
+
+  const boardTargets = boardTargetsToRecruitingRows(
+    athleteId,
+    boardTargetRows,
+    targets.map((row) => row.schoolName),
+  );
+  const mergedTargets = [...targets, ...boardTargets];
+  const voice = voiceValuesFromObservations(voiceAndFilm);
+  const filmAssets = filmObservationsToContentAssets(athleteId, voiceAndFilm);
+  const existingAssetUrls = new Set(
+    assets.map((asset) => asset.url?.trim()).filter(Boolean),
+  );
+  const mergedAssets = [
+    ...assets,
+    ...filmAssets.filter((asset) => !asset.url || !existingAssetUrls.has(asset.url)),
+  ];
+
+  const topTarget = mergedTargets[0];
   const topTargetOutreach = topTarget
     ? outreach.find((o) => o.recruitingTargetId === topTarget.id)
     : outreach[0];
@@ -236,15 +320,18 @@ export async function buildAthleteContext(
     athleteId,
     displayName: athlete.displayName,
     gradYear: athlete.gradYear,
-    archetype: profile?.archetype ?? "Athlete",
+    archetype: canonicalArchetype(profile?.archetype, athlete.positionCode),
     brandLane: profile?.brandLane ?? "",
-    goals: profile?.goals ?? [],
-    strengths: profile?.strengths ?? [],
-    weaknesses: profile?.weaknesses ?? [],
+    goals: uniqueNonEmpty([...(profile?.goals ?? []), ...voice.goals]),
+    strengths: uniqueNonEmpty([...(profile?.strengths ?? []), ...voice.strengths]),
+    weaknesses: uniqueNonEmpty([
+      ...(profile?.weaknesses ?? []),
+      ...voice.weaknesses,
+    ]),
     playStyleNotes: profile?.playStyleNotes,
     targetOffenseStyles: profile?.targetOffenseStyles ?? [],
     sponsorFitCategories: profile?.sponsorFitCategories ?? [],
-    targetSchoolNames: targets.map((t) => t.schoolName),
+    targetSchoolNames: mergedTargets.map((t) => t.schoolName),
     topRecruitingTarget: topTarget
       ? {
           schoolName: topTarget.schoolName,
@@ -273,13 +360,13 @@ export async function buildAthleteContext(
     },
 
     content: {
-      assets,
+      assets: mergedAssets,
       posts,
       metrics,
     },
 
     recruiting: {
-      targets,
+      targets: mergedTargets,
       outreach,
     },
 

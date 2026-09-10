@@ -5,6 +5,7 @@ import type { AthleteGraphContext, MomentumScores } from "@/lib/athlete-graph/ty
 import type { ReviewQueueItem, ReviewerRole } from "@/lib/reviews/types";
 import type { AthleteRelationshipType } from "@/db/schema";
 import type { AlumniImpactEligibility } from "@/lib/alumni/check-alumni-impact-eligibility";
+import type { PublicationEligibility } from "./publication-eligibility";
 
 /**
  * Server-resolved caller identity for an authorized passport mutation.
@@ -154,6 +155,8 @@ export interface AthletePassportBundle {
   shareLinks: PassportShareLinkRow[];
   assessmentReport: AthleteAssessmentReportRow | null;
   readiness: ReadinessBreakdown | null;
+  storedReadinessScore: number | null;
+  publicationEligibility: PublicationEligibility | null;
 }
 
 export const DEFAULT_PUBLISH_READINESS_THRESHOLD = 60;

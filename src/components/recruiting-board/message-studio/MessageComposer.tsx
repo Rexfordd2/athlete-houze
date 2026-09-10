@@ -22,6 +22,18 @@ const OUTCOME_LABELS: Partial<Record<MessageOutcome, string>> = {
   wrong_contact_path: "Wrong contact path",
 };
 
+const PASSPORT_SHARE_URL_RE =
+  /https?:\/\/[^\s]+\/passport\/share\/[A-Za-z0-9_-]+/gi;
+
+function retainedPassportShareUrls(
+  body: string,
+  activeUrl: string | null | undefined,
+): string[] {
+  const found = body.match(PASSPORT_SHARE_URL_RE) ?? [];
+  const active = activeUrl?.split("?")[0] ?? null;
+  return [...new Set(found.filter((url) => !active || url.split("?")[0] !== active))];
+}
+
 function saveLabel(state: SaveUiState): string {
   switch (state) {
     case "saving":
@@ -134,6 +146,10 @@ export function MessageComposer({ studio, onReloadConflict }: MessageComposerPro
   const isPractice = message.isPracticeDraft || selectedQueueItem.isPracticeOnly;
   const destinationUrl =
     studio.actionablePath?.destinationUrl ?? selectedQueueItem.destinationUrl;
+  const retainedShareUrls = retainedPassportShareUrls(
+    draft.body,
+    athleteContext?.approvedPassportShareUrl,
+  );
 
   return (
     <GlassPanel className="space-y-5">
@@ -283,6 +299,13 @@ export function MessageComposer({ studio, onReloadConflict }: MessageComposerPro
           Revoking a share stops the public page. It cannot recall a message
           already sent.
         </p>
+        {retainedShareUrls.length > 0 ? (
+          <p className="text-sm text-amber-200" role="status">
+            This draft still contains a Passport link that is no longer the
+            active share. Replace it before you copy. Already copied text cannot
+            be erased remotely, but that URL no longer opens the Passport.
+          </p>
+        ) : null}
       </div>
 
       <section className="space-y-3 rounded-sm border border-white/10 bg-black/20 p-3">

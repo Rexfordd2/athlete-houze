@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
+import Link from "next/link";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { GlowButton } from "@/components/ui/GlowButton";
 import {
@@ -9,6 +10,7 @@ import {
   publishPassportAction,
   rejectPassportAction,
 } from "@/app/actions/passport-actions";
+import type { PublicationEligibility } from "@/lib/passport/publication-eligibility";
 
 const AUDIENCES = ["coach", "recruiter", "parent", "sponsor"] as const;
 
@@ -19,19 +21,28 @@ interface PassportSharingActionsProps {
   status: string;
   approvalStatus: string;
   humanReviewRequired: boolean;
+  expectedUpdatedAt: string | null;
+  eligibility: PublicationEligibility | null;
   /** Author rights: publish and mint share links. */
   canManage: boolean;
   /** Reviewer rights: approve or reject. Never the athlete themselves. */
   canReview: boolean;
 }
 
-type ActionResult = { success: boolean; error?: string };
+type ActionResult = {
+  success: boolean;
+  error?: string;
+  code?: string;
+  eligibility?: PublicationEligibility;
+};
 
 export function PassportSharingActions({
   passportId,
   status,
   approvalStatus,
   humanReviewRequired,
+  expectedUpdatedAt,
+  eligibility,
   canManage,
   canReview,
 }: PassportSharingActionsProps) {
@@ -60,18 +71,46 @@ export function PassportSharingActions({
 
   const published = status === "published";
   const approvalBlocked = humanReviewRequired && approvalStatus !== "approved";
+  const publishBlocked =
+    published ||
+    approvalBlocked ||
+    (eligibility != null && !eligibility.eligible);
 
   return (
-    <GlassPanel data-passport-id={passportId}>
+    <GlassPanel
+      data-passport-id={passportId}
+      data-publication-eligible={eligibility?.eligible ? "true" : "false"}
+      data-readiness-score={eligibility?.currentScore ?? ""}
+      data-review-status={approvalStatus}
+      data-passport-status={status}
+      data-passport-updated-at={expectedUpdatedAt ?? ""}
+    >
       <h2 className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
         Publication and sharing
       </h2>
       <p className="mt-2 text-sm text-muted">
+        Review status and publication eligibility are separate. Approval does
+        not publish. Completeness must still reach {eligibility?.threshold ?? 60}.
         Share links only ever expose the published, approved, share-safe view.
         Choose coach or recruiter for college outreach. Nothing is sent anywhere
         — a link is created for you to hand out. Revoking a link stops the public
         page; it cannot recall a message already sent.
       </p>
+
+      <div className="mt-4 grid gap-2 text-sm text-white/85 sm:grid-cols-2">
+        <p>
+          <span className="text-muted">Review:</span>{" "}
+          <span className="capitalize">{approvalStatus.replaceAll("_", " ")}</span>
+        </p>
+        <p>
+          <span className="text-muted">Publication:</span>{" "}
+          {published
+            ? "Published"
+            : eligibility?.eligible
+              ? "Eligible to publish"
+              : "Not yet eligible"}
+        </p>
+      </div>
 
       {canReview ? (
         <div className="mt-4 space-y-3 rounded-sm border border-white/10 p-4">
@@ -117,9 +156,29 @@ export function PassportSharingActions({
               This passport needs reviewer approval before it can be published.
             </p>
           ) : null}
+          {!approvalBlocked && eligibility && !eligibility.eligible && !published ? (
+            <div className="space-y-2 text-sm text-amber-200">
+              <p>{eligibility.blockers[0]?.message ?? "Not eligible to publish yet."}</p>
+              {eligibility.nextAction ? (
+                <Link
+                  href={eligibility.nextAction.href}
+                  prefetch={false}
+                  className="inline-flex min-h-11 items-center text-electric hover:underline"
+                >
+                  Next: {eligibility.nextAction.label}
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
           <GlowButton
-            disabled={pending || published || approvalBlocked}
-            onClick={() => run("Publish", () => publishPassportAction(passportId))}
+            disabled={pending || publishBlocked}
+            onClick={() =>
+              run("Publish", () =>
+                publishPassportAction(passportId, {
+                  expectedUpdatedAt,
+                }),
+              )
+            }
           >
             {published ? "Published" : "Publish passport"}
           </GlowButton>

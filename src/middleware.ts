@@ -86,6 +86,10 @@ const isRecruitingBoardClaimSave = createRouteMatcher([
   "/api/ownership/claim-save",
 ]);
 
+const isPublicPassportShare = createRouteMatcher([
+  "/passport/share(.*)",
+]);
+
 /**
  * Athlete gateway JSON — Clerk session context without auth.protect().
  * protect() on this route left the auth canary at 200 while the handler
@@ -194,7 +198,12 @@ function nextForRequest(request: NextRequest): NextResponse {
 
 function nextWithBetaRobots(request: NextRequest): NextResponse {
   const response = withBetaRobotsTag(request, nextForRequest(request));
-  if (isPrivateAthleteSurface(request) || isRecruitingBoardClaimSave(request) || isAthleteContextApi(request)) {
+  if (
+    isPrivateAthleteSurface(request) ||
+    isRecruitingBoardClaimSave(request) ||
+    isAthleteContextApi(request) ||
+    isPublicPassportShare(request)
+  ) {
     applyPrivateNoStoreHeaders(response.headers);
   }
   return response;
@@ -300,7 +309,12 @@ function attachPrivateNoStoreIfNeeded(
   request: NextRequest,
   response: Response,
 ): Response {
-  if (isPrivateAthleteSurface(request) || isRecruitingBoardClaimSave(request) || isAthleteContextApi(request)) {
+  if (
+    isPrivateAthleteSurface(request) ||
+    isRecruitingBoardClaimSave(request) ||
+    isAthleteContextApi(request) ||
+    isPublicPassportShare(request)
+  ) {
     applyPrivateNoStoreHeaders(response.headers);
   }
   return response;

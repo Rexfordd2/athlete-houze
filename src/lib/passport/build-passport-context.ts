@@ -208,10 +208,12 @@ export async function buildPassportContext(
 
   const reviewQueue = await getReviewQueue(db, athleteId);
   const alumniImpactStatus = checkAlumniImpactEligibility(athleteGraph);
+  const hasWeeklyReview =
+    !!recentWeeklyReview || athleteGraph.reports.weeklyReports.length > 0;
   const missingDataFlags = buildMissingDataFlags(
     athleteGraph,
     completedThisWeek,
-    !!recentWeeklyReview,
+    hasWeeklyReview,
     !!latestSnapshot,
   );
 

@@ -9,6 +9,17 @@ export { computePassportReadiness } from "./compute-passport-readiness";
 export { generateAthletePassport } from "./generate-athlete-passport";
 export { getAthletePassport, getPassportReadinessSummary } from "./get-athlete-passport";
 export { createPassportProofCards } from "./create-passport-proof-cards";
+export { refreshPassportReadiness } from "./refresh-passport-readiness";
+export {
+  evaluatePublicationEligibility,
+  isPassportPublicationEligibilityError,
+  PassportPublicationEligibilityError,
+} from "./publication-eligibility";
+export type {
+  PublicationEligibility,
+  PublicationEligibilityCode,
+  PublicationBlocker,
+} from "./publication-eligibility";
 export {
   publishAthletePassport,
   submitPassportForReview,

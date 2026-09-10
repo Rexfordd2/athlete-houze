@@ -8,6 +8,7 @@ import {
 } from "@/db/schema";
 import { buildPassportContext } from "./build-passport-context";
 import { computePassportReadiness } from "./compute-passport-readiness";
+import { evaluatePublicationEligibility } from "./publication-eligibility";
 import type { AthletePassportBundle } from "./types";
 
 export async function getAthletePassport(
@@ -41,6 +42,13 @@ export async function getAthletePassport(
       shareLinks: [],
       assessmentReport: null,
       readiness,
+      storedReadinessScore: null,
+      publicationEligibility: evaluatePublicationEligibility({
+        athleteId,
+        passport: null,
+        readiness,
+        ownedProofCards: [],
+      }),
     };
   }
 
@@ -65,6 +73,7 @@ export async function getAthletePassport(
 
   const ctx = await buildPassportContext(db, athleteId);
   const readiness = computePassportReadiness(ctx);
+  const ownedProofCards = proofCards.filter((card) => card.athleteId === athleteId);
 
   return {
     passport,
@@ -72,6 +81,13 @@ export async function getAthletePassport(
     shareLinks,
     assessmentReport: assessmentReport ?? null,
     readiness,
+    storedReadinessScore: passport.readinessScore,
+    publicationEligibility: evaluatePublicationEligibility({
+      athleteId,
+      passport,
+      readiness,
+      ownedProofCards,
+    }),
   };
 }
 

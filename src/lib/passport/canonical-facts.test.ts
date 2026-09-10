@@ -57,5 +57,6 @@ describe("passport edit copy matches what generation reads (R6)", () => {
 
   it("names the identity fields a regenerated passport does pick up", () => {
     expect(workspace).toMatch(/name, position, class year, state, level and sport/);
+    expect(workspace).toMatch(/Stated[\s\S]*strengths and development goals/);
   });
 });

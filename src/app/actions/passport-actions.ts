@@ -15,6 +15,8 @@ import {
   revokePassportShareLink,
   resolveShareExpiresAt,
   reviewerFromActor,
+  refreshPassportReadiness,
+  isPassportPublicationEligibilityError,
 } from "@/lib/passport";
 import {
   authorizePassportReview,
@@ -163,17 +165,46 @@ export async function rejectPassportAction(passportId: string, reason: string) {
   }
 }
 
-export async function publishPassportAction(passportId: string) {
+export async function refreshPassportReadinessAction(athleteId: string) {
+  try {
+    const access = await requirePassportWriteAccess(athleteId);
+    const result = await refreshPassportReadiness(db, {
+      athleteId,
+      actor: passportActorFromAccess(access, athleteId),
+    });
+    revalidatePassportSurfaces();
+    return { success: true as const, ...result };
+  } catch (err) {
+    return {
+      success: false as const,
+      error: redactProductionError(err, "Readiness refresh failed"),
+    };
+  }
+}
+
+export async function publishPassportAction(
+  passportId: string,
+  options?: { expectedUpdatedAt?: string | null },
+) {
   try {
     const { passport, actor } = await authorizePassportWrite(passportId);
     const result = await publishAthletePassport(db, {
       athleteId: passport.athleteId,
       passportId,
       actor,
+      expectedUpdatedAt: options?.expectedUpdatedAt ?? passport.updatedAt,
     });
     revalidatePassportSurfaces();
     return { success: true as const, ...result };
   } catch (err) {
+    if (isPassportPublicationEligibilityError(err)) {
+      return {
+        success: false as const,
+        error: err.message,
+        code: err.code,
+        eligibility: err.eligibility,
+      };
+    }
     return {
       success: false as const,
       error: redactProductionError(err, "Publish passport failed"),

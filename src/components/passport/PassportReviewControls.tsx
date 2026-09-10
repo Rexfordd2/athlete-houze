@@ -37,6 +37,12 @@ export function PassportReviewControls({ passport }: PassportReviewControlsProps
           <span className="capitalize">{passport.status.replace("_", " ")}</span>
         </p>
         <p>
+          <span className="text-muted">Review:</span>{" "}
+          <span className="capitalize">
+            {passport.approvalStatus.replaceAll("_", " ")}
+          </span>
+        </p>
+        <p>
           <span className="text-muted">Visibility:</span> {passport.visibility}
         </p>
         {passport.reviewedBy ? (

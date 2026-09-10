@@ -154,7 +154,9 @@ describe("passport slug", () => {
   it("derives a per-athlete slug instead of one shared demo slug", () => {
     const generate = read("src/lib/passport/generate-athlete-passport.ts");
     expect(generate).not.toContain("DEMO_ATHLETE_SLUG");
-    expect(generate).toContain("passportSlugForAthlete");
+    expect(generate).toContain("forceRegenerate");
+    expect(generate).toContain('approvalStatus: humanReviewRequired ? ("needs_review" as const)');
+    expect(generate).not.toContain('approvalStatus: "approved"');
   });
 
   it("produces distinct slugs for distinct athletes with the same name", () => {

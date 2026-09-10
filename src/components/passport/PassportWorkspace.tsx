@@ -39,7 +39,7 @@ export function PassportWorkspace({
   canManage: boolean;
   canReview: boolean;
 }) {
-  const { passport, proofCards, shareLinks, assessmentReport, readiness } =
+  const { passport, proofCards, shareLinks, assessmentReport, readiness, storedReadinessScore, publicationEligibility } =
     bundle;
   const activeShareLinks = shareLinks.filter(
     (link) => link.status === "active",
@@ -106,12 +106,16 @@ export function PassportWorkspace({
               athleteId={athleteId}
               passportId={null}
               status={null}
+              approvalStatus={null}
               canManage={canManage}
+              scoreStale={false}
             />
           </div>
           <PassportReadinessScore
             readiness={readiness}
             readinessScore={readiness?.overallScore ?? null}
+            storedReadinessScore={null}
+            eligibility={publicationEligibility}
           />
         </div>
       ) : null}
@@ -148,7 +152,9 @@ export function PassportWorkspace({
           <div className="space-y-6">
             <PassportReadinessScore
               readiness={readiness}
-              readinessScore={passport.readinessScore}
+              readinessScore={readiness?.overallScore ?? passport.readinessScore}
+              storedReadinessScore={storedReadinessScore}
+              eligibility={publicationEligibility}
             />
             {/*
               Keep Create/Refresh on the default preview route for authorized
@@ -159,7 +165,9 @@ export function PassportWorkspace({
               athleteId={athleteId}
               passportId={passport.id}
               status={passport.status}
+              approvalStatus={passport.approvalStatus}
               canManage={canManage}
+              scoreStale={Boolean(publicationEligibility?.scoreStale)}
             />
             <AssessmentReportPanel report={assessmentReport} />
           </div>
@@ -172,7 +180,9 @@ export function PassportWorkspace({
             athleteId={athleteId}
             passportId={passport?.id ?? null}
             status={passport?.status ?? null}
+            approvalStatus={passport?.approvalStatus ?? null}
             canManage={canManage}
+            scoreStale={Boolean(publicationEligibility?.scoreStale)}
           />
           <GlassPanel>
             <h2 className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
@@ -193,8 +203,9 @@ export function PassportWorkspace({
                   Athlete Graph → Profile
                 </Link>{" "}
                 <span className="text-muted">
-                  — name, position, class year, state, level and sport. These
-                  appear on a regenerated passport.
+                  — name, position, class year, state, level and sport. Stated
+                  strengths and development goals saved on Evidence also count
+                  toward completeness. These appear on a regenerated passport.
                 </span>
               </li>
               <li>
@@ -250,6 +261,8 @@ export function PassportWorkspace({
               status={passport.status}
               approvalStatus={passport.approvalStatus}
               humanReviewRequired={passport.humanReviewRequired}
+              expectedUpdatedAt={passport.updatedAt.toISOString()}
+              eligibility={publicationEligibility}
               canManage={canManage}
               canReview={canReview}
             />

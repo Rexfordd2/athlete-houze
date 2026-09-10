@@ -1,22 +1,32 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import type { DbClient, DbExecutor } from "@/db/client";
 import { athletePassports, passportProofCards } from "@/db/schema";
 import { createReviewEvent } from "@/lib/reviews/create-review-event";
 import { approveEntity, rejectEntity, submitForReview } from "@/lib/reviews/review-entity";
 import type { Reviewer } from "@/lib/reviews/types";
 import { DEFAULT_DEMO_REVIEWER } from "@/lib/reviews/types";
+import { buildPassportContext } from "./build-passport-context";
+import { computePassportReadiness } from "./compute-passport-readiness";
 import {
   assertPassportMutationAllowed,
   reviewerFromActor,
 } from "./passport-mutation-guard";
+import {
+  evaluatePublicationEligibility,
+  PassportPublicationEligibilityError,
+} from "./publication-eligibility";
 import type { PassportActor, PublishPassportResult } from "./types";
-import { DEFAULT_PUBLISH_READINESS_THRESHOLD } from "./types";
 
 export interface PublishAthletePassportInput {
   athleteId: string;
   passportId: string;
   reviewer?: Reviewer;
   actor?: PassportActor;
+  expectedUpdatedAt?: Date | string | null;
+  /**
+   * Ignored. Publication always uses the server threshold of 60.
+   * Kept so older callers cannot grant access by sending a lower number.
+   */
   readinessThreshold?: number;
 }
 
@@ -113,13 +123,35 @@ export async function rejectPassport(
   return { passportId, approvalStatus: "rejected" };
 }
 
+async function promoteOwnedProofCardsForShare(
+  db: DbExecutor,
+  input: { athleteId: string; passportId: string },
+) {
+  await db
+    .update(passportProofCards)
+    .set({
+      passportId: input.passportId,
+      approvalStatus: "approved",
+      visibility: "private_share",
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(passportProofCards.athleteId, input.athleteId),
+        or(
+          eq(passportProofCards.passportId, input.passportId),
+          isNull(passportProofCards.passportId),
+        ),
+      ),
+    );
+}
+
 export async function publishAthletePassport(
   db: DbClient,
   input: PublishAthletePassportInput,
 ): Promise<PublishPassportResult> {
   assertPassportMutationAllowed(input.actor);
 
-  const threshold = input.readinessThreshold ?? DEFAULT_PUBLISH_READINESS_THRESHOLD;
   const reviewer = input.reviewer ?? reviewerFromActor(input.actor);
 
   const [passport] = await db
@@ -135,48 +167,63 @@ export async function publishAthletePassport(
 
   if (!passport) throw new Error("Passport not found");
 
-  if (passport.approvalStatus === "rejected") {
-    throw new Error("Rejected passport cannot be published");
-  }
+  const ctx = await buildPassportContext(db, input.athleteId);
+  const readiness = computePassportReadiness(ctx);
+  const ownedProofCards = ctx.proofCards.filter(
+    (card) => card.athleteId === input.athleteId,
+  );
+  const eligibility = evaluatePublicationEligibility({
+    athleteId: input.athleteId,
+    passport,
+    readiness,
+    ownedProofCards,
+    expectedUpdatedAt: input.expectedUpdatedAt,
+  });
 
-  const proofCards = await db
-    .select({ id: passportProofCards.id })
-    .from(passportProofCards)
-    .where(eq(passportProofCards.passportId, input.passportId));
-
-  if (proofCards.length === 0) {
-    const athleteCards = await db
-      .select({ id: passportProofCards.id })
-      .from(passportProofCards)
-      .where(eq(passportProofCards.athleteId, input.athleteId));
-    if (athleteCards.length === 0) {
-      throw new Error("Passport must have proof cards before publishing");
-    }
-  }
-
-  if (passport.readinessScore < threshold) {
-    throw new Error(
-      `Passport readiness score (${passport.readinessScore}) is below threshold (${threshold})`,
-    );
-  }
-
-  if (passport.humanReviewRequired && passport.approvalStatus !== "approved") {
-    throw new Error(
-      "Passport requires approval before publishing. Approve passport first.",
-    );
+  if (!eligibility.eligible) {
+    throw new PassportPublicationEligibilityError(eligibility);
   }
 
   const publishedAt = new Date();
-
-  await db
+  const [published] = await db
     .update(athletePassports)
     .set({
       status: "published",
       visibility: "private_share",
       publishedAt,
+      readinessScore: readiness.overallScore,
+      readinessBreakdown: readiness as unknown as Record<string, unknown>,
+      metadata: {
+        ...(passport.metadata ?? {}),
+        missingDataFlags: ctx.missingDataFlags,
+      },
       updatedAt: publishedAt,
     })
-    .where(eq(athletePassports.id, input.passportId));
+    .where(
+      and(
+        eq(athletePassports.id, input.passportId),
+        eq(athletePassports.athleteId, input.athleteId),
+        eq(athletePassports.updatedAt, passport.updatedAt),
+      ),
+    )
+    .returning({ id: athletePassports.id });
+
+  if (!published) {
+    throw new PassportPublicationEligibilityError(
+      evaluatePublicationEligibility({
+        athleteId: input.athleteId,
+        passport: { ...passport, updatedAt: publishedAt },
+        readiness,
+        ownedProofCards,
+        expectedUpdatedAt: passport.updatedAt,
+      }),
+    );
+  }
+
+  await promoteOwnedProofCardsForShare(db, {
+    athleteId: input.athleteId,
+    passportId: input.passportId,
+  });
 
   await createReviewEvent(db, {
     entityType: "athlete_passport",

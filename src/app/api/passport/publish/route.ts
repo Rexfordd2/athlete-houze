@@ -2,12 +2,16 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { redactErrorForClient } from "@/lib/dev/mvp-guards";
-import { publishAthletePassport } from "@/lib/passport";
+import {
+  isPassportPublicationEligibilityError,
+  publishAthletePassport,
+} from "@/lib/passport";
 import { authorizePassportWrite } from "@/lib/passport/authorize-passport-entity";
 import { ownershipErrorResponse } from "@/lib/auth/api-guards";
 
 const bodySchema = z.object({
   passportId: z.string().uuid(),
+  expectedUpdatedAt: z.string().min(1).optional(),
 });
 
 export async function POST(request: Request) {
@@ -26,6 +30,7 @@ export async function POST(request: Request) {
       athleteId: passport.athleteId,
       passportId: body.passportId,
       actor,
+      expectedUpdatedAt: body.expectedUpdatedAt ?? passport.updatedAt,
     });
     return NextResponse.json(result);
   } catch (error) {
@@ -36,6 +41,24 @@ export async function POST(request: Request) {
         error.name === "AccountDisabledError")
     ) {
       return ownershipErrorResponse(error);
+    }
+    if (isPassportPublicationEligibilityError(error)) {
+      return NextResponse.json(
+        {
+          error: error.message,
+          code: error.code,
+          eligibility: {
+            currentScore: error.eligibility.currentScore,
+            threshold: error.eligibility.threshold,
+            reasonCode: error.eligibility.reasonCode,
+            blockers: error.eligibility.blockers,
+            nextAction: error.eligibility.nextAction,
+            reviewStatus: error.eligibility.reviewStatus,
+            publicationStatus: error.eligibility.publicationStatus,
+          },
+        },
+        { status: error.httpStatus },
+      );
     }
     return NextResponse.json(
       { error: redactErrorForClient(error, "Publish failed") },

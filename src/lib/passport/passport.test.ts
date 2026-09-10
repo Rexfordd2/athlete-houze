@@ -153,6 +153,20 @@ describe("computePassportReadiness", () => {
   });
 });
 
+describe("review queue counts only pending items", () => {
+  it("excludes already approved or completed human-review actions", () => {
+    const source = readFileSync(
+      path.join(process.cwd(), "src/lib/reviews/get-review-queue.ts"),
+      "utf8",
+    );
+    expect(source).toContain('ne(autopilotActions.approvalStatus, "approved")');
+    expect(source).toContain('ne(autopilotActions.status, "completed")');
+    expect(source).not.toMatch(
+      /eq\(autopilotActions\.humanReviewRequired, true\),\s*eq\(autopilotActions\.status, "needs_review"\)/,
+    );
+  });
+});
+
 describe("buildPassportContext read-only", () => {
   it("does not call insert or update in source", () => {
     const source = readFileSync(
@@ -304,6 +318,7 @@ describe("createPassportProofCards", () => {
 });
 
 describe("publishAthletePassport", () => {
+  const updatedAt = new Date("2026-01-01T00:00:00.000Z");
   const basePassport = {
     id: "passport-1",
     athleteId: "athlete-1",
@@ -311,34 +326,31 @@ describe("publishAthletePassport", () => {
     humanReviewRequired: true,
     approvalStatus: "needs_review" as string,
     status: "pending_review" as string,
+    updatedAt,
   };
 
-  function mockPublishDb(passport: typeof basePassport, proofCardCount = 1) {
-    let selectCall = 0;
-    const select = vi.fn().mockImplementation(() => {
-      selectCall++;
-      if (selectCall === 1) {
-        return {
-          from: vi.fn().mockReturnValue({
-            where: vi.fn().mockReturnValue({
-              limit: vi.fn().mockResolvedValue([passport]),
-            }),
-          }),
-        };
-      }
-      return {
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockResolvedValue(
-            Array.from({ length: proofCardCount }, (_, i) => ({ id: `card-${i}` })),
-          ),
+  function mockPublishDb(passport: typeof basePassport) {
+    const select = vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue([passport]),
         }),
-      };
-    });
-    const update = vi.fn().mockReturnValue({
-      set: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue(undefined),
       }),
     });
+    let updateCount = 0;
+    const update = vi.fn().mockImplementation(() => ({
+      set: vi.fn().mockImplementation(() => ({
+        where: vi.fn().mockImplementation(() => {
+          updateCount += 1;
+          if (updateCount === 1) {
+            return {
+              returning: vi.fn().mockResolvedValue([{ id: passport.id }]),
+            };
+          }
+          return Promise.resolve(undefined);
+        }),
+      })),
+    }));
     const insert = vi.fn().mockReturnValue({
       values: vi.fn().mockReturnValue({
         returning: vi.fn().mockResolvedValue([{ id: "event-1" }]),
@@ -347,15 +359,58 @@ describe("publishAthletePassport", () => {
     return { select, update, insert } as never;
   }
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  async function stubContext(
+    proofCards: Array<{ id: string; athleteId: string }> = [
+      { id: "card-1", athleteId: "athlete-1" },
+    ],
+    overallScore = 80,
+  ) {
+    vi.spyOn(await import("./build-passport-context"), "buildPassportContext")
+      .mockResolvedValue(
+        mockPassportContext({
+          proofCards: proofCards as never,
+        }),
+      );
+    vi.spyOn(
+      await import("./compute-passport-readiness"),
+      "computePassportReadiness",
+    ).mockReturnValue({
+      overallScore,
+      profileCompleteness: overallScore,
+      performanceProof: overallScore,
+      contentProof: overallScore,
+      recruitingReadiness: overallScore,
+      sponsorReadiness: 0,
+      reviewReadiness: overallScore,
+      missingItems:
+        overallScore < 60 ? ["Recruiting targets not set"] : [],
+      nextBestActions: [],
+    });
+  }
+
   it("requires approval when humanReviewRequired is true", async () => {
+    await stubContext();
     const { publishAthletePassport } = await import("./publish-athlete-passport");
+    const { PassportPublicationEligibilityError } = await import(
+      "./publication-eligibility"
+    );
     const db = mockPublishDb(basePassport);
     await expect(
       publishAthletePassport(db, {
         athleteId: "athlete-1",
         passportId: "passport-1",
       }),
-    ).rejects.toThrow("Passport requires approval before publishing");
+    ).rejects.toBeInstanceOf(PassportPublicationEligibilityError);
+    await expect(
+      publishAthletePassport(db, {
+        athleteId: "athlete-1",
+        passportId: "passport-1",
+      }),
+    ).rejects.toMatchObject({ code: "approval_required", httpStatus: 422 });
   });
 
   it("does not expose allowWithoutReview bypass", () => {
@@ -364,9 +419,12 @@ describe("publishAthletePassport", () => {
       "utf8",
     );
     expect(source).not.toContain("allowWithoutReview");
+    expect(source).toContain("Ignored");
+    expect(source).toContain("evaluatePublicationEligibility");
   });
 
-  it("allows publishing when approved", async () => {
+  it("allows publishing when approved and currently eligible", async () => {
+    await stubContext();
     const { publishAthletePassport } = await import("./publish-athlete-passport");
     const db = mockPublishDb({
       ...basePassport,
@@ -375,13 +433,50 @@ describe("publishAthletePassport", () => {
     const result = await publishAthletePassport(db, {
       athleteId: "athlete-1",
       passportId: "passport-1",
+      readinessThreshold: 10,
     });
     expect(result.status).toBe("published");
     expect(result.visibility).toBe("private_share");
     expect(result.publishedAt).toBeInstanceOf(Date);
   });
 
+  it("rejects a below-threshold passport with a 422 eligibility error", async () => {
+    await stubContext([{ id: "card-1", athleteId: "athlete-1" }], 18);
+    const { publishAthletePassport } = await import("./publish-athlete-passport");
+    const db = mockPublishDb({
+      ...basePassport,
+      approvalStatus: "approved",
+      readinessScore: 18,
+    });
+    await expect(
+      publishAthletePassport(db, {
+        athleteId: "athlete-1",
+        passportId: "passport-1",
+        readinessThreshold: 10,
+      }),
+    ).rejects.toMatchObject({
+      code: "below_threshold",
+      httpStatus: 422,
+    });
+  });
+
+  it("does not count another athlete's proof cards", async () => {
+    await stubContext([{ id: "card-other", athleteId: "athlete-other" }], 80);
+    const { publishAthletePassport } = await import("./publish-athlete-passport");
+    const db = mockPublishDb({
+      ...basePassport,
+      approvalStatus: "approved",
+    });
+    await expect(
+      publishAthletePassport(db, {
+        athleteId: "athlete-1",
+        passportId: "passport-1",
+      }),
+    ).rejects.toMatchObject({ code: "no_owned_proof_cards", httpStatus: 422 });
+  });
+
   it("blocks rejected passport from publishing", async () => {
+    await stubContext();
     const { publishAthletePassport } = await import("./publish-athlete-passport");
     const db = mockPublishDb({
       ...basePassport,
@@ -392,7 +487,7 @@ describe("publishAthletePassport", () => {
         athleteId: "athlete-1",
         passportId: "passport-1",
       }),
-    ).rejects.toThrow("Rejected passport cannot be published");
+    ).rejects.toMatchObject({ code: "rejected", httpStatus: 422 });
   });
 
   it("sets visibility to private_share on publish", async () => {
@@ -402,6 +497,7 @@ describe("publishAthletePassport", () => {
     );
     expect(source).toContain('visibility: "private_share"');
     expect(source).toContain('status: "published"');
+    expect(source).toContain("promoteOwnedProofCardsForShare");
   });
 });
 
@@ -452,6 +548,18 @@ describe("passport API routes are thin", () => {
     expect(route).not.toContain("athletePassports");
     // Bound growth to auth orchestration only (not arbitrary domain logic).
     expect(route.split("\n").length).toBeLessThan(75);
+  });
+
+  it("maps expected publication ineligibility to 4xx with a stable code", () => {
+    const route = readFileSync(
+      path.join(process.cwd(), "src/app/api/passport/publish/route.ts"),
+      "utf8",
+    );
+    expect(route).toContain("isPassportPublicationEligibilityError");
+    expect(route).toContain("error.httpStatus");
+    expect(route).toContain("error.code");
+    expect(route).not.toContain("readinessThreshold");
+    expect(route).toContain("ownershipErrorResponse");
   });
 });
 

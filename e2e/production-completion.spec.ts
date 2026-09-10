@@ -15,6 +15,7 @@ import {
   gateAuthenticatedAcceptance,
   parentEmail,
   signInWithAthleteRecord,
+  selectFixtureAthleteIfNeeded,
 } from "./helpers/authenticated-acceptance";
 import { gateProductionCompletion } from "./helpers/production-completion";
 import {
@@ -69,6 +70,10 @@ async function waitForBoardQueue(page: Page, sessionId: string): Promise<QueueIt
   await expect
     .poll(
       async () => {
+        await page.request.post(
+          `/api/recruiting-board/${encodeURIComponent(sessionId)}/build-status`,
+          { headers: jsonHeaders() },
+        );
         const res = await page.request.get(
           `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages`,
           { headers: { Accept: "application/json" } },
@@ -82,6 +87,20 @@ async function waitForBoardQueue(page: Page, sessionId: string): Promise<QueueIt
     )
     .toBeGreaterThan(0);
   return queue;
+}
+
+async function saveGraphField(
+  page: Page,
+  fieldId: string,
+  value: string,
+): Promise<void> {
+  await page.getByLabel("Field", { exact: true }).selectOption(fieldId);
+  const valueField = page.getByLabel("Value", { exact: true });
+  await valueField.fill(value);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page.getByText(/is now on the Evidence tab as self-reported/i),
+  ).toBeVisible();
 }
 
 async function ensureOwnedBoard(page: Page): Promise<string> {
@@ -444,13 +463,23 @@ test.describe("production completion Prompt 2", () => {
         waitUntil: "domcontentloaded",
       });
       await expectNoLoadOrDenial(page, "Athlete Graph profile");
-      await expect(page.getByLabel("Measurement", { exact: true })).toHaveValue("height_in");
-      const valueField = page.getByLabel("Value", { exact: true });
-      await valueField.fill(FIXTURE_IDENTITY.athlete.heightIn);
-      await page.getByRole("button", { name: "Save", exact: true }).click();
-      await expect(
-        page.getByText(/is now on the Evidence tab as self-reported/i),
-      ).toBeVisible();
+      await expect(page.getByLabel("Field", { exact: true })).toHaveValue("height_in");
+      await saveGraphField(page, "height_in", FIXTURE_IDENTITY.athlete.heightIn);
+      await saveGraphField(
+        page,
+        "athlete_strength",
+        "Synthetic fixture: quick release from a clean pocket",
+      );
+      await saveGraphField(
+        page,
+        "development_goal",
+        "Synthetic fixture: footwork under pressure",
+      );
+      await saveGraphField(
+        page,
+        "film_url",
+        "https://example.com/synthetic-hudl/preview-athlete-reed",
+      );
 
       await page.goto("/dashboard/athlete-graph?tab=evidence", {
         waitUntil: "domcontentloaded",
@@ -499,6 +528,22 @@ test.describe("production completion Prompt 2", () => {
       ).trim();
       expect(passportAlert, `passport draft must succeed, got: ${passportAlert}`).toBe("");
 
+      const proofButton = page.getByRole("button", { name: /build proof cards/i });
+      await expect(proofButton).toBeVisible();
+      await proofButton.click();
+      await expect(
+        page.getByText(/proof card generation complete\./i).or(page.getByRole("alert")),
+      ).toBeVisible({ timeout: 60_000 });
+
+      const scoreButton = page.getByRole("button", {
+        name: /update completeness score|recalculate score/i,
+      });
+      await expect(scoreButton).toBeVisible();
+      await scoreButton.click();
+      await expect(
+        page.getByText(/completeness update complete\./i).or(page.getByRole("alert")),
+      ).toBeVisible({ timeout: 30_000 });
+
       await page.goto("/dashboard/passport?tab=sharing", {
         waitUntil: "domcontentloaded",
       });
@@ -507,27 +552,24 @@ test.describe("production completion Prompt 2", () => {
         "athlete cannot self-approve",
       ).toHaveCount(0);
 
-      const publish = page.getByRole("button", { name: /publish passport/i });
-      if (await publish.isEnabled().catch(() => false)) {
-        await publish.click();
-        await expect(page.getByText(/publish complete/i)).toBeVisible({
-          timeout: 30_000,
-        });
-      }
-
       const invitePath = await createSupportInvite(page, "guardian");
       await acceptSupportInvite(parent.page, invitePath);
       await parent.page.goto("/dashboard/passport?tab=sharing", {
         waitUntil: "domcontentloaded",
       });
+      await selectFixtureAthleteIfNeeded(
+        parent.page,
+        FIXTURE_IDENTITY.athlete.displayName,
+      );
+      await parent.page.goto("/dashboard/passport?tab=sharing", {
+        waitUntil: "domcontentloaded",
+      });
       const parentApprove = parent.page.getByRole("button", { name: /^approve$/i });
       if (await parentApprove.isVisible().catch(() => false)) {
-        if (await parentApprove.isEnabled().catch(() => false)) {
-          await parentApprove.click();
-          await expect(parent.page.getByText(/approval complete/i)).toBeVisible({
-            timeout: 30_000,
-          });
-        }
+        await parentApprove.click();
+        await expect(parent.page.getByText(/approval complete/i)).toBeVisible({
+          timeout: 30_000,
+        });
       }
       await expect(
         parent.page.getByRole("button", { name: /^(create draft|refresh draft)$/i }),
@@ -536,19 +578,61 @@ test.describe("production completion Prompt 2", () => {
       await page.goto("/dashboard/passport?tab=sharing", {
         waitUntil: "domcontentloaded",
       });
-      const publishAgain = page.getByRole("button", { name: /publish passport/i });
-      if (await publishAgain.isEnabled().catch(() => false)) {
-        await publishAgain.click();
-        await expect(page.getByText(/publish complete/i)).toBeVisible({
-          timeout: 30_000,
+      const sharingPanel = page.locator("[data-passport-id]").first();
+      await expect(sharingPanel).toBeVisible();
+      const passportId = await sharingPanel.getAttribute("data-passport-id");
+      expect(passportId, "passport id").toMatch(UUID);
+      const expectedUpdatedAt = await sharingPanel.getAttribute("data-passport-updated-at");
+      const currentScore = Number(
+        (await sharingPanel.getAttribute("data-readiness-score")) ?? "NaN",
+      );
+      const eligibleAttr = await sharingPanel.getAttribute("data-publication-eligible");
+      const reviewStatus = await sharingPanel.getAttribute("data-review-status");
+      const passportStatus = await sharingPanel.getAttribute("data-passport-status");
+
+      if (Number.isFinite(currentScore) && currentScore < 60) {
+        const denied = await page.request.post("/api/passport/publish", {
+          data: { passportId, expectedUpdatedAt },
+          headers: jsonHeaders(),
         });
+        expect(denied.status(), "below-threshold publish is 4xx").toBe(422);
+        const deniedBody = await readJson<{
+          error?: string;
+          code?: string;
+          eligibility?: { nextAction?: { href?: string } };
+        }>(denied);
+        expect(deniedBody.code).toBe("below_threshold");
+        expect(deniedBody.error).toMatch(/completeness|threshold|60/i);
+        expect(deniedBody.eligibility?.nextAction?.href).toBeTruthy();
+        const prematureShare = await page.request.post("/api/passport/share-link", {
+          data: { passportId, audience: "coach", expiresInDays: 7 },
+          headers: jsonHeaders(),
+        });
+        expect(prematureShare.status(), "ineligible passport cannot mint a share").not.toBe(200);
+        throw new Error(
+          `Passport current score ${currentScore} is still below 60 after supported inputs (board, voice, film, proof cards). Positive publish journey cannot be declared complete.`,
+        );
       }
 
-      const passportId = await page
-        .locator("[data-passport-id]")
-        .first()
-        .getAttribute("data-passport-id");
-      expect(passportId, "published passport id").toMatch(UUID);
+      expect(reviewStatus, "parent approval recorded").toBe("approved");
+      if (passportStatus !== "published") {
+        expect(eligibleAttr, "approved eligible passport can publish").toBe("true");
+        const publishBtn = page.getByRole("button", { name: /publish passport/i });
+        await publishBtn.click();
+        await expect(page.getByText(/publish complete/i).or(page.getByRole("alert"))).toBeVisible({
+          timeout: 30_000,
+        });
+        const publishAlert = (
+          (await page.getByRole("alert").first().textContent().catch(() => null)) ?? ""
+        ).trim();
+        expect(publishAlert, `publish must succeed, got: ${publishAlert}`).toBe("");
+      }
+
+      const coachPublish = await coach.page.request.post("/api/passport/publish", {
+        data: { passportId },
+        headers: jsonHeaders(),
+      });
+      expect(coachPublish.status(), "cross-athlete publish is existence-hiding").toBe(404);
 
       const shortExpiry = new Date(Date.now() + 4_000).toISOString();
       const shortShare = await page.request.post("/api/passport/share-link", {
@@ -565,18 +649,22 @@ test.describe("production completion Prompt 2", () => {
       );
       expect(shortShareBody.sharePath).toMatch(/^\/passport\/share\//);
 
-      const publicShare = await page.request.get(shortShareBody.sharePath!, {
-        headers: { Accept: "text/html" },
-      });
-      expect(publicShare.status(), "approved coach share is visible").toBe(200);
-      const shareHtml = await publicShare.text();
-      expect(shareHtml).toContain(FIXTURE_IDENTITY.athlete.displayName);
-      expect(shareHtml.toLowerCase()).not.toContain("scholarship offer");
-
-      await coach.page.goto("/dashboard/passport", { waitUntil: "domcontentloaded" });
-      await expect(
-        coach.page.getByRole("heading", { name: /access denied/i }),
-      ).toBeVisible();
+      const signedOut = await browser.newContext();
+      try {
+        const publicPage = await signedOut.newPage();
+        const shareResponse = await publicPage.goto(shortShareBody.sharePath!, {
+          waitUntil: "domcontentloaded",
+        });
+        expect(shareResponse?.status(), "signed-out coach share is visible").toBe(200);
+        await expect(
+          publicPage.getByRole("heading", { name: FIXTURE_IDENTITY.athlete.displayName }),
+        ).toBeVisible();
+        await expect(publicPage.getByText(/synthetic fixture/i).first()).toBeVisible();
+        expect((await publicPage.content()).toLowerCase()).not.toContain("scholarship offer");
+        expect(await publicPage.content()).not.toMatch(/parent note|internal draft/i);
+      } finally {
+        await signedOut.close().catch(() => undefined);
+      }
 
       await page.waitForTimeout(5_000);
       const expired = await page.request.get(shortShareBody.sharePath!, {
@@ -589,6 +677,36 @@ test.describe("production completion Prompt 2", () => {
         headers: jsonHeaders(),
       });
       expect(lastingShare.status()).toBe(200);
+      const lastingBody = await readJson<{ sharePath?: string }>(lastingShare);
+      expect(lastingBody.sharePath).toMatch(/^\/passport\/share\//);
+
+      await page.goto(
+        `/dashboard/recruiting-board/drafts?session=${encodeURIComponent(sessionId)}&target=${encodeURIComponent(firstSchool.targetId!)}`,
+        { waitUntil: "domcontentloaded" },
+      );
+      const insertLink = page.getByRole("button", { name: /insert passport link/i });
+      await expect(insertLink).toBeVisible();
+      await insertLink.click();
+      await expect(page.getByLabel(/^message body$/i)).toContainText(
+        /\/passport\/share\//,
+      );
+
+      await page.goto(
+        `/dashboard/recruiting-board/drafts?session=${encodeURIComponent(sessionId)}&target=${encodeURIComponent(secondSchool.targetId!)}`,
+        { waitUntil: "domcontentloaded" },
+      );
+      const insertSecond = page.getByRole("button", { name: /insert passport link/i });
+      await expect(insertSecond).toBeVisible();
+      await insertSecond.click();
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 30_000 });
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/dashboard/passport?tab=sharing", {
+        waitUntil: "domcontentloaded",
+      });
+      await expect(page.getByRole("button", { name: /revoke link/i }).first()).toBeVisible();
+      await page.setViewportSize({ width: 1280, height: 720 });
+
       await page.goto("/dashboard/passport?tab=sharing", {
         waitUntil: "domcontentloaded",
       });
@@ -605,6 +723,31 @@ test.describe("production completion Prompt 2", () => {
         headers: { Accept: "text/html" },
       });
       expect(revoked.status(), "revoked share is gone").toBe(404);
+
+      const freshAnon = await browser.newContext();
+      try {
+        const freshPage = await freshAnon.newPage();
+        const freshRes = await freshPage.goto(shareHref!, {
+          waitUntil: "domcontentloaded",
+        });
+        expect(freshRes?.status(), "revoked share is gone in a fresh signed-out session").toBe(
+          404,
+        );
+      } finally {
+        await freshAnon.close().catch(() => undefined);
+      }
+
+      await page.goto(
+        `/dashboard/recruiting-board/drafts?session=${encodeURIComponent(sessionId)}&target=${encodeURIComponent(firstSchool.targetId!)}`,
+        { waitUntil: "domcontentloaded" },
+      );
+      await expect(page.getByRole("button", { name: /insert passport link/i })).toHaveCount(0);
+      await expect(
+        page.getByText(/create a published coach or recruiter passport share first/i),
+      ).toBeVisible();
+      await expect(
+        page.getByText(/no longer the active share|replace it before you copy/i),
+      ).toBeVisible();
 
       const parentMessages = await parent.page.request.get(
         `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages`,
