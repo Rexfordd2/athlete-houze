@@ -1,4 +1,9 @@
 import type { AthletePassportRow, PassportProofCardRow } from "@/db/schema/passport";
+import {
+  parseApprovedShareScope,
+  shareScopeIsStale,
+  type ProofCardShareFields,
+} from "./approved-share-scope";
 import { DEFAULT_PUBLISH_READINESS_THRESHOLD } from "./types";
 import type { ReadinessBreakdown } from "./types";
 
@@ -38,6 +43,8 @@ export interface PublicationEligibility {
   reviewStatus: string;
   publicationStatus: string;
   ownedProofCardCount: number;
+  approvedShareCardCount: number;
+  shareScopeStale: boolean;
   blockers: PublicationBlocker[];
   suggestions: PublicationBlocker[];
   nextAction: PublicationNextAction | null;
@@ -48,15 +55,20 @@ export interface PublicationEligibility {
 export interface EvaluatePublicationEligibilityInput {
   passport: Pick<
     AthletePassportRow,
+    | "id"
     | "athleteId"
     | "status"
     | "approvalStatus"
     | "humanReviewRequired"
     | "readinessScore"
     | "updatedAt"
+    | "metadata"
   > | null;
   readiness: ReadinessBreakdown | null;
-  ownedProofCards: Array<Pick<PassportProofCardRow, "id" | "athleteId">>;
+  ownedProofCards: Array<
+    Pick<PassportProofCardRow, "id" | "athleteId"> &
+      Partial<ProofCardShareFields>
+  >;
   expectedUpdatedAt?: Date | string | null;
   athleteId: string;
 }
@@ -161,6 +173,16 @@ export function evaluatePublicationEligibility(
   const approved = reviewStatus === "approved";
   const scoreStale =
     storedScore != null && readiness != null && storedScore !== currentScore;
+  const approvedShareScope = parseApprovedShareScope(passport?.metadata);
+  const shareScopeStale =
+    Boolean(passport?.metadata?.reviewScopeStale) ||
+    (passport != null &&
+      shareScopeIsStale(
+        ownedProofCards as ProofCardShareFields[],
+        { athleteId: input.athleteId, passportId: passport.id },
+        approvedShareScope,
+      ));
+  const approvedShareCardCount = approvedShareScope?.cards.length ?? 0;
 
   const blockers: PublicationBlocker[] = [];
   const suggestions: PublicationBlocker[] = [];
@@ -266,6 +288,8 @@ export function evaluatePublicationEligibility(
     reviewStatus,
     publicationStatus,
     ownedProofCardCount: ownedProofCards.length,
+    approvedShareCardCount,
+    shareScopeStale,
     blockers,
     suggestions,
     nextAction,

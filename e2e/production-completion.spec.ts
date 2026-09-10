@@ -150,20 +150,23 @@ async function saveGraphField(
   const valueField = page.getByLabel("Value", { exact: true });
   await expect(valueField).toBeVisible();
   const tagName = await valueField.evaluate((el) => el.tagName);
+  const inputType = await valueField.evaluate((el) =>
+    el instanceof HTMLInputElement ? el.type : "",
+  );
   if (tagName === "SELECT") {
     await valueField.selectOption(value);
+  } else if (inputType === "number") {
+    await valueField.click();
+    await valueField.press("ControlOrMeta+A");
+    await valueField.press("Backspace");
+    await valueField.pressSequentially(value, { delay: 40 });
+    await expect(valueField, "ordinary typing populated the number field").toHaveValue(
+      value,
+    );
   } else {
+    await valueField.click();
     await valueField.fill(value);
-    await valueField.evaluate((el, next) => {
-      const input = el as HTMLInputElement;
-      const setter = Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype,
-        "value",
-      )?.set;
-      setter?.call(input, next);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-    }, value);
+    await expect(valueField).toHaveValue(value);
   }
   const save = page
     .locator("form")
@@ -579,21 +582,33 @@ test.describe("production completion Prompt 2", () => {
         { waitUntil: "domcontentloaded" },
       );
       const aiButton = page.getByRole("button", { name: /improve this message/i });
-      if (await aiButton.isVisible().catch(() => false)) {
-        await aiButton.click();
-        await expect(
-          page.getByText(/temporarily unavailable|continue editing/i).first(),
-        ).toBeVisible();
-      }
+      await expect(
+        aiButton,
+        "AI assist control must be present; a hidden control is a failure",
+      ).toBeVisible();
+      await aiButton.click();
+      await expect(
+        page.getByText(/temporarily unavailable|continue editing/i).first(),
+      ).toBeVisible();
       const subjectField = page.getByLabel(/^subject$/i);
-      if (await subjectField.isVisible().catch(() => false)) {
-        await subjectField.fill(
-          `Manual edit while AI is down — ${secondSchool.organizationName}`,
-        );
-        await expect(page.getByText("Saved", { exact: true })).toBeVisible({
-          timeout: 30_000,
-        });
-      }
+      await expect(
+        subjectField,
+        "manual subject edit while AI is down",
+      ).toBeVisible();
+      const manualSubject = `Manual edit while AI is down — ${secondSchool.organizationName}`;
+      await subjectField.fill(manualSubject);
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible({
+        timeout: 30_000,
+      });
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(page.getByLabel(/^subject$/i)).toHaveValue(manualSubject);
+      const afterAiOutage = await page.request.get(
+        `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(draftTwo.id)}`,
+        { headers: { Accept: "application/json" } },
+      );
+      expect(afterAiOutage.status(), "manual AI-outage edit persisted").toBe(200);
+      const afterAiBody = await readJson<{ message?: MessageRecord }>(afterAiOutage);
+      expect(afterAiBody.message?.subject).toContain("Manual edit while AI is down");
       await page.unroute("**/messages/**/assist");
 
       await page.goto("/dashboard/athlete-graph?tab=profile", {
@@ -619,6 +634,13 @@ test.describe("production completion Prompt 2", () => {
       );
       await saveGraphField(page, "forty_yard_s", "4.72");
       await saveGraphField(page, "vertical_jump_in", "28");
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/dashboard/athlete-graph?tab=profile", {
+        waitUntil: "domcontentloaded",
+      });
+      await expectNoLoadOrDenial(page, "Athlete Graph profile mobile");
+      await saveGraphField(page, "vertical_jump_in", "29");
+      await page.setViewportSize({ width: 1280, height: 720 });
       await saveGraphField(
         page,
         "competition_stat",
@@ -693,6 +715,16 @@ test.describe("production completion Prompt 2", () => {
       await page.goto("/dashboard/passport?tab=sharing", {
         waitUntil: "domcontentloaded",
       });
+      await drainActivePassportShares(page);
+      await expect(page.locator("[data-passport-id]").first()).toBeVisible();
+      await expect(page.locator("[data-passport-id]").first()).not.toHaveAttribute(
+        "data-passport-status",
+        "published",
+      );
+      await expect(page.locator("[data-passport-id]").first()).toHaveAttribute(
+        "data-review-status",
+        /needs_review|draft/,
+      );
       await expect(
         page.getByRole("button", { name: /^approve$/i }),
         "athlete cannot self-approve",
@@ -711,12 +743,18 @@ test.describe("production completion Prompt 2", () => {
         waitUntil: "domcontentloaded",
       });
       const parentApprove = parent.page.getByRole("button", { name: /^approve$/i });
-      if (await parentApprove.isVisible().catch(() => false)) {
-        await parentApprove.click();
-        await expect(parent.page.getByText(/approval complete/i)).toBeVisible({
-          timeout: 30_000,
-        });
-      }
+      await expect(
+        parentApprove,
+        "fresh parent approval control is required; leftover approved state is a failure",
+      ).toBeVisible();
+      await expect(parentApprove).toBeEnabled();
+      await parentApprove.click();
+      await expect(parent.page.getByText(/approval complete/i)).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(
+        parent.page.locator("[data-review-status='approved']").first(),
+      ).toBeVisible();
       await expect(
         parent.page.getByRole("button", { name: /^(create draft|refresh draft)$/i }),
       ).toHaveCount(0);
@@ -762,15 +800,14 @@ test.describe("production completion Prompt 2", () => {
       }
 
       expect(reviewStatus, "parent approval recorded").toBe("approved");
-      if (passportStatus !== "published") {
-        expect(eligibleAttr, "approved eligible passport can publish").toBe("true");
-        const publishBtn = page.getByRole("button", { name: /publish passport/i });
-        await expect(publishBtn).toBeEnabled();
-        await publishBtn.click();
-        await expect(page.getByText(/publish complete/i)).toBeVisible({
-          timeout: 30_000,
-        });
-      }
+      expect(passportStatus, "fresh journey starts unpublished").not.toBe("published");
+      expect(eligibleAttr, "approved eligible passport can publish").toBe("true");
+      const publishBtn = page.getByRole("button", { name: /publish passport/i });
+      await expect(publishBtn).toBeEnabled();
+      await publishBtn.click();
+      await expect(page.getByText(/publish complete/i)).toBeVisible({
+        timeout: 30_000,
+      });
 
       await page.goto("/dashboard/passport?tab=sharing", {
         waitUntil: "domcontentloaded",
@@ -814,6 +851,9 @@ test.describe("production completion Prompt 2", () => {
         await expect(publicPage.getByText(/synthetic fixture/i).first()).toBeVisible();
         expect((await publicPage.content()).toLowerCase()).not.toContain("scholarship offer");
         expect(await publicPage.content()).not.toMatch(/parent note|internal draft/i);
+        expect(await publicPage.content()).not.toMatch(
+          /MARKER_REJECTED|MARKER_PRIVATE|MARKER_UNLINKED|MARKER_POST_APPROVAL/,
+        );
       } finally {
         await signedOut.close().catch(() => undefined);
       }
@@ -999,6 +1039,137 @@ test.describe("production completion Prompt 2", () => {
       await athlete.context.close().catch(() => undefined);
       await parent.context.close().catch(() => undefined);
       await coach.context.close().catch(() => undefined);
+    }
+  });
+
+  test("below-threshold reviewed synthetic passport cannot publish", async ({
+    browser,
+  }) => {
+    test.setTimeout(12 * 60_000);
+    gateProductionCompletion(["clerk", "athlete", "parent", "coach"]);
+    gateAuthenticatedAcceptance(["clerk", "athlete", "parent", "coach"]);
+
+    const incomplete = await signInWithAthleteRecord(
+      browser,
+      parentEmail(),
+    );
+    const reviewer = await signInWithAthleteRecord(browser, coachEmail());
+
+    try {
+      const page = incomplete.page;
+      await selectFixtureAthleteIfNeeded(
+        page,
+        FIXTURE_IDENTITY.incompleteAthlete.displayName,
+      );
+      await page.goto("/dashboard/passport", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "Incomplete Passport");
+
+      const draftButton = page.getByRole("button", {
+        name: /^(create draft|refresh draft)$/i,
+      });
+      await expect(draftButton).toBeVisible();
+      await draftButton.click();
+      await expect(
+        page.getByText(/draft (creation|refresh) complete\./i),
+      ).toBeVisible({ timeout: 60_000 });
+
+      const proofButton = page.getByRole("button", { name: /build proof cards/i });
+      if (await proofButton.isEnabled().catch(() => false)) {
+        await proofButton.click();
+        await expect(
+          page.getByText(/proof card generation complete\./i),
+        ).toBeVisible({ timeout: 60_000 });
+      }
+
+      const scoreButton = page.getByRole("button", {
+        name: /update completeness score|recalculate score/i,
+      });
+      if (await scoreButton.isVisible().catch(() => false)) {
+        await scoreButton.click();
+        await expect(
+          page.getByText(/completeness update complete\./i),
+        ).toBeVisible({ timeout: 30_000 });
+      }
+
+      await page.goto("/dashboard/passport?tab=sharing", {
+        waitUntil: "domcontentloaded",
+      });
+      const sharingPanel = page.locator("[data-passport-id]").first();
+      await expect(sharingPanel).toBeVisible();
+      const passportId = await sharingPanel.getAttribute("data-passport-id");
+      expect(passportId, "incomplete passport id").toMatch(UUID);
+      const expectedUpdatedAt = await sharingPanel.getAttribute("data-passport-updated-at");
+      const currentScore = Number(
+        (await sharingPanel.getAttribute("data-readiness-score")) ?? "NaN",
+      );
+      const publicationStatus = await sharingPanel.getAttribute("data-passport-status");
+      expect(
+        Number.isFinite(currentScore) && currentScore < 60,
+        `separate incomplete fixture must stay below 60 (got ${currentScore}); do not lower Reed`,
+      ).toBe(true);
+      expect(publicationStatus).not.toBe("published");
+
+      const nextCopy = (await page.content()).toLowerCase();
+      expect(nextCopy).toMatch(/completeness|threshold|60|not yet eligible|next:/);
+
+      const invitePath = await createSupportInvite(page, "coach");
+      await acceptSupportInvite(reviewer.page, invitePath);
+      await reviewer.page.goto("/dashboard/passport?tab=sharing", {
+        waitUntil: "domcontentloaded",
+      });
+      await selectFixtureAthleteIfNeeded(
+        reviewer.page,
+        FIXTURE_IDENTITY.incompleteAthlete.displayName,
+      );
+      await reviewer.page.goto("/dashboard/passport?tab=sharing", {
+        waitUntil: "domcontentloaded",
+      });
+      const reviewerApprove = reviewer.page.getByRole("button", { name: /^approve$/i });
+      await expect(reviewerApprove, "incomplete fixture still requires review").toBeVisible();
+      await reviewerApprove.click();
+      await expect(reviewer.page.getByText(/approval complete/i)).toBeVisible({
+        timeout: 30_000,
+      });
+
+      await page.goto("/dashboard/passport?tab=sharing", {
+        waitUntil: "domcontentloaded",
+      });
+      const afterReview = page.locator("[data-passport-id]").first();
+      await expect(afterReview).toHaveAttribute("data-review-status", "approved");
+      await expect(afterReview).not.toHaveAttribute("data-passport-status", "published");
+      await expect(afterReview).toHaveAttribute("data-publication-eligible", "false");
+      await expect(page.getByRole("button", { name: /publish passport/i })).toBeDisabled();
+
+      const denied = await page.request.post("/api/passport/publish", {
+        data: { passportId, expectedUpdatedAt },
+        headers: jsonHeaders(),
+      });
+      expect(denied.status(), "below-threshold publish is 422").toBe(422);
+      const deniedBody = await readJson<{
+        error?: string;
+        code?: string;
+        eligibility?: { nextAction?: { href?: string; label?: string } };
+      }>(denied);
+      expect(deniedBody.code).toBe("below_threshold");
+      expect(deniedBody.error).toMatch(/completeness|threshold|60/i);
+      expect(deniedBody.eligibility?.nextAction?.href).toBeTruthy();
+
+      const prematureShare = await page.request.post("/api/passport/share-link", {
+        data: { passportId, audience: "coach", expiresInDays: 7 },
+        headers: jsonHeaders(),
+      });
+      expect(prematureShare.status(), "below-threshold passport cannot mint a share").not.toBe(
+        200,
+      );
+
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(page.locator("[data-passport-id]").first()).not.toHaveAttribute(
+        "data-passport-status",
+        "published",
+      );
+    } finally {
+      await incomplete.context.close().catch(() => undefined);
+      await reviewer.context.close().catch(() => undefined);
     }
   });
 });

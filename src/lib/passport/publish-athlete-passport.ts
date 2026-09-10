@@ -1,10 +1,16 @@
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import type { DbClient, DbExecutor } from "@/db/client";
 import { athletePassports, passportProofCards } from "@/db/schema";
 import { createReviewEvent } from "@/lib/reviews/create-review-event";
 import { approveEntity, rejectEntity, submitForReview } from "@/lib/reviews/review-entity";
 import type { Reviewer } from "@/lib/reviews/types";
 import { DEFAULT_DEMO_REVIEWER } from "@/lib/reviews/types";
+import {
+  buildApprovedShareScope,
+  listProofCardsToPromote,
+  parseApprovedShareScope,
+  type ProofCardShareFields,
+} from "./approved-share-scope";
 import { buildPassportContext } from "./build-passport-context";
 import { computePassportReadiness } from "./compute-passport-readiness";
 import {
@@ -57,6 +63,16 @@ export async function submitPassportForReview(
   return { passportId: input.passportId, status: "pending_review" };
 }
 
+async function loadPassportProofCards(
+  db: DbExecutor,
+  passportId: string,
+): Promise<ProofCardShareFields[]> {
+  return db
+    .select()
+    .from(passportProofCards)
+    .where(eq(passportProofCards.passportId, passportId));
+}
+
 export async function approvePassport(
   db: DbClient,
   passportId: string,
@@ -70,21 +86,58 @@ export async function approvePassport(
 
   if (!passport) throw new Error("Passport not found");
 
+  const cards = await loadPassportProofCards(db, passportId);
+  const reviewedAt = new Date();
+  const approvedShareScope = buildApprovedShareScope(cards, {
+    athleteId: passport.athleteId,
+    passportId,
+    reviewedBy: reviewer.label,
+    reviewedAt,
+  });
+  const metadata = {
+    ...(passport.metadata ?? {}),
+    approvedShareScope,
+    reviewScopeStale: false,
+  };
+
   await db
     .update(athletePassports)
     .set({
       approvalStatus: "approved",
-      reviewedAt: new Date(),
+      reviewedAt,
       reviewedBy: reviewer.label,
-      updatedAt: new Date(),
+      metadata,
+      updatedAt: reviewedAt,
     })
     .where(eq(athletePassports.id, passportId));
 
   await approveEntity(db, "athlete_passport", passportId, reviewer, {
     athleteId: passport.athleteId,
+    metadata: {
+      action: "approved_share_scope",
+      approvedProofCardIds: approvedShareScope.cards.map((card) => card.id),
+      approvedProofCardCount: approvedShareScope.cards.length,
+    },
+    metadataPatch: {
+      approvedShareScope,
+      reviewScopeStale: false,
+    },
   });
 
-  return { passportId, approvalStatus: "approved" };
+  if (passport.status === "published") {
+    await promoteApprovedProofCardsForShare(db, {
+      athleteId: passport.athleteId,
+      passportId,
+      cards,
+      scope: approvedShareScope,
+    });
+  }
+
+  return {
+    passportId,
+    approvalStatus: "approved" as const,
+    approvedProofCardCount: approvedShareScope.cards.length,
+  };
 }
 
 export async function rejectPassport(
@@ -123,27 +176,111 @@ export async function rejectPassport(
   return { passportId, approvalStatus: "rejected" };
 }
 
-async function promoteOwnedProofCardsForShare(
+type PromotedCardSnapshot = {
+  id: string;
+  approvalStatus: ProofCardShareFields["approvalStatus"];
+  visibility: ProofCardShareFields["visibility"];
+  updatedAt: Date;
+};
+
+async function revertPromotedProofCards(
   db: DbExecutor,
-  input: { athleteId: string; passportId: string },
+  promoted: PromotedCardSnapshot[],
+) {
+  for (const card of promoted) {
+    await db
+      .update(passportProofCards)
+      .set({
+        approvalStatus: card.approvalStatus,
+        visibility: card.visibility,
+        updatedAt: card.updatedAt,
+      })
+      .where(eq(passportProofCards.id, card.id));
+  }
+}
+
+async function revertPassportPublication(
+  db: DbExecutor,
+  input: {
+    passportId: string;
+    athleteId: string;
+    status: string;
+    visibility: string;
+    publishedAt: Date | null;
+    updatedAt: Date;
+    readinessScore: number;
+    readinessBreakdown: Record<string, unknown>;
+    metadata: Record<string, unknown>;
+  },
 ) {
   await db
+    .update(athletePassports)
+    .set({
+      status: input.status as "draft" | "pending_review" | "published" | "archived",
+      visibility: input.visibility as "internal" | "private_share" | "public_demo",
+      publishedAt: input.publishedAt,
+      readinessScore: input.readinessScore,
+      readinessBreakdown: input.readinessBreakdown,
+      metadata: input.metadata,
+      updatedAt: input.updatedAt,
+    })
+    .where(
+      and(
+        eq(athletePassports.id, input.passportId),
+        eq(athletePassports.athleteId, input.athleteId),
+      ),
+    );
+}
+
+/**
+ * Promote only the exact cards the reviewer approved, with matching content.
+ * Rejected, unlinked, excluded, and post-approval edited cards stay private.
+ */
+async function promoteApprovedProofCardsForShare(
+  db: DbExecutor,
+  input: {
+    athleteId: string;
+    passportId: string;
+    cards: ProofCardShareFields[];
+    scope: ReturnType<typeof parseApprovedShareScope>;
+  },
+): Promise<PromotedCardSnapshot[]> {
+  const toPromote = listProofCardsToPromote(input.cards, input, input.scope);
+  if (toPromote.length === 0) return [];
+
+  const ids = toPromote.map((card) => card.id);
+  const now = new Date();
+  const updated = await db
     .update(passportProofCards)
     .set({
-      passportId: input.passportId,
       approvalStatus: "approved",
       visibility: "private_share",
-      updatedAt: new Date(),
+      updatedAt: now,
     })
     .where(
       and(
         eq(passportProofCards.athleteId, input.athleteId),
-        or(
-          eq(passportProofCards.passportId, input.passportId),
-          isNull(passportProofCards.passportId),
-        ),
+        eq(passportProofCards.passportId, input.passportId),
+        inArray(passportProofCards.id, ids),
+        ne(passportProofCards.approvalStatus, "rejected"),
       ),
-    );
+    )
+    .returning({
+      id: passportProofCards.id,
+    });
+
+  const updatedIds = new Set((updated ?? []).map((row) => row.id));
+  const promoted: PromotedCardSnapshot[] = [];
+  for (const card of toPromote) {
+    if (!updatedIds.has(card.id)) continue;
+    promoted.push({
+      id: card.id,
+      approvalStatus: card.approvalStatus,
+      visibility: card.visibility,
+      updatedAt: card.updatedAt,
+    });
+  }
+  return promoted;
 }
 
 export async function publishAthletePassport(
@@ -184,7 +321,21 @@ export async function publishAthletePassport(
     throw new PassportPublicationEligibilityError(eligibility);
   }
 
+  const linkedCards = await loadPassportProofCards(db, input.passportId);
+  const scope = parseApprovedShareScope(passport.metadata);
   const publishedAt = new Date();
+  const previous = {
+    passportId: input.passportId,
+    athleteId: input.athleteId,
+    status: passport.status,
+    visibility: passport.visibility,
+    publishedAt: passport.publishedAt,
+    updatedAt: passport.updatedAt,
+    readinessScore: passport.readinessScore,
+    readinessBreakdown: passport.readinessBreakdown,
+    metadata: passport.metadata ?? {},
+  };
+
   const [published] = await db
     .update(athletePassports)
     .set({
@@ -220,10 +371,22 @@ export async function publishAthletePassport(
     );
   }
 
-  await promoteOwnedProofCardsForShare(db, {
-    athleteId: input.athleteId,
-    passportId: input.passportId,
-  });
+  let promoted: PromotedCardSnapshot[] = [];
+  try {
+    promoted = await promoteApprovedProofCardsForShare(db, {
+      athleteId: input.athleteId,
+      passportId: input.passportId,
+      cards: linkedCards,
+      scope,
+    });
+  } catch (error) {
+    try {
+      await revertPromotedProofCards(db, promoted);
+    } finally {
+      await revertPassportPublication(db, previous);
+    }
+    throw error;
+  }
 
   await createReviewEvent(db, {
     entityType: "athlete_passport",
@@ -231,7 +394,12 @@ export async function publishAthletePassport(
     athleteId: input.athleteId,
     eventType: "approved",
     reviewer,
-    metadata: { action: "published", publishedAt: publishedAt.toISOString() },
+    metadata: {
+      action: "published",
+      publishedAt: publishedAt.toISOString(),
+      approvedProofCardIds: (scope?.cards ?? []).map((card) => card.id),
+      promotedProofCardIds: promoted.map((card) => card.id),
+    },
   });
 
   return {

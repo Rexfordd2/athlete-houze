@@ -94,6 +94,13 @@ export const FIXTURE_IDENTITY = {
   coach: {
     displayName: "Preview Coach Hayes",
   },
+  /**
+   * Separate incomplete synthetic used only for the live below-threshold
+   * denial. Must not reuse or lower Preview Athlete Reed's eligible Passport.
+   */
+  incompleteAthlete: {
+    displayName: "Preview Parent Cole",
+  },
 } as const;
 
 export function loadTestingEnv(): void {

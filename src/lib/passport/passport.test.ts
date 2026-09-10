@@ -467,28 +467,34 @@ describe("publishAthletePassport", () => {
     humanReviewRequired: true,
     approvalStatus: "needs_review" as string,
     status: "pending_review" as string,
+    visibility: "internal",
+    publishedAt: null,
+    readinessBreakdown: {},
+    metadata: {},
     updatedAt,
   };
 
   function mockPublishDb(passport: typeof basePassport) {
     const select = vi.fn().mockReturnValue({
       from: vi.fn().mockReturnValue({
-        where: vi.fn().mockReturnValue({
-          limit: vi.fn().mockResolvedValue([passport]),
+        where: vi.fn().mockImplementation(() => {
+          const rows: unknown[] = [];
+          return {
+            limit: vi.fn().mockResolvedValue([passport]),
+            then: (
+              resolve: (value: unknown) => unknown,
+              reject?: (reason: unknown) => unknown,
+            ) => Promise.resolve(rows).then(resolve, reject),
+          };
         }),
       }),
     });
-    let updateCount = 0;
     const update = vi.fn().mockImplementation(() => ({
       set: vi.fn().mockImplementation(() => ({
         where: vi.fn().mockImplementation(() => {
-          updateCount += 1;
-          if (updateCount === 1) {
-            return {
-              returning: vi.fn().mockResolvedValue([{ id: passport.id }]),
-            };
-          }
-          return Promise.resolve(undefined);
+          return {
+            returning: vi.fn().mockResolvedValue([{ id: passport.id }]),
+          };
         }),
       })),
     }));
@@ -638,7 +644,11 @@ describe("publishAthletePassport", () => {
     );
     expect(source).toContain('visibility: "private_share"');
     expect(source).toContain('status: "published"');
-    expect(source).toContain("promoteOwnedProofCardsForShare");
+    expect(source).toContain("promoteApprovedProofCardsForShare");
+    expect(source).not.toContain("promoteOwnedProofCardsForShare");
+    expect(source).not.toContain("isNull(passportProofCards.passportId)");
+    expect(source).toContain("inArray(passportProofCards.id");
+    expect(source).toContain('ne(passportProofCards.approvalStatus, "rejected")');
   });
 });
 
@@ -1049,8 +1059,9 @@ describe("share proof card privacy (source contract)", () => {
     );
     expect(source).toContain("eq(passportProofCards.passportId, passport.id)");
     expect(source).toContain('eq(passportProofCards.approvalStatus, "approved")');
-    expect(source).toContain('"private_share"');
-    expect(source).toContain('"public_demo"');
+    expect(source).toContain("SHARE_SAFE_VISIBILITIES");
+    expect(source).toContain("proofCardsForPublicShare");
+    expect(source).toContain("parseApprovedShareScope");
   });
 });
 

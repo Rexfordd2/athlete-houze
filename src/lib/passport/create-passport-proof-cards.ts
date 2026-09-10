@@ -1,6 +1,10 @@
 import { and, eq, isNull } from "drizzle-orm";
 import type { DbClient, DbExecutor } from "@/db/client";
-import { passportProofCards } from "@/db/schema";
+import { athletePassports, passportProofCards } from "@/db/schema";
+import {
+  parseApprovedShareScope,
+  shareScopeIsStale,
+} from "./approved-share-scope";
 import {
   buildApprovedFitMapPassportEvidence,
   type ApprovedFitMapFactInput,
@@ -215,6 +219,7 @@ export async function createPassportProofCards(
 
   if (input.passportId) {
     await linkProofCardsToPassport(db, input.passportId, input.athleteId);
+    await markApprovedShareScopeStaleIfNeeded(db, input.passportId, input.athleteId);
   }
 
   return { created, existing, proofCardIds };
@@ -234,4 +239,39 @@ async function linkProofCardsToPassport(
         isNull(passportProofCards.passportId),
       ),
     );
+}
+
+async function markApprovedShareScopeStaleIfNeeded(
+  db: DbExecutor,
+  passportId: string,
+  athleteId: string,
+) {
+  const [passport] = await db
+    .select()
+    .from(athletePassports)
+    .where(eq(athletePassports.id, passportId))
+    .limit(1);
+  if (!passport || passport.approvalStatus !== "approved") return;
+
+  const scope = parseApprovedShareScope(passport.metadata);
+  if (!scope) return;
+
+  const linkedCards = await db
+    .select()
+    .from(passportProofCards)
+    .where(eq(passportProofCards.passportId, passportId));
+
+  if (!shareScopeIsStale(linkedCards, { athleteId, passportId }, scope)) return;
+
+  await db
+    .update(athletePassports)
+    .set({
+      metadata: {
+        ...(passport.metadata ?? {}),
+        approvedShareScope: scope,
+        reviewScopeStale: true,
+      },
+      updatedAt: new Date(),
+    })
+    .where(eq(athletePassports.id, passportId));
 }

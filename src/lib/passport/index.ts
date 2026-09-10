@@ -34,6 +34,12 @@ export {
   getLatestAssessmentReport,
 } from "./generate-assessment-report";
 export {
+  parseApprovedShareScope,
+  proofCardContentFingerprint,
+  SHARE_SAFE_VISIBILITIES,
+} from "./approved-share-scope";
+export type { ApprovedShareScope } from "./approved-share-scope";
+export {
   sanitizePassportLanguage,
   sanitizePassportFields,
 } from "./sanitize-passport-language";

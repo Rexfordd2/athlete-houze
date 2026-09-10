@@ -140,6 +140,7 @@ describe("passport workspace surface", () => {
     const actions = read("src/components/passport/PassportSharingActions.tsx");
     expect(actions).toContain("canReview ? (");
     expect(actions).toContain("canManage ? (");
+    expect(actions).toContain("shareScopeStale");
     // A rejection cannot be submitted without a reason.
     expect(actions).toContain("!reason.trim()");
   });

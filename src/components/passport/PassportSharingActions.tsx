@@ -28,6 +28,8 @@ interface PassportSharingActionsProps {
   canManage: boolean;
   /** Reviewer rights: approve or reject. Never the athlete themselves. */
   canReview: boolean;
+  /** True when evidence changed after the last approval. Re-review is required to share it. */
+  shareScopeStale?: boolean;
 }
 
 type ActionResult = {
@@ -46,6 +48,7 @@ export function PassportSharingActions({
   eligibility,
   canManage,
   canReview,
+  shareScopeStale = false,
 }: PassportSharingActionsProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -87,6 +90,7 @@ export function PassportSharingActions({
       data-review-status={approvalStatus}
       data-passport-status={status}
       data-passport-updated-at={expectedUpdatedAt ?? ""}
+      data-share-scope-stale={shareScopeStale ? "true" : "false"}
     >
       <h2 className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
         Publication and sharing
@@ -122,12 +126,14 @@ export function PassportSharingActions({
           </p>
           <div className="flex flex-wrap gap-2">
             <GlowButton
-              disabled={pending || approvalStatus === "approved"}
+              disabled={pending || (approvalStatus === "approved" && !shareScopeStale)}
               onClick={() =>
                 run("Approval", () => approvePassportAction(passportId))
               }
             >
-              Approve
+              {shareScopeStale && approvalStatus === "approved"
+                ? "Re-approve new evidence"
+                : "Approve"}
             </GlowButton>
             <GlowButton
               variant="ghost"
@@ -157,6 +163,13 @@ export function PassportSharingActions({
           {approvalBlocked ? (
             <p className="text-sm text-amber-200">
               This passport needs reviewer approval before it can be published.
+            </p>
+          ) : null}
+          {!approvalBlocked && shareScopeStale ? (
+            <p className="text-sm text-amber-200">
+              New or edited proof was added after the last approval. It stays
+              private until a reviewer approves that exact selection. Publishing
+              does not change this.
             </p>
           ) : null}
           {!approvalBlocked && eligibility && !eligibility.eligible && !published ? (

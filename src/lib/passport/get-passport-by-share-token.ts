@@ -9,6 +9,11 @@ import {
   athleteGraphAttributeDefinitions,
   athleteObservations,
 } from "@/db/schema/athlete-graph";
+import {
+  parseApprovedShareScope,
+  proofCardsForPublicShare,
+  SHARE_SAFE_VISIBILITIES,
+} from "./approved-share-scope";
 import { sanitizePassportLanguage } from "./sanitize-passport-language";
 import type { PublicPassportView } from "./types";
 
@@ -17,8 +22,6 @@ export interface ShareTokenResult {
   passport?: PublicPassportView;
   audience?: string;
 }
-
-const SHARE_SAFE_VISIBILITIES = ["private_share", "public_demo"] as const;
 
 export async function getPassportByShareToken(
   db: DbClient,
@@ -53,7 +56,7 @@ export async function getPassportByShareToken(
     return { found: false };
   }
 
-  const proofCards = await db
+  const liveProofCards = await db
     .select()
     .from(passportProofCards)
     .where(
@@ -63,6 +66,10 @@ export async function getPassportByShareToken(
         inArray(passportProofCards.visibility, [...SHARE_SAFE_VISIBILITIES]),
       ),
     );
+  const proofCards = proofCardsForPublicShare(
+    liveProofCards,
+    parseApprovedShareScope(passport.metadata),
+  );
 
   const coachFacing =
     link.audience === "coach" || link.audience === "recruiter";

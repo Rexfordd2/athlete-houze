@@ -147,7 +147,12 @@ export function PassportWorkspace({
               </Link>
             </div>
             <PassportPreview passport={passport} />
-            <MomentumProofCards proofCards={proofCards} />
+            <MomentumProofCards
+              proofCards={proofCards}
+              athleteId={athleteId}
+              passportId={passport.id}
+              metadata={passport.metadata}
+            />
           </div>
           <div className="space-y-6">
             <PassportReadinessScore
@@ -265,6 +270,7 @@ export function PassportWorkspace({
               eligibility={publicationEligibility}
               canManage={canManage}
               canReview={canReview}
+              shareScopeStale={Boolean(publicationEligibility?.shareScopeStale)}
             />
           ) : null}
           <PassportShareLinksPanel shareLinks={shareLinks} />
