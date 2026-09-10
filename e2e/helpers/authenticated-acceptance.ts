@@ -320,12 +320,12 @@ export async function selectFixtureAthleteIfNeeded(
     .then(() => true)
     .catch(() => false);
   if (!selectorVisible) {
-    // No selector means a single active athlete — assert it is the fixture.
+    // No selector means a single active athlete. Workers skip Clerk profile
+    // fetch, so a first Setup save can land as the generic "Athlete" label —
+    // Graph identity edit is the supported rename path.
     const current = await activeAthleteName(page).catch(() => "");
     if (current && current !== displayName) {
-      throw new Error(
-        `Expected fixture athlete "${displayName}" but workspace is scoped to "${current}" with no athlete selector.`,
-      );
+      await renameAthleteViaGraph(page, displayName);
     }
     return;
   }
@@ -370,6 +370,26 @@ export async function selectFixtureAthleteIfNeeded(
 }
 
 /** The athlete name the workspace badge is currently scoped to. */
+async function renameAthleteViaGraph(
+  page: Page,
+  displayName: string,
+): Promise<void> {
+  await page.goto("/dashboard/athlete-graph", { waitUntil: "domcontentloaded" });
+  const nameInput = page.getByLabel(/^name$/i).first();
+  await expect(nameInput, "Graph identity name").toBeVisible({ timeout: 20_000 });
+  await nameInput.fill(displayName);
+  await page.getByRole("button", { name: /save identity/i }).click();
+  await expect(
+    page.getByText(/saved\. your athlete record is updated/i),
+  ).toBeVisible({ timeout: 30_000 });
+  await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("[data-active-athlete]").first()).toHaveAttribute(
+    "data-active-athlete",
+    displayName,
+    { timeout: 20_000 },
+  );
+}
+
 export async function activeAthleteName(page: Page): Promise<string> {
   const badge = page.locator("[data-active-athlete]").first();
   await expect(badge).toBeVisible();

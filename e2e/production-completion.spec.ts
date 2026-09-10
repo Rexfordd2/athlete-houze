@@ -5,6 +5,7 @@
  * Never targets beta.athletehouze.com or the preview Worker.
  */
 import { expect, test, type APIResponse, type Page } from "@playwright/test";
+import { mkdirSync } from "node:fs";
 import {
   athleteEmail,
   coachEmail,
@@ -14,6 +15,7 @@ import {
   FIXTURE_IDENTITY,
   gateAuthenticatedAcceptance,
   parentEmail,
+  readAthleteGateway,
   signInWithAthleteRecord,
 } from "./helpers/authenticated-acceptance";
 import { gateProductionCompletion } from "./helpers/production-completion";
@@ -66,21 +68,58 @@ async function readJson<T>(res: APIResponse): Promise<T> {
 
 async function waitForBoardQueue(page: Page, sessionId: string): Promise<QueueItem[]> {
   let queue: QueueItem[] = [];
+  let lastHttp = 0;
+  let lastSync = 0;
+  let lastBuildStatus = "unknown";
+  let lastStage = "unknown";
+  let lastPublicError = "";
   await expect
     .poll(
       async () => {
+        if (Date.now() - lastSync > 4_000) {
+          lastSync = Date.now();
+          const sync = await page.request.post(
+            `/api/recruiting-board/${encodeURIComponent(sessionId)}/build-status`,
+            { headers: { Accept: "application/json" } },
+          );
+          if (sync.status() === 200) {
+            const built = await readJson<{
+              status?: unknown;
+              stage?: unknown;
+              error?: unknown;
+            }>(sync);
+            lastBuildStatus =
+              typeof built.status === "string" ? built.status : lastBuildStatus;
+            lastStage = typeof built.stage === "string" ? built.stage : lastStage;
+            lastPublicError =
+              typeof built.error === "string" ? built.error : lastPublicError;
+            if (lastBuildStatus === "failed") {
+              throw new Error(
+                `board build failed stage=${lastStage} publicError=${lastPublicError || "none"}`,
+              );
+            }
+            if (lastBuildStatus === "completed_empty") {
+              throw new Error("board completed with no college targets");
+            }
+          }
+        }
         const res = await page.request.get(
           `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages`,
           { headers: { Accept: "application/json" } },
         );
+        lastHttp = res.status();
         if (res.status() !== 200) return 0;
         const body = await readJson<{ queue?: QueueItem[] }>(res);
         queue = body.queue ?? [];
         return queue.length;
       },
-      { timeout: 120_000 },
+      { timeout: 180_000, intervals: [2_000, 3_000, 5_000] },
     )
     .toBeGreaterThan(0);
+  expect(
+    lastHttp,
+    `messages HTTP for ${sessionId.slice(0, 8)} status=${lastBuildStatus} stage=${lastStage}`,
+  ).toBe(200);
   return queue;
 }
 
@@ -92,33 +131,40 @@ async function ensureOwnedBoard(page: Page): Promise<string> {
   if (resume.status() === 200) {
     const body = await readJson<{ sessionId?: unknown }>(resume);
     if (typeof body.sessionId === "string" && UUID.test(body.sessionId)) {
-      sessionId = body.sessionId;
+      const existing = await page.request.get(
+        `/api/recruiting-board/${encodeURIComponent(body.sessionId)}/messages`,
+        { headers: { Accept: "application/json" } },
+      );
+      if (existing.status() === 200) {
+        const queued = await readJson<{ queue?: QueueItem[] }>(existing);
+        if ((queued.queue ?? []).length > 0) {
+          return body.sessionId;
+        }
+      }
     }
   }
-  if (!sessionId) {
-    const build = await page.request.post("/api/recruiting-board/build", {
-      data: buildRecruitingBoardPayload({
-        ...RECRUITING_INTAKE_DEFAULTS,
-        position: "QB",
-        gradYear: String(new Date().getUTCFullYear() + 1),
-        desiredLevels: ["college_fbs", "college_fcs", "college_d2"],
-        statesRegions: ["CA", "TX"],
-        academicGpaOptional: "3.5+",
-        urgency: "medium",
-      }),
-      headers: { Accept: "application/json" },
-    });
-    expect(build.status(), "authenticated board build").toBe(202);
-    const built = await readJson<{
-      sessionId?: unknown;
-      authenticatedOwner?: unknown;
-      claimToken?: unknown;
-    }>(build);
-    expect(built.authenticatedOwner).toBe(true);
-    expect(built.claimToken).toBeUndefined();
-    expect(String(built.sessionId)).toMatch(UUID);
-    sessionId = String(built.sessionId);
-  }
+  const build = await page.request.post("/api/recruiting-board/build", {
+    data: buildRecruitingBoardPayload({
+      ...RECRUITING_INTAKE_DEFAULTS,
+      position: "QB",
+      gradYear: String(new Date().getUTCFullYear() + 1),
+      desiredLevels: ["college_fbs", "college_fcs", "college_d2"],
+      statesRegions: ["CA", "TX"],
+      academicGpaOptional: "3.5+",
+      urgency: "medium",
+    }),
+    headers: { Accept: "application/json" },
+  });
+  expect(build.status(), "authenticated board build").toBe(202);
+  const built = await readJson<{
+    sessionId?: unknown;
+    authenticatedOwner?: unknown;
+    claimToken?: unknown;
+  }>(build);
+  expect(built.authenticatedOwner).toBe(true);
+  expect(built.claimToken).toBeUndefined();
+  expect(String(built.sessionId)).toMatch(UUID);
+  sessionId = String(built.sessionId);
   await waitForBoardQueue(page, sessionId);
   return sessionId;
 }
@@ -165,8 +211,10 @@ test.describe("production completion Prompt 2", () => {
   test("Message Studio navigation, drafts, graph, passport, parent, and next actions", async ({
     browser,
   }) => {
+    test.setTimeout(12 * 60_000);
     gateProductionCompletion(["clerk", "athlete", "parent", "coach"]);
     gateAuthenticatedAcceptance(["clerk", "athlete", "parent", "coach"]);
+    mkdirSync("/opt/cursor/artifacts", { recursive: true });
 
     const athlete = await signInWithAthleteRecord(browser, athleteEmail());
     const parent = await signInWithAthleteRecord(browser, parentEmail());
@@ -176,6 +224,27 @@ test.describe("production completion Prompt 2", () => {
       const page = athlete.page;
       await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
       await expectNoLoadOrDenial(page, "Home");
+
+      const canary = await page.request.get("/api/auth/check", {
+        headers: { Accept: "application/json" },
+      });
+      expect(canary.status(), "auth/check").toBe(200);
+      const canaryBody = await readJson<{ authenticated?: unknown }>(canary);
+      expect(canaryBody.authenticated).toBe(true);
+      const gateway = await readAthleteGateway(page);
+      expect(gateway.status, "athlete-context must not masquerade as signed-out").not.toBe(
+        "SIGNED_OUT",
+      );
+      expect(gateway.httpStatus, "athlete-context").toBe(200);
+      expect(gateway.status, "ready fixture athlete-context").toBe("READY");
+      await expect(page.locator("[data-active-athlete]").first()).toHaveAttribute(
+        "data-active-athlete",
+        /.+/,
+      );
+      await page.screenshot({
+        path: "/opt/cursor/artifacts/desktop_athlete_shell.png",
+        fullPage: true,
+      });
 
       const studioNav = page
         .locator("[data-athlete-tool-sidebar='true']")
@@ -307,6 +376,32 @@ test.describe("production completion Prompt 2", () => {
         secondSchool,
         supportedDraft(secondSchool.organizationName!),
       );
+
+      async function readFitBrief(messageId: string) {
+        const res = await page.request.get(
+          `/api/recruiting-board/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}`,
+          { headers: { Accept: "application/json" } },
+        );
+        expect(res.status(), "college fit brief").toBe(200);
+        return readJson<{
+          message?: { organizationName?: string };
+          targetContext?: { schoolName?: string };
+          fitBrief?: {
+            whySchoolMayFit?: Array<{ explanation?: string }>;
+            programEvidence?: Array<{ id?: string; value?: string }>;
+          };
+        }>(res);
+      }
+      const briefOne = await readFitBrief(draftOne.id);
+      const briefTwo = await readFitBrief(draftTwo.id);
+      expect(briefOne.targetContext?.schoolName).toBe(firstSchool.organizationName);
+      expect(briefTwo.targetContext?.schoolName).toBe(secondSchool.organizationName);
+      expect(briefOne.targetContext?.schoolName).not.toBe(briefTwo.targetContext?.schoolName);
+      const schoolOneFacts = JSON.stringify(briefOne.fitBrief ?? {});
+      const schoolTwoFacts = JSON.stringify(briefTwo.fitBrief ?? {});
+      expect(schoolOneFacts).toContain(firstSchool.organizationName!);
+      expect(schoolTwoFacts).toContain(secondSchool.organizationName!);
+      expect(schoolOneFacts).not.toBe(schoolTwoFacts);
 
       await page.reload({ waitUntil: "domcontentloaded" });
       const afterReload = await page.request.get(
@@ -670,6 +765,77 @@ test.describe("production completion Prompt 2", () => {
       expect(homeStep).toBeTruthy();
       expect(intelligenceStep).toBe(homeStep);
       expect(autopilotStep).toBe(homeStep);
+
+      await page.goto("/dashboard/intelligence", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "Intelligence");
+      await expect(page.getByText(/athlete intelligence/i).first()).toBeVisible();
+
+      await page.goto("/dashboard/autopilot", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "Autopilot");
+      const generatePlan = page.getByRole("button", {
+        name: /generate my first plan|regenerate plan/i,
+      });
+      if (await generatePlan.isVisible().catch(() => false)) {
+        await generatePlan.click();
+        await expect(page.locator("[data-autopilot-action-id]").first()).toBeVisible({
+          timeout: 90_000,
+        });
+      }
+      const trainingCard = page
+        .locator('[data-autopilot-action-key="training-primary"]')
+        .first();
+      if (await trainingCard.isVisible().catch(() => false)) {
+        const completeTraining = trainingCard.getByRole("button", {
+          name: /^(complete|submit for review)$/i,
+        });
+        if (await completeTraining.isEnabled().catch(() => false)) {
+          await completeTraining.click();
+          await expect(trainingCard).toHaveAttribute(
+            "data-autopilot-action-status",
+            /^(completed|submitted)$/,
+            { timeout: 30_000 },
+          );
+        }
+        const trainingCopy = (await trainingCard.innerText()).toLowerCase();
+        expect(trainingCopy).not.toMatch(/workout logged|logged workout|measured workout recorded/);
+      }
+      const autopilotCopy = (await page.locator("body").innerText()).toLowerCase();
+      expect(autopilotCopy).not.toContain("we will email the coach");
+      expect(autopilotCopy).not.toMatch(/workout logged|logged workout/);
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "mobile Home");
+      await expect(page.locator("[data-active-athlete]").first()).toBeVisible();
+      await expect(page.locator("[data-next-step-id]").first()).toBeVisible();
+      await expect(page.getByRole("button", { name: /open tools menu/i })).toBeVisible();
+      await page.screenshot({
+        path: "/opt/cursor/artifacts/mobile_athlete_shell.png",
+        fullPage: true,
+      });
+      await page.getByRole("button", { name: /open tools menu/i }).click();
+      await expect(
+        page.getByRole("dialog").getByRole("link", { name: "Message Studio", exact: true }),
+      ).toBeVisible();
+      await page.goto("/dashboard/athlete-graph", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "mobile Graph");
+      await expect(page.getByRole("button", { name: /save identity/i })).toBeVisible();
+      await page.goto("/dashboard/intelligence", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "mobile Intelligence");
+      await page.goto(
+        `/dashboard/recruiting-board/drafts?session=${encodeURIComponent(sessionId)}`,
+        { waitUntil: "domcontentloaded" },
+      );
+      await expectNoLoadOrDenial(page, "mobile Studio");
+      const mobileStudio = (await page.locator("body").innerText()).toLowerCase();
+      expect(mobileStudio).not.toContain("we will email the coach for you");
+      expect(mobileStudio).not.toContain("auto-send");
+      await page.goto("/dashboard/passport", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "mobile Passport");
+      await page.screenshot({
+        path: "/opt/cursor/artifacts/mobile_passport.png",
+        fullPage: true,
+      });
 
       const returnVisit = await signInWithAthleteRecord(browser, athleteEmail());
       try {
