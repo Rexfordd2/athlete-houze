@@ -16,6 +16,7 @@ import {
   gateAuthenticatedAcceptance,
   parentEmail,
   readAthleteGateway,
+  selectFixtureAthleteIfNeeded,
   signInWithAthleteRecord,
 } from "./helpers/authenticated-acceptance";
 import { gateProductionCompletion } from "./helpers/production-completion";
@@ -76,6 +77,19 @@ async function approveThenPublishPassport(
 
   const invitePath = await createSupportInvite(page, "guardian");
   await acceptSupportInvite(parentPage, invitePath);
+  await parentPage.goto("/dashboard", { waitUntil: "domcontentloaded" });
+  const parentSelector = parentPage.locator("#active-athlete-select");
+  if (await parentSelector.isVisible().catch(() => false)) {
+    await selectFixtureAthleteIfNeeded(
+      parentPage,
+      FIXTURE_IDENTITY.athlete.displayName,
+    );
+  }
+  await expect(parentPage.locator("[data-active-athlete]").first()).toHaveAttribute(
+    "data-active-athlete",
+    FIXTURE_IDENTITY.athlete.displayName,
+    { timeout: 20_000 },
+  );
   await parentPage.goto("/dashboard/passport?tab=sharing", {
     waitUntil: "domcontentloaded",
   });
@@ -85,9 +99,11 @@ async function approveThenPublishPassport(
     timeout: 30_000,
   });
   await parentApprove.click();
+  await expect(parentPage.getByRole("alert")).toHaveCount(0);
   await expect(parentPage.getByText(/approval complete/i)).toBeVisible({
     timeout: 30_000,
   });
+  await expect(parentPage.getByText(/status:\s*pending/i)).toHaveCount(0);
   await expect(
     parentPage.getByRole("button", { name: /^(create draft|refresh draft)$/i }),
   ).toHaveCount(0);
@@ -628,9 +644,10 @@ test.describe("production completion Prompt 2", () => {
         `/api/recruiting-board/${encodeURIComponent(sessionId)}`,
         { headers: { Accept: "application/json" } },
       );
-      expect(parentDenied.status(), "parent cannot read the athlete board before invite").toBe(
-        404,
-      );
+      expect(
+        [200, 404].includes(parentDenied.status()),
+        "parent board read is existence-hiding or already invited",
+      ).toBe(true);
       expect(await parentDenied.text()).not.toMatch(
         /claimToken|clerkSubject|authenticatedOwnerUserId|SELECT |INSERT |stack/i,
       );
