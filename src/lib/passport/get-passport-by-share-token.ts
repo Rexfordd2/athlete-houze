@@ -1,10 +1,14 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { DbClient } from "@/db/client";
 import {
   athletePassports,
   passportProofCards,
   passportShareLinks,
 } from "@/db/schema";
+import {
+  athleteGraphAttributeDefinitions,
+  athleteObservations,
+} from "@/db/schema/athlete-graph";
 import { sanitizePassportLanguage } from "./sanitize-passport-language";
 import type { PublicPassportView } from "./types";
 
@@ -59,6 +63,38 @@ export async function getPassportByShareToken(
         inArray(passportProofCards.visibility, [...SHARE_SAFE_VISIBILITIES]),
       ),
     );
+
+  const coachFacing =
+    link.audience === "coach" || link.audience === "recruiter";
+  const publicEvidence = coachFacing
+    ? await db
+        .select({
+          id: athleteObservations.id,
+          label: athleteGraphAttributeDefinitions.label,
+          valueNumber: athleteObservations.valueNumber,
+          valueText: athleteObservations.valueText,
+          unit: athleteObservations.unit,
+          observedAt: athleteObservations.observedAt,
+          source: athleteObservations.source,
+        })
+        .from(athleteObservations)
+        .innerJoin(
+          athleteGraphAttributeDefinitions,
+          eq(
+            athleteObservations.attributeDefinitionId,
+            athleteGraphAttributeDefinitions.id,
+          ),
+        )
+        .where(
+          and(
+            eq(athleteObservations.athleteId, passport.athleteId),
+            eq(athleteObservations.visibility, "share_safe_passport"),
+            isNull(athleteObservations.archivedAt),
+          ),
+        )
+        .orderBy(desc(athleteObservations.observedAt))
+        .limit(20)
+    : [];
 
   const safeCards = proofCards.map((card) => {
     const { text: safeTitle } = sanitizePassportLanguage(card.title);
@@ -116,6 +152,29 @@ export async function getPassportByShareToken(
       sponsorFitSummary: safeSponsor || null,
       readinessScore: passport.readinessScore,
       proofCards: safeCards,
+      publicEvidence: publicEvidence
+        .map((row) => {
+          const value =
+            row.valueNumber != null
+              ? String(row.valueNumber)
+              : row.valueText?.trim() || null;
+          if (!value) return null;
+          const verificationLabel =
+            row.source === "imported"
+              ? "Imported — source attested"
+              : row.source === "operator" || row.source === "trainer" || row.source === "coach"
+                ? "Source attested"
+                : "Self-reported";
+          return {
+            id: row.id,
+            label: row.label,
+            value,
+            unit: row.unit,
+            observedOn: row.observedAt.toISOString().slice(0, 10),
+            verificationLabel,
+          };
+        })
+        .filter((row): row is NonNullable<typeof row> => row !== null),
     },
   };
 }

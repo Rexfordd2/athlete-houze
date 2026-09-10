@@ -10,10 +10,10 @@ import {
 } from "@/lib/dev/mvp-guards";
 import { getRecruitingSessionStore } from "@/lib/recruiting-board/get-session-store";
 import {
-  buildAthleteMessageContext,
   buildTargetMessageContext,
   missingAthleteFacts,
 } from "@/lib/recruiting-board/message-studio/context";
+import { loadAthleteMessageContext } from "@/lib/recruiting-board/message-studio/load-athlete-message-context";
 import { resolveActionablePath } from "@/lib/recruiting-board/message-studio/actionable-path";
 import { getRecruitingMessageStore } from "@/lib/recruiting-board/message-studio/get-message-store";
 import {
@@ -56,8 +56,9 @@ const patchSchema = z.object({
 export async function GET(request: Request, context: RouteContext) {
   const { sessionId, messageId } = await context.params;
 
+  let access;
   try {
-    await requireApiOwnedSession(sessionId, "read", request);
+    access = await requireApiOwnedSession(sessionId, "read", request);
   } catch (error) {
     return ownershipErrorResponse(error);
   }
@@ -77,7 +78,10 @@ export async function GET(request: Request, context: RouteContext) {
 
     const target = session.package.best25Targets.find((t) => t.id === message.targetId);
     const versions = await messageStore.listVersions(messageId);
-    const athleteContext = buildAthleteMessageContext(session.intake);
+    const athleteContext = await loadAthleteMessageContext(
+      session.intake,
+      access.athleteId,
+    );
     const targetContext = target
       ? buildTargetMessageContext(target)
       : null;

@@ -388,6 +388,7 @@ export async function runMessageAssist(input: {
       graduationYear: input.athlete.graduationYear,
       filmUrl: input.athlete.filmUrl,
       profileUrl: input.athlete.profileUrl,
+      approvedPassportShareUrl: input.athlete.approvedPassportShareUrl,
     });
 
     const ledger = buildClaimLedger({
@@ -608,6 +609,9 @@ function mockSafeSuggestion(
   const film = input.athlete.filmUrl
     ? `Film: ${input.athlete.filmUrl}`
     : "[add verified film link]";
+  const passport = input.athlete.approvedPassportShareUrl
+    ? `Passport: ${input.athlete.approvedPassportShareUrl}`
+    : null;
   const fitLine =
     fit.topFitReasons[0]?.explanation ??
     fit.insufficientEvidenceMessage ??
@@ -626,6 +630,7 @@ function mockSafeSuggestion(
     `I am reaching out to ${input.target.schoolName} because ${fitLine}`,
     [
       film,
+      passport,
       input.athlete.gpaOrBand ? `Academics: ${input.athlete.gpaOrBand}` : null,
       input.athlete.profileUrl ? `Profile: ${input.athlete.profileUrl}` : null,
     ]

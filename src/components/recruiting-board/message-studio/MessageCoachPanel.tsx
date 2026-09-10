@@ -181,6 +181,17 @@ export function MessageCoachPanel({ studio }: MessageCoachPanelProps) {
           {athleteContext?.profileUrl ? (
             <li className="break-all">Profile: {athleteContext.profileUrl}</li>
           ) : null}
+          {athleteContext?.verifiedMeasurables.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+          {athleteContext?.verifiedAccomplishments.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+          {athleteContext?.approvedPassportShareUrl ? (
+            <li className="break-all">
+              Approved Passport: {athleteContext.approvedPassportShareUrl}
+            </li>
+          ) : null}
         </ul>
         {missingFacts.length > 0 ? (
           <div className="rounded-sm border border-amber-500/25 bg-amber-500/5 px-3 py-2">

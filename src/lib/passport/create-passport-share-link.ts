@@ -8,7 +8,7 @@ import type { PassportActor, ShareLinkResult } from "./types";
 export interface CreatePassportShareLinkInput {
   athleteId: string;
   passportId: string;
-  audience?: "parent" | "coach" | "recruiter" | "sponsor" | "operator" | "demo";
+  audience: "parent" | "coach" | "recruiter" | "sponsor" | "operator" | "demo";
   expiresAt?: Date;
   title?: string;
   actor?: PassportActor;
@@ -64,8 +64,12 @@ export async function createPassportShareLink(
     throw new Error("Passport must be approved before creating share links");
   }
 
+  if (!input.audience) {
+    throw new Error("Share audience must be selected explicitly");
+  }
+
   const shareToken = generateShareToken();
-  const audience = input.audience ?? "demo";
+  const audience = input.audience;
 
   const [row] = await db
     .insert(passportShareLinks)

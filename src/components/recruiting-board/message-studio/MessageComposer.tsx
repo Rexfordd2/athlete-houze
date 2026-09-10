@@ -66,6 +66,7 @@ export function MessageComposer({ studio, onReloadConflict }: MessageComposerPro
     logOutcome,
     outcomeNotice,
     doNotUse,
+    athleteContext,
   } = studio;
 
   if (!selectedQueueItem) {
@@ -250,6 +251,39 @@ export function MessageComposer({ studio, onReloadConflict }: MessageComposerPro
           ))}
         </ul>
       ) : null}
+
+      <div className="space-y-2 rounded-sm border border-white/10 bg-black/20 p-3">
+        <p className="text-xs font-medium uppercase tracking-wider text-gold">
+          Passport share
+        </p>
+        {athleteContext?.approvedPassportShareUrl ? (
+          <button
+            type="button"
+            onClick={() => {
+              const url = athleteContext.approvedPassportShareUrl!;
+              if (draft.body.includes(url)) return;
+              updateDraft({
+                body: draft.body.trim()
+                  ? `${draft.body.trim()}\n\nPassport: ${url}`
+                  : `Passport: ${url}`,
+              });
+            }}
+            className="min-h-11 rounded-sm border border-gold/40 bg-gold/10 px-4 text-sm font-medium text-gold transition hover:bg-gold/20"
+          >
+            Insert Passport link
+          </button>
+        ) : (
+          <p className="text-sm text-muted">
+            Create a published coach or recruiter Passport share first. Studio
+            only inserts an owned, unexpired, unrevoked link — not a pasted
+            token.
+          </p>
+        )}
+        <p className="text-xs text-muted">
+          Revoking a share stops the public page. It cannot recall a message
+          already sent.
+        </p>
+      </div>
 
       <section className="space-y-3 rounded-sm border border-white/10 bg-black/20 p-3">
         <h3 className="text-xs font-medium uppercase tracking-wider text-gold">

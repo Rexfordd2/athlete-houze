@@ -182,7 +182,7 @@ export async function publishPassportAction(passportId: string) {
 
 export async function createPassportShareLinkAction(
   passportId: string,
-  audience: "parent" | "coach" | "recruiter" | "sponsor" | "operator" | "demo" = "parent",
+  audience: "parent" | "coach" | "recruiter" | "sponsor" | "operator" | "demo",
 ) {
   try {
     const limited = checkRateLimit("passport:share-create", {

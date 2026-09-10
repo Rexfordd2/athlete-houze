@@ -480,6 +480,7 @@ describe("getPassportByShareToken", () => {
     link?: Record<string, unknown> | null;
     passport?: Record<string, unknown> | null;
     proofCards?: Record<string, unknown>[];
+    publicEvidence?: Record<string, unknown>[];
   }) {
     let selectCall = 0;
     const update = vi.fn().mockReturnValue({
@@ -487,6 +488,16 @@ describe("getPassportByShareToken", () => {
         where: vi.fn().mockResolvedValue(undefined),
       }),
     });
+    const evidenceChain = {
+      innerJoin: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          orderBy: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue(options.publicEvidence ?? []),
+          }),
+        }),
+      }),
+      where: vi.fn().mockResolvedValue(options.proofCards ?? []),
+    };
     const select = vi.fn().mockImplementation(() => {
       selectCall++;
       if (selectCall === 1) {
@@ -510,9 +521,7 @@ describe("getPassportByShareToken", () => {
         };
       }
       return {
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockResolvedValue(options.proofCards ?? []),
-        }),
+        from: vi.fn().mockReturnValue(evidenceChain),
       };
     });
     return { select, update } as never;
@@ -594,6 +603,39 @@ describe("getPassportByShareToken", () => {
     expect(result.passport?.displayName).toBe("Demo Athlete");
     expect(result.passport?.proofCards).toHaveLength(1);
     expect(result.passport?.proofCards[0]?.id).toBe("card-1");
+    expect(result.passport?.publicEvidence).toEqual([]);
+  });
+
+  it("includes share-safe evidence on a coach audience share", async () => {
+    const { getPassportByShareToken } = await import("./get-passport-by-share-token");
+    const db = mockShareTokenDb({
+      link: { ...activeLink, audience: "coach" },
+      passport: publishedPassport,
+      proofCards: [],
+      publicEvidence: [
+        {
+          id: "obs-1",
+          label: "GPA value",
+          valueNumber: 3.4,
+          valueText: null,
+          unit: "gpa",
+          observedAt: new Date("2026-06-01T00:00:00.000Z"),
+          source: "self_report",
+        },
+      ],
+    });
+    const result = await getPassportByShareToken(db, "coach-token");
+    expect(result.found).toBe(true);
+    expect(result.passport?.publicEvidence).toEqual([
+      {
+        id: "obs-1",
+        label: "GPA value",
+        value: "3.4",
+        unit: "gpa",
+        observedOn: "2026-06-01",
+        verificationLabel: "Self-reported",
+      },
+    ]);
   });
 
   it("returns not found when passport is not published", async () => {
@@ -681,8 +723,20 @@ describe("createPassportShareLink", () => {
       createPassportShareLink(db, {
         athleteId: "athlete-1",
         passportId: "passport-1",
+        audience: "coach",
       }),
     ).rejects.toThrow("Passport must be published before creating share links");
+  });
+
+  it("requires an explicit share audience", async () => {
+    const { createPassportShareLink } = await import("./create-passport-share-link");
+    const db = mockShareLinkDb(publishedPassport);
+    await expect(
+      createPassportShareLink(db, {
+        athleteId: "athlete-1",
+        passportId: "passport-1",
+      } as never),
+    ).rejects.toThrow("Share audience must be selected explicitly");
   });
 
   it("allows published passport to create share link", async () => {
@@ -691,6 +745,7 @@ describe("createPassportShareLink", () => {
     const result = await createPassportShareLink(db, {
       athleteId: "athlete-1",
       passportId: "passport-1",
+      audience: "coach",
     });
     expect(result.shareToken).toBeTruthy();
     expect(result.sharePath).toMatch(/^\/passport\/share\//);
@@ -706,6 +761,7 @@ describe("createPassportShareLink", () => {
       createPassportShareLink(db, {
         athleteId: "athlete-1",
         passportId: "passport-1",
+        audience: "coach",
       }),
     ).rejects.toThrow("Archived passport cannot create share links");
   });
@@ -720,6 +776,7 @@ describe("createPassportShareLink", () => {
       createPassportShareLink(db, {
         athleteId: "athlete-1",
         passportId: "passport-1",
+        audience: "coach",
       }),
     ).rejects.toThrow("Rejected passport cannot create share links");
   });

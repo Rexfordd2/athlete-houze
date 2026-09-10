@@ -184,6 +184,59 @@ describe("claim ledger", () => {
     );
     expect(ledger.blockedSentences.length).toBeGreaterThan(0);
   });
+
+  it("rejects an invented numeric claim even when the sentence names a real school", () => {
+    const athlete = buildAthleteMessageContext({
+      athleteId: "a1",
+      athleteNameOptional: "Jordan Lee",
+      position: "WR",
+      gradYear: "2027",
+      currentLevel: "HS",
+      desiredLevels: ["college_d2"],
+      statesRegions: ["CA"],
+      countryPreference: "US",
+      footballType: "tackle",
+      urgency: "steady",
+    });
+    const target = buildTargetMessageContext(makeTarget());
+    const ledger = buildClaimLedger({
+      subject: "Interest in State University",
+      body: "I ran a 4.3 second 40 at State University camp last summer.",
+      athlete,
+      target,
+    });
+    expect(ledger.unsupportedSentences.some((s) => /4\.3/.test(s))).toBe(true);
+    expect(ledger.claims.every((c) => c.verified === false)).toBe(true);
+    expect(
+      ledger.claims.some(
+        (c) => c.safetyStatus === "unsupported" && /4\.3/.test(c.sentence),
+      ),
+    ).toBe(true);
+  });
+
+  it("does not mark identity-only sentences as verified evidence", () => {
+    const athlete = buildAthleteMessageContext({
+      athleteId: "a1",
+      athleteNameOptional: "Jordan Lee",
+      position: "WR",
+      gradYear: "2027",
+      currentLevel: "HS",
+      desiredLevels: ["college_d2"],
+      statesRegions: ["CA"],
+      countryPreference: "US",
+      footballType: "tackle",
+      urgency: "steady",
+    });
+    const ledger = buildClaimLedger({
+      subject: "Jordan Lee",
+      body: "My name is Jordan Lee.",
+      athlete,
+      target: buildTargetMessageContext(makeTarget()),
+    });
+    const identity = ledger.claims.find((c) => /Jordan Lee/.test(c.sentence));
+    expect(identity?.verified).toBe(false);
+    expect(identity?.safetyStatus).toBe("athlete_supplied");
+  });
 });
 
 describe("message quality and recruiter scan", () => {

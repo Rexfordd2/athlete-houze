@@ -14,10 +14,8 @@ import {
   assertAssistOperation,
   runMessageAssist,
 } from "@/lib/recruiting-board/message-studio/ai-assist";
-import {
-  buildAthleteMessageContext,
-  buildTargetMessageContext,
-} from "@/lib/recruiting-board/message-studio/context";
+import { loadAthleteMessageContext } from "@/lib/recruiting-board/message-studio/load-athlete-message-context";
+import { buildTargetMessageContext } from "@/lib/recruiting-board/message-studio/context";
 import { getRecruitingMessageStore } from "@/lib/recruiting-board/message-studio/get-message-store";
 import { MessageValidationError } from "@/lib/recruiting-board/message-studio/store.types";
 import { MAX_CUSTOM_INSTRUCTION_CHARS } from "@/lib/recruiting-board/message-studio/types";
@@ -44,8 +42,9 @@ export async function POST(request: Request, context: RouteContext) {
 
   const { sessionId, messageId } = await context.params;
 
+  let access;
   try {
-    await requireApiOwnedSession(sessionId, "write", request);
+    access = await requireApiOwnedSession(sessionId, "write", request);
   } catch (error) {
     return ownershipErrorResponse(error);
   }
@@ -121,7 +120,7 @@ export async function POST(request: Request, context: RouteContext) {
       message,
       operation,
       customInstruction: body.customInstruction,
-      athlete: buildAthleteMessageContext(session.intake),
+      athlete: await loadAthleteMessageContext(session.intake, access.athleteId),
       target: buildTargetMessageContext(target),
       idempotencyKey: body.idempotencyKey,
       allowMockForTests: process.env.NODE_ENV === "test",

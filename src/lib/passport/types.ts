@@ -138,6 +138,14 @@ export interface PublicPassportView {
     confidenceScore: number | null;
     createdAt: Date;
   }>;
+  publicEvidence: Array<{
+    id: string;
+    label: string;
+    value: string;
+    unit: string | null;
+    observedOn: string | null;
+    verificationLabel: string;
+  }>;
 }
 
 export interface AthletePassportBundle {

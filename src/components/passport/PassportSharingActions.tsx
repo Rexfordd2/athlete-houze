@@ -10,7 +10,7 @@ import {
   rejectPassportAction,
 } from "@/app/actions/passport-actions";
 
-const AUDIENCES = ["parent", "coach", "recruiter", "sponsor"] as const;
+const AUDIENCES = ["coach", "recruiter", "parent", "sponsor"] as const;
 
 type ShareAudience = (typeof AUDIENCES)[number];
 
@@ -38,7 +38,7 @@ export function PassportSharingActions({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [audience, setAudience] = useState<ShareAudience>("parent");
+  const [audience, setAudience] = useState<ShareAudience>("coach");
   const [reason, setReason] = useState("");
   const audienceId = useId();
   const reasonId = useId();
@@ -66,7 +66,9 @@ export function PassportSharingActions({
       </h2>
       <p className="mt-2 text-sm text-muted">
         Share links only ever expose the published, approved, share-safe view.
-        Nothing is sent anywhere — a link is created for you to hand out.
+        Choose coach or recruiter for college outreach. Nothing is sent anywhere
+        — a link is created for you to hand out. Revoking a link stops the public
+        page; it cannot recall a message already sent.
       </p>
 
       {canReview ? (

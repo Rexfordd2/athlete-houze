@@ -176,7 +176,7 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/passport/share/:path*",
-        headers: NOINDEX_HEADERS,
+        headers: [...NOINDEX_HEADERS, ...AUTHENTICATED_NO_STORE_HEADERS],
       },
     ];
   },

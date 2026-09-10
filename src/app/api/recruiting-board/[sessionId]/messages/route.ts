@@ -19,7 +19,7 @@ import {
   MessageNotFoundError,
   MessageValidationError,
 } from "@/lib/recruiting-board/message-studio/store.types";
-import { buildAthleteMessageContext } from "@/lib/recruiting-board/message-studio/context";
+import { loadAthleteMessageContext } from "@/lib/recruiting-board/message-studio/load-athlete-message-context";
 import { isLiveAiConfigured } from "@/lib/recruiting-board/message-studio/ai-assist";
 import { ensureWorkersAiEnvVars } from "@/lib/ai/cloudflare-ai-binding";
 
@@ -71,7 +71,10 @@ export async function GET(request: Request, context: RouteContext) {
       // Backward-compatible flag: live provider selected (not quota/eligibility).
       aiAvailable: providerAvailable,
       providerAvailable,
-      athleteContext: buildAthleteMessageContext(session.intake),
+      athleteContext: await loadAthleteMessageContext(
+        session.intake,
+        access.athleteId,
+      ),
       userId: access.userId,
       queueMeta: {
         bestTargetCount: bestTargets.length,

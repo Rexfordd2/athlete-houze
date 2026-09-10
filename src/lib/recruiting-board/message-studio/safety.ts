@@ -1,5 +1,11 @@
 import { scanTextForBannedClaims } from "@/lib/athlete-houze/safety";
-import { isBlockedOutreachUrl } from "../safety-gates";
+import {
+  extractHttpUrls,
+  isApprovedPassportShareUrl,
+  isBlockedOutreachUrl,
+  isPassportSharePath,
+  isSafeHttpUrl,
+} from "../safety-gates";
 import {
   MAX_MESSAGE_INPUT_CHARS,
   RECOMMENDED_WORD_MAX,
@@ -123,6 +129,7 @@ export function validateMessageForCopy(input: {
   graduationYear?: string | null;
   filmUrl?: string | null;
   profileUrl?: string | null;
+  approvedPassportShareUrl?: string | null;
 }): MessageSafetyResult {
   const preview = assembleMessagePreview(input);
   const issues: string[] = [];
@@ -200,6 +207,26 @@ export function validateMessageForCopy(input: {
   }
   if (!input.subject.trim()) {
     warnings.push("Add a clear subject line.");
+  }
+
+  const passportUrls = extractHttpUrls(preview).filter(
+    (url) => isSafeHttpUrl(url) && isPassportSharePath(url),
+  );
+  for (const url of passportUrls) {
+    if (!isApprovedPassportShareUrl(url, input.approvedPassportShareUrl)) {
+      issues.push(
+        "This draft includes a Passport link that is expired, revoked, unpublished, or not yours. Remove it or insert your current approved share.",
+      );
+      break;
+    }
+  }
+  if (
+    input.approvedPassportShareUrl &&
+    passportUrls.length === 0
+  ) {
+    warnings.push(
+      "You have an approved Passport share. Insert it if you want the coach to see that evidence view.",
+    );
   }
 
   return {

@@ -46,8 +46,41 @@ function includesAny(haystack: string, needles: Array<string | null | undefined>
   return needles.some((n) => n && lower.includes(n.toLowerCase()));
 }
 
+const NUMERIC_CLAIM_RE =
+  /\b(\d+(?:\.\d+)?)\s*(seconds?|s|in(?:ches)?|lbs?|pounds?|gpa|%|yards?|yds?|games?)\b/gi;
+
+function normalizeUnit(unit: string): string {
+  const lower = unit.toLowerCase();
+  if (lower.startsWith("second") || lower === "s") return "s";
+  if (lower.startsWith("in")) return "in";
+  if (lower.startsWith("lb") || lower.startsWith("pound")) return "lb";
+  if (lower.startsWith("yard") || lower === "yds") return "yd";
+  return lower;
+}
+
+function extractNumericClaims(sentence: string): Array<{ value: string; unit: string }> {
+  const claims: Array<{ value: string; unit: string }> = [];
+  const re = new RegExp(NUMERIC_CLAIM_RE);
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(sentence)) !== null) {
+    claims.push({ value: match[1]!, unit: normalizeUnit(match[2]!) });
+  }
+  return claims;
+}
+
+function measurableSupportsClaim(
+  measurables: readonly string[],
+  claim: { value: string; unit: string },
+): boolean {
+  return measurables.some((item) => {
+    const lower = item.toLowerCase();
+    return lower.includes(claim.value) && lower.includes(claim.unit);
+  });
+}
+
 /**
  * Build an internal claim ledger for a message draft using known evidence only.
+ * A known name in a sentence does not validate an invented statistic in the same sentence.
  */
 export function buildClaimLedger(input: {
   subject: string;
@@ -91,6 +124,25 @@ export function buildClaimLedger(input: {
       return;
     }
 
+    const numericClaims = extractNumericClaims(sentence);
+    const unsupportedNumeric = numericClaims.filter(
+      (claim) => !measurableSupportsClaim(input.athlete.verifiedMeasurables, claim),
+    );
+    if (unsupportedNumeric.length > 0) {
+      unsupported.push(sentence);
+      claims.push({
+        sentenceId: `s${index + 1}`,
+        sentence,
+        athleteEvidenceIds: [],
+        programEvidenceIds: [],
+        verified: false,
+        athleteSupplied: false,
+        subjective: false,
+        safetyStatus: "unsupported",
+      });
+      return;
+    }
+
     if (includesAny(sentence, [input.athlete.displayName])) {
       athleteIds.push("display_name");
       factsUsed.add(`Name: ${input.athlete.displayName}`);
@@ -103,9 +155,9 @@ export function buildClaimLedger(input: {
       athleteIds.push("graduation_year");
       factsUsed.add(`Graduation year: ${input.athlete.graduationYear}`);
     }
-    if (includesAny(sentence, [input.athlete.state])) {
+    if (includesAny(sentence, [input.athlete.actualLocation, input.athlete.state])) {
       athleteIds.push("state");
-      factsUsed.add(`State: ${input.athlete.state}`);
+      factsUsed.add(`Location: ${input.athlete.actualLocation ?? input.athlete.state}`);
     }
     if (includesAny(sentence, [input.athlete.gpaOrBand])) {
       athleteIds.push("gpa");
@@ -118,6 +170,10 @@ export function buildClaimLedger(input: {
     if (includesAny(sentence, [input.athlete.profileUrl])) {
       athleteIds.push("profile_url");
       factsUsed.add("Profile link");
+    }
+    if (includesAny(sentence, [input.athlete.approvedPassportShareUrl])) {
+      athleteIds.push("passport_share");
+      factsUsed.add("Passport share");
     }
     if (includesAny(sentence, [input.target.schoolName])) {
       programIds.push("school_name");
@@ -145,7 +201,6 @@ export function buildClaimLedger(input: {
       athleteSupplied = true;
     }
 
-    // Development/scheme claims need program evidence
     if (
       /player[- ]development|scheme|air raid|west coast|spread|3-4|4-3/i.test(sentence) &&
       !input.fit?.programEvidence.some((e) =>
@@ -155,13 +210,36 @@ export function buildClaimLedger(input: {
       unsupported.push(sentence);
       safetyStatus = "unsupported";
     } else if (athleteIds.length + programIds.length > 0) {
-      verified = athleteIds.length > 0 || programIds.includes("level") || programIds.includes("fit");
-      safetyStatus = verified ? "verified" : subjective ? "subjective" : "athlete_supplied";
+      const identityOnly =
+        programIds.length === 0 &&
+        athleteIds.every((id) =>
+          ["display_name", "position", "graduation_year", "state"].includes(id),
+        );
+      verified =
+        numericClaims.length > 0 ||
+        athleteIds.includes("gpa") ||
+        athleteIds.includes("film_url") ||
+        programIds.includes("fit") ||
+        programIds.includes("level");
+      if (identityOnly && numericClaims.length === 0) {
+        verified = false;
+        safetyStatus = "athlete_supplied";
+      } else {
+        safetyStatus = verified ? "verified" : subjective ? "subjective" : "athlete_supplied";
+      }
       athleteSupplied = athleteSupplied || athleteIds.length > 0;
     } else if (subjective) {
       safetyStatus = "subjective";
       athleteSupplied = true;
-    } else if (/https?:\/\//i.test(sentence) && !includesAny(sentence, [input.athlete.filmUrl, input.athlete.profileUrl, input.target.destinationUrl])) {
+    } else if (
+      /https?:\/\//i.test(sentence) &&
+      !includesAny(sentence, [
+        input.athlete.filmUrl,
+        input.athlete.profileUrl,
+        input.athlete.approvedPassportShareUrl,
+        input.target.destinationUrl,
+      ])
+    ) {
       unsupported.push(sentence);
       safetyStatus = "unsupported";
     }

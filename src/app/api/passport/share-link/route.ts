@@ -12,9 +12,7 @@ import {
 
 const bodySchema = z.object({
   passportId: z.string().uuid(),
-  audience: z
-    .enum(["parent", "coach", "recruiter", "sponsor", "operator", "demo"])
-    .optional(),
+  audience: z.enum(["parent", "coach", "recruiter", "sponsor", "operator", "demo"]),
 });
 
 export async function POST(request: Request) {

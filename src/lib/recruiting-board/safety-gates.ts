@@ -115,6 +115,45 @@ export function isSafeHttpUrl(url: string): boolean {
   }
 }
 
+/** Narrow matcher for `/passport/share/<token>` paths. Does not relax `isSafeHttpUrl`. */
+export function isPassportSharePath(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return /\/passport\/share\/[^/]+$/i.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+}
+
+export function extractHttpUrls(text: string): string[] {
+  return text.match(/https?:\/\/[^\s)>\]]+/gi) ?? [];
+}
+
+/**
+ * True only when `candidate` is the currently approved, owned Passport share.
+ * Arbitrary pasted tokens fail even if they look like share URLs.
+ */
+export function isApprovedPassportShareUrl(
+  candidate: string,
+  approvedShareUrl: string | null | undefined,
+): boolean {
+  if (
+    !approvedShareUrl ||
+    !isSafeHttpUrl(candidate) ||
+    !isSafeHttpUrl(approvedShareUrl) ||
+    !isPassportSharePath(candidate)
+  ) {
+    return false;
+  }
+  try {
+    const a = new URL(candidate);
+    const b = new URL(approvedShareUrl);
+    return a.origin === b.origin && a.pathname === b.pathname;
+  } catch {
+    return false;
+  }
+}
+
 const HOST_LIKE_SOURCE =
   /^(?:www\.)?[\w.-]+\.[a-z]{2,}(?:[/:?#].*)?$/i;
 

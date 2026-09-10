@@ -252,10 +252,15 @@ export interface MessageQueueItem {
 export interface AthleteMessageContext {
   displayName: string | null;
   position: string | null;
+  secondaryPosition: string | null;
+  sport: string | null;
   graduationYear: string | null;
   currentLevel: string | null;
+  currentSchoolTeam: string | null;
+  /** Preferred recruiting regions from intake — not actual residence. */
   gpaOrBand: string | null;
   state: string | null;
+  actualLocation: string | null;
   statesRegions: string[];
   countryPreference: string | null;
   footballType: string | null;
@@ -272,6 +277,42 @@ export interface AthleteMessageContext {
   schemePreferences: string | null;
   communicationVoice: string | null;
   factIds: string[];
+  approvedPassportShareUrl: string | null;
+  academicInterests: string | null;
+  approvedEvidenceIds: string[];
+}
+
+export type EvidenceVerificationStatus =
+  | "athlete_reported"
+  | "imported"
+  | "source_attested"
+  | "independently_verified";
+
+export interface ApprovedEvidenceItem {
+  id: string;
+  attributeKey: string;
+  label: string;
+  value: string;
+  unit: string | null;
+  observedAt: string | null;
+  provenance: string;
+  verificationStatus: EvidenceVerificationStatus;
+  mayShareWithCoach: boolean;
+  notes: string | null;
+}
+
+export interface ApprovedAthleteEvidence {
+  items: ApprovedEvidenceItem[];
+  identity: {
+    displayName: string | null;
+    sport: string | null;
+    primaryPosition: string | null;
+    graduationYear: string | null;
+    actualLocation: string | null;
+  };
+  approvedPassportShareUrl: string | null;
+  approvedPassportSharePath: string | null;
+  latestByKey?: Record<string, string | null>;
 }
 
 export interface TargetMessageContext {

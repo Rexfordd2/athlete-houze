@@ -2,39 +2,106 @@ import type { RecruitingIntakeInput, RecruitingTarget } from "../types";
 import { resolveActionablePath } from "./actionable-path";
 import { classifyTargetPath } from "../athlete-action-state";
 import { isSafeHttpUrl } from "../safety-gates";
-import type { AthleteMessageContext, TargetMessageContext } from "./types";
+import type {
+  ApprovedAthleteEvidence,
+  AthleteMessageContext,
+  TargetMessageContext,
+} from "./types";
 import { formatTargetRegion } from "../target-board";
 
+function emptyEvidence(): ApprovedAthleteEvidence {
+  return {
+    items: [],
+    identity: {
+      displayName: null,
+      sport: null,
+      primaryPosition: null,
+      graduationYear: null,
+      actualLocation: null,
+    },
+    approvedPassportShareUrl: null,
+    approvedPassportSharePath: null,
+  };
+}
+
+function latestEvidenceValue(
+  evidence: ApprovedAthleteEvidence,
+  attributeKey: string,
+): string | null {
+  const fromMap = evidence.latestByKey?.[attributeKey]?.trim();
+  if (fromMap) return fromMap;
+  const item = evidence.items.find((row) => row.attributeKey === attributeKey);
+  return item?.value?.trim() || null;
+}
+
+function pushFact(factIds: string[], id: string, value: string | null | undefined) {
+  if (value?.trim()) factIds.push(id);
+}
+
 /**
- * Build trusted athlete context from session intake only.
+ * Build trusted athlete context from session intake plus approved Graph facts.
  * Never invent measurables, awards, coaches, or contacts.
  * Omits DOB, home address, private phone/parent contacts, medical/financial data.
+ * Preferred recruiting regions stay separate from actual location.
  */
 export function buildAthleteMessageContext(
   intake: Partial<RecruitingIntakeInput> | null | undefined,
+  evidence?: ApprovedAthleteEvidence | null,
 ): AthleteMessageContext {
-  const filmUrl = intake?.filmLinkOptional?.trim() || null;
+  const facts = evidence ?? emptyEvidence();
+  const filmUrl =
+    latestEvidenceValue(facts, "film_url") ||
+    intake?.filmLinkOptional?.trim() ||
+    null;
   const profileUrl = intake?.profileLinkOptional?.trim() || null;
-  const gpa = intake?.academicGpaOptional?.trim() || null;
+  const gpaValue = latestEvidenceValue(facts, "gpa_value");
+  const gpaBand = latestEvidenceValue(facts, "gpa_band");
+  const gpaScale = latestEvidenceValue(facts, "gpa_scale");
+  const gpaWeighting = latestEvidenceValue(facts, "gpa_weighting");
+  const gpa =
+    [gpaValue, gpaScale ? `on ${gpaScale}` : null, gpaWeighting, gpaBand]
+      .filter(Boolean)
+      .join(" ") ||
+    intake?.academicGpaOptional?.trim() ||
+    null;
   const states = (intake?.statesRegions ?? []).map((s) => s.trim()).filter(Boolean);
   const desiredLevels = (intake?.desiredLevels ?? []).map((s) => s.trim()).filter(Boolean);
   const factIds: string[] = [];
 
-  if (intake?.athleteNameOptional) factIds.push("display_name");
-  if (intake?.position) factIds.push("position");
-  if (intake?.gradYear) factIds.push("graduation_year");
-  if (intake?.currentLevel) factIds.push("current_level");
-  if (gpa) factIds.push("gpa");
-  if (filmUrl) factIds.push("film_url");
-  if (profileUrl) factIds.push("profile_url");
+  const displayName =
+    evidence?.identity.displayName || intake?.athleteNameOptional?.trim() || null;
+  const position =
+    evidence?.identity.primaryPosition || intake?.position?.trim() || null;
+  const graduationYear =
+    evidence?.identity.graduationYear || intake?.gradYear?.trim() || null;
+  const secondaryPosition = latestEvidenceValue(facts, "secondary_position");
+  const currentSchoolTeam = latestEvidenceValue(facts, "current_school_team");
+  const competitionLevel =
+    latestEvidenceValue(facts, "competition_level") ||
+    intake?.currentLevel?.trim() ||
+    null;
+  const academicInterests = latestEvidenceValue(facts, "academic_interests");
+  const actualLocation = evidence?.identity.actualLocation || null;
+
+  pushFact(factIds, "display_name", displayName);
+  pushFact(factIds, "position", position);
+  pushFact(factIds, "secondary_position", secondaryPosition);
+  pushFact(factIds, "graduation_year", graduationYear);
+  pushFact(factIds, "current_level", competitionLevel);
+  pushFact(factIds, "current_school_team", currentSchoolTeam);
+  pushFact(factIds, "gpa", gpa);
+  pushFact(factIds, "academic_interests", academicInterests);
+  pushFact(factIds, "film_url", filmUrl);
+  pushFact(factIds, "profile_url", profileUrl);
   if (desiredLevels.length) factIds.push("desired_level");
-  if (states.length) factIds.push("state");
+  if (states.length) factIds.push("preferred_region");
+  pushFact(factIds, "actual_location", actualLocation);
   if (intake?.notes) factIds.push("athlete_notes");
   if (intake?.countryPreference) factIds.push("country_preference");
   if (intake?.footballType) factIds.push("football_type");
   if (intake?.urgency) factIds.push("urgency");
+  if (evidence?.approvedPassportShareUrl) factIds.push("passport_share");
 
-  // Detect optional scheme hints only from athlete notes (never invent)
   const notes = intake?.notes?.trim() || null;
   let schemePreferences: string | null = null;
   if (notes) {
@@ -44,13 +111,44 @@ export function buildAthleteMessageContext(
     if (schemeMatch) schemePreferences = schemeMatch[0];
   }
 
+  const measurables: string[] = [];
+  const accomplishments: string[] = [];
+  const strengths: string[] = [];
+  const evidenceIds: string[] = [];
+  for (const item of evidence?.items ?? []) {
+    evidenceIds.push(item.id);
+    const label = [item.label, item.value, item.unit].filter(Boolean).join(" ");
+    if (
+      item.attributeKey === "height_in" ||
+      item.attributeKey === "weight_lb" ||
+      item.attributeKey === "forty_yard_s" ||
+      item.attributeKey === "vertical_jump_in" ||
+      item.attributeKey === "competition_stat"
+    ) {
+      measurables.push(
+        `${label}${item.observedAt ? ` (${item.observedAt.slice(0, 10)})` : ""} · ${item.verificationStatus}`,
+      );
+      factIds.push(`measurable_${item.id}`);
+    } else if (item.attributeKey === "award_name") {
+      accomplishments.push(`${item.value} · ${item.verificationStatus}`);
+      factIds.push(`accomplishment_${item.id}`);
+    } else if (item.attributeKey === "athlete_strength") {
+      strengths.push(item.value);
+      factIds.push(`strength_${item.id}`);
+    }
+  }
+
   return {
-    displayName: intake?.athleteNameOptional?.trim() || null,
-    position: intake?.position?.trim() || null,
-    graduationYear: intake?.gradYear?.trim() || null,
-    currentLevel: intake?.currentLevel?.trim() || null,
+    displayName,
+    position,
+    secondaryPosition,
+    sport: evidence?.identity.sport || intake?.footballType?.trim() || null,
+    graduationYear,
+    currentLevel: competitionLevel,
+    currentSchoolTeam,
     gpaOrBand: gpa,
-    state: states[0] ?? null,
+    state: actualLocation || states[0] || null,
+    actualLocation,
     statesRegions: states,
     countryPreference: intake?.countryPreference?.trim() || null,
     footballType: intake?.footballType?.trim() || null,
@@ -60,16 +158,19 @@ export function buildAthleteMessageContext(
         : null,
     urgency: intake?.urgency?.trim() || null,
     desiredLevels,
-    verifiedMeasurables: [],
+    verifiedMeasurables: measurables,
     filmUrl: filmUrl && isSafeHttpUrl(filmUrl) ? filmUrl : null,
     profileUrl: profileUrl && isSafeHttpUrl(profileUrl) ? profileUrl : null,
-    verifiedAccomplishments: [],
-    selectedStrengths: [],
+    verifiedAccomplishments: accomplishments,
+    selectedStrengths: strengths,
     athleteNotes: notes,
     desiredLevel: desiredLevels[0] ?? null,
     schemePreferences,
     communicationVoice: null,
     factIds,
+    approvedPassportShareUrl: evidence?.approvedPassportShareUrl ?? null,
+    academicInterests,
+    approvedEvidenceIds: evidenceIds,
   };
 }
 
@@ -149,7 +250,21 @@ export function contextToApprovedFactStrings(
   push("Graduation year", athlete.graduationYear);
   push("Current level", athlete.currentLevel);
   push("GPA", athlete.gpaOrBand);
-  push("State", athlete.state);
+  push("Actual location", athlete.actualLocation);
+  push("Preferred regions", athlete.statesRegions.join(", ") || null);
+  push("Current school/team", athlete.currentSchoolTeam);
+  push("Academic interests", athlete.academicInterests);
+  push("Secondary position", athlete.secondaryPosition);
+  for (const measurable of athlete.verifiedMeasurables) {
+    facts.push(`Measurable: ${measurable}`);
+  }
+  for (const accomplishment of athlete.verifiedAccomplishments) {
+    facts.push(`Accomplishment: ${accomplishment}`);
+  }
+  for (const strength of athlete.selectedStrengths) {
+    facts.push(`Strength: ${strength}`);
+  }
+  push("Passport", athlete.approvedPassportShareUrl);
   if (athlete.statesRegions.length > 1) {
     push("Regions", athlete.statesRegions.join(", "));
   }
