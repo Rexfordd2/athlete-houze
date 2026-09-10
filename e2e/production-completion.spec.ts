@@ -618,6 +618,8 @@ test.describe("production completion Prompt 2", () => {
       await expect(
         page.getByText(/draft (creation|refresh) complete\./i),
       ).toBeVisible({ timeout: 60_000 });
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "Passport after draft");
 
       const proofButton = page.getByRole("button", { name: /build proof cards/i });
       await expect(proofButton).toBeVisible();

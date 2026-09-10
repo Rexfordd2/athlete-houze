@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { GlowButton } from "@/components/ui/GlowButton";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import {
@@ -36,6 +37,7 @@ export function PassportBuilderPanel({
   canManage,
   scoreStale,
 }: PassportBuilderPanelProps) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -50,6 +52,7 @@ export function PassportBuilderPanel({
         return;
       }
       setNotice(`${label} complete.`);
+      router.refresh();
     });
   }
 

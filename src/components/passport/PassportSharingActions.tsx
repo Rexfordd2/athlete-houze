@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { GlowButton } from "@/components/ui/GlowButton";
@@ -46,6 +47,7 @@ export function PassportSharingActions({
   canManage,
   canReview,
 }: PassportSharingActionsProps) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -66,6 +68,7 @@ export function PassportSharingActions({
         return;
       }
       setNotice(`${label} complete.`);
+      router.refresh();
     });
   }
 
