@@ -60,9 +60,13 @@ export function computePassportReadiness(ctx: PassportContext): ReadinessBreakdo
     ) + (ctx.sponsorReadiness.length > 0 ? 20 : 0),
   );
 
+  const pendingPublicationReviews = reviewQueue.filter(
+    (item) => item.humanReviewRequired && item.type !== "agent_run",
+  );
+
   const reviewReadiness = clampScore(
     100 -
-      reviewQueue.filter((r) => r.humanReviewRequired).length * 15 -
+      pendingPublicationReviews.length * 15 -
       (missingDataFlags.includes("no_weekly_review") ? 20 : 0),
   );
 
@@ -106,7 +110,7 @@ export function computePassportReadiness(ctx: PassportContext): ReadinessBreakdo
   if (proofCards.length < 3) {
     nextBestActions.push("Generate momentum proof cards");
   }
-  if (reviewQueue.length > 0) {
+  if (pendingPublicationReviews.length > 0) {
     nextBestActions.push("Clear pending parent/operator review items");
   }
 

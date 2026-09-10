@@ -211,6 +211,75 @@ describe("computePassportReadiness", () => {
     expect(readiness.sponsorReadiness).toBe(0);
     expect(readiness.overallScore).toBeGreaterThanOrEqual(60);
   });
+
+  it("does not let internal agent-run logs zero the review dimension", () => {
+    const agentRuns = Array.from({ length: 10 }, (_, index) => ({
+      id: `run-${index}`,
+      type: "agent_run" as const,
+      title: "Internal agent output",
+      summary: "Plan generation artifact",
+      approvalStatus: "needs_review",
+      humanReviewRequired: true,
+      createdAt: new Date(),
+    }));
+    const readiness = computePassportReadiness(
+      mockPassportContext({
+        missingDataFlags: [
+          "no_sponsor_readiness_data",
+          "no_recent_recovery_log",
+        ],
+        performanceAssessments: [{ id: "assess-1" }] as never,
+        contentAssets: [{ id: "asset-1" }] as never,
+        recruitingTargets: Array.from({ length: 8 }, (_, index) => ({
+          id: `target-${index}`,
+        })) as never,
+        proofCards: [
+          { proofType: "performance" },
+          { proofType: "content" },
+        ] as never,
+        reviewQueue: agentRuns as never,
+        momentumScores: {
+          performance: {
+            score: 56,
+            status: "building",
+            explanation: "ok",
+            topSignals: [],
+            nextBestAction: "train",
+          },
+          content: {
+            score: 6,
+            status: "weak",
+            explanation: "ok",
+            topSignals: [],
+            nextBestAction: "capture",
+          },
+          audience: {
+            score: 0,
+            status: "weak",
+            explanation: "ok",
+            topSignals: [],
+            nextBestAction: "post",
+          },
+          recruiting: {
+            score: 72,
+            status: "strong",
+            explanation: "ok",
+            topSignals: [],
+            nextBestAction: "outreach",
+          },
+          opportunity: {
+            score: 0,
+            status: "weak",
+            explanation: "ok",
+            topSignals: [],
+            nextBestAction: "unlock",
+          },
+        },
+      }),
+    );
+    expect(readiness.reviewReadiness).toBe(100);
+    expect(readiness.overallScore).toBeGreaterThanOrEqual(60);
+  });
 });
 
 describe("review queue counts only pending items", () => {
