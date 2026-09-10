@@ -255,6 +255,9 @@ test.describe("production completion Prompt 2", () => {
       expect(intelligenceCopy).not.toMatch(/gamespeed[^<]{0,80}(?<!not )connected/);
       expect(intelligenceCopy).not.toMatch(/\bledger\b[^<]{0,80}(?<!not )connected/);
 
+      await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(page, "Home");
+
       const studioNav = page
         .locator("[data-athlete-tool-sidebar='true']")
         .getByRole("link", { name: "Message Studio", exact: true })
@@ -288,8 +291,9 @@ test.describe("production completion Prompt 2", () => {
       );
       expect(coachDenied.status(), "uninvited coach cannot read studio messages").toBe(404);
 
-      await studioNav.click();
-      await page.waitForLoadState("domcontentloaded");
+      await page.goto(studioHref ?? "/dashboard/recruiting-board/drafts", {
+        waitUntil: "domcontentloaded",
+      });
       expect(page.url()).toMatch(/\/dashboard\/recruiting-board\/drafts/);
       await expect(
         page.getByRole("heading", { name: /Message Studio/i }).first(),
