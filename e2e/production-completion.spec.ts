@@ -66,6 +66,35 @@ async function readJson<T>(res: APIResponse): Promise<T> {
   return (await res.json()) as T;
 }
 
+async function revokeShareRowByHref(page: Page, href: string): Promise<void> {
+  const row = page
+    .locator("[data-passport-share-link][data-passport-share-status='active']")
+    .filter({ has: page.locator(`a[href="${href}"]`) });
+  await expect(row, `active share row for ${href}`).toBeVisible();
+  await row.getByRole("button", { name: /revoke link/i }).click();
+  await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0, {
+    timeout: 30_000,
+  });
+}
+
+async function drainActivePassportShares(page: Page): Promise<void> {
+  for (let i = 0; i < 25; i += 1) {
+    const leftover = page
+      .locator("[data-passport-share-link][data-passport-share-status='active']")
+      .first();
+    if ((await leftover.count()) === 0) return;
+    const leftoverHref = await leftover.locator("a").getAttribute("href");
+    if (!leftoverHref) return;
+    await leftover.getByRole("button", { name: /revoke link/i }).click();
+    await expect(page.locator(`a[href="${leftoverHref}"]`)).toHaveCount(0, {
+      timeout: 30_000,
+    });
+  }
+  await expect(
+    page.locator("[data-passport-share-link][data-passport-share-status='active']"),
+  ).toHaveCount(0);
+}
+
 async function waitForBoardQueue(page: Page, sessionId: string): Promise<QueueItem[]> {
   let queue: QueueItem[] = [];
   await expect
@@ -793,6 +822,10 @@ test.describe("production completion Prompt 2", () => {
         .filter({ hasText: /message body/i })
         .locator("textarea");
       await expect(bodyArea).toHaveValue(/\/passport\/share\//);
+      expect(
+        await bodyArea.inputValue(),
+        "Studio inserted the lasting recruiter share",
+      ).toContain(lastingBody.sharePath!);
       await expect(page.getByText("Saved", { exact: true })).toBeVisible({
         timeout: 30_000,
       });
@@ -816,24 +849,22 @@ test.describe("production completion Prompt 2", () => {
       await page.goto("/dashboard/passport?tab=sharing", {
         waitUntil: "domcontentloaded",
       });
-      const revoke = page.getByRole("button", { name: /revoke link/i }).first();
-      await expect(revoke).toBeVisible();
-      const shareHref = await page
-        .locator("[data-passport-share-link][data-passport-share-status='active'] a")
-        .first()
-        .getAttribute("href");
-      expect(shareHref).toMatch(/\/passport\/share\//);
-      await revoke.click();
-      await expect(page.getByText(/link revoked/i).first()).toBeVisible();
-      const revoked = await page.request.get(shareHref!, {
-        headers: { Accept: "text/html" },
+      const lastingPath = lastingBody.sharePath!;
+      await revokeShareRowByHref(page, lastingPath);
+      const revoked = await page.request.get(lastingPath, {
+        headers: {
+          Accept: "text/html",
+          "Cache-Control": "no-cache",
+          Pragma: "no-cache",
+        },
       });
       expect(revoked.status(), "revoked share is gone").toBe(404);
+      await drainActivePassportShares(page);
 
       const freshAnon = await browser.newContext();
       try {
         const freshPage = await freshAnon.newPage();
-        const freshRes = await freshPage.goto(shareHref!, {
+        const freshRes = await freshPage.goto(lastingPath, {
           waitUntil: "domcontentloaded",
         });
         expect(freshRes?.status(), "revoked share is gone in a fresh signed-out session").toBe(
