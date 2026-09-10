@@ -1,6 +1,7 @@
 # Production completion status
 
 **Recorded:** 2026-09-10T19:15:00Z  
+**Re-verified:** 2026-09-10T19:55:00Z (same ticket session: auth/check 200, athlete-context 200 READY, shell open)  
 **Tested Worker SHA:** `84ec8f110a2c5c4665fbf2867c780f112bacfddc`  
 **Core acceptance:** **FAIL**
 
@@ -70,13 +71,16 @@ Same synthetic ticket session: `/api/auth/check` returned **200** while `/api/at
 | Studio drafts / conflict / copy ≠ send / AI recovery | **PASS** | Same Studio test. |
 | Parent/coach permissions | **PASS** | Parent invited can read board (200); cannot author messages (404). Uninvited coach messages 404. Coach `/dashboard/passport` shows **Preview Coach Hayes**, not Reed. Coach `POST /api/passport/publish` and `share-link` for Reed's passport return **404**. Athlete cannot self-approve. |
 | Parent Passport approval | **PASS** | Parent Approve → “Approval complete”; sharing tab shows **Reviewed**. `passport.status` stays `pending_review` until publish (expected). |
-| Approved coach Passport share + revoke | **FAIL** | Publish returns redacted “Publish passport failed”. Live readiness **12** vs publish threshold **60**. Proof cards exist. Share links require `status=published`. Threshold was not lowered. |
+| Approved coach Passport share + revoke | **FAIL** | Publish returns redacted “Publish passport failed”. Live readiness **18** vs publish threshold **60** (earlier capture was 12). Proof cards exist. Share links require `status=published`. Threshold was not lowered. |
 | Cross-athlete denial | **PASS** | See coach 404s and own-athlete heading above. |
 | Planning completion ≠ logged workout | **PASS** | Autopilot copy does not claim a logged workout or auto-email. |
 | GameSpeed / Ledger | **not Connected** | Intelligence: “Sources not connected”. |
 | Human pilot | **NOT RUN** | No participant observations. |
 
-Playwright: `PLAYWRIGHT_BASE_URL=https://athletehouze.com` `AH_PRODUCTION_COMPLETION=required` `AH_AUTHENTICATED_ACCEPTANCE=required` `e2e/production-completion.spec.ts` — 2026-09-10, both journey tests failed only on unpublished Passport after mobile acceptance ran.
+Playwright against `https://athletehouze.com` on 2026-09-10:
+
+- `e2e/recovery-auth-split.spec.ts` — **passed** (15s). Same ticket session: auth/check 200 authenticated, athlete-context 200 `READY`/`ready`.
+- `e2e/production-completion.spec.ts` — both journey tests failed only on unpublished Passport after mobile and Studio paths ran.
 
 ---
 
@@ -84,8 +88,8 @@ Playwright: `PLAYWRIGHT_BASE_URL=https://athletehouze.com` `AH_PRODUCTION_COMPLE
 
 `publishAthletePassport` requires proof cards **and** `readinessScore >= 60`. The fixture draft after parent approval showed:
 
-- Readiness **12** (Profile 10, Performance 48, Content 0, Recruiting 0, Sponsor 0, Review 0)
-- Missing: performance assessment, content asset, recruiting targets on the Graph (board colleges are not Graph targets), sponsor data, recovery log, completed actions, weekly review, graph snapshot
+- Readiness **18** (Profile 20, Performance 72, Content 0, Recruiting 0, Sponsor 0, Review 0)
+- Missing: performance assessment, content asset, recruiting targets on the Graph (board colleges are not Graph targets), sponsor data, recovery log, weekly review
 - Momentum proof cards **present** (sponsor / recruiting / performance)
 
 Production redacts the threshold error to “Publish passport failed”. Captured from the preview tab, not guessed. Filling Graph height and completing Setup does not reach 60. Lowering the threshold or seeding fictional assessments would be a fake PASS.
