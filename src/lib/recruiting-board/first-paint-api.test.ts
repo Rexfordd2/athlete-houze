@@ -202,13 +202,19 @@ describe("GET /api/recruiting-board/[sessionId] result contract", () => {
 
   it("5. unauthenticated request returns 401", async () => {
     authMock.mockResolvedValue({ userId: null });
-    authMock.mockImplementation(async () => {
-      throw Object.assign(new Error("Authentication required"), {
-        name: "AuthenticationRequiredError",
-      });
-    });
     const res = await callGet(SESSION_ID);
     expect(res.status).toBe(401);
+  });
+
+  it("auth() runtime failure is 503, not a signed-out 401", async () => {
+    authMock.mockRejectedValue(
+      Object.assign(new Error("clerkMiddleware missing"), {
+        name: "Error",
+      }),
+    );
+    const res = await callGet(SESSION_ID);
+    expect(res.status).toBe(503);
+    expect(res.status).not.toBe(401);
   });
 
   it("6–7. cross-user and missing session fail closed (existence-hiding 404)", async () => {

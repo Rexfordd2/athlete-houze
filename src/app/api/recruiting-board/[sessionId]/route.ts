@@ -78,6 +78,8 @@ export async function GET(request: Request, context: RouteContext) {
       error instanceof Error &&
       (error.name === "OwnershipAuthorizationError" ||
         error.name === "AuthenticationRequiredError" ||
+        error.name === "AuthRuntimeError" ||
+        error.name === "InternalUserProvisioningError" ||
         error.name === "AccountDisabledError")
     ) {
       return ownershipErrorResponse(error);

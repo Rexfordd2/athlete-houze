@@ -4,11 +4,13 @@ import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import { canReadAthleteResource } from "@/lib/auth/athlete-authorization";
 import {
   AuthenticationRequiredError,
+  AuthRuntimeError,
   requireAuthenticatedIdentity,
 } from "@/lib/auth/identity";
 import { authorizeRecruitingBoardSession } from "@/lib/auth/authorize-board-session";
 import {
   AccountDisabledError,
+  InternalUserProvisioningError,
   OwnershipAuthorizationError,
   assertNotDemoAthleteOwnership,
   requireCurrentInternalUser,
@@ -41,6 +43,16 @@ import type { ClientRecruitingPackage } from "./types";
  * - Memory/test fallback: ownership lookups + board-only reads (no engine).
  */
 export const OWNED_BOARD_COLD_MAX_NEON_CALLS = 3;
+
+function isAuthRuntimeOrProvisioning(error: unknown): boolean {
+  return (
+    error instanceof AuthRuntimeError ||
+    error instanceof InternalUserProvisioningError ||
+    (error instanceof Error &&
+      (error.name === "AuthRuntimeError" ||
+        error.name === "InternalUserProvisioningError"))
+  );
+}
 
 export type OwnedBoardFirstPaintColdSafe = {
   access: { userId: string; athleteId: string };
@@ -358,6 +370,7 @@ export async function getOwnedBoardFirstPaintColdSafe(
     } catch (error) {
       if (error instanceof AccountDisabledError) throw error;
       if (error instanceof InvalidRecruitingSessionIdError) throw error;
+      if (isAuthRuntimeOrProvisioning(error)) throw error;
       if (request) {
         return loadClaimAuthorizedFirstPaint(normalized, request);
       }
@@ -382,6 +395,9 @@ export async function getOwnedBoardFirstPaintColdSafe(
 
     return { access, summary, client, building: readiness.building };
   } catch (error) {
+    if (isAuthRuntimeOrProvisioning(error)) {
+      throw error;
+    }
     if (
       error instanceof AuthenticationRequiredError ||
       error instanceof AccountDisabledError ||
