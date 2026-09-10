@@ -751,6 +751,16 @@ describe("createPassportShareLink", () => {
     expect(result.sharePath).toMatch(/^\/passport\/share\//);
   });
 
+  it("resolves 7-day share expiry and rejects past dates", async () => {
+    const { resolveShareExpiresAt } = await import("./create-passport-share-link");
+    const inSevenDays = resolveShareExpiresAt({ expiresInDays: 7 });
+    expect(inSevenDays).toBeInstanceOf(Date);
+    expect(inSevenDays!.getTime()).toBeGreaterThan(Date.now());
+    expect(() =>
+      resolveShareExpiresAt({ expiresAt: new Date(Date.now() - 1000) }),
+    ).toThrow(/future/i);
+  });
+
   it("blocks archived passport", async () => {
     const { createPassportShareLink } = await import("./create-passport-share-link");
     const db = mockShareLinkDb({

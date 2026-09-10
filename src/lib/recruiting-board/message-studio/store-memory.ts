@@ -337,6 +337,28 @@ export function createMemoryMessageStore(): RecruitingMessageStore {
       return cloneMessage(msg);
     },
 
+    async setParentReview(input) {
+      const msg = requireOwned(input.sessionId, input.messageId);
+      if (msg.versionToken !== input.versionToken) {
+        throw new MessageConcurrencyError();
+      }
+      if (!msg.parentReviewRequired) {
+        throw new MessageValidationError("Parent review is not required for this message.");
+      }
+      msg.parentReviewStatus = input.parentReviewStatus;
+      if (input.parentReviewStatus === "approved" && msg.status === "needs_parent_review") {
+        msg.status = "writing";
+      }
+      if (input.parentReviewStatus === "changes_requested") {
+        msg.status = "needs_parent_review";
+      }
+      msg.versionToken = newVersionToken();
+      msg.updatedAt = nowIso();
+      msg.lastEditedByUserId = input.editedByUserId ?? msg.lastEditedByUserId;
+      sharedDb.messages.set(msg.id, msg);
+      return cloneMessage(msg);
+    },
+
     async updateChecklist(input) {
       const msg = requireOwned(input.sessionId, input.messageId);
       if (msg.versionToken !== input.versionToken) {

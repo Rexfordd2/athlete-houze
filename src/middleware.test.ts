@@ -206,6 +206,16 @@ describe("Clerk middleware coverage for public football flow", () => {
     expect(clerkCallbackBody).not.toContain("/api/auth/check");
   });
 
+  it("keeps /api/athlete-context on Clerk context without protect", () => {
+    const privateMatcher = source.slice(
+      source.indexOf("const isPrivateAthleteSurface"),
+      source.indexOf("const isRecruitingBoardClaimSave"),
+    );
+    expect(privateMatcher).not.toContain("/api/athlete-context");
+    expect(source).toContain("isAthleteContextApi");
+    expect(clerkCallbackBody).toContain("isAthleteContextApi(request)");
+  });
+
   it("protects private dashboard routes", () => {
     expect(source).toContain("/dashboard/recruiting-board");
     expect(source).toContain("/dashboard/fitmap");

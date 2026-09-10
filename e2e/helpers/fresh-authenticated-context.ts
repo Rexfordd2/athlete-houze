@@ -31,24 +31,37 @@ export async function createFreshAuthenticatedContextForExistingUser(
   browser: Browser,
   emailAddress: string,
 ): Promise<FreshAuthenticatedContext> {
-  const context = await browser.newContext();
+  const context = await browser.newContext({
+    baseURL: PREVIEW_BASE,
+  });
   const page = await context.newPage();
 
   // Token must be registered before any Clerk or application navigation.
   await setupClerkTestingToken({ context });
   await setupClerkTestingToken({ page });
 
-  // Public surface that boots Clerk without private board data.
-  await page.goto("/football", {
+  // Sign-in route always mounts Clerk; marketing /football can win the race
+  // where setActive succeeds in JS but the next private document still 302s.
+  await page.goto("/sign-in", {
     waitUntil: "domcontentloaded",
     timeout: 120_000,
   });
+  await page.waitForFunction(
+    () => Boolean((window as { Clerk?: unknown }).Clerk),
+    null,
+    { timeout: 60_000 },
+  );
 
   // Supported testing API: finds user by email, creates a sign-in token, ticket strategy.
   // Does not drive the client-trust OTP UI.
   await clerk.signIn({ page, emailAddress });
+  await page.waitForFunction(
+    () => Boolean((window as { Clerk?: { session?: unknown } }).Clerk?.session),
+    null,
+    { timeout: 30_000 },
+  );
 
-  const auth = await page.request.get(`${PREVIEW_BASE}/api/auth/check`);
+  const auth = await page.request.get("/api/auth/check");
   if (auth.status() !== 200) {
     await context.close().catch(() => undefined);
     throw new Error(`fresh-context auth/check expected 200, got ${auth.status()}`);
@@ -57,6 +70,24 @@ export async function createFreshAuthenticatedContextForExistingUser(
   if (!body.authenticated) {
     await context.close().catch(() => undefined);
     throw new Error("fresh-context auth/check not authenticated");
+  }
+
+  await page.goto("/dashboard/auth-check", { waitUntil: "domcontentloaded" });
+  if (/\/sign-in/i.test(page.url())) {
+    await clerk.signIn({ page, emailAddress }).catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!/already signed in/i.test(message)) throw error;
+    });
+    await page.goto("/dashboard/auth-check", { waitUntil: "domcontentloaded" });
+  }
+  if (/\/sign-in/i.test(page.url())) {
+    const cookieNames = (await context.cookies())
+      .map((cookie) => cookie.name)
+      .filter((name) => /clerk|session|client_uat/i.test(name));
+    await context.close().catch(() => undefined);
+    throw new Error(
+      `fresh-context HTML auth-check redirected to Sign in (api/auth/check was 200; cookie names: ${cookieNames.join(",") || "none"}).`,
+    );
   }
 
   // Fail fast if Clerk fell back to a client-trust challenge despite testing helpers.

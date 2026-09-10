@@ -1,6 +1,6 @@
 import "server-only";
 
-import { db } from "@/db/client";
+import { db, withDbTimeout } from "@/db/client";
 import { findLatestSessionIdForAthlete } from "@/lib/auth/authenticated-session-owner";
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
 import { readOpenAutopilotActions, readRecentCompletedAutopilotActions } from "@/lib/autopilot/read-actions";
@@ -73,7 +73,11 @@ export async function loadNextStep(input: {
 
   if (sessionId && !sessionUnavailable) {
     try {
-      const firstPaint = await getOwnedRecruitingBoardFirstPaint(sessionId);
+      const firstPaint = await withDbTimeout(
+        getOwnedRecruitingBoardFirstPaint(sessionId),
+        8_000,
+        "owned-board-first-paint",
+      );
       if (firstPaint) {
         const client = firstPaint.client;
         decisionInput.status = client.status;

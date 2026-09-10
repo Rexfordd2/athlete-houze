@@ -4,6 +4,12 @@ import {
   ownershipErrorResponse,
   requireApiOwnedSession,
 } from "@/lib/auth/api-guards";
+import { requireStudioAuthor } from "@/lib/recruiting-board/message-studio/studio-auth";
+import {
+  approvedFactStringsFromAthlete,
+  copiedOutcomeBlockedReason,
+  validateMessageForCopy,
+} from "@/lib/recruiting-board/message-studio/safety";
 import {
   assertRecruitingBoardAthleteMutationsAllowed,
   redactErrorForClient,
@@ -27,7 +33,6 @@ import {
   isReviewChecklistComplete,
   MESSAGE_STATUSES,
 } from "@/lib/recruiting-board/message-studio/types";
-import { validateMessageForCopy } from "@/lib/recruiting-board/message-studio/safety";
 import { isLiveAiConfigured } from "@/lib/recruiting-board/message-studio/ai-assist";
 import { buildRecruitFitBrief } from "@/lib/recruiting-board/message-studio/fit-intelligence";
 import { buildClaimLedger } from "@/lib/recruiting-board/message-studio/claim-ledger";
@@ -97,6 +102,8 @@ export async function GET(request: Request, context: RouteContext) {
       graduationYear: athleteContext.graduationYear,
       filmUrl: athleteContext.filmUrl,
       profileUrl: athleteContext.profileUrl,
+      approvedPassportShareUrl: athleteContext.approvedPassportShareUrl,
+      approvedFactStrings: approvedFactStringsFromAthlete(athleteContext),
     });
 
     const doNotUse =
@@ -185,7 +192,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   let access;
   try {
-    access = await requireApiOwnedSession(sessionId, "write", request);
+    access = await requireStudioAuthor(sessionId, request);
   } catch (error) {
     return ownershipErrorResponse(error);
   }
@@ -229,6 +236,35 @@ export async function PATCH(request: Request, context: RouteContext) {
           { error: "Complete the review checklist before marking ready to copy." },
           { status: 400 },
         );
+      }
+      const sessionStore = getRecruitingSessionStore();
+      const session = await sessionStore.getSession(sessionId);
+      const athleteContext = await loadAthleteMessageContext(
+        session?.intake,
+        access.athleteId,
+      );
+      const safety = validateMessageForCopy({
+        subject: body.subject,
+        greeting: body.greeting ?? existing.greeting,
+        body: body.body,
+        closing: body.closing ?? existing.closing,
+        schoolName: existing.organizationName,
+        athleteName: athleteContext.displayName,
+        position: athleteContext.position,
+        graduationYear: athleteContext.graduationYear,
+        filmUrl: athleteContext.filmUrl,
+        profileUrl: athleteContext.profileUrl,
+        approvedPassportShareUrl: athleteContext.approvedPassportShareUrl,
+        approvedFactStrings: approvedFactStringsFromAthlete(athleteContext),
+      });
+      const blocked = copiedOutcomeBlockedReason({
+        isPracticeDraft: existing.isPracticeDraft,
+        parentReviewRequired: existing.parentReviewRequired,
+        parentReviewStatus: existing.parentReviewStatus,
+        safety,
+      });
+      if (blocked) {
+        return NextResponse.json({ error: blocked }, { status: 400 });
       }
     }
 

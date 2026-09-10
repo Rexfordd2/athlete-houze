@@ -15,6 +15,7 @@
  * Credentials load from `e2e/.env.clerk.testing.local` — the same file
  * `playwright.config.ts` reads. See `clerk-testing-env.ts`.
  */
+import { clerk } from "@clerk/testing/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createFreshAuthenticatedContextForExistingUser } from "./fresh-authenticated-context";
 import {
@@ -173,6 +174,63 @@ export function fixtureNameForEmail(email: string): string {
   return FIXTURE_IDENTITY.athlete.displayName;
 }
 
+async function isClerkSignInScreen(page: Page): Promise<boolean> {
+  if (/\/sign-in(?:\/|$|\?)/i.test(page.url())) return true;
+  return (
+    (await page.getByRole("heading", { name: /^sign in$/i }).count()) > 0
+  );
+}
+
+async function clerkBrowserSessionPresent(page: Page): Promise<boolean> {
+  return page
+    .evaluate(() =>
+      Boolean((window as { Clerk?: { session?: unknown } }).Clerk?.session),
+    )
+    .catch(() => false);
+}
+
+/**
+ * Ticket sign-in can complete `/api/auth/check` on a public page while the
+ * following `/dashboard` document still lands on Clerk's Sign in screen.
+ * Retry the supported ticket helper on that screen before treating the
+ * identity as ready. If Clerk already has a session, just leave Sign in.
+ */
+async function recoverDashboardSession(page: Page, email: string): Promise<void> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (await clerkBrowserSessionPresent(page)) {
+      if (await isClerkSignInScreen(page)) {
+        await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      }
+      await page.waitForTimeout(1_500);
+      if (await isClerkSignInScreen(page)) continue;
+      return;
+    }
+    if (!(await isClerkSignInScreen(page))) return;
+    await page.waitForFunction(
+      () => Boolean((window as { Clerk?: unknown }).Clerk),
+      null,
+      { timeout: 30_000 },
+    );
+    try {
+      await clerk.signIn({ page, emailAddress: email });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!/already signed in/i.test(message)) throw error;
+    }
+    await expect
+      .poll(async () => (await page.request.get("/api/auth/check")).status(), {
+        timeout: 30_000,
+      })
+      .toBe(200);
+    await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+  }
+  if (await isClerkSignInScreen(page)) {
+    throw new Error(
+      `Expected an authenticated dashboard after ticket sign-in; still on ${page.url()}.`,
+    );
+  }
+}
+
 /**
  * Sign in and open a dashboard surface, resolving the athlete gateway first.
  *
@@ -190,8 +248,9 @@ export async function signInWithAthleteRecord(
     email,
   );
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+  await recoverDashboardSession(page, email);
   await settleAthleteGateway(page, fixtureNameForEmail(email));
-  await selectFixtureAthleteIfNeeded(page, fixtureNameForEmail(email));
+  await selectFixtureAthleteIfNeeded(page, fixtureNameForEmail(email), email);
   return { context, page };
 }
 
@@ -276,6 +335,100 @@ async function settleAthleteGateway(page: Page, displayName: string): Promise<vo
   }
 }
 
+async function readAthleteGateway(page: Page): Promise<{
+  httpStatus: number;
+  status: string;
+  reasonCode: string;
+}> {
+  const res = await page.request.get("/api/athlete-context", {
+    headers: { Accept: "application/json" },
+  });
+  const body = (await res.json().catch(() => ({}))) as {
+    status?: unknown;
+    reasonCode?: unknown;
+  };
+  return {
+    httpStatus: res.status(),
+    status: typeof body.status === "string" ? body.status : "unknown",
+    reasonCode: typeof body.reasonCode === "string" ? body.reasonCode : "unknown",
+  };
+}
+
+/**
+ * The first `/dashboard` document can stream chrome before the athlete
+ * gateway is ready: Clerk's user menu is present, the loading slot is still
+ * the page, and `[data-active-athlete]` is missing. Follow the gateway
+ * (setup, reload, or ticket recovery) instead of treating an empty shell as
+ * success.
+ */
+async function waitForActiveAthleteBadge(
+  page: Page,
+  displayName: string,
+  emailForRecovery?: string,
+): Promise<void> {
+  const badge = page.locator("[data-active-athlete]").first();
+  const appeared = async (timeout: number) =>
+    badge
+      .waitFor({ state: "visible", timeout })
+      .then(() => true)
+      .catch(() => false);
+
+  let gateway = {
+    httpStatus: 0,
+    status: "unknown",
+    reasonCode: "unknown",
+  };
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    if (await appeared(8_000)) return;
+    gateway = await readAthleteGateway(page);
+
+    const authCheckOk =
+      (await page.request.get("/api/auth/check")).status() === 200;
+
+    if (
+      (gateway.status === "SIGNED_OUT" || (await isClerkSignInScreen(page))) &&
+      !authCheckOk
+    ) {
+      if (!emailForRecovery) {
+        throw new Error(
+          `Expected the dashboard athlete shell; landed on Sign in (${page.url()}).`,
+        );
+      }
+      await recoverDashboardSession(page, emailForRecovery);
+      continue;
+    }
+
+    if ((await isClerkSignInScreen(page)) && authCheckOk) {
+      await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      continue;
+    }
+
+    if (
+      gateway.status === "NO_ATHLETE_LINK" ||
+      gateway.status === "PROFILE_INCOMPLETE" ||
+      gateway.status === "CONSENT_UPDATE_REQUIRED"
+    ) {
+      await page.goto("/dashboard/setup", { waitUntil: "domcontentloaded" });
+      await completeSetupIfOffered(page, displayName);
+      await settleAthleteGateway(page, displayName);
+      continue;
+    }
+
+    if (gateway.status === "SERVER_ERROR") {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      continue;
+    }
+
+    await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+    if (await appeared(12_000)) return;
+  }
+
+  throw new Error(
+    `Expected [data-active-athlete] for "${displayName}" on ${page.url()} (athlete-context ${gateway.httpStatus} ${gateway.status}/${gateway.reasonCode}; auth/check ${(await page.request.get("/api/auth/check")).status()}).`,
+  );
+}
+
 /**
  * Put this page on the named fixture athlete when a selector is present.
  *
@@ -285,14 +438,11 @@ async function settleAthleteGateway(page: Page, displayName: string): Promise<vo
 export async function selectFixtureAthleteIfNeeded(
   page: Page,
   displayName: string,
+  emailForRecovery?: string,
 ): Promise<void> {
   // Coach/trainer Home redirects away from /dashboard; wait for the shell.
   await page.waitForLoadState("domcontentloaded");
-  await expect
-    .poll(async () => page.locator("[data-active-athlete]").count(), {
-      timeout: 30_000,
-    })
-    .toBeGreaterThan(0);
+  await waitForActiveAthleteBadge(page, displayName, emailForRecovery);
 
   const selector = page.locator("#active-athlete-select");
   // Hydration can briefly render the single-athlete badge before the selector.

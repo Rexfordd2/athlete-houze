@@ -238,6 +238,8 @@ function EvidenceTab({
                 data-graph-measurement-value={row.value ?? ""}
                 data-graph-measurement-unit={row.unit ?? ""}
                 data-graph-measurement-source={row.source}
+                data-graph-measurement-observed-at={row.observedAt}
+                data-graph-measurement-visibility={row.visibility}
                 className="rounded-sm border border-white/10 bg-black/20 p-4"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

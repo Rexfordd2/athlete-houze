@@ -13,6 +13,7 @@ import {
   publishAthletePassport,
   createPassportShareLink,
   revokePassportShareLink,
+  resolveShareExpiresAt,
   reviewerFromActor,
 } from "@/lib/passport";
 import {
@@ -183,6 +184,7 @@ export async function publishPassportAction(passportId: string) {
 export async function createPassportShareLinkAction(
   passportId: string,
   audience: "parent" | "coach" | "recruiter" | "sponsor" | "operator" | "demo",
+  options?: { expiresInDays?: number | null; expiresAt?: string | null },
 ) {
   try {
     const limited = checkRateLimit("passport:share-create", {
@@ -193,10 +195,15 @@ export async function createPassportShareLinkAction(
       return { success: false as const, error: "Too many requests" };
     }
     const { passport, actor } = await authorizePassportWrite(passportId);
+    const expiresAt = resolveShareExpiresAt({
+      expiresAt: options?.expiresAt,
+      expiresInDays: options?.expiresInDays,
+    });
     const result = await createPassportShareLink(db, {
       athleteId: passport.athleteId,
       passportId,
       audience,
+      expiresAt,
       actor,
     });
     revalidatePassportSurfaces();

@@ -39,8 +39,10 @@ export function PassportSharingActions({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [audience, setAudience] = useState<ShareAudience>("coach");
+  const [expiresInDays, setExpiresInDays] = useState<"" | "7" | "30" | "90">("7");
   const [reason, setReason] = useState("");
   const audienceId = useId();
+  const expiryId = useId();
   const reasonId = useId();
 
   function run(label: string, action: () => Promise<ActionResult>) {
@@ -60,7 +62,7 @@ export function PassportSharingActions({
   const approvalBlocked = humanReviewRequired && approvalStatus !== "approved";
 
   return (
-    <GlassPanel>
+    <GlassPanel data-passport-id={passportId}>
       <h2 className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
         Publication and sharing
       </h2>
@@ -145,12 +147,39 @@ export function PassportSharingActions({
                 ))}
               </select>
             </div>
+            <div>
+              <label
+                htmlFor={expiryId}
+                className="block font-hud text-xs uppercase tracking-[0.18em] text-muted"
+              >
+                Expires
+              </label>
+              <select
+                id={expiryId}
+                value={expiresInDays}
+                onChange={(event) =>
+                  setExpiresInDays(event.target.value as "" | "7" | "30" | "90")
+                }
+                className="mt-1 min-h-11 rounded-sm border border-white/15 bg-black/40 px-3 text-sm text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+              >
+                <option value="7">In 7 days</option>
+                <option value="30">In 30 days</option>
+                <option value="90">In 90 days</option>
+                <option value="">No expiry</option>
+              </select>
+            </div>
             <GlowButton
               variant="ghost"
               disabled={pending || !published}
               onClick={() =>
                 run("Share link", () =>
-                  createPassportShareLinkAction(passportId, audience),
+                  createPassportShareLinkAction(
+                    passportId,
+                    audience,
+                    expiresInDays
+                      ? { expiresInDays: Number(expiresInDays) }
+                      : undefined,
+                  ),
                 )
               }
             >

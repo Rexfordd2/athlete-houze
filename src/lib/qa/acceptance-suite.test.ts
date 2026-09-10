@@ -165,6 +165,7 @@ describe("a run without credentials says so instead of passing", () => {
       "e2e/retained-tools/autopilot-next-step.spec.ts": ["clerk", "athlete"],
       "e2e/retained-tools/parent-invitation.spec.ts": ["clerk", "athlete", "parent"],
       "e2e/retained-tools/coach-invitation.spec.ts": ["clerk", "athlete", "coach"],
+      "e2e/production-completion.spec.ts": ["clerk", "athlete", "parent", "coach"],
     };
 
     for (const [file, capabilities] of Object.entries(expected)) {
