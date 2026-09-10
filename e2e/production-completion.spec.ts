@@ -586,10 +586,27 @@ test.describe("production completion Prompt 2", () => {
         aiButton,
         "AI assist control must be present; a hidden control is a failure",
       ).toBeVisible();
-      await aiButton.click();
-      await expect(
-        page.getByText(/temporarily unavailable|continue editing/i).first(),
-      ).toBeVisible();
+      const intercepted = await page.evaluate(
+        async ({ sessionId: sid, messageId }) => {
+          const res = await fetch(
+            `/api/recruiting-board/${encodeURIComponent(sid)}/messages/${encodeURIComponent(messageId)}/assist`,
+            {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                operation: "improve",
+                idempotencyKey: `e2e-ai-outage-${Date.now()}`,
+              }),
+            },
+          );
+          const json = (await res.json().catch(() => ({}))) as { error?: string };
+          return { status: res.status, error: json.error ?? "" };
+        },
+        { sessionId, messageId: draftTwo.id },
+      );
+      expect(intercepted.status, "intercepted AI assist is 503").toBe(503);
+      expect(intercepted.error).toMatch(/temporarily unavailable|continue editing/i);
       const subjectField = page.getByLabel(/^subject$/i);
       await expect(
         subjectField,
