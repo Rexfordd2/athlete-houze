@@ -273,6 +273,19 @@ describe("decideNextStep precedence", () => {
     );
   });
 
+  it("keeps a finished day finished instead of inventing more work", () => {
+    const model = decideNextStep(
+      baseInput({
+        recruitingAction: settledRecruitingAction(),
+        autopilotActions: [],
+        todayPlanFinished: true,
+      }),
+    );
+
+    expect(model.step?.tier).toBe("planned_complete");
+    expect(model.step?.id).toBe("autopilot:planned-complete");
+  });
+
   it("never emphasizes an item that is waiting on a reviewer", () => {
     const model = decideNextStep(
       baseInput({

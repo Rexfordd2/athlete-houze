@@ -24,6 +24,8 @@ export const NEXT_STEP_TIERS = [
   "sprint_obligation",
   /** Saved, actionable, due work the athlete can execute now. */
   "autopilot_due",
+  /** Today's saved Autopilot work is finished. */
+  "planned_complete",
   /** Useful but non-blocking recruiting suggestion. */
   "recruiting_suggestion",
 ] as const;

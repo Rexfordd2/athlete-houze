@@ -60,6 +60,8 @@ export interface DecideNextStepInput {
   } | null;
   /** Saved open Autopilot actions, already authorized for this athlete. */
   autopilotActions: readonly AutopilotActionRow[];
+  /** True when today's saved Autopilot work exists and is already finished. */
+  todayPlanFinished?: boolean;
   provenance: RecommendationProvenance;
   loadError: string | null;
 }
@@ -188,6 +190,25 @@ export function decideNextStep(input: DecideNextStepInput): NextStepModel {
         blocking: false,
         dueAt: action.dueDate?.toISOString() ?? null,
         autopilotActionId: action.id,
+      },
+    };
+  }
+
+  if (input.todayPlanFinished) {
+    return {
+      ...base,
+      step: {
+        id: "autopilot:planned-complete",
+        tier: "planned_complete",
+        title: "Today's planned work is complete",
+        reason:
+          "You finished the saved actions for today. Refresh still shows that completed work. New work is not invented just to expose a Complete button.",
+        href: "/dashboard/autopilot",
+        ctaLabel: "See what you finished",
+        estimatedEffort: null,
+        blocking: false,
+        dueAt: null,
+        autopilotActionId: null,
       },
     };
   }

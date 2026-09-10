@@ -9,10 +9,10 @@ const statusStyles: Record<ApprovalStatus, string> = {
 };
 
 const statusLabels: Record<ApprovalStatus, string> = {
-  draft: "Draft",
-  needs_review: "Needs Review",
-  approved: "Approved",
-  rejected: "Rejected",
+  draft: "Suggested",
+  needs_review: "Needs review",
+  approved: "Reviewed",
+  rejected: "Needs information",
 };
 
 interface ReviewBadgeProps {

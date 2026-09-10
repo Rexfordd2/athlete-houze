@@ -58,16 +58,34 @@ export const trainingPrescriptionAgent: AgentDefinition = {
   outputSchema: trainingPrescriptionOutputSchema,
   promptTemplate: (_input, graph) =>
     `Prescribe training for ${graph.displayName} targeting ${graph.weaknesses.join(", ")}.`,
-  requiresHumanReview: false,
+  requiresHumanReview: true,
   async run(_input, ctx) {
     // TODO: OpenAI integration
     const { graph } = ctx;
+    const position = graph.athlete.positionCode?.trim();
+    const weakness = graph.weaknesses[0]?.trim();
+    if (!position && !weakness) {
+      return stubResult({
+        trainingMission: "Plan today's training with a coach or parent",
+        trainingWhy:
+          "Saved profile notes are not enough for a specific workout. This is a planning step, not a prescription.",
+        durationMinutes: 0,
+        drills: [
+          "List available time and equipment",
+          "Note any pain or injury questions for a coach",
+        ],
+      }, 0.45);
+    }
     return stubResult({
-      trainingMission: "Release drill + first-step angle work",
-      trainingWhy: `Improves top-of-route separation — critical for ${graph.archetype} role in spread/RPO systems.`,
-      durationMinutes: 45,
-      drills: ["Release rep series", "First-step angle cones", "Slot break acceleration"],
-    }, 0.88);
+      trainingMission: weakness
+        ? `Organize practice around saved focus: ${weakness}`
+        : `Organize one ${position} preparation block with a coach`,
+      trainingWhy: `Uses saved ${position ?? "athlete"} notes. This is suggested guidance, not a medical or talent grade.`,
+      durationMinutes: 0,
+      drills: weakness
+        ? [`Review ${weakness} with a coach`, "Stop if anything hurts"]
+        : ["Write the session plan", "Confirm equipment and time"],
+    }, 0.55);
   },
 };
 
@@ -91,11 +109,17 @@ export const playStyleIdentityAgent: AgentDefinition = {
   async run(_input, ctx) {
     // TODO: OpenAI integration
     const { graph } = ctx;
+    const archetype = graph.archetype?.trim();
+    const knownArchetype =
+      archetype && archetype.toLowerCase() !== "athlete" ? archetype : null;
     return stubResult({
-      playStyleFit:
-        "Spread/RPO tempo — quick breaks, contested catches, and YAC translate directly to slot usage.",
-      identityTags: [graph.archetype, graph.brandLane, ...graph.targetOffenseStyles],
-    }, 0.84);
+      playStyleFit: knownArchetype
+        ? `Saved identity: ${knownArchetype}`
+        : "Play-style fit is unknown until it is saved on your profile.",
+      identityTags: [knownArchetype, graph.athlete.positionCode].filter(
+        (value): value is string => Boolean(value),
+      ),
+    }, 0.6);
   },
 };
 
@@ -121,10 +145,14 @@ export const schoolFitScoutAgent: AgentDefinition = {
     // TODO: OpenAI integration
     const target = ctx.graph.topRecruitingTarget;
     return stubResult({
-      topSchool: target?.schoolName ?? "University of Oregon",
-      fitReason: "Spread tempo offense maximizes slot/YAC skill set",
-      fitScore: target?.fitScore ?? 88,
-    }, 0.82);
+      topSchool: target?.schoolName ?? "Unknown school",
+      fitReason: target
+        ? (target.offenseStyle
+          ? `Saved board notes: ${target.offenseStyle}`
+          : "Saved school-fit notes from your board")
+        : "No school-fit reason is saved yet. Research one pathway on FitMap.",
+      fitScore: target?.fitScore ?? 0,
+    }, target ? 0.7 : 0.4);
   },
 };
 
@@ -150,11 +178,14 @@ export const recruitingOutreachAgent: AgentDefinition = {
     // TODO: OpenAI integration
     const { graph } = ctx;
     const target = graph.topRecruitingTarget;
+    const position = graph.athlete.positionCode?.trim();
     return stubResult({
-      recruitingMessageDraft: `Coach ${target?.coachName ?? "Rivera"} — I'm ${graph.displayName} (${graph.gradYear} WR). I run a slot/YAC role in a spread/RPO system and I'm focused on release detail and contested catch toughness. Would love to share my latest training cut and spring schedule.`,
-      targetSchool: target?.schoolName ?? "University of Oregon",
-      coachRole: target?.coachRole ?? "Wide Receivers GA",
-    }, 0.79);
+      recruitingMessageDraft: target
+        ? `Coach${target.coachName ? ` ${target.coachName}` : ""} — I'm ${graph.displayName}${position ? ` (${position}` : ""}${graph.gradYear ? `${position ? ", " : " ("}${graph.gradYear}` : ""}${position || graph.gradYear ? ")" : ""}. I would like to share saved film and ask about the next recruiting step. This is a draft, not a send.`
+        : `Prepare a research note for one program on Recruiting FitMap. Do not send email or SMS from Autopilot.`,
+      targetSchool: target?.schoolName ?? "Unknown school",
+      coachRole: target?.coachRole ?? "Unknown role",
+    }, target ? 0.7 : 0.4);
   },
 };
 
@@ -181,11 +212,11 @@ export const contentDirectorAgent: AgentDefinition = {
     // TODO: OpenAI integration
     const { graph } = ctx;
     return stubResult({
-      captureTask: `Film release rep + angle drill; 15s vertical for ${graph.brandLane}`,
-      suggestedHook: `${graph.brandLane}: Detail beats hype — slot reps that translate`,
-      platform: "instagram",
-      format: "reel",
-    }, 0.83);
+      captureTask: "Organize one existing clip or still — a public upload is not required",
+      suggestedHook: graph.brandLane?.trim() || "Saved work, not hype",
+      platform: "unknown",
+      format: "any",
+    }, 0.5);
   },
 };
 
@@ -209,10 +240,11 @@ export const editingAgent: AgentDefinition = {
   async run(_input, ctx) {
     // TODO: OpenAI integration
     const { graph } = ctx;
+    const position = graph.athlete.positionCode?.trim();
     return stubResult({
-      suggestedCaption: `${graph.brandLane}: Release, angle, finish. Underdog technician mode — one rep sharper than yesterday. #SlotWR #2027`,
-      hashtags: ["SlotWR", "2027", "UnderdogTechnician", "SpreadOffense"],
-    }, 0.81);
+      suggestedCaption: `${graph.displayName} — training note`,
+      hashtags: position ? [position] : [],
+    }, 0.5);
   },
 };
 
@@ -264,12 +296,14 @@ export const sponsorFitAgent: AgentDefinition = {
   async run(_input, ctx) {
     // TODO: OpenAI integration
     const { graph } = ctx;
-    const topCategory = graph.sponsorFitCategories[0] ?? "recovery";
+    const topCategory = graph.sponsorFitCategories[0];
     return stubResult({
-      sponsorReadinessStep: `Log 2 recovery sessions this week to unlock ${topCategory} brand category`,
-      topCategory,
-      readinessScore: 62,
-    }, 0.8);
+      sponsorReadinessStep: graph.topOpportunityUnlock
+        ? graph.topOpportunityUnlock
+        : "No sponsor unlock is saved yet. Organize one proof item first.",
+      topCategory: topCategory ?? "unknown",
+      readinessScore: 0,
+    }, topCategory ? 0.6 : 0.4);
   },
 };
 
@@ -319,10 +353,14 @@ export const alumniImpactAgent: AgentDefinition = {
   requiresHumanReview: false,
   async run(_input, ctx) {
     // TODO: OpenAI integration
+    const credits = ctx.graph.brandOpportunity.alumniCredits.length;
     return stubResult({
-      unlockCondition: ctx.graph.topOpportunityUnlock ?? "Complete 4 training sessions in 2 weeks for alumni credits",
-      impactSummary: "Alumni fund rewards consistent training and community visibility",
-    }, 0.78);
+      unlockCondition: ctx.graph.topOpportunityUnlock ?? "No alumni unlock is saved yet",
+      impactSummary:
+        credits > 0
+          ? `Saved alumni records: ${credits} credit${credits === 1 ? "" : "s"} on file.`
+          : "No alumni benefit is confirmed from saved records.",
+    }, credits > 0 ? 0.7 : 0.4);
   },
 };
 
@@ -347,15 +385,18 @@ export const parentConfidenceAgent: AgentDefinition = {
   async run(_input, ctx) {
     // TODO: OpenAI integration
     const { graph } = ctx;
+    const recentSessions = graph.performance.trainingSessions.length;
     return stubResult({
-      parentSummary: `${graph.displayName} is progressing on release technique and recruiting outreach. Training consistency is strong; separation work remains the focus area this week.`,
-      talkingPoints: [
-        "Training plan targets route separation — measurable weekly progress",
-        "Recruiting outreach draft ready for review before sending",
-        "Content strategy supports brand without overexposure",
-      ],
-      safetyNote: "Recovery logged; no overload flags this week.",
-    }, 0.87);
+      parentSummary:
+        recentSessions > 0
+          ? `${graph.displayName} has ${recentSessions} saved training record${recentSessions === 1 ? "" : "s"} on file.`
+          : `${graph.displayName}: no training activity recorded yet.`,
+      talkingPoints: graph.goals.length
+        ? graph.goals.slice(0, 2)
+        : ["Saved goals are not recorded yet"],
+      safetyNote:
+        "Pain, injury, and load questions stay unknown until a coach or trainer records them. This is not a medical clearance.",
+    }, 0.6);
   },
 };
 

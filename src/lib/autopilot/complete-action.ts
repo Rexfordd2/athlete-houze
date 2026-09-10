@@ -24,7 +24,7 @@ import type { MomentumScores } from "@/lib/athlete-graph/types";
 import { createReviewEvent } from "@/lib/reviews/create-review-event";
 import type { CompletionPayload } from "./action-schemas";
 import type { AutopilotActionRow } from "./create-actions-from-plan";
-import { autopilotActions } from "@/db/schema";
+import { ACTION_KEYS, autopilotActions } from "@/db/schema";
 
 export interface AlumniCreditResult {
   awarded: boolean;
@@ -45,6 +45,24 @@ export interface CompleteActionResult {
 
 type TransactionClient = DbExecutor;
 
+function reportedDurationMinutes(
+  payload: CompletionPayload,
+): number | null {
+  return typeof payload.durationMinutes === "number" &&
+    Number.isFinite(payload.durationMinutes) &&
+    payload.durationMinutes > 0
+    ? payload.durationMinutes
+    : null;
+}
+
+function existingDomainId(
+  action: AutopilotActionRow,
+  key: string,
+): string | undefined {
+  const value = action.metadata?.[key];
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
 async function createDomainRecord(
   db: TransactionClient,
   action: AutopilotActionRow,
@@ -53,18 +71,35 @@ async function createDomainRecord(
   domainIds: Record<string, unknown>;
   alumniCreditResult?: AlumniCreditResult;
 }> {
-  const created: Record<string, unknown> = {};
+  const created: Record<string, unknown> = {
+    evidenceKind: payload.evidenceKind ?? "self_reported",
+    plannedDurationMinutes: null,
+    recordedDurationMinutes: null,
+  };
   let alumniCreditResult: AlumniCreditResult | undefined;
+
+  if (action.actionKey === ACTION_KEYS.fitmap) {
+    created.fitMapReviewedAt = new Date().toISOString();
+    created.outreachDelivery = "none";
+    return { domainIds: created };
+  }
 
   switch (action.category) {
     case "training": {
+      const existingId = existingDomainId(action, "trainingSessionId");
+      if (existingId) {
+        created.trainingSessionId = existingId;
+        break;
+      }
+      const durationMinutes = reportedDurationMinutes(payload);
+      created.recordedDurationMinutes = durationMinutes;
       const [session] = await db
         .insert(trainingSessions)
         .values({
           athleteId: action.athleteId,
           sessionType: "autopilot",
           focus: action.title,
-          durationMinutes: 45,
+          durationMinutes,
           completed: true,
           notes: payload.notes ?? action.description,
           scheduledAt: new Date(),
@@ -74,6 +109,16 @@ async function createDomainRecord(
       break;
     }
     case "content": {
+      const existingId = existingDomainId(action, "uploadedContentAssetId");
+      if (existingId) {
+        created.uploadedContentAssetId = existingId;
+        break;
+      }
+      const evidenceUrl = payload.evidenceUrl?.trim();
+      if (!evidenceUrl) {
+        created.evidenceMissing = true;
+        break;
+      }
       const [asset] = await db
         .insert(contentAssets)
         .values({
@@ -81,7 +126,7 @@ async function createDomainRecord(
           assetType: "video",
           title: action.title,
           description: action.description,
-          url: payload.evidenceUrl || "https://demo.athletehouze.com/content/placeholder",
+          url: evidenceUrl,
           status: "ready",
         })
         .returning({ id: contentAssets.id });
@@ -89,17 +134,29 @@ async function createDomainRecord(
       break;
     }
     case "recruiting": {
+      if (action.actionKey === ACTION_KEYS.fitmap) {
+        created.fitMapReviewedAt = new Date().toISOString();
+        created.outreachDelivery = "none";
+        break;
+      }
+      const existingId = existingDomainId(action, "coachOutreachId");
+      if (existingId) {
+        created.coachOutreachId = existingId;
+        created.outreachDelivery = "draft";
+        break;
+      }
       const [outreach] = await db
         .insert(coachOutreach)
         .values({
           athleteId: action.athleteId,
           messageDraft: action.description,
-          coachRole: "GA",
-          status: "sent",
-          sentAt: new Date(),
+          coachRole: "unknown",
+          status: "draft",
+          sentAt: null,
         })
         .returning({ id: coachOutreach.id });
       if (outreach) created.coachOutreachId = outreach.id;
+      created.outreachDelivery = "draft";
       break;
     }
     case "opportunity": {
@@ -157,15 +214,22 @@ async function createDomainRecord(
       break;
     }
     case "recovery": {
+      const existingId = existingDomainId(action, "trainingSessionId");
+      if (existingId) {
+        created.trainingSessionId = existingId;
+        break;
+      }
+      const durationMinutes = reportedDurationMinutes(payload);
+      created.recordedDurationMinutes = durationMinutes;
       const [session] = await db
         .insert(trainingSessions)
         .values({
           athleteId: action.athleteId,
           sessionType: "recovery",
           focus: action.title,
-          durationMinutes: 15,
+          durationMinutes,
           completed: true,
-          notes: payload.notes ?? "Recovery session logged via autopilot",
+          notes: payload.notes ?? "Recovery notes logged via autopilot",
           scheduledAt: new Date(),
         })
         .returning({ id: trainingSessions.id });
@@ -202,7 +266,33 @@ async function runCompleteAutopilotAction(
   }
 
   if (action.status === "completed") {
-    throw new Error("Action is already completed");
+    const snapshot = await createGraphSnapshot(tx, action.athleteId);
+    const scoreDeltas = computeScoreDeltas(
+      snapshot.momentum,
+      snapshot.previousMomentum,
+    );
+    const [nextRecommendedAction] = await tx
+      .select()
+      .from(autopilotActions)
+      .where(
+        and(
+          eq(autopilotActions.athleteId, action.athleteId),
+          eq(autopilotActions.status, "todo"),
+          ne(autopilotActions.id, actionId),
+        ),
+      )
+      .orderBy(asc(autopilotActions.priority), asc(autopilotActions.dueDate))
+      .limit(1);
+
+    return {
+      completedAction: action,
+      updatedMomentumScores: snapshot.momentum,
+      scoreDeltas,
+      newSnapshotId: snapshot.snapshotId,
+      reviewEventsCreated: [],
+      alumniCreditResult: undefined,
+      nextRecommendedAction,
+    };
   }
 
   if (action.status === "skipped") {
@@ -226,7 +316,7 @@ async function runCompleteAutopilotAction(
     ...(action.metadata ?? {}),
     ...payload,
     ...domainIds,
-    completedVia: "autopilot-demo",
+    completedVia: "athlete-recorded",
   };
 
   const [completedAction] = await tx
@@ -239,10 +329,23 @@ async function runCompleteAutopilotAction(
       metadata: mergedMetadata,
       updatedAt: new Date(),
     })
-    .where(eq(autopilotActions.id, actionId))
+    .where(
+      and(
+        eq(autopilotActions.id, actionId),
+        ne(autopilotActions.status, "completed"),
+      ),
+    )
     .returning();
 
   if (!completedAction) {
+    const [already] = await tx
+      .select()
+      .from(autopilotActions)
+      .where(eq(autopilotActions.id, actionId))
+      .limit(1);
+    if (already?.status === "completed") {
+      return runCompleteAutopilotAction(tx, actionId, payload, options);
+    }
     throw new Error("Failed to update action");
   }
 

@@ -54,6 +54,16 @@ export function NextStepCard({
         <p className="max-w-2xl text-sm leading-relaxed text-white/85">
           {step.reason}
         </p>
+        {action?.whyItMatters ? (
+          <p className="max-w-2xl text-sm leading-relaxed text-white/70">
+            Why this matters: {action.whyItMatters}
+          </p>
+        ) : null}
+        {action?.expectedOutcome ? (
+          <p className="text-xs text-muted">
+            Done when: {action.expectedOutcome}
+          </p>
+        ) : null}
         <p className="text-xs text-muted">
           {[
             dueLabel ? `Due ${dueLabel}` : null,

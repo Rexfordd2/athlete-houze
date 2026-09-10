@@ -1,6 +1,7 @@
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { ReviewBadge } from "@/components/dashboard/ReviewBadge";
 import type { AutopilotPlanOutput } from "@/lib/autopilot/schemas";
+import { planGuidanceLabel } from "@/lib/autopilot/honest-plan";
 
 interface AutopilotPlanPanelProps {
   plan?: AutopilotPlanOutput | null;
@@ -66,7 +67,7 @@ export function AutopilotPlanPanel({ plan }: AutopilotPlanPanelProps) {
         </section>
       </div>
       <p className="mt-4 text-xs text-muted">
-        Confidence {Math.round(plan.confidenceScore * 100)}% · Generated{" "}
+        {planGuidanceLabel(plan).label} · Generated{" "}
         {new Date(plan.generatedAt).toLocaleString()}
         {plan.reviewReason ? ` · Review: ${plan.reviewReason}` : null}
       </p>

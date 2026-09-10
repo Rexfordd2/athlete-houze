@@ -70,6 +70,8 @@ export const autopilotPlanOutputSchema = z.object({
   reviewedBy: z.string().optional(),
   approvalStatus: z.enum(["draft", "needs_review", "approved", "rejected"]),
   fitMapAction: fitMapAutopilotActionSchema.optional(),
+  /** True when training guidance still needs a coach before it is a workout. */
+  trainingHumanReviewRequired: z.boolean().optional(),
 });
 
 export type AutopilotPlanOutput = z.infer<typeof autopilotPlanOutputSchema>;

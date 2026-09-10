@@ -253,8 +253,9 @@ export function FootballGamePlanResultView({
           </h3>
           <p className="text-sm leading-relaxed text-white/75">
             These recommendations used {preferenceSummary(plan)}. Open the directory to
-            see every stored football program matching those filters, or clear the filters
-            to research the complete program universe.
+            see saved football programs matching those filters, or clear the filters
+            to browse the stored program universe. Coverage is the saved directory, not
+            a claim that every football program exists here.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -270,7 +271,7 @@ export function FootballGamePlanResultView({
             href={fullDirectoryHref}
             className="inline-flex min-h-11 items-center rounded-sm border border-white/20 px-4 text-sm text-white hover:border-gold/40 hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
           >
-            Browse every football program
+            Browse the saved football directory
           </Link>
           {onStartNewIntake ? (
             <button

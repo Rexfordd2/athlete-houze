@@ -3,7 +3,7 @@ import "server-only";
 import { db } from "@/db/client";
 import { findLatestSessionIdForAthlete } from "@/lib/auth/authenticated-session-owner";
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
-import { readOpenAutopilotActions } from "@/lib/autopilot/read-actions";
+import { readOpenAutopilotActions, readRecentCompletedAutopilotActions } from "@/lib/autopilot/read-actions";
 import { deriveLifecycle, familyNextAction } from "@/lib/launch-fulfillment/lifecycle";
 import { getProofSprintCaseForAthlete } from "@/lib/launch-fulfillment/store";
 import {
@@ -99,10 +99,13 @@ export async function loadNextStep(input: {
   }
 
   let queueUnavailable = false;
-  const [sprintCase, autopilotActions, provenance] = await Promise.all([
+  const [sprintCase, autopilotActions, recentlyCompleted, provenance] = await Promise.all([
     getProofSprintCaseForAthlete(input.athleteId).catch(() => null),
     readOpenAutopilotActions(input.athleteId).catch(() => {
       queueUnavailable = true;
+      return [] as AutopilotActionRow[];
+    }),
+    readRecentCompletedAutopilotActions(input.athleteId).catch(() => {
       return [] as AutopilotActionRow[];
     }),
     readRecommendationProvenance(db, {
@@ -126,11 +129,15 @@ export async function loadNextStep(input: {
     : null;
 
   const recruitingAction = decideRecruitingNextAction(decisionInput);
+  const hasExecutable = autopilotActions.some(
+    (action) => action.status === "todo" || action.status === "in_progress",
+  );
   const model = decideNextStep({
     recruitingAction,
     sessionUnavailable,
     sprint,
     autopilotActions,
+    todayPlanFinished: recentlyCompleted.length > 0 && !hasExecutable,
     provenance,
     loadError: sessionUnavailable
       ? "Your recruiting board could not be loaded. Your saved work is unchanged."

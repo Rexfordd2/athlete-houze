@@ -34,6 +34,23 @@ function categoryNeedsReview(
   return category === "recruiting" || category === "content" || category === "parent";
 }
 
+const PRESERVED_ACTION_STATUSES = new Set(["completed", "submitted"]);
+
+function isPreservedAction(row: AutopilotActionRow): boolean {
+  return (
+    PRESERVED_ACTION_STATUSES.has(row.status) ||
+    row.completedAt != null ||
+    row.approvalStatus === "approved" ||
+    row.approvalStatus === "rejected"
+  );
+}
+
+export interface ActionPersistOptions {
+  agentRunIds?: Partial<Record<string, string>>;
+  includeRecovery?: boolean;
+  trainingHumanReviewRequired?: boolean;
+}
+
 interface ActionDraft {
   actionKey: (typeof ACTION_KEYS)[keyof typeof ACTION_KEYS];
   category: ActionCategory;
@@ -50,9 +67,12 @@ interface ActionDraft {
 
 function buildActionDrafts(
   plan: AutopilotPlanOutput,
-  options?: { includeRecovery?: boolean },
+  options?: { includeRecovery?: boolean; trainingHumanReviewRequired?: boolean },
 ): ActionDraft[] {
   const planReview = plan.humanReviewRequired;
+  const trainingNeedsReview =
+    options?.trainingHumanReviewRequired ??
+    plan.trainingHumanReviewRequired === true;
   const drafts: ActionDraft[] = [
     {
       actionKey: ACTION_KEYS.training,
@@ -60,7 +80,9 @@ function buildActionDrafts(
       title: plan.trainingMission.whatToTrain,
       description: plan.trainingMission.howToTrainIt,
       whyItMatters: plan.trainingMission.whyItMatters,
-      instructions: `${plan.trainingMission.howToTrainIt}. Connect to play style: ${plan.trainingMission.playStyleConnection}`,
+      instructions: trainingNeedsReview
+        ? `${plan.trainingMission.howToTrainIt} Suggested drills stay with a coach until they are approved. Completing this records the planning step, not a measured workout.`
+        : `${plan.trainingMission.howToTrainIt}. Connect to play style: ${plan.trainingMission.playStyleConnection}`,
       expectedOutcome: plan.trainingMission.expectedOutcome,
       dueDate: endOfToday(),
       priority: "high",
@@ -83,11 +105,11 @@ function buildActionDrafts(
     {
       actionKey: ACTION_KEYS.recruiting,
       category: "recruiting",
-      title: "Approve/send school-fit message",
+      title: "Prepare a school-fit message draft",
       description: plan.recruitingMission.messageDraft,
       whyItMatters: plan.recruitingMission.schoolFitReason,
-      instructions: `Review draft message and send to target coach. Follow up by ${plan.recruitingMission.followUpDate}.`,
-      expectedOutcome: "Coach outreach logged and follow-up scheduled",
+      instructions: `Review this draft. Copying or preparing it does not send a message. Follow up by ${plan.recruitingMission.followUpDate} only after a human send.`,
+      expectedOutcome: "Draft saved — not sent",
       dueDate: parseFollowUpDate(plan.recruitingMission.followUpDate),
       priority: "medium",
       humanReviewRequired: categoryNeedsReview("recruiting", planReview),
@@ -125,19 +147,22 @@ function buildActionDrafts(
     },
   ];
 
-  if (plan.opportunityMission.alumniImpactUnlock != null && drafts[3]) {
-    drafts[3].instructions = `${drafts[3].instructions}. Alumni unlock: ${plan.opportunityMission.alumniImpactUnlock.unlockCondition}`;
+  const opportunity = drafts.find(
+    (draft) => draft.actionKey === ACTION_KEYS.opportunity,
+  );
+  if (plan.opportunityMission.alumniImpactUnlock != null && opportunity) {
+    opportunity.instructions = `${opportunity.instructions}. Alumni unlock: ${plan.opportunityMission.alumniImpactUnlock.unlockCondition}`;
   }
 
   if (options?.includeRecovery ?? plan.focus.toLowerCase().includes("performance")) {
     drafts.push({
       actionKey: ACTION_KEYS.recovery,
       category: "recovery",
-      title: "Log recovery session — mobility + hydration reset",
-      description: "15-minute mobility flow and hydration check after high-load training day.",
-      whyItMatters: "Recovery consistency protects performance momentum and reduces injury risk.",
-      instructions: "Complete mobility circuit, log session notes, and confirm sleep target for tonight.",
-      expectedOutcome: "Recovery logged — performance momentum protected",
+      title: "Log recovery notes after a high-load day",
+      description: "Record mobility, sleep, and how you feel. Planned time is not an observed duration.",
+      whyItMatters: "Recovery notes protect the next training day. This is not medical advice.",
+      instructions: "If anything hurts, stop and talk with a coach or trainer. Log only what actually happened.",
+      expectedOutcome: "Recovery notes saved — duration stays unknown unless you report it",
       dueDate: endOfToday(),
       priority: "low",
       humanReviewRequired: false,
@@ -162,12 +187,71 @@ function buildActionDrafts(
   return drafts;
 }
 
+function draftMetadata(
+  draft: ActionDraft,
+  plan: AutopilotPlanOutput,
+  options?: ActionPersistOptions,
+): Record<string, unknown> {
+  const metadata: Record<string, unknown> = {};
+  if (
+    draft.category === "opportunity" &&
+    plan.opportunityMission.alumniImpactUnlock
+  ) {
+    metadata.alumniImpactUnlock = plan.opportunityMission.alumniImpactUnlock;
+  }
+  if (draft.actionKey === ACTION_KEYS.training) {
+    const trainingNeedsReview =
+      options?.trainingHumanReviewRequired ??
+      plan.trainingHumanReviewRequired === true;
+    metadata.trainingGuidanceState = trainingNeedsReview
+      ? "needs_review"
+      : "suggested";
+    metadata.trainingHumanReviewRequired = trainingNeedsReview;
+  }
+  if (draft.actionKey === ACTION_KEYS.fitmap) {
+    metadata.fitMapReview = true;
+    metadata.autoContact = false;
+    metadata.draftOnly = true;
+  }
+  if (draft.actionKey === ACTION_KEYS.recruiting) {
+    metadata.outreachDelivery = "draft";
+  }
+  return metadata;
+}
+
+function draftInsertValues(
+  athleteId: string,
+  planId: string,
+  plan: AutopilotPlanOutput,
+  draft: ActionDraft,
+  options?: ActionPersistOptions,
+) {
+  return {
+    athleteId,
+    planId,
+    agentRunId: options?.agentRunIds?.[draft.category] ?? null,
+    actionKey: draft.actionKey,
+    category: draft.category,
+    title: draft.title,
+    description: draft.description,
+    whyItMatters: draft.whyItMatters,
+    instructions: draft.instructions,
+    expectedOutcome: draft.expectedOutcome,
+    dueDate: draft.dueDate,
+    status: "todo" as const,
+    priority: draft.priority,
+    humanReviewRequired: draft.humanReviewRequired,
+    approvalStatus: draft.approvalStatus,
+    metadata: draftMetadata(draft, plan, options),
+  };
+}
+
 export async function createActionsFromPlan(
   db: DbClient,
   athleteId: string,
   planId: string,
   plan: AutopilotPlanOutput,
-  options?: { agentRunIds?: Partial<Record<string, string>>; includeRecovery?: boolean },
+  options?: ActionPersistOptions,
 ): Promise<CreateActionsResult> {
   const drafts = buildActionDrafts(plan, options);
 
@@ -180,32 +264,9 @@ export async function createActionsFromPlan(
   await db
     .insert(autopilotActions)
     .values(
-      drafts.map((draft) => {
-        const agentRunId = options?.agentRunIds?.[draft.category];
-        const metadata =
-          draft.category === "opportunity" && plan.opportunityMission.alumniImpactUnlock
-            ? { alumniImpactUnlock: plan.opportunityMission.alumniImpactUnlock }
-            : {};
-
-        return {
-          athleteId,
-          planId,
-          agentRunId: agentRunId ?? null,
-          actionKey: draft.actionKey,
-          category: draft.category,
-          title: draft.title,
-          description: draft.description,
-          whyItMatters: draft.whyItMatters,
-          instructions: draft.instructions,
-          expectedOutcome: draft.expectedOutcome,
-          dueDate: draft.dueDate,
-          status: "todo" as const,
-          priority: draft.priority,
-          humanReviewRequired: draft.humanReviewRequired,
-          approvalStatus: draft.approvalStatus,
-          metadata,
-        };
-      }),
+      drafts.map((draft) =>
+        draftInsertValues(athleteId, planId, plan, draft, options),
+      ),
     )
     .onConflictDoNothing({
       target: [autopilotActions.planId, autopilotActions.actionKey],
@@ -222,4 +283,76 @@ export async function createActionsFromPlan(
   return { actions, createdCount, existingCount };
 }
 
-export { buildActionDrafts };
+/**
+ * Align unfinished drafts with a regenerated plan without deleting completed,
+ * submitted, or reviewed rows. Neon HTTP has no interactive transaction, so
+ * this is sequential insert + targeted updates only.
+ */
+export async function syncActionsFromPlan(
+  db: DbClient,
+  athleteId: string,
+  planId: string,
+  plan: AutopilotPlanOutput,
+  options?: ActionPersistOptions,
+): Promise<CreateActionsResult> {
+  const drafts = buildActionDrafts(plan, options);
+  const existing = await db
+    .select()
+    .from(autopilotActions)
+    .where(eq(autopilotActions.planId, planId));
+  const existingByKey = new Map(existing.map((row) => [row.actionKey, row]));
+
+  const toInsert = drafts.filter((draft) => !existingByKey.has(draft.actionKey));
+  if (toInsert.length > 0) {
+    await db
+      .insert(autopilotActions)
+      .values(
+        toInsert.map((draft) =>
+          draftInsertValues(athleteId, planId, plan, draft, options),
+        ),
+      )
+      .onConflictDoNothing({
+        target: [autopilotActions.planId, autopilotActions.actionKey],
+      });
+  }
+
+  for (const draft of drafts) {
+    const row = existingByKey.get(draft.actionKey);
+    if (!row || isPreservedAction(row)) continue;
+    await db
+      .update(autopilotActions)
+      .set({
+        title: draft.title,
+        description: draft.description,
+        whyItMatters: draft.whyItMatters,
+        instructions: draft.instructions,
+        expectedOutcome: draft.expectedOutcome,
+        dueDate: draft.dueDate,
+        priority: draft.priority,
+        humanReviewRequired: draft.humanReviewRequired,
+        approvalStatus: draft.approvalStatus,
+        metadata: {
+          ...(row.metadata ?? {}),
+          ...draftMetadata(draft, plan, options),
+        },
+        updatedAt: new Date(),
+      })
+      .where(eq(autopilotActions.id, row.id));
+  }
+
+  const actions = await db
+    .select()
+    .from(autopilotActions)
+    .where(eq(autopilotActions.planId, planId));
+  const createdCount = actions.filter(
+    (row) => !existingByKey.has(row.actionKey),
+  ).length;
+
+  return {
+    actions,
+    createdCount,
+    existingCount: actions.length - createdCount,
+  };
+}
+
+export { buildActionDrafts, isPreservedAction };

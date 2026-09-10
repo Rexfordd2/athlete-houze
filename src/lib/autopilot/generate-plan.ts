@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { autopilotActions, autopilotPlans } from "@/db/schema";
+import { autopilotPlans } from "@/db/schema";
 import type { DbClient } from "@/db/client";
 import { buildAthleteContext } from "@/lib/athlete-graph/build-athlete-context";
 import { computeMomentumScores } from "@/lib/athlete-graph/compute-momentum-scores";
@@ -18,12 +18,23 @@ import {
 } from "@/lib/agents/definitions/index";
 import { runTypedAgent } from "@/lib/agents/run-typed-agent";
 import { runAgent } from "@/lib/agents/runner";
-import { createActionsFromPlan } from "./create-actions-from-plan";
+import {
+  createActionsFromPlan,
+  syncActionsFromPlan,
+} from "./create-actions-from-plan";
 import { applyFitMapAutopilotOverlay } from "@/lib/fitmap/experience/autopilot";
 import {
   autopilotPlanOutputSchema,
   type AutopilotPlanOutput,
 } from "./schemas";
+import {
+  honestHowToTrain,
+  identityPhrase,
+  knownArchetype,
+  knownPosition,
+  planningTrainingMission,
+  recordedSessionsThisWeek,
+} from "./honest-plan";
 
 export interface GeneratePlanOptions {
   forceRegenerate?: boolean;
@@ -75,7 +86,7 @@ async function loadExistingPlanForToday(
   };
 }
 
-async function replaceActionsFromPlan(
+async function persistPlanActions(
   db: DbClient,
   athleteId: string,
   planId: string,
@@ -83,10 +94,10 @@ async function replaceActionsFromPlan(
   options?: {
     agentRunIds?: Partial<Record<string, string>>;
     includeRecovery?: boolean;
+    trainingHumanReviewRequired?: boolean;
   },
 ): Promise<void> {
-  await db.delete(autopilotActions).where(eq(autopilotActions.planId, planId));
-  await createActionsFromPlan(db, athleteId, planId, plan, options);
+  await syncActionsFromPlan(db, athleteId, planId, plan, options);
 }
 
 async function buildPlanFromGraph(
@@ -96,10 +107,15 @@ async function buildPlanFromGraph(
   plan: AutopilotPlanOutput;
   agentRunIds: Partial<Record<string, string>>;
   weakest: string;
+  trainingHumanReviewRequired: boolean;
 }> {
   const graph = await buildAthleteContext(db, athleteId);
   const momentum = computeMomentumScores(graph);
   const alumniEligibility = checkAlumniImpactEligibility(graph);
+  const sessionsThisWeek = recordedSessionsThisWeek(graph);
+  const position = knownPosition(graph);
+  const archetype = knownArchetype(graph);
+  const planning = planningTrainingMission(graph);
 
   await createGraphSnapshot(db, athleteId);
 
@@ -111,13 +127,15 @@ async function buildPlanFromGraph(
     athleteId,
     agentId: "training-prescription",
     schema: trainingPrescriptionOutputSchema,
-    fallback: (raw) =>
+    fallback: () =>
       trainingPrescriptionOutputSchema.parse({
-        trainingMission: "Release drill + first-step angle work",
-        trainingWhy: `Improves ${graph.weaknesses[0] ?? "separation"}`,
-        durationMinutes: 45,
-        drills: ["Release rep series", "First-step angle cones"],
-        ...(typeof raw === "object" && raw !== null ? raw : {}),
+        trainingMission: planning.whatToTrain,
+        trainingWhy: planning.whyItMatters,
+        durationMinutes: 0,
+        drills: [
+          "List available time and equipment",
+          "Note any pain or injury questions for a coach",
+        ],
       }),
   });
   const playStyle = await runTypedAgent({
@@ -126,8 +144,12 @@ async function buildPlanFromGraph(
     agentId: "play-style-identity",
     schema: playStyleIdentityOutputSchema,
     fallback: () => ({
-      playStyleFit: "Spread/RPO tempo — slot usage and YAC",
-      identityTags: [graph.archetype],
+      playStyleFit: archetype
+        ? `Saved identity: ${archetype}`
+        : "Play-style fit is unknown until it is saved on your profile.",
+      identityTags: [archetype, position].filter(
+        (value): value is string => Boolean(value),
+      ),
     }),
   });
   const content = await runTypedAgent({
@@ -136,10 +158,10 @@ async function buildPlanFromGraph(
     agentId: "content-director",
     schema: contentDirectorOutputSchema,
     fallback: () => ({
-      captureTask: "Film release rep + angle drill; 15s vertical",
-      suggestedHook: "Detail beats hype",
-      platform: "instagram",
-      format: "reel",
+      captureTask: "Organize one existing clip or still — a public upload is not required",
+      suggestedHook: graph.brandLane?.trim() || "Saved work, not hype",
+      platform: "unknown",
+      format: "any",
     }),
   });
   const editing = await runTypedAgent({
@@ -148,8 +170,8 @@ async function buildPlanFromGraph(
     agentId: "editing-agent",
     schema: editingAgentOutputSchema,
     fallback: () => ({
-      suggestedCaption: "Release, angle, finish.",
-      hashtags: ["SlotWR", "2027"],
+      suggestedCaption: `${graph.displayName} — training note`,
+      hashtags: position ? [position] : [],
     }),
   });
   const recruiting = await runTypedAgent({
@@ -158,9 +180,11 @@ async function buildPlanFromGraph(
     agentId: "recruiting-outreach",
     schema: recruitingOutreachOutputSchema,
     fallback: () => ({
-      recruitingMessageDraft: `Coach — I'm ${graph.displayName}, ${graph.gradYear} WR...`,
-      targetSchool: graph.topRecruitingTarget?.schoolName ?? "Target school",
-      coachRole: graph.topRecruitingTarget?.coachRole ?? "GA",
+      recruitingMessageDraft: graph.topRecruitingTarget
+        ? `Coach — I'm ${identityPhrase(graph)}. I would like to share saved film and ask about the next recruiting step. This is a draft, not a send.`
+        : `Prepare a research note for one program on Recruiting FitMap. Do not send email or SMS from Autopilot.`,
+      targetSchool: graph.topRecruitingTarget?.schoolName ?? "Unknown school",
+      coachRole: graph.topRecruitingTarget?.coachRole ?? "Unknown role",
     }),
   });
   const schoolFit = await runTypedAgent({
@@ -169,9 +193,11 @@ async function buildPlanFromGraph(
     agentId: "school-fit-scout",
     schema: schoolFitScoutOutputSchema,
     fallback: () => ({
-      topSchool: graph.topRecruitingTarget?.schoolName ?? "Target school",
-      fitReason: "Spread offense alignment",
-      fitScore: graph.topRecruitingTarget?.fitScore ?? 80,
+      topSchool: graph.topRecruitingTarget?.schoolName ?? "Unknown school",
+      fitReason: graph.topRecruitingTarget
+        ? "Saved school-fit notes from your board"
+        : "No school-fit reason is saved yet. Use FitMap to research one pathway.",
+      fitScore: graph.topRecruitingTarget?.fitScore ?? 0,
     }),
   });
   const sponsor = await runTypedAgent({
@@ -180,9 +206,11 @@ async function buildPlanFromGraph(
     agentId: "sponsor-fit",
     schema: sponsorFitOutputSchema,
     fallback: () => ({
-      topCategory: "recovery",
-      sponsorReadinessStep: graph.topOpportunityUnlock ?? "Complete unlock condition",
-      readinessScore: 62,
+      topCategory: graph.sponsorFitCategories[0] ?? "unknown",
+      sponsorReadinessStep:
+        graph.topOpportunityUnlock ??
+        "No sponsor unlock is saved yet. Organize one proof item first.",
+      readinessScore: 0,
     }),
   });
   const alumni = await runTypedAgent({
@@ -191,9 +219,12 @@ async function buildPlanFromGraph(
     agentId: "alumni-impact",
     schema: alumniImpactOutputSchema,
     fallback: () => ({
-      impactSummary: "Alumni training credits available",
+      impactSummary:
+        alumniEligibility.status === "eligible" ||
+        alumniEligibility.status === "unlocked"
+          ? alumniEligibility.unlockCondition
+          : "No alumni benefit is confirmed from saved records.",
       unlockCondition: alumniEligibility.unlockCondition,
-      creditPotential: 1,
     }),
   });
   const parent = await runTypedAgent({
@@ -202,8 +233,12 @@ async function buildPlanFromGraph(
     agentId: "parent-confidence",
     schema: parentConfidenceOutputSchema,
     fallback: () => ({
-      parentSummary: `${graph.displayName} is progressing on training and recruiting this week.`,
-      safetyNote: "No overload flags",
+      parentSummary:
+        sessionsThisWeek > 0
+          ? `${graph.displayName} has ${sessionsThisWeek} saved training record${sessionsThisWeek === 1 ? "" : "s"} in the last 7 days.`
+          : `${graph.displayName}: no training activity recorded yet this week.`,
+      safetyNote:
+        "Pain, injury, and load questions stay unknown until a coach or trainer records them. This is not a medical clearance.",
       talkingPoints: graph.goals.slice(0, 2),
     }),
   });
@@ -213,25 +248,36 @@ async function buildPlanFromGraph(
   )[0]![0];
 
   const focusLabels: Record<string, string> = {
-    performance: "Performance separation",
+    performance: "Performance",
     content: "Content capture",
     audience: "Audience growth",
-    recruiting: "Recruiting outreach",
-    opportunity: "Sponsor unlock",
+    recruiting: "Recruiting research",
+    opportunity: "Opportunity unlock",
   };
 
+  const trainingNeedsReview =
+    training.humanReviewRequired || training.parseFailed;
+  const sparseProfile = !position && graph.weaknesses.length === 0;
+
+  const reviewReasons: string[] = [];
+  if (trainingNeedsReview || sparseProfile) {
+    reviewReasons.push("Training");
+  }
+  if (recruiting.humanReviewRequired) reviewReasons.push("Recruiting message draft");
+  if (content.humanReviewRequired) reviewReasons.push("Content capture plan");
+  if (editing.humanReviewRequired) reviewReasons.push("Caption and post copy");
+  if (training.parseFailed) {
+    reviewReasons.push("Training prescription validation fallback");
+  }
+
   const needsReview =
+    trainingNeedsReview ||
     recruiting.humanReviewRequired ||
     content.humanReviewRequired ||
     editing.humanReviewRequired ||
     training.parseFailed ||
-    recruiting.parseFailed;
-
-  const reviewReasons: string[] = [];
-  if (recruiting.humanReviewRequired) reviewReasons.push("Recruiting message draft");
-  if (content.humanReviewRequired) reviewReasons.push("Content capture plan");
-  if (editing.humanReviewRequired) reviewReasons.push("Caption and post copy");
-  if (training.parseFailed) reviewReasons.push("Training prescription validation fallback");
+    recruiting.parseFailed ||
+    sparseProfile;
 
   const confidences = [
     training.confidenceScore,
@@ -244,58 +290,89 @@ async function buildPlanFromGraph(
   const confidenceScore =
     confidences.reduce((a, b) => a + b, 0) / confidences.length;
 
+  const athleteFacingTraining = trainingNeedsReview || sparseProfile
+    ? planning
+    : {
+        whatToTrain: training.output.trainingMission,
+        whyItMatters: training.output.trainingWhy,
+        howToTrainIt: honestHowToTrain({
+          drills: training.output.drills,
+          durationMinutes: training.output.durationMinutes,
+          needsReview: trainingNeedsReview,
+        }),
+        playStyleConnection: playStyle.output.playStyleFit,
+        expectedOutcome: graph.weaknesses[0]
+          ? `Practice logged against saved focus: ${graph.weaknesses[0]}. Duration stays unknown unless you report it.`
+          : "Training step logged from saved notes. Duration stays unknown unless you report it.",
+      };
+
+  const alumniSummary =
+    alumniEligibility.status === "eligible" ||
+    alumniEligibility.status === "unlocked"
+      ? alumni.output.impactSummary
+      : "No alumni benefit is confirmed from saved records.";
+
+  const sponsorCategory = graph.sponsorFitCategories[0]
+    ? `${sponsor.output.topCategory} category (saved)`
+    : "Sponsor category unknown";
+
   return {
     plan: applyFitMapAutopilotOverlay(
       autopilotPlanOutputSchema.parse({
-    focus: focusLabels[weakest] ?? "Balanced growth",
-    trainingMission: {
-      whatToTrain: training.output.trainingMission,
-      whyItMatters: training.output.trainingWhy,
-      howToTrainIt: `${training.output.drills.join(" → ")} (${training.output.durationMinutes} min)`,
-      playStyleConnection: playStyle.output.playStyleFit,
-      expectedOutcome: `Improve ${graph.weaknesses[0] ?? "separation"} — performance momentum ${momentum.performance.score}/100`,
-    },
-    contentMission: {
-      whatToCapture: content.output.captureTask,
-      cameraAngle: "Low angle, 15s vertical — slot release + first-step angle",
-      hook: content.output.suggestedHook,
-      caption: editing.output.suggestedCaption,
-      repurposeUses: [
-        `${content.output.platform} ${content.output.format}`,
-        "Recruiting film link",
-        "Parent weekly update clip",
-      ],
-    },
-    recruitingMission: {
-      schoolFitReason: schoolFit.output.fitReason,
-      messageDraft: recruiting.output.recruitingMessageDraft,
-      followUpDate: addDays(5),
-    },
-    opportunityMission: {
-      currentUnlockCondition:
-        graph.topOpportunityUnlock ?? sponsor.output.sponsorReadinessStep,
-      sponsorOrAlumniFit: `${sponsor.output.topCategory} sponsors · ${alumni.output.impactSummary}`,
-      nextStep: sponsor.output.sponsorReadinessStep,
-      alumniImpactUnlock: {
-        currentCredits: alumniEligibility.currentCredits,
-        unlockCondition: alumni.output.unlockCondition ?? alumniEligibility.unlockCondition,
-        status: alumniEligibility.status,
-        potentialUses: [
-          "Content edit support",
-          "Recovery credit",
-          "Training credit",
-          "Recruiting support",
-          "Team content day",
-        ],
-      },
-    },
-    parentSummary: parent.output.parentSummary,
-    generatedAt: new Date().toISOString(),
-    confidenceScore,
-    humanReviewRequired: needsReview,
-    reviewReason: reviewReasons.length > 0 ? reviewReasons.join("; ") : undefined,
-    approvalStatus: needsReview ? "needs_review" : "draft",
-    }),
+        focus: focusLabels[weakest] ?? "Balanced growth",
+        trainingMission: athleteFacingTraining,
+        contentMission: {
+          whatToCapture: content.output.captureTask,
+          cameraAngle: "Use a saved angle if you already have one; a public upload is not required",
+          hook: content.output.suggestedHook,
+          caption: editing.output.suggestedCaption,
+          repurposeUses: [
+            content.output.platform === "unknown"
+              ? "Saved clip for your own record"
+              : `${content.output.platform} ${content.output.format}`,
+            "Recruiting film link when one exists",
+            "Parent weekly update clip when one exists",
+          ],
+        },
+        recruitingMission: {
+          schoolFitReason:
+            schoolFit.output.fitScore > 0
+              ? schoolFit.output.fitReason
+              : "Research suggestion only — not an offer, judgment of worth, or predicted chance of playing.",
+          messageDraft: recruiting.output.recruitingMessageDraft,
+          followUpDate: addDays(5),
+        },
+        opportunityMission: {
+          currentUnlockCondition:
+            graph.topOpportunityUnlock ?? sponsor.output.sponsorReadinessStep,
+          sponsorOrAlumniFit: `${sponsorCategory} · ${alumniSummary}`,
+          nextStep: sponsor.output.sponsorReadinessStep,
+          alumniImpactUnlock: {
+            currentCredits: alumniEligibility.currentCredits,
+            unlockCondition:
+              alumni.output.unlockCondition ?? alumniEligibility.unlockCondition,
+            status: alumniEligibility.status,
+            potentialUses:
+              alumniEligibility.status === "eligible" ||
+              alumniEligibility.status === "unlocked"
+                ? [
+                    "Content edit support",
+                    "Recovery credit",
+                    "Training credit",
+                    "Recruiting support",
+                    "Team content day",
+                  ]
+                : ["None confirmed from saved records"],
+          },
+        },
+        parentSummary: parent.output.parentSummary,
+        generatedAt: new Date().toISOString(),
+        confidenceScore,
+        humanReviewRequired: needsReview,
+        reviewReason: reviewReasons.length > 0 ? reviewReasons.join("; ") : undefined,
+        approvalStatus: needsReview ? "needs_review" : "draft",
+        trainingHumanReviewRequired: trainingNeedsReview || sparseProfile,
+      }),
     ),
     agentRunIds: {
       training: training.runId,
@@ -305,12 +382,15 @@ async function buildPlanFromGraph(
       parent: parent.runId,
     },
     weakest,
+    trainingHumanReviewRequired: trainingNeedsReview || sparseProfile,
   };
 }
 
 /**
  * Get-or-create today's Autopilot Plan per athlete.
- * TODO: OpenAI integration — replace stub agent outputs with LLM completions.
+ *
+ * Refreshing or generating again must not delete completed or submitted
+ * work. A finished day stays finished.
  */
 export async function generateAutopilotPlan(
   db: DbClient,
@@ -320,34 +400,30 @@ export async function generateAutopilotPlan(
   const existing = await loadExistingPlanForToday(db, athleteId);
   const forceRegenerate = Boolean(options?.forceRegenerate);
 
-  /*
-   * Reusing today's plan is fine only while at least one completable action
-   * remains. Completed/submitted rows + onConflictDoNothing otherwise leave
-   * Autopilot with a next-step card and no Complete/Submit control.
-   */
   if (existing && !forceRegenerate) {
-    const ensured = await createActionsFromPlan(
+    await createActionsFromPlan(
       db,
       athleteId,
       existing.id,
       existing.plan,
       {
         includeRecovery: existing.plan.focus.toLowerCase().includes("performance"),
+        trainingHumanReviewRequired: existing.plan.trainingHumanReviewRequired,
       },
     );
-    const hasExecutable = ensured.actions.some(
-      (action) => action.status === "todo" || action.status === "in_progress",
-    );
-    if (hasExecutable) {
-      return existing.plan;
-    }
+    return existing.plan;
   }
 
   const built = await buildPlanFromGraph(db, athleteId);
-  const { plan, agentRunIds, weakest } = built;
+  const { plan, agentRunIds, weakest, trainingHumanReviewRequired } = built;
 
   const needsReview = plan.humanReviewRequired;
   const confidenceScore = plan.confidenceScore;
+  const persistOptions = {
+    agentRunIds,
+    includeRecovery: weakest === "performance",
+    trainingHumanReviewRequired,
+  };
 
   if (existing) {
     await db
@@ -361,10 +437,7 @@ export async function generateAutopilotPlan(
       })
       .where(eq(autopilotPlans.id, existing.id));
 
-    await replaceActionsFromPlan(db, athleteId, existing.id, plan, {
-      agentRunIds,
-      includeRecovery: weakest === "performance",
-    });
+    await persistPlanActions(db, athleteId, existing.id, plan, persistOptions);
     return plan;
   }
 
@@ -388,17 +461,7 @@ export async function generateAutopilotPlan(
     planRow?.id ?? (await loadExistingPlanForToday(db, athleteId))?.id;
 
   if (planId) {
-    if (planRow?.id) {
-      await createActionsFromPlan(db, athleteId, planId, plan, {
-        agentRunIds,
-        includeRecovery: weakest === "performance",
-      });
-    } else {
-      await replaceActionsFromPlan(db, athleteId, planId, plan, {
-        agentRunIds,
-        includeRecovery: weakest === "performance",
-      });
-    }
+    await persistPlanActions(db, athleteId, planId, plan, persistOptions);
   }
 
   return plan;

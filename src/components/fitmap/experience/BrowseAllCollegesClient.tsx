@@ -376,7 +376,7 @@ export function BrowseAllCollegesClient() {
                 onClick={() => replaceFilters({ states: null, levels: null, page: 1 })}
                 className="min-h-11 text-left text-sm text-white/65 underline-offset-4 hover:text-white hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/60 sm:text-right"
               >
-                Show every football program
+                Show all saved football programs in this directory
               </button>
             </div>
           ) : null}

@@ -48,9 +48,10 @@ async function ensurePlanExists(page: Page): Promise<void> {
       .isVisible()
       .catch(() => false);
 
+  // Prior runs may have finished some actions. Generate once if no plan
+  // exists. Do not regenerate to wipe completed work just to expose Complete.
   if (await hasAction()) return;
 
-  // A temporary load failure still offers Retry rather than Generate.
   const retry = page.getByRole("button", { name: /retry/i });
   if (await retry.isVisible().catch(() => false)) {
     await retry.click();
@@ -59,29 +60,27 @@ async function ensurePlanExists(page: Page): Promise<void> {
     ).toHaveCount(0, { timeout: 90_000 });
   }
 
-  // Prior runs may have finished every action. Regenerate until a saved todo
-  // exists — a recruiting next-step card alone is not enough.
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    if (await hasAction()) return;
-    if (!(await generate.isVisible().catch(() => false))) {
-      await page.reload({ waitUntil: "domcontentloaded" });
-      await expect(
-        page.getByText(/getting this page ready/i),
-      ).toHaveCount(0, { timeout: 90_000 });
-      if (!(await generate.isVisible().catch(() => false))) break;
-    }
+  if (await hasAction()) return;
+
+  if (await generate.isVisible().catch(() => false)) {
     await generate.click();
     await expect
       .poll(async () => hasAction(), { timeout: 90_000 })
       .toBeTruthy()
       .catch(() => undefined);
-    if (await hasAction()) return;
   }
 
   if (await hasAction()) return;
 
+  const finished = page.getByText(/planned work is complete|recently finished/i);
+  if (await finished.isVisible().catch(() => false)) {
+    throw new Error(
+      "Today's planned Autopilot work is already complete. The suite must not regenerate to delete completed actions; seed a leftover todo on the synthetic athlete instead.",
+    );
+  }
+
   throw new Error(
-    "Autopilot has no completable saved action after generate/regenerate. A next-step card alone is not enough.",
+    "Autopilot has no completable saved action after generate. A next-step card alone is not enough.",
   );
 }
 
