@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { redactErrorForClient } from "@/lib/dev/mvp-guards";
-import { createPassportShareLink, resolveShareExpiresAt } from "@/lib/passport";
+import { createPassportShareLink, resolveShareExpiresAt, PassportShareLinkError } from "@/lib/passport";
 import { authorizePassportWrite } from "@/lib/passport/authorize-passport-entity";
 import { ownershipErrorResponse } from "@/lib/auth/api-guards";
 import {
@@ -73,6 +73,12 @@ export async function POST(request: Request) {
     });
     return NextResponse.json(result);
   } catch (error) {
+    if (error instanceof PassportShareLinkError) {
+      return NextResponse.json(
+        { error: error.message, code: "share_ineligible" },
+        { status: error.httpStatus },
+      );
+    }
     if (
       error instanceof Error &&
       (error.name === "OwnershipAuthorizationError" ||

@@ -7,6 +7,15 @@ import type { PassportActor, ShareLinkResult } from "./types";
 
 export const SHARE_EXPIRY_DAY_OPTIONS = [7, 30, 90] as const;
 
+export class PassportShareLinkError extends Error {
+  readonly name = "PassportShareLinkError";
+  readonly httpStatus = 422 as const;
+
+  constructor(message: string) {
+    super(message);
+  }
+}
+
 export function resolveShareExpiresAt(input: {
   expiresAt?: Date | string | null;
   expiresInDays?: number | null;
@@ -74,28 +83,28 @@ export async function createPassportShareLink(
   }
 
   if (passport.approvalStatus === "rejected") {
-    throw new Error("Rejected passport cannot create share links");
+    throw new PassportShareLinkError("Rejected passport cannot create share links");
   }
 
   if (passport.status === "archived") {
-    throw new Error("Archived passport cannot create share links");
+    throw new PassportShareLinkError("Archived passport cannot create share links");
   }
 
   if (passport.status !== "published") {
-    throw new Error("Passport must be published before creating share links");
+    throw new PassportShareLinkError("Passport must be published before creating share links");
   }
 
   if (
     passport.visibility !== "private_share" &&
     passport.visibility !== "public_demo"
   ) {
-    throw new Error(
+    throw new PassportShareLinkError(
       "Passport visibility must be private_share or public_demo before creating share links",
     );
   }
 
   if (passport.humanReviewRequired && passport.approvalStatus !== "approved") {
-    throw new Error("Passport must be approved before creating share links");
+    throw new PassportShareLinkError("Passport must be approved before creating share links");
   }
 
   if (!input.audience) {

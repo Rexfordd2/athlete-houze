@@ -715,15 +715,21 @@ test.describe("production completion Prompt 2", () => {
       if (passportStatus !== "published") {
         expect(eligibleAttr, "approved eligible passport can publish").toBe("true");
         const publishBtn = page.getByRole("button", { name: /publish passport/i });
+        await expect(publishBtn).toBeEnabled();
         await publishBtn.click();
-        await expect(page.getByText(/publish complete/i).or(page.getByRole("alert"))).toBeVisible({
+        await expect(page.getByText(/publish complete/i)).toBeVisible({
           timeout: 30_000,
         });
-        const publishAlert = (
-          (await page.getByRole("alert").first().textContent().catch(() => null)) ?? ""
-        ).trim();
-        expect(publishAlert, `publish must succeed, got: ${publishAlert}`).toBe("");
+        await expect(page.getByText(/^Working/i)).toHaveCount(0);
       }
+
+      await page.goto("/dashboard/passport?tab=sharing", {
+        waitUntil: "domcontentloaded",
+      });
+      await expect(page.locator("[data-passport-id]").first()).toHaveAttribute(
+        "data-passport-status",
+        "published",
+      );
 
       const coachPublish = await coach.page.request.post("/api/passport/publish", {
         data: { passportId },
