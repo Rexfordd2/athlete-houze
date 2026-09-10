@@ -2,6 +2,9 @@ export * from "./types";
 export * from "./permissions";
 export * from "./private-fields";
 export * from "./triggers";
+export * from "./board-tabs";
+export * from "./delivery";
+export * from "./family-summary";
 
 export {
   generateInviteToken,
@@ -23,6 +26,7 @@ export {
   syncCheckInRequests,
   submitCheckIn,
   viewCheckInsForPrincipal,
+  visibilityForKind,
   requireOperatorAccessAudit,
   validateAthleteCheckIn,
   validateParentPulse,
@@ -31,11 +35,12 @@ export {
 } from "./engine";
 
 export {
+  allowedReadVisibilities,
+  projectCheckInsForCaller,
+  projectOpenRequestsForCaller,
+} from "./project-board";
+
+export {
   useSupportTeamMemoryStoreForTests,
   resetSupportTeamStoreForTests,
-  loadSupportTeamState,
-  saveSupportTeamState,
-  withSupportTeamState,
 } from "./store";
-
-export { loadSupportTeamOverview } from "./load-overview";

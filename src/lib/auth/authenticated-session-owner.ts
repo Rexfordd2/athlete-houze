@@ -58,6 +58,37 @@ export async function findLatestSessionIdForAuthenticatedOwner(
   return recent[0]?.id ?? null;
 }
 
+/**
+ * Latest recruiting session for a specific athlete, regardless of who created
+ * it. A parent who did not originally build the board still reaches the
+ * athlete's existing session; first-paint authorization decides whether they
+ * may read it.
+ */
+export async function findLatestSessionIdForAthlete(
+  athleteId: string,
+): Promise<string | null> {
+  try {
+    const fromColumn = await withSchemaReadiness(async () => {
+      const db = getDb();
+      const [row] = await db
+        .select({ id: recruitingBoardSessions.id })
+        .from(recruitingBoardSessions)
+        .where(eq(recruitingBoardSessions.athleteId, athleteId))
+        .orderBy(desc(recruitingBoardSessions.updatedAt))
+        .limit(1);
+      return row?.id ?? null;
+    }, "authenticatedBoardOwner.latestForAthlete");
+    if (fromColumn) return fromColumn;
+  } catch {
+    // JSON session store and pre-migration databases fall through.
+  }
+  const recent = await getRecruitingSessionStore().listRecentSessions({
+    athleteId,
+    limit: 1,
+  });
+  return recent[0]?.id ?? null;
+}
+
 export async function resolveSignedInUserId(): Promise<string | null> {
   try {
     const user = await getOrCreateAuthenticatedUser(getOwnershipStore());

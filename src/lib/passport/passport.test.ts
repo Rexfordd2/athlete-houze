@@ -82,6 +82,7 @@ function mockPassportContext(
       positionCode: null,
       homeState: null,
     },
+    currentSchoolName: null,
     athleteGraph: {
       athleteId: "athlete-1",
       displayName: "Demo Athlete",
@@ -165,12 +166,21 @@ describe("buildPassportContext read-only", () => {
 });
 
 describe("generateAthletePassport", () => {
-  it("calls assertDemoMutationAllowed", async () => {
+  it("guards the mutation on a resolved actor, falling back to the demo gate", () => {
     const source = readFileSync(
       path.join(process.cwd(), "src/lib/passport/generate-athlete-passport.ts"),
       "utf8",
     );
-    expect(source).toContain("assertDemoMutationAllowed");
+    expect(source).toContain("assertPassportMutationAllowed(input.actor)");
+
+    // Callers with no server-resolved actor stay behind the demo gate, so the
+    // customer path gains real authorization without opening a demo path.
+    const guard = readFileSync(
+      path.join(process.cwd(), "src/lib/passport/passport-mutation-guard.ts"),
+      "utf8",
+    );
+    expect(guard).toContain("assertDemoMutationAllowed");
+    expect(guard).toMatch(/if \(actor\) return;/);
   });
 
   it("does not overwrite published passport without forceRegenerate", async () => {
@@ -396,7 +406,7 @@ describe("publishAthletePassport", () => {
 });
 
 describe("dashboard passport pages read-only", () => {
-  it("dashboard passport page is static mock without DB mutations", () => {
+  it("passport page renders the owner-authorized workspace and mutates nothing", () => {
     const dashboard = readFileSync(
       path.join(process.cwd(), "src/app/dashboard/page.tsx"),
       "utf8",
@@ -405,10 +415,18 @@ describe("dashboard passport pages read-only", () => {
       path.join(process.cwd(), "src/app/dashboard/passport/page.tsx"),
       "utf8",
     );
+    // Rendering never generates, publishes, or shares.
     expect(dashboard).not.toContain("generateAthletePassport");
     expect(passportPage).not.toContain("generateAthletePassport");
-    expect(passportPage).toContain("PassportValueExperience");
-    expect(passportPage).not.toMatch(/@\/db/);
+    expect(passportPage).not.toContain("createPassportShareLink");
+    expect(passportPage).not.toMatch(/\bdb\.(insert|update|delete)\b/);
+
+    // The demo input experience no longer stands in for the real passport.
+    expect(passportPage).not.toContain("PassportValueExperience");
+    expect(passportPage).toContain("PassportWorkspace");
+    expect(passportPage).toContain('dynamic = "force-dynamic"');
+    expect(passportPage).toContain("requirePageAthleteAccess");
+    expect(passportPage).toContain("DEMO_ATHLETE_ID");
   });
 });
 
@@ -419,11 +437,12 @@ describe("passport API routes are thin", () => {
       "utf8",
     );
     // Auth + ownership guards required on the private generate surface.
-    expect(route).toContain("assertDemoMutationAllowed");
     expect(route).toContain("requireApiAthleteWrite");
     expect(route).toContain("resolvePrimaryOwnedAthleteId");
     expect(route).toContain("ownershipErrorResponse");
     expect(route).toContain('requireApiAthleteWrite(athleteId, "passport_config")');
+    // The write is authorized by the resolved relationship, not the demo flag.
+    expect(route).toContain("passportActorFromAccess(access, athleteId)");
     // Business logic stays in the passport service — route only orchestrates.
     expect(route).toContain("generateAthletePassport");
     expect(route).not.toContain("DEMO_ATHLETE_ID");

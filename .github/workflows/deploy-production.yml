@@ -29,6 +29,18 @@ jobs:
       PROOF_SPRINT_CHECKOUT_URL: ""
 
     steps:
+      - name: Guard production dispatch to main
+        shell: bash
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "Production dispatch is only allowed from main. Refusing ${GITHUB_REF}."
+            exit 1
+          fi
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "Production push deploys are only allowed from main."
+            exit 1
+          fi
+
       - name: Check out the exact GitHub release
         uses: actions/checkout@v4
         with:
@@ -98,10 +110,31 @@ jobs:
           ]);
           const health = JSON.parse(healthText);
 
-          if (health.ok !== true || health.releaseSha !== expectedSha) {
+          if (health.releaseSha !== expectedSha) {
             throw new Error(
               `Health check release mismatch: expected ${expectedSha}, received ${health.releaseSha ?? "none"}`,
             );
+          }
+          if (health.ok !== true) {
+            throw new Error("Public liveness ok flag was not true");
+          }
+          if (health.dbReachable !== true) {
+            throw new Error("Production database was not reachable");
+          }
+          if (health.legalConfiguration?.ready !== true) {
+            throw new Error("Legal configuration is not ready for private onboarding");
+          }
+          if (health.legalConfiguration?.privateOnboardingAllowed !== true) {
+            throw new Error("Private onboarding is not allowed");
+          }
+          if (health.authenticatedWorkflowReady !== true) {
+            throw new Error("Authenticated athlete workflow is not marked ready");
+          }
+          if (health.launchReady !== true) {
+            const blockers = Array.isArray(health.launchBlockers)
+              ? health.launchBlockers.join(", ")
+              : "unknown";
+            throw new Error(`Launch readiness failed: ${blockers}`);
           }
           if (!scan.includes("Athlete Opportunity Scan")) {
             throw new Error("Opportunity Scan route did not render its launch contract");

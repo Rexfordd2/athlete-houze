@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import { cn } from "@/lib/cn";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 interface GlowButtonProps {
   children: React.ReactNode;
@@ -24,6 +25,12 @@ export function GlowButton({
   type = "button",
   disabled,
 }: GlowButtonProps) {
+  /*
+   * The scale on hover and tap is driven by JavaScript, so the stylesheet's
+   * reduced-motion rules cannot reach it. Ask for the preference directly.
+   */
+  const reducedMotion = useReducedMotion();
+
   const base =
     "relative inline-flex min-h-11 items-center justify-center px-6 py-3 text-sm font-semibold tracking-wider uppercase transition-all duration-300";
 
@@ -44,8 +51,8 @@ export function GlowButton({
 
   const content = (
     <motion.span
-      whileHover={{ scale: disabled ? 1 : 1.02 }}
-      whileTap={{ scale: disabled ? 1 : 0.98 }}
+      whileHover={{ scale: disabled || reducedMotion ? 1 : 1.02 }}
+      whileTap={{ scale: disabled || reducedMotion ? 1 : 0.98 }}
       className={cn(
         base,
         variants[variant],

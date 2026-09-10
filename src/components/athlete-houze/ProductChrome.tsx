@@ -120,7 +120,7 @@ export function ProductChrome({ children }: ProductChromeProps) {
           </div>
         </div>
         <div className="mx-auto max-w-7xl px-4 pb-8 sm:px-6">
-          <p className="font-hud text-[10px] uppercase tracking-[0.2em] text-white/40">
+          <p className="font-hud text-[10px] uppercase tracking-[0.2em] text-muted">
             Ecosystem and future capabilities
           </p>
           <div className="mt-3 flex flex-wrap gap-4 font-hud text-[10px] uppercase tracking-wider">

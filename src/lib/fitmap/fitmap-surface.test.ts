@@ -42,11 +42,21 @@ describe("FitMap surface contracts", () => {
         path.join(rootDir, "src/app/dashboard/recruiting-fitmap/programs/[programId]/page.tsx"),
       ),
     ).toBe(true);
+    /*
+     * FitMap now opens on the program search. The promotional hub keeps a
+     * stable nested URL instead of being the landing surface.
+     */
     const page = read("src/app/dashboard/recruiting-fitmap/page.tsx");
     expect(page).toContain("force-dynamic");
-    expect(page).toContain("RecruitingFitMapHubClient");
+    expect(page).toContain("RecruitingFitMapExploreClient");
     expect(page).not.toContain("RecruiterMapValueExperience");
     expect(page).not.toContain("DEMO_RECRUITER_TARGETS");
+
+    expect(
+      existsSync(path.join(rootDir, "src/app/dashboard/recruiting-fitmap/overview/page.tsx")),
+    ).toBe(true);
+    const overview = read("src/app/dashboard/recruiting-fitmap/overview/page.tsx");
+    expect(overview).toContain("RecruitingFitMapHubClient");
 
     const legacy = read("src/app/dashboard/fitmap/page.tsx");
     expect(legacy).toContain("buildFitMapAliasTarget");

@@ -83,25 +83,8 @@ describe("GET /api/athletes/[athleteId]/intelligence authorization mapping", () 
   });
 
   it("returns the intelligence bundle for an authorized owned athlete", async () => {
-    requireApiAthleteRead.mockResolvedValue({
-      user: { id: "user-1" },
-      relationship: { athleteId: OWNED },
-      effectiveScope: { read: ["journey"], write: [] },
-    });
-    assembleAthleteIntelligence.mockResolvedValue({
-      athleteId: OWNED,
-      displayName: "Owned",
-      evidenceVersion: "v0",
-      reports: [],
-      sync: [],
-      graph: {},
-      passport: {},
-      momentum: {},
-      autopilot: {},
-      briefs: [],
-      ai: { used: false, fallbackReason: null, stale: false },
-      states: { empty: true, partial: false },
-    });
+    requireApiAthleteRead.mockResolvedValue(accessFor("athlete_self"));
+    assembleAthleteIntelligence.mockResolvedValue(bundleFixture());
 
     const res = await GET(req(OWNED), ctx(OWNED));
     expect(res.status).toBe(200);
@@ -113,11 +96,7 @@ describe("GET /api/athletes/[athleteId]/intelligence authorization mapping", () 
   });
 
   it("keeps genuine assembly failures as controlled 500", async () => {
-    requireApiAthleteRead.mockResolvedValue({
-      user: { id: "user-1" },
-      relationship: { athleteId: OWNED },
-      effectiveScope: { read: ["journey"], write: [] },
-    });
+    requireApiAthleteRead.mockResolvedValue(accessFor("athlete_self"));
     assembleAthleteIntelligence.mockRejectedValue(
       new Error("spine graph exploded"),
     );
@@ -145,9 +124,129 @@ describe("GET /api/athletes/[athleteId]/intelligence authorization mapping", () 
     expect(text).not.toContain("ownership_audit");
   });
 
-  it("rejects invalid role before authorization", async () => {
-    const res = await GET(req(OWNED, "not-a-role"), ctx(OWNED));
-    expect(res.status).toBe(400);
-    expect(requireApiAthleteRead).not.toHaveBeenCalled();
+  /*
+   * `?role=` used to pick the projection, which let any authorized viewer read
+   * another stakeholder's view. The role now comes from the stored
+   * relationship, so the query param must have no effect at all.
+   */
+  it("ignores a requested role and projects from the stored relationship", async () => {
+    requireApiAthleteRead.mockResolvedValue(accessFor("coach"));
+    assembleAthleteIntelligence.mockResolvedValue(bundleFixture());
+
+    const res = await GET(req(OWNED, "administrator"), ctx(OWNED));
+    expect(res.status).toBe(200);
+    expect(assembleAthleteIntelligence).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ viewerRole: "coach" }),
+    );
+    const body = await res.json();
+    expect(body.projection.viewerRole).toBe("coach");
+    expect(body.projection.diagnosticsIncluded).toBe(false);
+  });
+
+  it("withholds brand and NIL graph nodes plus diagnostics from a coach", async () => {
+    requireApiAthleteRead.mockResolvedValue(accessFor("coach"));
+    assembleAthleteIntelligence.mockResolvedValue(bundleFixture());
+
+    const body = await (await GET(req(OWNED), ctx(OWNED))).json();
+    const nodeIds = body.graph.nodes.map((node: { id: string }) => node.id);
+    expect(nodeIds).toContain("movement_performance");
+    expect(nodeIds).not.toContain("nil_readiness");
+    expect(nodeIds).not.toContain("brand_portfolio");
+    expect(body.projection.withheldGraphNodeCount).toBe(2);
+
+    const eventTypes = body.reports.map((r: { eventType: string }) => r.eventType);
+    expect(eventTypes).not.toContain("nil.readiness.updated");
+    expect(JSON.stringify(body)).not.toContain("evt-nil");
+
+    expect(body.connectivity).toEqual([]);
+    expect(body.sync).toEqual([]);
+    expect(body.reports[0].identityStatus).toBe("not_disclosed");
+    expect(body.briefs.map((b: { role: string }) => b.role)).toEqual(["coach"]);
+  });
+
+  it("keeps diagnostics for an operator with operator_only read scope", async () => {
+    requireApiAthleteRead.mockResolvedValue(accessFor("authorized_operator"));
+    assembleAthleteIntelligence.mockResolvedValue(bundleFixture());
+
+    const body = await (await GET(req(OWNED), ctx(OWNED))).json();
+    expect(body.projection.viewerRole).toBe("administrator");
+    expect(body.projection.diagnosticsIncluded).toBe(true);
+    expect(body.connectivity).toHaveLength(1);
+    expect(body.reports[0].identityStatus).toBe("matched");
   });
 });
+
+function accessFor(relationshipType: string) {
+  return {
+    user: { id: "user-1" },
+    relationship: { athleteId: OWNED, relationshipType },
+    effectiveScope: {
+      read:
+        relationshipType === "authorized_operator"
+          ? ["journey", "operator_only"]
+          : ["journey"],
+      write: [],
+    },
+  };
+}
+
+function bundleFixture() {
+  return {
+    athleteId: OWNED,
+    displayName: "Owned",
+    evidenceVersion: "v0",
+    reports: [
+      {
+        eventId: "evt-perf",
+        eventType: "performance.session.completed",
+        sourceApp: "vanta",
+        occurredAt: "2026-01-01T00:00:00.000Z",
+        identityStatus: "matched",
+      },
+      {
+        eventId: "evt-nil",
+        eventType: "nil.readiness.updated",
+        sourceApp: "nil_roster",
+        occurredAt: "2026-01-02T00:00:00.000Z",
+        identityStatus: "matched",
+      },
+    ],
+    sync: [{ sourceApp: "vanta", lastSuccessAt: null, reportCount: 1, stale: false }],
+    connectivity: [
+      {
+        sourceApp: "vanta",
+        label: "Vanta",
+        status: "Available now",
+        reason: "",
+        reportCount: 1,
+        lastSuccessAt: null,
+        stale: false,
+      },
+    ],
+    graph: {
+      nodes: [
+        { id: "movement_performance", sourceApps: ["vanta"], evidenceEventIds: ["evt-perf"] },
+        { id: "recruiting_signal", sourceApps: [], evidenceEventIds: [] },
+        { id: "nil_readiness", sourceApps: ["nil_roster"], evidenceEventIds: ["evt-nil"] },
+        { id: "brand_portfolio", sourceApps: ["nil_roster"], evidenceEventIds: ["evt-nil"] },
+      ],
+      totalEvidence: 2,
+      sourceApps: ["vanta", "nil_roster"],
+      lastUpdatedAt: null,
+    },
+    passport: { fields: [], readinessIndicators: [] },
+    momentum: { overall: { status: "insufficient" }, dimensions: {} },
+    autopilot: {
+      actions: [{ id: "a1", linkedEvidenceEventIds: ["evt-perf", "evt-nil"] }],
+      notes: [],
+    },
+    briefs: [
+      { role: "coach", evidenceEventIds: ["evt-perf", "evt-nil"] },
+      { role: "administrator", evidenceEventIds: ["evt-nil"] },
+    ],
+    ai: { used: false, fallbackReason: "no provider", stale: false },
+    computation: { lastSuccessfulAt: "2026-01-02T00:00:00.000Z", lastFailedAt: null },
+    states: { empty: false, partial: false },
+  };
+}

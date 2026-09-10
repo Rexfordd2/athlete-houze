@@ -32,6 +32,19 @@ function run(command: string, args: string[]) {
 }
 
 function main() {
+  const githubRef = process.env.GITHUB_REF?.trim();
+  const githubEvent = process.env.GITHUB_EVENT_NAME?.trim();
+  if (
+    (githubEvent === "workflow_dispatch" || githubEvent === "push") &&
+    githubRef &&
+    githubRef !== "refs/heads/main"
+  ) {
+    console.error(
+      `✗ Refusing production deploy: ${githubEvent} is not on main (${githubRef}).`,
+    );
+    process.exit(1);
+  }
+
   const artifactRoot = path.join(process.cwd(), OPEN_NEXT_DIR);
 
   const removed = scrubForbiddenArtifactPaths(artifactRoot);

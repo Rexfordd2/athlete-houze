@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import type { StakeholderRole } from "@/db/schema/athlete-graph";
+import { decideInvitationDelivery } from "./delivery";
 import { filterPayloadForRole, redactAuditPayload } from "./private-fields";
 import {
   assertSameAthleteAccess,
@@ -145,23 +146,14 @@ export function createInvitation(
     updatedAt: nowIso(now),
   };
 
-  let deliveryMessage =
-    "Invite link ready. Copy and share it yourself. Athlete Houze has not emailed this invite.";
-
-  if (input.preferEmail) {
-    if (input.emailConfiguredAndTested) {
-      invitation.deliveryChannel = "email";
-      invitation.deliveryStatus = "email_sent";
-      invitation.deliveryDetail = "provider_accepted";
-      deliveryMessage = "Invite email sent via configured provider.";
-    } else {
-      invitation.deliveryChannel = "copy_link";
-      invitation.deliveryStatus = "link_ready";
-      invitation.deliveryDetail = "email_unavailable_fallback_to_copy_link";
-      deliveryMessage =
-        "Email invitation is unavailable. Copy this secure link instead — no email was sent.";
-    }
-  }
+  const delivery = decideInvitationDelivery({
+    preferEmail: input.preferEmail,
+    emailConfiguredAndTested: input.emailConfiguredAndTested,
+  });
+  invitation.deliveryChannel = delivery.channel;
+  invitation.deliveryStatus = delivery.status;
+  invitation.deliveryDetail = delivery.detail;
+  const deliveryMessage = delivery.message;
 
   state.links.push(link);
   state.invitations.push(invitation);
@@ -486,7 +478,7 @@ export function syncCheckInRequests(
   return created;
 }
 
-function visibilityForKind(
+export function visibilityForKind(
   kind: SupportCheckIn["kind"],
 ): SupportCheckIn["visibility"] {
   switch (kind) {

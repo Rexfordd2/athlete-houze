@@ -1,21 +1,22 @@
 import { desc, eq } from "drizzle-orm";
 import type { DbClient } from "@/db/client";
 import { athleteAssessmentReports, athletePassports } from "@/db/schema";
-import { assertDemoMutationAllowed } from "@/lib/dev/mvp-guards";
 import { buildPassportContext } from "./build-passport-context";
+import { assertPassportMutationAllowed } from "./passport-mutation-guard";
 import { sanitizePassportFields } from "./sanitize-passport-language";
-import type { AssessmentReportResult } from "./types";
+import type { AssessmentReportResult, PassportActor } from "./types";
 
 export interface GenerateAssessmentReportInput {
   athleteId: string;
   passportId?: string;
+  actor?: PassportActor;
 }
 
 export async function generateAssessmentReport(
   db: DbClient,
   input: GenerateAssessmentReportInput,
 ): Promise<AssessmentReportResult> {
-  assertDemoMutationAllowed();
+  assertPassportMutationAllowed(input.actor);
 
   const ctx = await buildPassportContext(db, input.athleteId);
   const { athleteGraph, missingDataFlags, performanceAssessments, momentumScores } =

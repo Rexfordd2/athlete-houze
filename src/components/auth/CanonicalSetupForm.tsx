@@ -367,6 +367,7 @@ export function CanonicalSetupForm({
             <input
               type="checkbox"
               className="mt-1"
+              aria-label="I acknowledge the Privacy and Terms notices"
               checked={legalAcknowledged}
               onChange={(e) => setLegalAcknowledged(e.target.checked)}
               required={requireLegal}

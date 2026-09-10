@@ -29,6 +29,12 @@ import {
   writeStoredRecruitingSessionId,
 } from "@/lib/recruiting-board/session-resume-client";
 import type { SessionResumeSummary } from "@/lib/recruiting-board/session-resume-client";
+import {
+  classifySessionLoadException,
+  classifySessionLoadResponse,
+  malformedSessionPayloadFailure,
+  type SessionLoadFailure,
+} from "@/lib/recruiting-board/session-load-failure";
 import { isRecruitingBuildSuccessStatus } from "@/lib/recruiting-board/types";
 
 function ResumeCheckingSkeleton() {
@@ -52,14 +58,20 @@ function ResumeCheckingSkeleton() {
   );
 }
 
-type ResumeLoadState = "idle" | "loading" | "ready" | "unavailable";
+type ResumeLoadState = "idle" | "loading" | "ready" | "retryable" | "unavailable";
 
 function RecruitingBoardStartContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session");
   const forceNew = searchParams.get("new") === "1";
-  const { data, loading, refresh, error: sessionError } = useRecruitingSession(sessionId);
+  const {
+    data,
+    loading,
+    refresh,
+    error: sessionError,
+    failure: sessionFailure,
+  } = useRecruitingSession(sessionId);
   const [retryBusy, setRetryBusy] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
   const storedSessionId = useSyncExternalStore(
@@ -72,8 +84,10 @@ function RecruitingBoardStartContent() {
   const [resumeSummary, setResumeSummary] = useState<SessionResumeSummary | null>(null);
   const [resumeFetch, setResumeFetch] = useState<{
     sessionId: string;
-    state: "ready" | "unavailable";
+    state: "ready" | "retryable" | "unavailable";
+    failure?: SessionLoadFailure;
   } | null>(null);
+  const [resumeAttempt, setResumeAttempt] = useState(0);
 
   const resumeTargetId = sessionId || startFresh ? null : storedSessionId;
 
@@ -104,8 +118,15 @@ function RecruitingBoardStartContent() {
       ? resumeFetch.state
       : "loading";
 
+  /*
+   * "Unavailable" is reserved for a board proven gone or not ours. A retryable
+   * failure keeps the board in play and offers a retry instead.
+   */
   const sessionUnavailable = Boolean(
-    sessionId && sessionError && !data && !loading,
+    sessionId && sessionFailure && !sessionFailure.retryable && !data && !loading,
+  );
+  const sessionRetryable = Boolean(
+    sessionId && sessionFailure?.retryable && !data && !loading,
   );
   const isBuilding =
     Boolean(sessionId) &&
@@ -117,8 +138,11 @@ function RecruitingBoardStartContent() {
   const primaryAction = useMemo(
     () =>
       decideRecruitingNextActionFromClientPackage(sessionId, data, {
+        // A retryable failure is unavailable data, not a missing board.
         sessionUnavailable:
-          sessionUnavailable || resumeLoadState === "unavailable",
+          sessionUnavailable ||
+          resumeLoadState === "unavailable" ||
+          resumeLoadState === "retryable",
       }),
     [sessionId, data, resumeLoadState, sessionUnavailable],
   );
@@ -152,31 +176,56 @@ function RecruitingBoardStartContent() {
     const resumeSessionId = resumeTargetId;
     let cancelled = false;
 
+    /**
+     * A transient failure keeps the stored session and offers a retry. Only a
+     * response that proves the board is gone, or is not this account's, clears
+     * the stored selector — otherwise a brief outage would look like deletion.
+     */
+    function applyFailure(failure: SessionLoadFailure) {
+      if (cancelled) return;
+      if (failure.clearStoredSession) {
+        clearStoredRecruitingSessionId();
+      }
+      setResumeSummary(null);
+      setResumeFetch({
+        sessionId: resumeSessionId,
+        state: failure.retryable ? "retryable" : "unavailable",
+        failure,
+      });
+    }
+
     async function loadResume() {
+      let res: Response;
       try {
-        const res = await authorizedRecruitingBoardFetch(
+        res = await authorizedRecruitingBoardFetch(
           `/api/recruiting-board/resume?sessionId=${encodeURIComponent(resumeSessionId)}`,
         );
-        if (!res.ok) {
-          if (!cancelled) {
-            clearStoredRecruitingSessionId();
-            setResumeSummary(null);
-            setResumeFetch({ sessionId: resumeSessionId, state: "unavailable" });
-          }
-          return;
-        }
+      } catch (err) {
+        applyFailure(classifySessionLoadException(err));
+        return;
+      }
 
-        const json = (await res.json()) as SessionResumeSummary;
-        if (!cancelled) {
-          setResumeSummary(json);
-          setResumeFetch({ sessionId: resumeSessionId, state: "ready" });
-        }
+      if (!res.ok) {
+        applyFailure(classifySessionLoadResponse(res.status));
+        return;
+      }
+
+      let json: SessionResumeSummary;
+      try {
+        json = (await res.json()) as SessionResumeSummary;
       } catch {
-        if (!cancelled) {
-          clearStoredRecruitingSessionId();
-          setResumeSummary(null);
-          setResumeFetch({ sessionId: resumeSessionId, state: "unavailable" });
-        }
+        applyFailure(malformedSessionPayloadFailure());
+        return;
+      }
+
+      if (!json || typeof json !== "object" || typeof json.sessionId !== "string") {
+        applyFailure(malformedSessionPayloadFailure());
+        return;
+      }
+
+      if (!cancelled) {
+        setResumeSummary(json);
+        setResumeFetch({ sessionId: resumeSessionId, state: "ready" });
       }
     }
 
@@ -185,7 +234,7 @@ function RecruitingBoardStartContent() {
     return () => {
       cancelled = true;
     };
-  }, [resumeTargetId]);
+  }, [resumeTargetId, resumeAttempt]);
 
   function handleBuilt(id: string) {
     writeStoredRecruitingSessionId(id);
@@ -208,6 +257,7 @@ function RecruitingBoardStartContent() {
     }
   }
 
+  /** Starting over is always an explicit choice, never an automatic recovery. */
   function handleStartNewBoard() {
     clearStoredRecruitingSessionId();
     setResumeSummary(null);
@@ -216,11 +266,23 @@ function RecruitingBoardStartContent() {
     router.replace("/dashboard/recruiting-board?new=1");
   }
 
+  function handleRetryResume() {
+    setResumeFetch(null);
+    setResumeAttempt((attempt) => attempt + 1);
+  }
+
   const showResumeChecking = resumeLoadState === "loading";
   const showResumeCard = resumeLoadState === "ready" && resumeSummary !== null;
+  const resumeFailure =
+    resumeFetch?.sessionId === resumeTargetId ? (resumeFetch.failure ?? null) : null;
+  /*
+   * A retryable failure keeps a saved board in play, so intake is not offered
+   * yet — that would invite the athlete to rebuild work they still have.
+   */
   const showIntake =
     !sessionId &&
     resumeLoadState !== "loading" &&
+    resumeLoadState !== "retryable" &&
     (startFresh || resumeLoadState !== "ready");
 
   return (
@@ -254,12 +316,55 @@ function RecruitingBoardStartContent() {
         />
       ) : null}
 
+      {resumeLoadState === "retryable" && resumeFailure ? (
+        <GlassPanel>
+          <div role="status" aria-live="polite" className="space-y-3">
+            <p className="text-sm text-amber-200">{resumeFailure.message}</p>
+            <p className="text-xs text-muted">
+              Your saved board is still there. Retrying loads it — it does not
+              start over.
+            </p>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={handleRetryResume}
+                className="inline-flex min-h-11 items-center justify-center rounded-sm bg-gold/20 px-4 font-hud text-xs uppercase tracking-wider text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+              >
+                Retry loading my board
+              </button>
+              <button
+                type="button"
+                onClick={handleStartNewBoard}
+                className="inline-flex min-h-11 items-center justify-center rounded-sm border border-white/20 px-4 font-hud text-xs uppercase tracking-wider text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              >
+                Start a new board instead
+              </button>
+            </div>
+          </div>
+        </GlassPanel>
+      ) : null}
+
+      {resumeLoadState === "unavailable" && resumeFailure ? (
+        <GlassPanel>
+          <div role="alert" aria-live="assertive" className="space-y-3">
+            <p className="text-sm text-amber-200">{resumeFailure.message}</p>
+            <button
+              type="button"
+              onClick={handleStartNewBoard}
+              className="inline-flex min-h-11 items-center rounded-sm bg-electric/20 px-4 font-hud text-xs uppercase tracking-wider text-electric focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/60"
+            >
+              Start a new board
+            </button>
+          </div>
+        </GlassPanel>
+      ) : null}
+
       {sessionUnavailable ? (
         <GlassPanel>
           <div role="alert" aria-live="assertive">
             <p className="text-sm text-amber-200">
-              This recruiting board is unavailable. It may not exist, or this
-              account cannot open it.
+              {sessionFailure?.message ??
+                "This recruiting board is unavailable. It may not exist, or this account cannot open it."}
             </p>
             <button
               type="button"
@@ -267,6 +372,22 @@ function RecruitingBoardStartContent() {
               className="mt-3 inline-flex min-h-11 items-center rounded-sm bg-electric/20 px-4 font-hud text-xs uppercase tracking-wider text-electric focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/60"
             >
               Start a new board
+            </button>
+          </div>
+        </GlassPanel>
+      ) : sessionRetryable ? (
+        <GlassPanel>
+          <div role="status" aria-live="polite" className="space-y-3">
+            <p className="text-sm text-amber-200">{sessionFailure?.message}</p>
+            <p className="text-xs text-muted">
+              Nothing was lost. Retrying reloads this board.
+            </p>
+            <button
+              type="button"
+              onClick={() => void refresh()}
+              className="inline-flex min-h-11 items-center rounded-sm bg-gold/20 px-4 font-hud text-xs uppercase tracking-wider text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+            >
+              Retry loading my board
             </button>
           </div>
         </GlassPanel>

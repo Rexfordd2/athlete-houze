@@ -1,52 +1,93 @@
 import Link from "next/link";
-import { GlassPanel } from "@/components/ui/GlassPanel";
 import { AthleteSurfaceState } from "@/components/athlete-houze/AthleteSurfaceState";
+import {
+  AwaitingOthersList,
+  NextStepCard,
+} from "@/components/next-step/NextStepCard";
 import type { AthleteOverviewModel } from "@/lib/athlete-experience";
 import { RECRUITING_FITMAP_PATH } from "@/lib/athlete-houze/athlete-nav";
+import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
+import type { NextStepModel } from "@/lib/next-step/types";
 
 interface AthleteOverviewHomeProps {
   model: AthleteOverviewModel;
+  /** The shared decision. Autopilot renders this same step. */
+  nextStep: NextStepModel;
+  /** The saved Autopilot row behind the step, when there is one. */
+  nextStepAction?: AutopilotActionRow | null;
+  /** Whether this viewer may write for this athlete. */
+  canWrite: boolean;
+  canReview?: boolean;
 }
 
-const MODULE_LINKS = [
-  { href: "/dashboard/profile", label: "Profile" },
-  { href: "/dashboard/athlete-graph", label: "Athlete Graph" },
-  { href: "/dashboard/parent-summary", label: "Parent summary" },
-  { href: "/dashboard/autopilot", label: "Autopilot" },
-  { href: "/dashboard/intelligence", label: "Intelligence" },
-  { href: RECRUITING_FITMAP_PATH, label: "Recruiting FitMap" },
-  { href: "/dashboard/proof-sprint", label: "Proof Sprint" },
-  { href: "/dashboard/settings", label: "Settings" },
-] as const;
+/**
+ * Home is a thin projection of one shared decision — the next step with its
+ * reason and a direct way to do it. It is not a second recommender, and it
+ * does not restate the tool menu.
+ */
+export function AthleteOverviewHome({
+  model,
+  nextStep,
+  nextStepAction = null,
+  canWrite,
+  canReview = false,
+}: AthleteOverviewHomeProps) {
+  /*
+   * Supporting recruiting items, minus anything the emphasized card already
+   * shows. The queue is context, not a second copy of "Do this next".
+   */
+  const alsoQueued = model.primaryActions
+    .filter((action) => action.href !== nextStep.step?.href)
+    .slice(0, 2);
 
-export function AthleteOverviewHome({ model }: AthleteOverviewHomeProps) {
   return (
-    <div
-      className="space-y-6 overflow-x-hidden"
-      data-athlete-overview="true"
-      aria-labelledby="athlete-overview-heading"
-    >
-      <header className="space-y-2">
-        <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
+    <div className="space-y-6 overflow-x-hidden" data-athlete-overview="true">
+      <header className="space-y-1">
+        <p className="font-hud text-[10px] uppercase tracking-[0.25em] text-gold">
           Home
         </p>
-        <p
-          id="athlete-overview-heading"
-          className="font-display text-3xl text-white"
-        >
+        <h1 className="font-display text-2xl text-white sm:text-3xl">
           {model.athleteDisplayName}
-        </p>
+        </h1>
         <p className="text-sm text-muted">
           Recruiting stage:{" "}
           <span className="text-white">{model.recruitingStage}</span>
         </p>
       </header>
 
+      {/*
+        A load failure is shown as a banner rather than replacing the
+        suggestion, so the athlete still sees a real recovery action and is
+        never told their saved work is missing.
+      */}
       {model.loadError ? (
         <AthleteSurfaceState
           kind="server-error"
-          title="Some Home data could not load"
-          body="This is not a missing profile. Retry this page, or open a module directly. Your saved work is unchanged."
+          title="Some of your board data could not load"
+          body={`${model.loadError} This is a load failure, not a missing profile — nothing was deleted or reset.`}
+        >
+          <Link
+            href="/dashboard"
+            prefetch={false}
+            className="inline-flex min-h-11 items-center rounded-sm border border-gold/40 bg-gold/10 px-4 py-2 font-hud text-xs uppercase tracking-wider text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+          >
+            Retry
+          </Link>
+        </AthleteSurfaceState>
+      ) : null}
+
+      {nextStep.step ? (
+        <NextStepCard
+          step={nextStep.step}
+          action={nextStepAction}
+          canWrite={canWrite}
+          canReview={canReview}
+        />
+      ) : (
+        <AthleteSurfaceState
+          kind="empty"
+          title="Nothing is waiting on you right now"
+          body="No action is outstanding. Open Recruiting FitMap to research programs, or check the Athlete Graph for evidence you could add."
         >
           <Link
             href={RECRUITING_FITMAP_PATH}
@@ -56,67 +97,42 @@ export function AthleteOverviewHome({ model }: AthleteOverviewHomeProps) {
             Open Recruiting FitMap
           </Link>
         </AthleteSurfaceState>
-      ) : null}
+      )}
 
-      <GlassPanel className="space-y-4 border border-gold/30 bg-gold/5 p-4 sm:p-5">
-        <div className="space-y-1">
-          <p className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
-            What matters now
-          </p>
-          <p className="text-lg font-medium text-white">{model.whatMattersNow}</p>
-          <p className="text-sm leading-relaxed text-white/85">{model.whyItMatters}</p>
-        </div>
-        {model.primaryActions.length > 0 ? (
-          <ul className="space-y-3">
-            {model.primaryActions.slice(0, 3).map((action, index) => (
-              <li key={action.id}>
-                <div className="rounded-sm border border-white/10 bg-black/20 p-3">
-                  <p className="text-sm font-medium text-white">
-                    {index + 1}. {action.title}
-                  </p>
-                  <p className="mt-1 text-xs text-muted">{action.reason}</p>
-                  {action.href ? (
-                    <Link
-                      href={action.href}
-                      prefetch={false}
-                      className="mt-2 inline-flex min-h-11 items-center font-hud text-xs uppercase tracking-wider text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-                    >
-                      Open →
-                    </Link>
-                  ) : null}
-                </div>
+      {alsoQueued.length > 0 ? (
+        <section aria-labelledby="home-queued-heading" className="space-y-2">
+          <h2
+            id="home-queued-heading"
+            className="font-hud text-[10px] uppercase tracking-[0.22em] text-muted"
+          >
+            Also queued
+          </h2>
+          <ul className="space-y-2">
+            {alsoQueued.map((action) => (
+              <li
+                key={action.id}
+                className="rounded-sm border border-white/10 bg-white/[0.03] p-3"
+              >
+                <p className="text-sm font-medium text-white">{action.title}</p>
+                <p className="mt-0.5 text-xs leading-snug text-muted">
+                  {action.reason}
+                </p>
+                {action.href ? (
+                  <Link
+                    href={action.href}
+                    prefetch={false}
+                    className="mt-2 inline-flex min-h-11 items-center font-hud text-[10px] uppercase tracking-wider text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                  >
+                    Open
+                  </Link>
+                ) : null}
               </li>
             ))}
           </ul>
-        ) : (
-          <AthleteSurfaceState
-            kind="empty"
-            title="No next action yet"
-            body="Open Recruiting FitMap to build or continue your college list. Empty recruiting data stays here — it does not send you through Setup."
-          >
-            <Link
-              href={RECRUITING_FITMAP_PATH}
-              prefetch={false}
-              className="inline-flex min-h-11 items-center rounded-sm border border-gold/40 bg-gold/10 px-4 py-2 font-hud text-xs uppercase tracking-wider text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-            >
-              Open Recruiting FitMap
-            </Link>
-          </AthleteSurfaceState>
-        )}
-      </GlassPanel>
+        </section>
+      ) : null}
 
-      <nav aria-label="Athlete modules" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {MODULE_LINKS.map((link) => (
-          <Link
-            key={link.href}
-            href={link.href}
-            prefetch={false}
-            className="inline-flex min-h-11 items-center rounded-sm border border-white/15 bg-white/[0.03] px-4 py-3 font-hud text-xs uppercase tracking-wider text-white/90 transition hover:border-gold/40 hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-          >
-            {link.label}
-          </Link>
-        ))}
-      </nav>
+      <AwaitingOthersList items={nextStep.awaiting} />
     </div>
   );
 }

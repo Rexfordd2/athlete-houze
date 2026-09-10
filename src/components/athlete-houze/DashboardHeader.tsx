@@ -6,40 +6,24 @@ import { useEffect, useState } from "react";
 import { SignOutButton, UserButton } from "@clerk/nextjs";
 import { AHMonogram } from "@/components/brand/Logo";
 import { isClerkPublishableKeyConfigured } from "@/lib/auth/clerk-configured";
+import { athleteNavRouteTitle } from "@/lib/athlete-houze/athlete-nav";
+import type { WorkspaceContext } from "@/lib/athlete-houze/workspace-context-types";
 import { cn } from "@/lib/cn";
-import { AthleteProductNav } from "./AthleteProductNav";
+import { ActiveAthleteBadge } from "./ActiveAthleteBadge";
+import { AthleteToolDrawer } from "./AthleteToolNav";
 
 /** Matches AppClerkProvider — never mount Clerk UI without a publishable key. */
 const CLERK_CONFIGURED = isClerkPublishableKeyConfigured();
 
-const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> = {
-  "/dashboard": {
-    title: "Home",
-    subtitle: "What to do next",
-  },
-  "/dashboard/profile": {
-    title: "Profile",
-    subtitle: "Your athlete profile",
-  },
-  "/dashboard/athlete-graph": {
-    title: "Athlete Graph",
-    subtitle: "Proof, relationships, and momentum",
-  },
-  "/dashboard/autopilot": {
-    title: "Autopilot",
-    subtitle: "Today’s plan and next actions",
-  },
-  "/dashboard/passport": {
-    title: "Athlete Passport",
-    subtitle: "Share-safe proof card",
-  },
+/**
+ * Titles for nested workflows and utility routes. Primary tool titles come
+ * from the shared registry via `athleteNavRouteTitle`, so the menu label and
+ * the chrome title cannot drift.
+ */
+const NESTED_ROUTE_TITLES: Record<string, { title: string; subtitle: string }> = {
   "/dashboard/recruiting-board": {
     title: "Build your board",
-    subtitle: "Create the list Recruiting FitMap uses",
-  },
-  "/dashboard/recruiting-board/board": {
-    title: "Best 25 Board",
-    subtitle: "Verify every source link before outreach",
+    subtitle: "Create or resume the list your tools use",
   },
   "/dashboard/recruiting-board/drafts": {
     title: "Message Studio",
@@ -49,61 +33,45 @@ const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> = {
     title: "Weekly Plan",
     subtitle: "Simple steps for this week",
   },
-  "/dashboard/fitmap": {
-    title: "Recruiting FitMap",
-    subtitle: "School-fit planning — not predictions",
-  },
-  "/dashboard/recruiting-fitmap": {
-    title: "Recruiting FitMap",
-    subtitle: "School-fit planning — not predictions",
-  },
   "/dashboard/recruiting-fitmap/compare": {
     title: "Compare programs",
     subtitle: "Factor-level comparison of up to three programs",
   },
   "/dashboard/recruiting-fitmap/shortlist": {
-    title: "Recruiting FitMap shortlist",
+    title: "Shortlist",
     subtitle: "Keep, compare, and stage programs from your board",
   },
   "/dashboard/recruiting-fitmap/colleges": {
     title: "Explore colleges",
     subtitle: "Search the football program universe",
   },
-  "/dashboard/journey": {
-    title: "Athlete Journey",
-    subtitle: "Floor · Gap · Edge · recruiting-linked decisions",
+  "/dashboard/profile": {
+    title: "Profile",
+    subtitle: "Now part of the Athlete Graph",
   },
   "/dashboard/progress": {
     title: "Progress",
-    subtitle: "Recent recruiting and training activity",
+    subtitle: "Now part of the Athlete Graph",
   },
-  "/dashboard/support-team": {
-    title: "Support Team",
-    subtitle: "Parents, coaches, and trainers on this athlete",
+  "/dashboard/parent-summary": {
+    title: "Family summary",
+    subtitle: "Authorized family snapshot — not a public link",
+  },
+  "/dashboard/journey": {
+    title: "Athlete Journey",
+    subtitle: "Floor · Gap · Edge · recruiting-linked decisions",
   },
   "/dashboard/setup": {
     title: "Setup",
     subtitle: "Create or connect your athlete profile",
   },
-  "/dashboard/intelligence": {
-    title: "Intelligence",
-    subtitle: "Signals from your graph, plan, and recruiting work",
-  },
   "/dashboard/proof-sprint": {
     title: "Proof Sprint",
-    subtitle: "Guided beta deliverables and 14-day plan",
+    subtitle: "Deliverables and 14-day plan for your case",
   },
   "/dashboard/proof-sprint-cases": {
     title: "Proof Sprint cases",
     subtitle: "Operator acceptance, review, and delivery",
-  },
-  "/dashboard/parent-summary": {
-    title: "Parent summary",
-    subtitle: "Authorized family snapshot — not a public link",
-  },
-  "/dashboard/settings": {
-    title: "Settings",
-    subtitle: "Account, privacy, and sign-out",
   },
   "/dashboard/access-denied": {
     title: "Access denied",
@@ -111,21 +79,33 @@ const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> = {
   },
 };
 
-const DEFAULT_ROUTE = ROUTE_TITLES["/dashboard"]!;
+const DEFAULT_ROUTE = { title: "Home", subtitle: "Your suggested next action" };
 
-export function DashboardHeader() {
+function resolveRouteTitle(pathname: string): { title: string; subtitle: string } {
+  const nested = NESTED_ROUTE_TITLES[pathname];
+  if (nested) return nested;
+  if (pathname.startsWith("/dashboard/recruiting-fitmap/programs/")) {
+    return {
+      title: "Program profile",
+      subtitle: "Eight research views — missing facts stay unknown",
+    };
+  }
+  if (pathname.startsWith("/dashboard/recruiting-fitmap/colleges/")) {
+    return {
+      title: "College profile",
+      subtitle: "Football program in the live college universe",
+    };
+  }
+  return athleteNavRouteTitle(pathname) ?? DEFAULT_ROUTE;
+}
+
+export function DashboardHeader({
+  workspace = null,
+}: {
+  workspace?: WorkspaceContext | null;
+}) {
   const pathname = usePathname();
-  const route = pathname.startsWith("/dashboard/recruiting-fitmap/programs/")
-    ? {
-        title: "Program profile",
-        subtitle: "Eight research views — missing facts stay unknown",
-      }
-    : pathname.startsWith("/dashboard/recruiting-fitmap/colleges/")
-      ? {
-          title: "College profile",
-          subtitle: "Football program in the live college universe",
-        }
-    : (ROUTE_TITLES[pathname] ?? DEFAULT_ROUTE);
+  const route = resolveRouteTitle(pathname);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -144,37 +124,67 @@ export function DashboardHeader() {
           : "border-b border-white/10 bg-graphite/80 backdrop-blur-xl",
       )}
     >
-      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div className="flex items-start gap-3">
-          <Link
-            href="/"
-            aria-label="Athlete Houze home"
-            className="mt-0.5 h-8 w-8 shrink-0 focus-ring rounded-sm"
-          >
+      <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
+        <Link
+          href="/"
+          aria-label="Athlete Houze home"
+          className="-ml-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center focus-ring rounded-sm"
+        >
+          <span className="h-8 w-8">
             <AHMonogram />
-          </Link>
-          <div>
-            <p className="font-hud text-[9px] uppercase tracking-[0.25em] text-gold">
-              Athlete Houze
-            </p>
-            <h1 className="font-display text-lg text-white md:text-xl">{route.title}</h1>
-            <p className="mt-0.5 text-xs text-muted">{route.subtitle}</p>
-          </div>
+          </span>
+        </Link>
+        {/*
+          Chrome shows where you are. Each page owns its own H1, so this stays
+          a label rather than a second competing heading.
+        */}
+        <div className="min-w-0 flex-1">
+          <p className="font-hud text-[9px] uppercase tracking-[0.25em] text-gold">
+            Athlete Houze
+          </p>
+          <p className="truncate font-display text-lg text-white md:text-xl">
+            {route.title}
+          </p>
         </div>
-        <div className="flex items-center gap-3">
-          {pathname !== "/dashboard/setup" ? <AthleteProductNav /> : null}
+        {/*
+          Which athlete the tools are reading. A guardian or coach linked to
+          more than one gets a selector here; everyone else gets the name.
+        */}
+        {workspace ? (
+          <div className="min-w-0 max-w-[40%] shrink">
+            <ActiveAthleteBadge
+              athleteName={workspace.activeAthleteName}
+              athleteId={workspace.activeAthleteId}
+              viewerRoleLabel={workspace.viewerRoleLabel}
+              athletes={workspace.athletes}
+            />
+          </div>
+        ) : null}
+        <div className="flex shrink-0 items-center gap-3">
+          {pathname !== "/dashboard/setup" ? (
+            <AthleteToolDrawer
+              allowedToolIds={workspace?.allowedToolIds ?? null}
+            />
+          ) : null}
           {CLERK_CONFIGURED ? (
-            <div className="flex items-center gap-3">
-              <UserButton />
+            <>
+              <UserButton
+                appearance={{
+                  elements: {
+                    userButtonTrigger: "h-11 w-11 min-h-11 min-w-11",
+                    userButtonAvatarBox: "h-8 w-8",
+                  },
+                }}
+              />
               <SignOutButton redirectUrl="/football">
                 <button
                   type="button"
-                  className="inline-flex min-h-11 items-center font-hud text-[10px] uppercase tracking-wider text-muted transition hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                  className="hidden min-h-11 items-center font-hud text-[10px] uppercase tracking-wider text-muted transition hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 sm:inline-flex"
                 >
                   Sign out
                 </button>
               </SignOutButton>
-            </div>
+            </>
           ) : null}
         </div>
       </div>

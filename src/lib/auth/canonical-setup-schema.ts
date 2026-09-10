@@ -167,6 +167,37 @@ export const canonicalConsentUpdateSchema = z.object({
   legalAcknowledged: z.literal(true),
 });
 
+/**
+ * Editing canonical identity after setup, from the Athlete Graph.
+ *
+ * The same field definitions and normalization as Setup, with two deliberate
+ * differences:
+ *
+ * - `relationshipIntent` is absent. Editing a name or position must not double
+ *   as a way to convert a guardian link into an `athlete_self` link; the
+ *   server reads the relationship from the stored link instead.
+ * - `athleteId` names the athlete the form was opened for, so a write cannot
+ *   land on a different athlete after the active selection changes.
+ */
+export const canonicalIdentityUpdateSchema = canonicalProfileFieldsSchema
+  .omit({ relationshipIntent: true, displayName: true })
+  .extend({
+    athleteId: z.string().uuid("Reopen this form and try again."),
+    displayName: z
+      .string()
+      .trim()
+      .min(1, "Enter the athlete's name.")
+      .max(120, "Use 120 characters or fewer for the name."),
+  });
+
+export type CanonicalIdentityUpdateInput = z.infer<
+  typeof canonicalIdentityUpdateSchema
+>;
+
+export function validateCanonicalIdentityUpdate(raw: unknown) {
+  return canonicalIdentityUpdateSchema.safeParse(raw);
+}
+
 export const canonicalSetupPayloadSchema = z.discriminatedUnion("intent", [
   canonicalSaveProfileSchema,
   canonicalConsentUpdateSchema,

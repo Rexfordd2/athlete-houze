@@ -47,7 +47,7 @@ export function MessageStudio({ sessionId }: MessageStudioProps) {
               type="button"
               onClick={() => setMobileStep(step.id)}
               className={cn(
-                "min-h-10 shrink-0 rounded-sm px-3 text-[10px] font-hud uppercase tracking-wider transition",
+                "min-h-11 shrink-0 rounded-sm px-3 text-[10px] font-hud uppercase tracking-wider transition",
                 mobileStep === step.id
                   ? "bg-gold/20 text-gold"
                   : "bg-white/5 text-muted hover:bg-white/10 hover:text-white",

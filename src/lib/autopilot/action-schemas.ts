@@ -15,8 +15,11 @@ export const completionPayloadSchema = z.object({
   coachOutreachId: z.string().uuid().optional(),
   campaignDeliverableId: z.string().uuid().optional(),
   notes: z.string().optional(),
-  evidenceUrl: z.string().optional(),
+  evidenceUrl: z.string().url().optional(),
   reviewerNotes: z.string().optional(),
+  /** Athlete-reported duration only. Never inferred from the plan. */
+  durationMinutes: z.number().int().positive().max(240).optional(),
+  evidenceKind: z.enum(["self_reported", "reviewed", "planned"]).optional(),
 });
 
 export type ActionCategory = z.infer<typeof actionCategorySchema>;

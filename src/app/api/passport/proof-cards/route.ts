@@ -3,11 +3,12 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { athletePassports } from "@/db/schema";
-import {
-  assertDemoMutationAllowed,
-  redactErrorForClient,
-} from "@/lib/dev/mvp-guards";
+import { redactErrorForClient } from "@/lib/dev/mvp-guards";
 import { createPassportProofCards } from "@/lib/passport";
+import {
+  passportActorFromAccess,
+  requirePassportForAthlete,
+} from "@/lib/passport/authorize-passport-entity";
 import {
   ownershipErrorResponse,
   requireApiAthleteWrite,
@@ -21,15 +22,6 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
-  try {
-    assertDemoMutationAllowed();
-  } catch (err) {
-    return NextResponse.json(
-      { error: redactErrorForClient(err) },
-      { status: 403 },
-    );
-  }
-
   let body: z.infer<typeof bodySchema>;
   try {
     body = bodySchema.parse(await request.json().catch(() => ({})));
@@ -44,10 +36,13 @@ export async function POST(request: Request) {
     if (!athleteId) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
-    await requireApiAthleteWrite(athleteId, "passport_config");
+    const access = await requireApiAthleteWrite(athleteId, "passport_config");
 
     let passportId = body.passportId;
-    if (!passportId) {
+    if (passportId) {
+      // A submitted passport id must belong to the authorized athlete.
+      await requirePassportForAthlete(passportId, athleteId);
+    } else {
       const [passport] = await db
         .select({ id: athletePassports.id })
         .from(athletePassports)
@@ -56,7 +51,11 @@ export async function POST(request: Request) {
       passportId = passport?.id;
     }
 
-    const result = await createPassportProofCards(db, { athleteId, passportId });
+    const result = await createPassportProofCards(db, {
+      athleteId,
+      passportId,
+      actor: passportActorFromAccess(access, athleteId),
+    });
     return NextResponse.json(result);
   } catch (error) {
     if (

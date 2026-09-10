@@ -175,7 +175,7 @@ export function CompareTopSchools({
                 <label
                   key={target.id}
                   className={cn(
-                    "flex cursor-pointer items-start gap-2 rounded-sm border px-3 py-2 text-sm",
+                    "flex min-h-11 cursor-pointer items-center gap-2 rounded-sm border px-3 py-2 text-sm",
                     checked
                       ? "border-gold/40 bg-gold/10 text-white"
                       : "border-white/10 bg-white/5 text-white/85",
@@ -184,7 +184,7 @@ export function CompareTopSchools({
                 >
                   <input
                     type="checkbox"
-                    className="mt-1"
+                    className="h-11 w-11 shrink-0 accent-gold"
                     checked={checked}
                     disabled={disabled}
                     onChange={() => handleToggle(target.id)}
@@ -228,7 +228,7 @@ export function CompareTopSchools({
                   role="tab"
                   aria-selected={index === Math.min(mobileTab, rows.length - 1)}
                   className={cn(
-                    "rounded-sm border px-3 py-2 text-xs uppercase tracking-wider",
+                    "inline-flex min-h-11 items-center rounded-sm border px-3 text-xs uppercase tracking-wider focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
                     index === Math.min(mobileTab, rows.length - 1)
                       ? "border-gold/40 bg-gold/10 text-gold"
                       : "border-white/10 text-muted",

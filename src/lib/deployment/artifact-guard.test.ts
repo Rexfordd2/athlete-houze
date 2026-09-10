@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path, { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -19,6 +27,24 @@ const SENTINEL_ROWS =
   "athlete_id,position,grad_year,notes\nSENTINEL-DO-NOT-SHIP,QB,2099,synthetic guard sentinel\n";
 
 let artifactRoot: string;
+
+/** Repository paths, relative to `root`, optionally filtered by extension. */
+function walkRepo(root: string, match?: RegExp): string[] {
+  const out: string[] = [];
+  const stack: string[] = [root];
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    for (const entry of readdirSync(current)) {
+      const full = path.join(current, entry);
+      if (statSync(full).isDirectory()) {
+        stack.push(full);
+      } else if (!match || match.test(entry)) {
+        out.push(path.relative(root, full).split(path.sep).join("/"));
+      }
+    }
+  }
+  return out;
+}
 
 function writeSentinel(relativePath: string, contents = SENTINEL_ROWS) {
   const full = path.join(artifactRoot, relativePath);
@@ -83,6 +109,11 @@ describe("deployment artifact guard", () => {
 
   it("detects local env files and the session data store", () => {
     writeSentinel("server-functions/default/.env.local", "EXAMPLE=1\n");
+    writeSentinel("server-functions/default/.env.preview.local", "EXAMPLE=1\n");
+    writeSentinel(
+      "server-functions/default/e2e/.env.clerk.testing.local",
+      "EXAMPLE=1\n",
+    );
     writeSentinel("server-functions/default/.dev.vars", "EXAMPLE=1\n");
     writeSentinel("server-functions/default/.data/session.json", "{}\n");
 
@@ -152,6 +183,53 @@ describe("deployment artifact guard", () => {
       expect(script).toContain("scrubForbiddenArtifactPaths");
       expect(script).toContain("process.exit(1)");
     }
+  });
+
+  /**
+   * The engine workspace is tracked in git, so exclusion alone is not the
+   * defense. These assertions cover the three ways engine outputs could reach a
+   * customer: the public asset directory, the client bundle, and the packaged
+   * deployment artifact.
+   */
+  it("engine outputs cannot reach public/, the client bundle, or a deployment artifact", () => {
+    // 1. `public/` is served verbatim, so nothing from the engine may live there.
+    const publicFiles = walkRepo(path.join(repoRoot, "public"));
+    expect(publicFiles.length).toBeGreaterThan(0);
+    for (const relative of publicFiles) {
+      expect(relative).not.toMatch(/football-contact-engine|(^|\/)outputs\//i);
+      expect(relative).not.toMatch(/\.(csv|zip|log|bak)$/i);
+    }
+
+    // 2. No runtime module imports the engine workspace, so it cannot be
+    //    bundled into a client chunk or a server function.
+    for (const relative of walkRepo(path.join(repoRoot, "src"), /\.tsx?$/)) {
+      const contents = readFileSync(path.join(repoRoot, "src", relative), "utf8");
+      expect(
+        contents,
+        `src/${relative} must not import the engine workspace`,
+      ).not.toMatch(/from\s+["'][^"']*(?:tools\/football-contact-engine|\/outputs\/)/);
+    }
+
+    // 3. Tracing exclusion stays in place, and the packaged artifact is still
+    //    scanned and scrubbed even if tracing lets something through.
+    const config = readFileSync(path.join(repoRoot, "next.config.ts"), "utf8");
+    expect(config).toContain("outputFileTracingExcludes");
+    expect(config).toContain("./tools/**/*");
+    expect(config).toContain("./tools/football-contact-engine/**/*");
+
+    const engineOutput = writeSentinel(
+      "server-functions/default/tools/football-contact-engine/outputs/report.csv",
+    );
+    expect(engineOutput).toContain("report.csv");
+    const keys = new Set(
+      scanArtifactForForbiddenPaths(artifactRoot).forbidden.map((f) => f.key),
+    );
+    expect(keys.has("engine_workspace")).toBe(true);
+    expect(keys.has("engine_outputs")).toBe(true);
+    expect(scanArtifactForForbiddenPaths(artifactRoot).forbidden.length).toBeGreaterThan(0);
+
+    scrubForbiddenArtifactPaths(artifactRoot);
+    expect(scanArtifactForForbiddenPaths(artifactRoot).forbidden).toEqual([]);
   });
 
   it("keeps every rule keyed and documented", () => {

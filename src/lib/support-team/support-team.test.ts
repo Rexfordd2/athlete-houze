@@ -395,12 +395,12 @@ describe("support-team collaboration", () => {
     expect(audit.afterJson?.tokenPrefix).toBeTruthy();
   });
 
-  it("mobile-friendly nav targets include support-team page path", async () => {
+  it("member management stays touch-sized and never claims an email was sent", async () => {
     const { existsSync, readFileSync } = await import("node:fs");
     const path = await import("node:path");
     const page = path.join(
       process.cwd(),
-      "src/components/support-team/SupportTeamDashboard.tsx",
+      "src/components/support-team/SupportMembersPanel.tsx",
     );
     expect(existsSync(page)).toBe(true);
     const source = readFileSync(page, "utf8");

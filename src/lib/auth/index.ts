@@ -55,6 +55,7 @@ export { resolveAuthenticatedBoardOwner } from "./resolve-authenticated-board-ow
 export {
   findAuthenticatedOwnerUserId,
   findLatestSessionIdForAuthenticatedOwner,
+  findLatestSessionIdForAthlete,
   resolveSignedInUserId,
 } from "./authenticated-session-owner";
 

@@ -78,7 +78,7 @@ export function SchoolQueue({
             type="button"
             onClick={() => onFilterChange(f.id)}
             className={cn(
-              "min-h-9 rounded-sm px-2.5 text-[10px] font-hud uppercase tracking-wider transition",
+              "min-h-11 rounded-sm px-2.5 text-[10px] font-hud uppercase tracking-wider transition",
               statusFilter === f.id
                 ? "bg-gold/20 text-gold"
                 : "bg-white/5 text-muted hover:bg-white/10 hover:text-white",

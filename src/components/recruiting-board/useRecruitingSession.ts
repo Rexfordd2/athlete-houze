@@ -8,6 +8,12 @@ import {
 } from "@/lib/recruiting-board/types";
 import { authorizedRecruitingBoardFetch } from "@/lib/recruiting-board/authorized-board-fetch";
 import { writeStoredRecruitingSessionId } from "@/lib/recruiting-board/session-resume-client";
+import {
+  classifySessionLoadException,
+  classifySessionLoadResponse,
+  malformedSessionPayloadFailure,
+  type SessionLoadFailure,
+} from "@/lib/recruiting-board/session-load-failure";
 
 export type RecruitingSessionSurface = "board" | "drafts" | "plan";
 
@@ -25,18 +31,56 @@ function buildStatusApiUrl(sessionId: string): string {
   return `/api/recruiting-board/${sessionId}/build-status`;
 }
 
-async function readRecruitingSessionJson(
-  res: Response,
-): Promise<ClientRecruitingPackage & { error?: string }> {
+type SessionFetchOutcome =
+  | { ok: true; data: ClientRecruitingPackage }
+  | { ok: false; failure: SessionLoadFailure };
+
+/**
+ * Loads a session and classifies any failure by its actual cause, so a
+ * transient outage is not reported the same way as a board that is gone.
+ */
+async function fetchRecruitingSession(
+  url: string,
+  init?: RequestInit,
+): Promise<SessionFetchOutcome> {
+  let res: Response;
+  try {
+    res = await authorizedRecruitingBoardFetch(url, init);
+  } catch (err) {
+    return { ok: false, failure: classifySessionLoadException(err) };
+  }
+
   const contentType = res.headers.get("content-type") || "";
   if (!contentType.includes("application/json")) {
-    throw new Error(
-      res.ok
-        ? "Could not load session (unexpected response)."
-        : "Could not load session. Please try again.",
-    );
+    return {
+      ok: false,
+      failure: res.ok
+        ? malformedSessionPayloadFailure()
+        : classifySessionLoadResponse(res.status),
+    };
   }
-  return (await res.json()) as ClientRecruitingPackage & { error?: string };
+
+  let json: ClientRecruitingPackage & { error?: string };
+  try {
+    json = (await res.json()) as ClientRecruitingPackage & { error?: string };
+  } catch {
+    return { ok: false, failure: malformedSessionPayloadFailure() };
+  }
+
+  if (!res.ok) {
+    const failure = classifySessionLoadResponse(res.status);
+    // Prefer the API's own safe message when it supplied one.
+    return {
+      ok: false,
+      failure: json.error ? { ...failure, message: json.error } : failure,
+    };
+  }
+
+  if (!json || typeof json !== "object" || typeof json.status !== "string") {
+    return { ok: false, failure: malformedSessionPayloadFailure() };
+  }
+
+  return { ok: true, data: json };
 }
 
 export function useRecruitingSession(
@@ -46,32 +90,30 @@ export function useRecruitingSession(
   const surface: RecruitingSessionSurface = options?.surface ?? "board";
   const [data, setData] = useState<ClientRecruitingPackage | null>(null);
   const [loading, setLoading] = useState(Boolean(sessionId));
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<SessionLoadFailure | null>(null);
 
   const refresh = useCallback(async (refreshOptions?: { silent?: boolean; syncBuild?: boolean }) => {
     if (!sessionId) return;
     if (!refreshOptions?.silent) {
       setLoading(true);
     }
-    try {
-      const syncBuild = refreshOptions?.syncBuild === true;
-      const res = await authorizedRecruitingBoardFetch(
-        syncBuild ? buildStatusApiUrl(sessionId) : boardApiUrl(sessionId, surface),
-        syncBuild ? { method: "POST" } : undefined,
-      );
-      const json = await readRecruitingSessionJson(res);
-      if (!res.ok) {
-        throw new Error(json.error ?? "Could not load session.");
-      }
-      setData(json);
-      setError(null);
+    const syncBuild = refreshOptions?.syncBuild === true;
+    const outcome = await fetchRecruitingSession(
+      syncBuild ? buildStatusApiUrl(sessionId) : boardApiUrl(sessionId, surface),
+      syncBuild ? { method: "POST" } : undefined,
+    );
+
+    if (outcome.ok) {
+      setData(outcome.data);
+      setFailure(null);
       writeStoredRecruitingSessionId(sessionId);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load session.");
-    } finally {
-      if (!refreshOptions?.silent) {
-        setLoading(false);
-      }
+    } else {
+      // Already-loaded data is kept; a failed refresh must not blank the board.
+      setFailure(outcome.failure);
+    }
+
+    if (!refreshOptions?.silent) {
+      setLoading(false);
     }
   }, [sessionId, surface]);
 
@@ -82,28 +124,19 @@ export function useRecruitingSession(
     let cancelled = false;
 
     async function load() {
-      try {
-        const res = await authorizedRecruitingBoardFetch(
-          boardApiUrl(activeSessionId, surface),
-        );
-        const json = await readRecruitingSessionJson(res);
-        if (!res.ok) {
-          throw new Error(json.error ?? "Could not load session.");
-        }
-        if (!cancelled) {
-          setData(json);
-          setError(null);
-          writeStoredRecruitingSessionId(activeSessionId);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Could not load session.");
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+      const outcome = await fetchRecruitingSession(
+        boardApiUrl(activeSessionId, surface),
+      );
+      if (cancelled) return;
+
+      if (outcome.ok) {
+        setData(outcome.data);
+        setFailure(null);
+        writeStoredRecruitingSessionId(activeSessionId);
+      } else {
+        setFailure(outcome.failure);
       }
+      setLoading(false);
     }
 
     void load();
@@ -113,8 +146,14 @@ export function useRecruitingSession(
     };
   }, [sessionId, surface]);
 
+  /*
+   * A retryable failure keeps polling: the build is probably still fine and a
+   * brief outage should recover on its own. A proven failure stops.
+   */
+  const pollingBlocked = Boolean(failure && !failure.retryable);
+
   useEffect(() => {
-    if (!sessionId || !data || error) return;
+    if (!sessionId || !data || pollingBlocked) return;
     if (
       isRecruitingBuildSuccessStatus(data.status) ||
       data.status === "failed"
@@ -129,9 +168,17 @@ export function useRecruitingSession(
     }, 3000);
 
     return () => clearInterval(timer);
-  }, [sessionId, data?.status, refresh, data, error]);
+  }, [sessionId, data?.status, refresh, data, pollingBlocked]);
 
-  return { data, loading, error, refresh };
+  return {
+    data,
+    loading,
+    /** Message form kept for existing consumers. */
+    error: failure?.message ?? null,
+    /** Classified cause, so callers can retry instead of restarting. */
+    failure,
+    refresh,
+  };
 }
 
 export async function retryRecruitingBoardBuild(

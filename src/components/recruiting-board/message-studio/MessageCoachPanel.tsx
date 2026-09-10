@@ -357,7 +357,7 @@ export function MessageCoachPanel({ studio }: MessageCoachPanelProps) {
                 disabled={!aiAvailable || assistLoading}
                 onClick={() => void runAssist(action.id)}
                 className={cn(
-                  "min-h-10 rounded-sm border border-white/15 bg-white/5 px-3 text-xs text-white/90 transition hover:bg-white/10",
+                  "min-h-11 rounded-sm border border-white/15 bg-white/5 px-3 text-xs text-white/90 transition hover:bg-white/10",
                   "disabled:cursor-not-allowed disabled:opacity-40",
                 )}
               >
@@ -391,7 +391,7 @@ export function MessageCoachPanel({ studio }: MessageCoachPanelProps) {
                 <button
                   type="button"
                   onClick={() => void restoreVersion(v.versionNumber)}
-                  className="min-h-9 shrink-0 text-xs text-gold underline"
+                  className="min-h-11 shrink-0 text-xs text-gold underline"
                 >
                   Restore
                 </button>

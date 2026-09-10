@@ -1,4 +1,9 @@
 export * from "./types";
+export {
+  assertPassportMutationAllowed,
+  reviewerFromActor,
+} from "./passport-mutation-guard";
+export { passportSlugForAthlete } from "./passport-slug";
 export { buildPassportContext } from "./build-passport-context";
 export { computePassportReadiness } from "./compute-passport-readiness";
 export { generateAthletePassport } from "./generate-athlete-passport";

@@ -1,13 +1,13 @@
 import { and, eq } from "drizzle-orm";
 import type { DbClient } from "@/db/client";
 import { passportShareLinks } from "@/db/schema";
-import {
-  assertDemoMutationAllowed,
-} from "@/lib/dev/mvp-guards";
+import { assertPassportMutationAllowed } from "./passport-mutation-guard";
+import type { PassportActor } from "./types";
 
 export interface RevokePassportShareLinkInput {
   athleteId: string;
   shareLinkId: string;
+  actor?: PassportActor;
 }
 
 export interface RevokePassportShareLinkResult {
@@ -19,7 +19,7 @@ export async function revokePassportShareLink(
   db: DbClient,
   input: RevokePassportShareLinkInput,
 ): Promise<RevokePassportShareLinkResult> {
-  assertDemoMutationAllowed();
+  assertPassportMutationAllowed(input.actor);
 
   const [existing] = await db
     .select()
@@ -51,6 +51,7 @@ export async function revokePassportShareLink(
           : {}),
         revokedVia: "passport-revoke-service",
         revokedAt: new Date().toISOString(),
+        revokedByLabel: input.actor?.label ?? null,
       },
     })
     .where(eq(passportShareLinks.id, existing.id));

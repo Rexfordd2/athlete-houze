@@ -118,7 +118,7 @@ export function DraftCopyCard({
                       type="checkbox"
                       checked={checks[item.id]}
                       onChange={() => toggleCheck(item.id)}
-                      className="mt-0.5 h-5 w-5 shrink-0 accent-gold"
+                      className="mt-0.5 h-11 w-11 shrink-0 accent-gold"
                     />
                     <span>{item.label}</span>
                   </label>

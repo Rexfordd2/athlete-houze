@@ -44,7 +44,11 @@ Complete the football-first Athlete Houze beta through additive development of:
 - Current ORM and migration conventions
 - Current authentication approach
 - Current deployment provider
-- Current design system
+- Current design system — its tokens, primitives, and visual language. The
+  2026-09-06 product-cleanup decision authorizes reorganizing **layout,
+  navigation, and page composition** for the retained tools using these same
+  primitives; it does not authorize a new design system, a new UI library, or
+  new visual language. See [Authorized narrow refactor](#authorized-narrow-refactor-2026-09-06).
 - Current recruiting-session workflow
 - Current contact-engine integration
 - Current engine package contracts
@@ -61,7 +65,8 @@ Complete the football-first Athlete Houze beta through additive development of:
 - Switching hosting platforms
 - Reorganizing folders for cleanliness
 - Renaming or moving working modules
-- Rewriting working components
+- Rewriting working components — except the navigation, duplicate summary, and
+  entry-point components named in [Authorized narrow refactor](#authorized-narrow-refactor-2026-09-06)
 - Changing football-contact-engine ranking or matching
 - Changing external-engine file or API contracts
 - Introducing a new state-management framework
@@ -88,6 +93,63 @@ Complete the football-first Athlete Houze beta through additive development of:
 - Documentation
 - Accessibility and mobile corrections
 - Safe empty and error states
+
+---
+
+## Authorized narrow refactor (2026-09-06)
+
+The 2026-09-06 product-cleanup decision is the "later prompt" the Prohibited
+list refers to. It is **narrowly scoped** and it adds a carve-out without
+removing any other rule: every constraint not listed here still applies in
+full, including the stricter-wins rule.
+
+### What is authorized
+
+Refactoring the **UI, navigation, duplicate summaries, and entry points** of
+the retained customer tools:
+
+- Home, Recruiting Board, Recruiting FitMap, Athlete Graph, Intelligence,
+  Athlete Passport, AI Autopilot, Parent/Coach Board, Highlight Library
+- The opening marketing page and the investor presentation, for spacing,
+  hierarchy, chapter navigation, and CTAs only
+- Collapsing duplicate navigation registries into one customer tool registry,
+  which intentionally reintroduces breakpoint-specific rendering (a persistent
+  desktop sidebar plus a compact mobile drawer)
+- Removing deprecated surfaces from customer navigation
+- The functional repairs the retained tools need to actually work, including
+  replacing demo mutation gates with real ownership and relationship
+  authorization on customer paths
+
+### What is still prohibited
+
+Unchanged from the Prohibited list — the carve-out does not touch any of these:
+
+- Replacing the framework, Clerk, Neon/Postgres, Drizzle, or Cloudflare/OpenNext
+- Changing matching or ranking contracts, or external-engine file/API contracts
+- Weakening privacy controls or youth protections
+- Enabling `ENABLE_DEMO_MUTATIONS` or `ENABLE_OPERATOR_UI`
+- Enabling live Stripe checkout
+- Automated email, SMS, or recruiting outreach
+- Presenting fictional data as live
+- Weakening or deleting safety, ownership, query-filtering, or
+  no-operator-leak assertions
+
+### Data is never deleted to satisfy this decision
+
+Removing a surface from navigation is **not** permission to delete its route or
+its data. Athlete records, recruiting sessions, verification history, shortlist
+decisions, reports, consent records, and existing fulfillment commitments are
+retained. Deprecated customer surfaces keep working URLs through the existing
+alias redirects.
+
+### Test assertions superseded
+
+Product assertions that encoded the previous information architecture were
+updated to the new acceptance criteria — specifically the single-hamburger
+navigation shape, the exact retained-tool list, and the assertions that
+Recruiting Board and Athlete Passport stay off customer navigation. Every
+ownership, query-filtering, and no-operator-leak assertion in
+`src/lib/athlete-houze/athlete-nav.test.ts` was kept intact.
 
 ---
 

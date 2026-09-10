@@ -151,6 +151,8 @@ describe("healthz public payload", () => {
       "releaseSha",
       "legalConfiguration",
       "authenticatedWorkflowReady",
+      "launchReady",
+      "launchBlockers",
     ]);
     for (const key of Object.keys(staticPayload)) {
       expect(allowedKeys.has(key), `unexpected key: ${key}`).toBe(true);
@@ -264,7 +266,14 @@ describe("deployment dashboard read-only render", () => {
       "utf8",
     );
     expect(source).not.toContain("assertDemoMutationAllowed");
-    expect(source).not.toContain("Promise.all");
+    /*
+     * Read-only is about writes, not concurrency. The render loads its
+     * next-step inputs and permission checks in parallel, so assert the
+     * absence of mutation directly rather than banning `Promise.all`.
+     */
+    expect(source).not.toMatch(/\.(insert|update|delete)\(/);
+    expect(source).not.toContain("revalidatePath");
+    expect(source).not.toMatch(/generate[A-Za-z]*Action\b/);
   });
 });
 
@@ -314,6 +323,7 @@ describe("healthz route file", () => {
     expect(source).toContain("buildStaticHealthPayload");
     expect(source).toContain("buildPublicHealthPayload");
     expect(source).toContain("authenticatedWorkflowReady");
+    expect(source).toContain("attachLaunchReadiness");
     expect(source).not.toContain("process.env.DATABASE_URL");
   });
 });

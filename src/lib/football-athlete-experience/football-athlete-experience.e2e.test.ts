@@ -420,7 +420,9 @@ describe("football athlete experience funnel e2e", () => {
     const readiness = computePassportReadiness(minimalPassportContext());
     expect(readiness.overallScore).toBeGreaterThanOrEqual(0);
     expect(readiness.overallScore).toBeLessThanOrEqual(100);
-    expect(ATHLETE_NAV_PRESERVED.find((i) => i.id === "passport")?.status).toBe("demo");
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "passport")?.status).toBe(
+      "live_beta",
+    );
     expect(existsSync(path.join(rootDir, "src/app/dashboard/passport/page.tsx"))).toBe(
       true,
     );
@@ -497,20 +499,21 @@ describe("football athlete experience funnel e2e", () => {
 
     const navIds = ATHLETE_PRODUCT_NAV.map((i) => i.id);
     expect(navIds).toContain("home");
-    expect(navIds).toContain("profile");
-    expect(navIds).toContain("athlete-graph");
-    expect(navIds).toContain("autopilot");
-    expect(navIds).toContain("intelligence");
+    expect(navIds).toContain("recruiting-board");
     expect(navIds).toContain("fitmap");
+    expect(navIds).toContain("athlete-graph");
+    expect(navIds).toContain("intelligence");
+    expect(navIds).toContain("passport");
+    expect(navIds).toContain("autopilot");
+    expect(navIds).toContain("support-team");
     expect(navIds).toContain("settings");
-    expect(navIds).not.toContain("passport");
     const preservedIds = ATHLETE_NAV_PRESERVED.map((i) => i.id);
-    expect(preservedIds).toContain("recruiting-board");
+    expect(preservedIds).toContain("build-board");
     expect(preservedIds).toContain("weekly-plan");
     expect(preservedIds).toContain("progress");
     expect(preservedIds).toContain("athlete-journey");
-    expect(preservedIds).toContain("support-team");
-    expect(preservedIds).toContain("passport");
+    expect(preservedIds).toContain("profile");
+    expect(preservedIds).toContain("parent-summary");
     expect(existsSync(path.join(rootDir, "src/app/dashboard/progress/page.tsx"))).toBe(
       true,
     );

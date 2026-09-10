@@ -8,33 +8,44 @@ import { isMissingSchemaError, SchemaNotReadyError } from "@/lib/db/schema-readi
 import { redirect } from "next/navigation";
 import {
   assembleAthleteIntelligence,
+  diagnosticsAllowedForScope,
+  projectIntelligenceForRole,
+  stakeholderRoleForRelationship,
+  type ProjectedIntelligenceBundle,
   type StakeholderRole,
-  STAKEHOLDER_ROLES,
 } from "@/lib/intelligence-spine";
 import { IntelligenceDashboard } from "@/components/dashboard/IntelligenceDashboard";
+import {
+  INTELLIGENCE_TABS,
+  resolveIntelligenceTab,
+} from "@/lib/intelligence-spine/intelligence-tabs";
 import { RECRUITING_FITMAP_PATH } from "@/lib/athlete-houze/athlete-nav";
 
 export const dynamic = "force-dynamic";
 
 type AssembleOutcome =
-  | { ok: true; bundle: Awaited<ReturnType<typeof assembleAthleteIntelligence>> }
+  | { ok: true; bundle: ProjectedIntelligenceBundle }
   | { ok: false; kind: "schema_not_ready" | "recoverable" };
 
 async function safeAssemble(
   athleteId: string,
-  role: StakeholderRole,
+  viewerRole: StakeholderRole,
+  includeDiagnostics: boolean,
 ): Promise<AssembleOutcome> {
   try {
     const bundle = await withDbTimeout(
       assembleAthleteIntelligence(db, {
         athleteId,
-        viewerRole: role,
+        viewerRole,
         persist: false,
       }),
       8_000,
       "intelligence assemble",
     );
-    return { ok: true, bundle };
+    return {
+      ok: true,
+      bundle: projectIntelligenceForRole({ bundle, viewerRole, includeDiagnostics }),
+    };
   } catch (error) {
     if (error instanceof SchemaNotReadyError || isMissingSchemaError(error)) {
       return { ok: false, kind: "schema_not_ready" };
@@ -74,20 +85,31 @@ function FailureState({
 export default async function IntelligencePage({
   searchParams,
 }: {
-  searchParams: Promise<{ role?: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) {
   const access = await requirePageAthleteAccess({ resource: "journey" });
   if (access.athleteId === DEMO_ATHLETE_ID) {
     redirect("/dashboard/access-denied");
   }
 
-  const params = await searchParams;
-  const roleRaw = params.role ?? "athlete";
-  const role = (STAKEHOLDER_ROLES as readonly string[]).includes(roleRaw)
-    ? (roleRaw as StakeholderRole)
-    : "athlete";
+  /*
+   * The projection follows the caller's stored relationship. There is no role
+   * selector, so a linked coach cannot open the athlete's private view by
+   * editing the URL.
+   */
+  const viewerRole = stakeholderRoleForRelationship(
+    access.relationship.relationshipType,
+  );
+  const includeDiagnostics = diagnosticsAllowedForScope(access.effectiveScope.read);
 
-  const outcome = await safeAssemble(access.athleteId, role);
+  const params = await searchParams;
+  const tab = resolveIntelligenceTab(params.tab);
+
+  const outcome = await safeAssemble(
+    access.athleteId,
+    viewerRole,
+    includeDiagnostics,
+  );
 
   if (!outcome.ok) {
     if (outcome.kind === "schema_not_ready") {
@@ -108,5 +130,11 @@ export default async function IntelligencePage({
     );
   }
 
-  return <IntelligenceDashboard bundle={outcome.bundle} activeRole={role} />;
+  return (
+    <IntelligenceDashboard
+      bundle={outcome.bundle}
+      tabs={INTELLIGENCE_TABS}
+      activeTab={tab}
+    />
+  );
 }

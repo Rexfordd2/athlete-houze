@@ -1,7 +1,8 @@
 #!/usr/bin/env tsx
 /**
  * Run a child command with `.env.preview.local` loaded (override=true).
- * Fail-closed if the file is missing or required Clerk public vars are absent.
+ * The file is optional when settings are already supplied by the environment.
+ * Required Clerk public variables and the existing predeploy gates still apply.
  * Does not print env values. Preserves child exit codes and signals.
  *
  * Usage:
@@ -32,12 +33,9 @@ function main() {
       : argv;
 
   const loaded = loadPreviewEnv({ override: true });
-  if (!loaded.loaded) {
-    fail(
-      `Preview env file missing: ${loaded.path} (expected at repository root)`,
-    );
-  }
-  console.log(`> Loaded preview env from ${loaded.path} (values not printed)`);
+  console.log(loaded.loaded
+    ? `> Loaded preview env from ${loaded.path} (values not printed)`
+    : "> No .env.preview.local file; checking supplied environment settings (values not printed)");
 
   const clerkChecks = [
     ...validatePreviewClerkPublicEnv(process.env),

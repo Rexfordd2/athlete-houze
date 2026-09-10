@@ -13,7 +13,8 @@ export function AssessmentReportPanel({ report }: AssessmentReportPanelProps) {
       </p>
       {!report ? (
         <p className="mt-3 text-sm text-muted">
-          No assessment report yet. Generate one for the paid assessment wedge.
+          No assessment report yet. One is written by a reviewer, so nothing
+          appears here until that happens.
         </p>
       ) : (
         <div className="mt-4 space-y-3 text-sm text-white/85">

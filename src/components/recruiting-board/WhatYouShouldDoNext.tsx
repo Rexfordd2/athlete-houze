@@ -49,7 +49,7 @@ export function WhatYouShouldDoNext({
 
         <Link
           href={action.destinationRoute}
-          className="inline-flex rounded-sm border border-gold/40 bg-gold/10 px-4 py-2 font-hud text-xs uppercase tracking-wider text-gold transition hover:bg-gold/20"
+          className="inline-flex min-h-11 items-center rounded-sm border border-gold/40 bg-gold/10 px-4 font-hud text-xs uppercase tracking-wider text-gold transition hover:bg-gold/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
         >
           {action.ctaLabel}
         </Link>

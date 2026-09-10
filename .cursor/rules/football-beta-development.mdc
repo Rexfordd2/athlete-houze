@@ -21,6 +21,16 @@ Stable Recruiting Board · College Fit conversion · weekly next-action · durab
 
 **Allowed:** narrow bug fixes; additive routes/components/services/repos; backwards-compatible redirects; additive migrations (existing conventions); deterministic helpers; permission filters; feature tests; docs; a11y/mobile fixes; safe empty/error states.
 
+## Authorized narrow refactor (2026-09-06)
+
+The 2026-09-06 product-cleanup decision is the explicit later authorization the Prohibited list refers to. It **adds a carve-out and removes nothing else**.
+
+**Authorized:** refactor UI, navigation, duplicate summaries, and entry points of the retained tools — Home, Recruiting Board, Recruiting FitMap, Athlete Graph, Intelligence, Athlete Passport, AI Autopilot, Parent/Coach Board, Highlight Library — plus spacing/hierarchy/chapter-nav/CTAs on the marketing and investor pages. One customer tool registry replaces the duplicate menus, which intentionally reintroduces breakpoint-specific rendering (persistent desktop sidebar + compact mobile drawer). Deprecated surfaces leave customer nav. Retained tools may receive the functional repairs they need, including replacing demo mutation gates with real ownership/relationship authorization on customer paths. Design-system **primitives and visual language are preserved** — layout and composition change, the design system does not.
+
+**Still prohibited:** replacing framework/Clerk/Neon-Postgres/Drizzle/Cloudflare-OpenNext; changing matching/ranking or external-engine contracts; weakening privacy or youth protections; `ENABLE_DEMO_MUTATIONS` / `ENABLE_OPERATOR_UI`; live Stripe; automated outreach; fictional data as live; weakening ownership, query-filtering, or no-operator-leak assertions.
+
+**Data:** removing a surface from navigation never deletes its route or its data. Athlete records, sessions, verification history, shortlist decisions, reports, consent records, and fulfillment commitments are retained; deprecated surfaces keep working URLs via existing alias redirects.
+
 ## Mandatory workflow (every phase)
 
 **Before edit:** read relevant code/docs → state current behavior → nearest safe extension point → exact files expected → migration? → public contract change? → run/record current checks → **stop** if work needs architectural replacement.

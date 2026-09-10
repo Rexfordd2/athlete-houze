@@ -156,18 +156,44 @@ export function RecruitingFitMapHub() {
           <div className="h-32 animate-pulse rounded-lg border border-white/10 bg-white/[0.035]" />
           <div className="h-32 animate-pulse rounded-lg border border-white/10 bg-white/[0.035]" />
         </div>
+      ) : exp.failure?.retryable && !exp.data ? (
+        /*
+         * A transient failure must not send the athlete to `?new=1`, which
+         * would abandon a board they still have. Offer a retry instead.
+         */
+        <GlassPanel className="py-10 text-center">
+          <div role="status" aria-live="polite">
+            <p className="font-display text-xl text-white">
+              Your FitMap could not load
+            </p>
+            <p className="mx-auto mt-2 max-w-lg text-sm text-amber-100">
+              {exp.failure.message}
+            </p>
+            <p className="mx-auto mt-1 max-w-lg text-xs text-white/55">
+              Your board and saved decisions are unchanged.
+            </p>
+            <button
+              type="button"
+              onClick={() => void exp.retry()}
+              className="mt-5 inline-flex min-h-11 items-center rounded-lg border border-gold/40 bg-gold/10 px-4 font-hud text-xs uppercase tracking-wider text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+            >
+              Retry
+            </button>
+          </div>
+        </GlassPanel>
       ) : exp.error && !exp.data ? (
         <GlassPanel className="py-10 text-center">
           <div role="alert" aria-live="assertive">
             <p className="font-display text-xl text-white">This FitMap is unavailable</p>
             <p className="mx-auto mt-2 max-w-lg text-sm text-red-200">
-              Start a new Recruiting Board to continue.
+              {exp.failure?.message ??
+                "This board could not be opened on this account."}
             </p>
             <Link
-              href={RECRUITING_BOARD_START_PATH + "?new=1"}
+              href={RECRUITING_BOARD_START_PATH}
               className="mt-5 inline-flex min-h-11 items-center rounded-lg border border-electric/35 bg-electric/10 px-4 font-hud text-xs uppercase tracking-wider text-electric"
             >
-              Start a new board
+              Open Recruiting Board
             </Link>
           </div>
         </GlassPanel>

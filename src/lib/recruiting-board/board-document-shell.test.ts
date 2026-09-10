@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { isBoardDocumentPath } from "@/components/athlete-houze/DashboardChrome";
+import { isBoardDocumentPathname } from "@/lib/navigation/workspace-path-header";
 
 function read(rel: string) {
   return readFileSync(path.join(process.cwd(), rel), "utf8");
@@ -53,11 +54,12 @@ describe("board document shell CPU contract", () => {
     expect(client).toContain("Loading Best 25 Board");
   });
 
-  it("3. board path uses minimal chrome without AthleteProductNav", () => {
+  it("3. board path uses minimal chrome without the tool sidebar", () => {
     const layout = stripComments(read("src/app/dashboard/layout.tsx"));
     const chrome = read("src/components/athlete-houze/DashboardChrome.tsx");
     expect(layout).toContain("DashboardChrome");
-    expect(layout).not.toContain("AthleteProductNav");
+    expect(layout).not.toContain("AthleteToolSidebar");
+    expect(layout).not.toContain("AthleteToolDrawer");
     expect(chrome).toContain("MinimalBoardDocumentHeader");
     expect(chrome).toContain("isBoardDocumentPath");
     expect(chrome).toMatch(/pathname === ["']\/dashboard\/recruiting-board\/board["']/);
@@ -92,16 +94,15 @@ describe("board document shell CPU contract", () => {
     const prefetchFalse = overview.match(/prefetch=\{false\}/g)?.length ?? 0;
     const linkCount = overview.match(/<Link\b/g)?.length ?? 0;
     expect(prefetchFalse).toBe(linkCount);
-    expect(prefetchFalse).toBeGreaterThanOrEqual(4);
+    expect(prefetchFalse).toBeGreaterThanOrEqual(3);
+    // Home links to the action it is recommending, not to a copy of the menu.
     expect(overview).toContain("RECRUITING_FITMAP_PATH");
-    expect(overview).toContain("/dashboard/athlete-graph");
-    expect(overview).toContain("/dashboard/autopilot");
-    expect(overview).not.toContain("/dashboard/passport");
+    expect(overview).not.toContain("MODULE_LINKS");
   });
 
   it("7. athlete + recruiting nav keep prefetch disabled", () => {
     const athleteNav = read(
-      "src/components/athlete-houze/AthleteProductNav.tsx",
+      "src/components/athlete-houze/AthleteToolNav.tsx",
     );
     const boardNav = read(
       "src/components/recruiting-board/RecruitingBoardNav.tsx",
@@ -114,6 +115,30 @@ describe("board document shell CPU contract", () => {
     );
   });
 
+  it("3b. layout skips workspace-context resolution on the board document", () => {
+    /*
+     * The shell now resolves an authorized capability projection so the menu
+     * cannot advertise denied destinations. That is bounded database work and
+     * must not land on this document GET, which authorizes on the first-paint
+     * API after hydration instead.
+     */
+    const context = stripComments(
+      read("src/lib/athlete-houze/workspace-context.ts"),
+    );
+    expect(context).toContain("isBoardDocumentPathname(pathname)) return null");
+    // The path arrives as a middleware header; layouts cannot read pathname.
+    expect(context).toContain("WORKSPACE_PATH_HEADER");
+    expect(
+      context.indexOf("isBoardDocumentPathname(pathname)) return null"),
+    ).toBeLessThan(context.indexOf("await resolveWorkspaceContext()"));
+
+    const helper = read("src/lib/navigation/workspace-path-header.ts");
+    expect(isBoardDocumentPathname("/dashboard/recruiting-board/board")).toBe(true);
+    expect(isBoardDocumentPathname("/dashboard/recruiting-board")).toBe(false);
+    // Edge-runtime import: the header module must stay dependency-free.
+    expect(helper).not.toContain("import ");
+  });
+
   it("8. board path helper distinguishes document shell", () => {
     expect(isBoardDocumentPath("/dashboard/recruiting-board/board")).toBe(true);
     expect(isBoardDocumentPath("/dashboard/recruiting-board")).toBe(false);
@@ -123,9 +148,21 @@ describe("board document shell CPU contract", () => {
 
   it("9. dashboard chrome footer disables prefetch on board-adjacent layout", () => {
     const chrome = read("src/components/athlete-houze/DashboardChrome.tsx");
-    expect(chrome.match(/prefetch=\{false\}/g)?.length ?? 0).toBeGreaterThanOrEqual(
-      5,
-    );
+
+    /*
+     * Asserted per link rather than by counting occurrences: the footer links
+     * are rendered from one mapped element, so a count would drop as the
+     * markup is tidied even while every link still opts out. Every `<Link`
+     * here has to carry `prefetch={false}` or the board document pays for a
+     * prefetch it cannot afford.
+     */
+    const links = chrome.match(/<Link\b[\s\S]*?>/g) ?? [];
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link, "chrome link without prefetch={false}").toMatch(
+        /prefetch=\{false\}/,
+      );
+    }
   });
 
   it("10. document path does not serialize private board props", () => {

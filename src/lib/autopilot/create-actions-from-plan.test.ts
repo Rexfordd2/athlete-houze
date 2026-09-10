@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ACTION_KEYS, buildActionDrafts } from "./create-actions-from-plan";
+import {
+  ACTION_KEYS,
+  buildActionDrafts,
+  isPreservedAction,
+} from "./create-actions-from-plan";
 import { autopilotPlanOutputSchema } from "./schemas";
 import type { AutopilotPlanOutput } from "./schemas";
 
@@ -76,7 +80,51 @@ describe("createActionsFromPlan", () => {
     expect(fitMap?.instructions).toMatch(/Do not send email or SMS/i);
   });
 
-  it("plan schema accepts alumniImpactUnlock", () => {
-    expect(fixturePlan.opportunityMission.alumniImpactUnlock?.status).toBe("in_progress");
+  it("attaches alumni unlock instructions to the opportunity action, not FitMap", () => {
+    const drafts = buildActionDrafts(fixturePlan);
+    const fitMap = drafts.find((draft) => draft.actionKey === ACTION_KEYS.fitmap);
+    const opportunity = drafts.find((draft) => draft.actionKey === ACTION_KEYS.opportunity);
+    expect(opportunity?.instructions).toMatch(/Alumni unlock/);
+    expect(fitMap?.instructions).not.toMatch(/Alumni unlock/);
+  });
+
+  it("keeps training completable as planning work when training still needs review", () => {
+    const drafts = buildActionDrafts(fixturePlan, {
+      trainingHumanReviewRequired: true,
+    });
+    const training = drafts.find((draft) => draft.actionKey === ACTION_KEYS.training);
+    expect(training?.humanReviewRequired).toBe(false);
+    expect(training?.instructions).toMatch(/planning step|coach/i);
+  });
+
+  it("preserves completed, submitted, and reviewed action identities", () => {
+    expect(
+      isPreservedAction({
+        status: "completed",
+        completedAt: new Date(),
+        approvalStatus: "draft",
+      } as never),
+    ).toBe(true);
+    expect(
+      isPreservedAction({
+        status: "submitted",
+        completedAt: null,
+        approvalStatus: "draft",
+      } as never),
+    ).toBe(true);
+    expect(
+      isPreservedAction({
+        status: "todo",
+        completedAt: null,
+        approvalStatus: "approved",
+      } as never),
+    ).toBe(true);
+    expect(
+      isPreservedAction({
+        status: "todo",
+        completedAt: null,
+        approvalStatus: "draft",
+      } as never),
+    ).toBe(false);
   });
 });

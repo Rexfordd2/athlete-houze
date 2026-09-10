@@ -100,6 +100,8 @@ const PUBLIC_HEALTH_SAFE_KEYS = new Set([
   "releaseSha",
   "legalConfiguration",
   "authenticatedWorkflowReady",
+  "launchReady",
+  "launchBlockers",
 ]);
 
 function buildPublicMvpCorpus(): string {

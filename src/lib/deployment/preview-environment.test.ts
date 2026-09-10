@@ -1,5 +1,7 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import {
   PREVIEW_APP_ENV,
@@ -17,6 +19,7 @@ import {
   previewDatabaseAssertionAccepted,
   summarizeChecks,
   toolsDirWouldBePackaged,
+  gitHeadMatchesRemoteTip,
   validatePreviewRuntimeEnv,
   validatePreviewWranglerIsolation,
 } from "./preview-environment";
@@ -125,13 +128,32 @@ describe("football-beta preview environment isolation", () => {
       "utf8",
     );
     for (const script of [buildScript, deployScript]) {
-      // Production scripts use the wider artifact guard; the preview scripts
-      // keep the original tools-only scrub.
       expect(script).toContain("scrubForbiddenArtifactPaths");
       expect(script).toContain("scanArtifactForForbiddenPaths");
       expect(script).toContain("process.exit(1)");
       expect(script).not.toContain(PREVIEW_WRANGLER_CONFIG);
     }
+  });
+
+  it("preview build and deploy use the same artifact guard, not a tools-only leftover scrub", () => {
+    const buildScript = readFileSync(
+      path.join(root, "scripts/build-sites-preview.ts"),
+      "utf8",
+    );
+    const deployScript = readFileSync(
+      path.join(root, "scripts/deploy-sites-preview.ts"),
+      "utf8",
+    );
+    for (const script of [buildScript, deployScript]) {
+      expect(script).toContain("scrubForbiddenArtifactPaths");
+      expect(script).toContain("scanArtifactForForbiddenPaths");
+      expect(script).not.toContain("scrubToolsFromOpenNextBundle");
+    }
+    expect(buildScript).toContain('env.NEXT_PUBLIC_DEMO_MODE = "false"');
+    expect(buildScript).toContain("withBakedReleaseMarker");
+    expect(deployScript).toContain("process.env.PREVIEW_DATABASE_ASSERTION");
+    expect(deployScript).toContain("process.env.PRODUCTION_DATABASE_HOST_FINGERPRINT");
+    expect(deployScript).toContain('"--var"');
   });
 
   it("tools/ is absent from preview deployment inputs", () => {
@@ -210,7 +232,9 @@ describe("football-beta preview environment isolation", () => {
     expect(gitCleanSource).toContain("gitWorkingTreeClean");
     expect(gitCleanSource).toContain("gitHeadMatchesRemoteTip");
     expect(gitCleanSource).toContain("working tree is dirty");
-    expect(gitCleanSource).toContain("does not match origin/");
+    expect(gitCleanSource).toContain("does not match");
+    expect(gitCleanSource).toContain("@{u}");
+    expect(gitCleanSource).not.toContain("feat/mvp-static-shell");
 
     const predeploy = readFileSync(
       path.join(root, "scripts/predeploy-preview-check.ts"),
@@ -218,5 +242,40 @@ describe("football-beta preview environment isolation", () => {
     );
     expect(predeploy).toContain("gitWorkingTreeClean");
     expect(predeploy).toContain("gitHeadMatchesRemoteTip");
+  });
+
+  it("gitHeadMatchesRemoteTip uses the current upstream, not a retired branch name", () => {
+    const work = mkdtempSync(path.join(tmpdir(), "ah-git-tip-work-"));
+    const bare = mkdtempSync(path.join(tmpdir(), "ah-git-tip-bare-"));
+    const git = (cwd: string, args: string[]) => {
+      const result = spawnSync("git", args, { cwd, encoding: "utf8" });
+      expect(result.status, result.stderr || result.stdout).toBe(0);
+    };
+
+    try {
+      git(bare, ["init", "--bare"]);
+      git(work, ["init", "-b", "preview-tip"]);
+      git(work, ["config", "user.email", "ci@example.test"]);
+      git(work, ["config", "user.name", "ci"]);
+      writeFileSync(path.join(work, "README"), "tip\n");
+      git(work, ["add", "README"]);
+      git(work, ["commit", "-m", "init"]);
+      git(work, ["remote", "add", "origin", bare]);
+      git(work, ["push", "-u", "origin", "HEAD"]);
+
+      const matched = gitHeadMatchesRemoteTip(work);
+      expect(matched.status).toBe("pass");
+      expect(matched.detail).toContain("@{u}");
+
+      writeFileSync(path.join(work, "README"), "ahead\n");
+      git(work, ["add", "README"]);
+      git(work, ["commit", "-m", "ahead"]);
+      const ahead = gitHeadMatchesRemoteTip(work);
+      expect(ahead.status).toBe("fail");
+      expect(ahead.detail).toContain("does not match @{u}");
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+      rmSync(bare, { recursive: true, force: true });
+    }
   });
 });

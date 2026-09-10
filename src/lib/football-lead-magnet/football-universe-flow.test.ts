@@ -61,7 +61,7 @@ describe("football universe navigation", () => {
       "utf8",
     );
     expect(result).toContain("Explore all matching programs");
-    expect(result).toContain("Browse every football program");
+    expect(result).toContain("Browse the saved football directory");
     expect(result).toContain('params.set("states", states.join(","))');
     expect(result).toContain('params.set("levels", levels.join(","))');
     expect(browse).toContain("Applied from your intake");

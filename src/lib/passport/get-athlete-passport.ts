@@ -21,12 +21,26 @@ export async function getAthletePassport(
     .limit(1);
 
   if (!passport) {
+    /*
+     * Readiness is still computed with no passport on file so the "create
+     * draft" surface can name the fields that are actually missing instead of
+     * asking for everything again. A context failure must not turn the empty
+     * state into an error.
+     */
+    let readiness: AthletePassportBundle["readiness"] = null;
+    try {
+      readiness = computePassportReadiness(
+        await buildPassportContext(db, athleteId),
+      );
+    } catch {
+      readiness = null;
+    }
     return {
       passport: null,
       proofCards: [],
       shareLinks: [],
       assessmentReport: null,
-      readiness: null,
+      readiness,
     };
   }
 

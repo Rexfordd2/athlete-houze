@@ -1,14 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { athletePassports } from "@/db/schema";
-import {
-  assertAthleteIdAllowed,
-  assertDemoMutationAllowed,
-  redactErrorForClient,
-} from "@/lib/dev/mvp-guards";
+import { redactErrorForClient } from "@/lib/dev/mvp-guards";
 import { createPassportShareLink } from "@/lib/passport";
+import { authorizePassportWrite } from "@/lib/passport/authorize-passport-entity";
+import { ownershipErrorResponse } from "@/lib/auth/api-guards";
 import {
   checkRateLimit,
   clientKeyFromRequest,
@@ -22,15 +18,6 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
-  try {
-    assertDemoMutationAllowed();
-  } catch (err) {
-    return NextResponse.json(
-      { error: redactErrorForClient(err) },
-      { status: 403 },
-    );
-  }
-
   const ip =
     request.headers.get("cf-connecting-ip") ??
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
@@ -59,22 +46,25 @@ export async function POST(request: Request) {
   }
 
   try {
-    const [passport] = await db
-      .select()
-      .from(athletePassports)
-      .where(eq(athletePassports.id, body.passportId))
-      .limit(1);
-    if (!passport) {
-      return NextResponse.json({ error: "Passport not found" }, { status: 404 });
-    }
-    assertAthleteIdAllowed(passport.athleteId);
+    // Share links are created from the caller's relationship to the passport's
+    // athlete, not from an allowlist of athlete ids.
+    const { passport, actor } = await authorizePassportWrite(body.passportId);
     const result = await createPassportShareLink(db, {
       athleteId: passport.athleteId,
       passportId: body.passportId,
       audience: body.audience,
+      actor,
     });
     return NextResponse.json(result);
   } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.name === "OwnershipAuthorizationError" ||
+        error.name === "AuthenticationRequiredError" ||
+        error.name === "AccountDisabledError")
+    ) {
+      return ownershipErrorResponse(error);
+    }
     return NextResponse.json(
       { error: redactErrorForClient(error, "Share link creation failed") },
       { status: 500 },

@@ -16,6 +16,11 @@ import {
   useOwnershipStoreForTests,
 } from "@/lib/auth";
 import { OwnershipAuthorizationError } from "@/lib/auth/internal-user";
+import {
+  classifySessionLoadException,
+  classifySessionLoadResponse,
+  malformedSessionPayloadFailure,
+} from "@/lib/recruiting-board/session-load-failure";
 
 const authMock = vi.fn();
 
@@ -324,7 +329,65 @@ describe("Recruiting Board session access hotfix", () => {
     expect(start).not.toMatch(/data \?\? \{[\s\S]*status: "running"/);
     const hook = read("src/components/recruiting-board/useRecruitingSession.ts");
     expect(hook).toContain("authorizedRecruitingBoardFetch");
-    expect(hook).toContain("if (!sessionId || !data || error) return");
+    /*
+     * Polling stops on a proven failure (404/410/403) and continues through a
+     * retryable one, so a brief outage does not abandon a live build.
+     */
+    expect(hook).toContain("classifySessionLoadResponse");
+    expect(hook).toContain("const pollingBlocked = Boolean(failure && !failure.retryable)");
+    expect(hook).toContain("if (!sessionId || !data || pollingBlocked) return");
+  });
+
+  it("9b. transient failures classify as retryable and keep the stored session", () => {
+    const notFound = classifySessionLoadResponse(404);
+    expect(notFound.retryable).toBe(false);
+    expect(notFound.clearStoredSession).toBe(true);
+    expect(notFound.sessionProvenGone).toBe(true);
+
+    const forbidden = classifySessionLoadResponse(403);
+    expect(forbidden.retryable).toBe(false);
+    expect(forbidden.clearStoredSession).toBe(true);
+    // Denied is not the same as deleted.
+    expect(forbidden.sessionProvenGone).toBe(false);
+
+    for (const status of [429, 500, 502, 503, 504]) {
+      const failure = classifySessionLoadResponse(status);
+      expect(failure.retryable).toBe(true);
+      expect(failure.clearStoredSession).toBe(false);
+      expect(failure.sessionProvenGone).toBe(false);
+    }
+
+    // A signed-out caller keeps their board; signing back in resumes it.
+    const unauthenticated = classifySessionLoadResponse(401);
+    expect(unauthenticated.clearStoredSession).toBe(false);
+
+    const network = classifySessionLoadException(new TypeError("Failed to fetch"));
+    expect(network.retryable).toBe(true);
+    expect(network.clearStoredSession).toBe(false);
+
+    const malformed = malformedSessionPayloadFailure();
+    expect(malformed.retryable).toBe(true);
+    expect(malformed.clearStoredSession).toBe(false);
+
+    // The start page only forgets a stored session when told to.
+    const start = read("src/components/recruiting-board/RecruitingBoardStartPage.tsx");
+    expect(start).toContain("if (failure.clearStoredSession)");
+    expect(start).toContain("Retry loading my board");
+    expect(start).toContain("Start a new board instead");
+
+    /*
+     * A transient FitMap failure offers retry. Only a build that actually
+     * failed still routes to `?new=1`.
+     */
+    const hub = read("src/components/fitmap/experience/RecruitingFitMapHub.tsx");
+    expect(hub).toContain("exp.failure?.retryable && !exp.data");
+    const retryBranch = hub.slice(
+      hub.indexOf("exp.failure?.retryable && !exp.data"),
+      hub.indexOf('exp.view.kind === "failed_board"'),
+    );
+    expect(retryBranch.length).toBeGreaterThan(0);
+    expect(retryBranch).not.toContain('"?new=1"');
+    expect(retryBranch).toContain("exp.retry()");
   });
 
   it("10. authenticated build does not downgrade to anonymous ownership", () => {

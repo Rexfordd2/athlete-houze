@@ -178,12 +178,13 @@ export function decideRecruitingNextAction(
   if (input.sessionUnavailable === true) {
     return action({
       actionKey: "invalid_session",
-      title: "Reload or restart your recruiting board",
+      title: "Reload your recruiting board",
       whyItMatters:
-        "Your session could not be loaded, so board actions are blocked until a valid session is available.",
+        "Your board could not be loaded, so board actions are paused until it loads. This does not delete or change any saved work.",
       estimatedEffort: "2 minutes",
-      destinationRoute: "/dashboard/recruiting-board",
-      ctaLabel: "Return to setup",
+      // The resume path reloads an existing board; it does not reset one.
+      destinationRoute: routeFor("start", sessionId),
+      ctaLabel: "Reload board",
       blocking: true,
     });
   }

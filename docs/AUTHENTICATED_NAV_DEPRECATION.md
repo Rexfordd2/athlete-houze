@@ -37,6 +37,34 @@ Ecosystem Vision Map (`/ecosystem-demo`) is a public future-state mock, not a pr
 
 ## Production athlete information architecture
 
+**Superseded 2026-09-06.** The grouped hamburger IA below was replaced by one
+customer tool registry rendered as a persistent desktop sidebar and a compact
+mobile drawer. The change is authorized by the narrow refactor carve-out in
+`docs/FOOTBALL_BETA_DEVELOPMENT_RULES.md`. The rule at the top of this document
+is unchanged: nothing was deleted, and every route below is still live.
+
+Source of truth: `ATHLETE_TOOL_NAV` in `src/lib/athlete-houze/athlete-nav.ts`.
+
+### Current (2026-09-06)
+
+| # | Destination | Path | Notes |
+| --- | --- | --- | --- |
+| 1 | Home | `/dashboard` | One suggested next action, projected from Autopilot |
+| 2 | Recruiting Board | `/dashboard/recruiting-board/board` | Needs a validated `?session=`; falls back to `/dashboard/recruiting-board` |
+| 3 | Recruiting FitMap | `/dashboard/recruiting-fitmap` | Session-aware; opens the college search |
+| 4 | Athlete Graph | `/dashboard/athlete-graph` | Profile / Evidence / Progress |
+| 5 | Intelligence | `/dashboard/intelligence` | Findings / Evidence / Trends |
+| 6 | Athlete Passport | `/dashboard/passport` | Owner-authorized workspace, no longer `demo` |
+| 7 | AI Autopilot | `/dashboard/autopilot` | Today / Plan / History |
+| 8 | Parent/Coach Board | `/dashboard/support-team` | Reviews / Tasks / Members |
+| 9 | Highlight Library | `/dashboard/highlights` | Curated public Hudl and X film |
+| — | Settings | `/dashboard/settings` | Account utility, rendered apart from the tools |
+
+Board and FitMap own disjoint active-route prefixes, so opening the board no
+longer highlights FitMap.
+
+### Previous (2026-09-04), superseded
+
 | Group | Destination | Path |
 | --- | --- | --- |
 | Home | Home | `/dashboard` |
@@ -46,3 +74,34 @@ Ecosystem Vision Map (`/ecosystem-demo`) is a public future-state mock, not a pr
 | Development | Intelligence | `/dashboard/intelligence` |
 | Recruiting | Recruiting FitMap | `/dashboard/recruiting-fitmap` |
 | Settings | Settings | `/dashboard/settings` |
+
+### Reinstated to customer navigation on 2026-09-06
+
+These were previously hidden. Each is now a direct destination; no route,
+redirect, or record changed to make that happen.
+
+| Destination | Previous state | Data impact |
+| --- | --- | --- |
+| Recruiting Board | Hidden ("Build board"); collapsed into FitMap | None |
+| Best 25 board document | Hidden; reachable only from the build flow | None |
+| Athlete Passport | Hidden as `demo` | None — now reads the real saved passport |
+| Parent/Coach Board (was Support Team) | Hidden | None — now reads the existing stakeholder tables |
+
+### Left out of customer navigation on 2026-09-06
+
+Routes stay live for bookmarks and as nested workflows of a retained tool.
+
+| Destination | Path | Reachable from |
+| --- | --- | --- |
+| Build board | `/dashboard/recruiting-board` | Recruiting Board fallback |
+| Message Studio | `/dashboard/recruiting-board/drafts` | Recruiting Board |
+| Weekly Plan | `/dashboard/recruiting-board/plan` | Recruiting Board |
+| Profile | `/dashboard/profile` | Athlete Graph → Profile |
+| Progress | `/dashboard/progress` | Athlete Graph → Progress |
+| Family summary | `/dashboard/parent-summary` | Parent/Coach Board |
+| Athlete Journey | `/dashboard/journey` | Direct URL |
+| Proof Sprint | `/dashboard/proof-sprint` | Conditional, for an existing case |
+
+Proof Sprint specifically **left** customer navigation: it is a fulfillment
+surface for people who already have a case, not a product tab. Existing
+commitments stay reachable and no case data was touched.

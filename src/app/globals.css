@@ -161,6 +161,21 @@ body {
   .district-highlight {
     animation: none;
   }
+
+  /*
+   * Reduced motion is a system-wide preference, so it is honored here rather
+   * than by asking every `transition` and `animate-*` utility across the
+   * product to remember a `motion-reduce:` variant. Durations collapse instead
+   * of dropping to zero so transition-end handlers still fire.
+   */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
 }
 
 @keyframes district-pulse {
@@ -224,4 +239,19 @@ body {
   a[href]::after {
     content: none !important;
   }
+}
+
+/* Clerk user-button trigger ships undersized; keep the dashboard chrome at 44px. */
+.cl-userButtonTrigger,
+.cl-userButtonTrigger.cl-button {
+  box-sizing: border-box;
+  min-height: 44px !important;
+  min-width: 44px !important;
+  height: 44px !important;
+  width: 44px !important;
+}
+
+.cl-userButtonAvatarBox {
+  width: 32px !important;
+  height: 32px !important;
 }

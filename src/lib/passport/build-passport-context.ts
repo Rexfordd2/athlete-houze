@@ -11,6 +11,7 @@ import {
 import { checkAlumniImpactEligibility } from "@/lib/alumni/check-alumni-impact-eligibility";
 import { getAthleteGraph } from "@/lib/athlete-graph/get-athlete-graph";
 import { getReviewQueue } from "@/lib/reviews/get-review-queue";
+import { resolveCurrentSchoolName } from "./resolve-current-school";
 import type { MissingDataFlag, PassportContext } from "./types";
 
 function computeScoreDeltas(
@@ -203,6 +204,8 @@ export async function buildPassportContext(
     .where(eq(passportProofCards.athleteId, athleteId))
     .orderBy(desc(passportProofCards.createdAt));
 
+  const currentSchoolName = await resolveCurrentSchoolName(db, athlete.teamId);
+
   const reviewQueue = await getReviewQueue(db, athleteId);
   const alumniImpactStatus = checkAlumniImpactEligibility(athleteGraph);
   const missingDataFlags = buildMissingDataFlags(
@@ -214,6 +217,7 @@ export async function buildPassportContext(
 
   return {
     athlete,
+    currentSchoolName,
     athleteGraph,
     latestGraphSnapshot: latestSnapshot ?? null,
     momentumScores,
