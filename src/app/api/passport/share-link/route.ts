@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { redactErrorForClient } from "@/lib/dev/mvp-guards";
-import { createPassportShareLink } from "@/lib/passport";
+import { createPassportShareLink, resolveShareExpiresAt } from "@/lib/passport";
 import { authorizePassportWrite } from "@/lib/passport/authorize-passport-entity";
 import { ownershipErrorResponse } from "@/lib/auth/api-guards";
 import {
@@ -13,6 +13,8 @@ import {
 const bodySchema = z.object({
   passportId: z.string().uuid(),
   audience: z.enum(["parent", "coach", "recruiter", "sponsor", "operator", "demo"]),
+  expiresInDays: z.union([z.literal(7), z.literal(30), z.literal(90)]).optional(),
+  expiresAt: z.string().optional(),
 });
 
 export async function POST(request: Request) {
@@ -47,10 +49,26 @@ export async function POST(request: Request) {
     // Share links are created from the caller's relationship to the passport's
     // athlete, not from an allowlist of athlete ids.
     const { passport, actor } = await authorizePassportWrite(body.passportId);
+    let expiresAt: Date | undefined;
+    try {
+      expiresAt = resolveShareExpiresAt({
+        expiresAt: body.expiresAt,
+        expiresInDays: body.expiresInDays,
+      });
+    } catch (error) {
+      return NextResponse.json(
+        {
+          error:
+            error instanceof Error ? error.message : "Share expiry is invalid",
+        },
+        { status: 400 },
+      );
+    }
     const result = await createPassportShareLink(db, {
       athleteId: passport.athleteId,
       passportId: body.passportId,
       audience: body.audience,
+      expiresAt,
       actor,
     });
     return NextResponse.json(result);

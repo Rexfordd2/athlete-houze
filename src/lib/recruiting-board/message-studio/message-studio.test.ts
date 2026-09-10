@@ -11,6 +11,7 @@ import {
   stripMaliciousInstructionOverrides,
   validateMessageForCopy,
   canCopyFinalMessage,
+  copiedOutcomeBlockedReason,
 } from "./safety";
 import { mapMessageStateToWeeklyActions } from "./weekly-plan-mapping";
 import {
@@ -222,6 +223,37 @@ describe("autosave and concurrency", () => {
     expect(versions.length).toBeGreaterThanOrEqual(2);
   });
 
+  it("records parent review without treating copy as send", async () => {
+    const store = createMemoryMessageStore();
+    const created = await store.create({
+      athleteId: "a1",
+      recruitingSessionId: "11111111-1111-1111-1111-111111111111",
+      targetId: "t1",
+      organizationName: "State University",
+      destinationType: "verified_questionnaire",
+      changeSource: "athlete_edit",
+      parentReviewRequired: true,
+      parentReviewStatus: "pending",
+      status: "needs_parent_review",
+    });
+    const reviewed = await store.setParentReview({
+      messageId: created.id,
+      sessionId: created.recruitingSessionId,
+      versionToken: created.versionToken,
+      parentReviewStatus: "approved",
+    });
+    expect(reviewed.parentReviewStatus).toBe("approved");
+    const copied = await store.logOutcome({
+      messageId: reviewed.id,
+      sessionId: reviewed.recruitingSessionId,
+      versionToken: reviewed.versionToken,
+      outcome: "copied",
+    });
+    expect(copied.status).toBe("copied");
+    expect(copied.copiedAt).toBeTruthy();
+    expect(copied.manuallySentAt).toBeNull();
+  });
+
   it("rejects stale version tokens", async () => {
     const store = createMemoryMessageStore();
     const created = await store.create({
@@ -315,6 +347,57 @@ describe("safety and checklist", () => {
       athleteTypedText: "I play RB",
     });
     expect(invented.some((x) => /award|offer/i.test(x))).toBe(true);
+  });
+
+  it("blocks copy when the athlete types invented measurables or roster needs", () => {
+    const result = validateMessageForCopy({
+      subject: "Interest in State University",
+      greeting: "Hello State University staff",
+      body:
+        "I run a 4.4s forty and weigh 185 lbs. You need a QB and I have scholarship offers from three schools.",
+      closing: "Thanks",
+      schoolName: "State University",
+      athleteName: "Jordan",
+      approvedFactStrings: ["Position: QB", "Graduation year: 2027"],
+    });
+    expect(result.ok).toBe(false);
+    expect(result.issues.some((issue) => /measurable|roster|offer|scholarship/i.test(issue))).toBe(
+      true,
+    );
+  });
+
+  it("allows copy of a supported height that is already on the Graph", () => {
+    const result = validateMessageForCopy({
+      subject: "Interest in State University",
+      greeting: "Hello State University staff",
+      body: "My name is Jordan. I am a 2027 QB listed at 70 in.",
+      closing: "Thank you",
+      schoolName: "State University",
+      athleteName: "Jordan",
+      position: "QB",
+      graduationYear: "2027",
+      approvedFactStrings: ["Jordan", "QB", "2027", "Height 70 in · athlete_reported"],
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it("does not treat copy as a send", () => {
+    expect(
+      copiedOutcomeBlockedReason({
+        isPracticeDraft: false,
+        parentReviewRequired: false,
+        parentReviewStatus: "not_required",
+        safety: { ok: true, issues: [], warnings: [], bannedClaims: [], wordCount: 40 },
+      }),
+    ).toBeNull();
+    expect(
+      copiedOutcomeBlockedReason({
+        isPracticeDraft: false,
+        parentReviewRequired: true,
+        parentReviewStatus: "pending",
+        safety: { ok: true, issues: [], warnings: [], bannedClaims: [], wordCount: 40 },
+      }),
+    ).toMatch(/parent review/i);
   });
 
   it("rejects a pasted Passport token that is not the approved share", () => {

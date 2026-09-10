@@ -15,7 +15,7 @@ export {
   approvePassport,
   rejectPassport,
 } from "./publish-athlete-passport";
-export { createPassportShareLink } from "./create-passport-share-link";
+export { createPassportShareLink, resolveShareExpiresAt, SHARE_EXPIRY_DAY_OPTIONS } from "./create-passport-share-link";
 export { revokePassportShareLink } from "./revoke-passport-share-link";
 export { getPassportByShareToken } from "./get-passport-by-share-token";
 export {

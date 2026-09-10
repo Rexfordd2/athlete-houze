@@ -140,6 +140,13 @@ export interface RecruitingMessageStore {
   ): Promise<RecruitingMessageRecord | null>;
   create(input: CreateMessageInput): Promise<RecruitingMessageRecord>;
   autosave(input: AutosaveMessageInput): Promise<RecruitingMessageRecord>;
+  setParentReview(input: {
+    messageId: string;
+    sessionId: string;
+    versionToken: string;
+    parentReviewStatus: ParentReviewStatus;
+    editedByUserId?: string | null;
+  }): Promise<RecruitingMessageRecord>;
   restoreVersion(input: RestoreVersionInput): Promise<RecruitingMessageRecord>;
   acceptAiSuggestion(input: AcceptAiSuggestionInput): Promise<RecruitingMessageRecord>;
   logOutcome(input: LogOutcomeInput): Promise<RecruitingMessageRecord>;

@@ -472,6 +472,45 @@ export function createDrizzleMessageStore(db: Db = getDb()): RecruitingMessageSt
       return rowToMessage(updated[0]);
     },
 
+    async setParentReview(input) {
+      const existing = await this.getById(input.sessionId, input.messageId);
+      if (!existing) throw new MessageNotFoundError();
+      if (existing.versionToken !== input.versionToken) {
+        throw new MessageConcurrencyError();
+      }
+      if (!existing.parentReviewRequired) {
+        throw new MessageValidationError(
+          "Parent review is not required for this message.",
+        );
+      }
+      const nextStatus =
+        input.parentReviewStatus === "approved" &&
+        existing.status === "needs_parent_review"
+          ? "writing"
+          : input.parentReviewStatus === "changes_requested"
+            ? "needs_parent_review"
+            : existing.status;
+      const updated = await db
+        .update(recruitingMessages)
+        .set({
+          parentReviewStatus: input.parentReviewStatus,
+          status: nextStatus,
+          versionToken: newVersionToken(),
+          updatedAt: new Date(),
+          lastEditedByUserId: input.editedByUserId ?? existing.lastEditedByUserId,
+        })
+        .where(
+          and(
+            eq(recruitingMessages.id, input.messageId),
+            eq(recruitingMessages.recruitingSessionId, input.sessionId),
+            eq(recruitingMessages.versionToken, input.versionToken),
+          ),
+        )
+        .returning();
+      if (!updated[0]) throw new MessageConcurrencyError();
+      return rowToMessage(updated[0]);
+    },
+
     async updateChecklist(input) {
       const existing = await this.getById(input.sessionId, input.messageId);
       if (!existing) throw new MessageNotFoundError();

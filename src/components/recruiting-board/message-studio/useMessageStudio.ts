@@ -14,6 +14,7 @@ import type {
   TargetMessageContext,
 } from "@/lib/recruiting-board/message-studio/types";
 import {
+  approvedFactStringsFromAthlete,
   assembleMessagePreview,
   canCopyFinalMessage,
   countWords,
@@ -206,6 +207,7 @@ export function useMessageStudio(
       filmUrl: athleteContext?.filmUrl,
       profileUrl: athleteContext?.profileUrl,
       approvedPassportShareUrl: athleteContext?.approvedPassportShareUrl,
+      approvedFactStrings: approvedFactStringsFromAthlete(athleteContext),
     });
   }, [draft, message, selectedQueueItem, athleteContext]);
 

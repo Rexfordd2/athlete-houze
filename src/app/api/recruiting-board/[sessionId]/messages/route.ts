@@ -4,6 +4,7 @@ import {
   ownershipErrorResponse,
   requireApiOwnedSession,
 } from "@/lib/auth/api-guards";
+import { requireStudioAuthor } from "@/lib/recruiting-board/message-studio/studio-auth";
 import {
   assertRecruitingBoardAthleteMutationsAllowed,
   redactErrorForClient,
@@ -104,7 +105,7 @@ export async function POST(request: Request, context: RouteContext) {
 
   let access;
   try {
-    access = await requireApiOwnedSession(sessionId, "write", request);
+    access = await requireStudioAuthor(sessionId, request);
   } catch (error) {
     return ownershipErrorResponse(error);
   }
