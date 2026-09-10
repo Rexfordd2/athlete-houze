@@ -613,30 +613,32 @@ test.describe("production completion Prompt 2", () => {
         name: /^(create draft|refresh draft)$/i,
       });
       await expect(draftButton).toBeVisible();
+      await expect(draftButton).toBeEnabled();
       await draftButton.click();
       await expect(
-        page.getByText(/draft (creation|refresh) complete\./i).or(page.getByRole("alert")),
+        page.getByText(/draft (creation|refresh) complete\./i),
       ).toBeVisible({ timeout: 60_000 });
-      const passportAlert = (
-        (await page.getByRole("alert").first().textContent().catch(() => null)) ?? ""
-      ).trim();
-      expect(passportAlert, `passport draft must succeed, got: ${passportAlert}`).toBe("");
+      await expect(page.getByText(/^Working/i)).toHaveCount(0);
 
       const proofButton = page.getByRole("button", { name: /build proof cards/i });
       await expect(proofButton).toBeVisible();
+      await expect(proofButton).toBeEnabled({ timeout: 30_000 });
       await proofButton.click();
       await expect(
-        page.getByText(/proof card generation complete\./i).or(page.getByRole("alert")),
+        page.getByText(/proof card generation complete\./i),
       ).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText(/^Working/i)).toHaveCount(0);
 
       const scoreButton = page.getByRole("button", {
         name: /update completeness score|recalculate score/i,
       });
       await expect(scoreButton).toBeVisible();
+      await expect(scoreButton).toBeEnabled({ timeout: 30_000 });
       await scoreButton.click();
       await expect(
-        page.getByText(/completeness update complete\./i).or(page.getByRole("alert")),
+        page.getByText(/completeness update complete\./i),
       ).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText(/^Working/i)).toHaveCount(0);
 
       await page.goto("/dashboard/passport?tab=sharing", {
         waitUntil: "domcontentloaded",
