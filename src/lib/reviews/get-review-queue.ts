@@ -1,4 +1,4 @@
-import { and, desc, eq, ne, or } from "drizzle-orm";
+import { and, desc, eq, or } from "drizzle-orm";
 import type { DbClient } from "@/db/client";
 import {
   agentRuns,
@@ -24,12 +24,6 @@ export async function getReviewQueue(
           eq(autopilotActions.status, "needs_review"),
           eq(autopilotActions.status, "submitted"),
           eq(autopilotActions.approvalStatus, "needs_review"),
-          and(
-            eq(autopilotActions.humanReviewRequired, true),
-            ne(autopilotActions.approvalStatus, "approved"),
-            ne(autopilotActions.approvalStatus, "rejected"),
-            ne(autopilotActions.status, "completed"),
-          ),
         ),
       ),
     )

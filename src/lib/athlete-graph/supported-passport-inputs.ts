@@ -1,11 +1,29 @@
 import { createHash } from "node:crypto";
-import type { ContentAssetRow, RecruitingTargetRow } from "./types";
+import type {
+  ContentAssetRow,
+  PerformanceAssessmentRow,
+  RecruitingTargetRow,
+} from "./types";
 
 const UNSPECIFIED_ARCHETYPE = new Set(["", "unspecified", "athlete"]);
 const FILM_ATTRIBUTE_KEYS = new Set(["film_url"]);
 const STRENGTH_ATTRIBUTE_KEYS = new Set(["athlete_strength"]);
 const GOAL_ATTRIBUTE_KEYS = new Set(["development_goal"]);
+const TESTING_ATTRIBUTE_KEYS = new Set([
+  "forty_yard_s",
+  "vertical_jump_in",
+  "competition_stat",
+]);
 const BOARD_SCHOOL_SENTINEL_ID = "00000000-0000-4000-8000-000000000099";
+
+export const PASSPORT_GRAPH_OBSERVATION_KEYS = [
+  "athlete_strength",
+  "development_goal",
+  "film_url",
+  "forty_yard_s",
+  "vertical_jump_in",
+  "competition_stat",
+] as const;
 
 export interface BoardTargetForScoring {
   id: string;
@@ -146,4 +164,48 @@ export function filmObservationsToContentAssets(
     });
   }
   return assets;
+}
+
+/**
+ * Count self-reported testing observations as assessments for completeness.
+ * The raw forty/vertical number is not converted into a 0–100 athletic score
+ * and is never treated as a GameSpeed result.
+ */
+export function testingObservationsToAssessments(
+  athleteId: string,
+  observations: VoiceOrFilmObservation[],
+): PerformanceAssessmentRow[] {
+  const rows: PerformanceAssessmentRow[] = [];
+  for (const row of observations) {
+    if (!TESTING_ATTRIBUTE_KEYS.has(row.attributeKey)) continue;
+    const value = row.valueText?.trim();
+    if (!value) continue;
+    const label = row.attributeKey.replace(/_/g, " ");
+    rows.push({
+      id: row.id,
+      athleteId,
+      assessmentType: "self_reported_testing",
+      summary: `Athlete-reported ${label}: ${value}. Self-reported Graph evidence, not a GameSpeed or lab assessment.`,
+      focusAreas: [label],
+      score: null,
+      assessedAt: row.observedAt,
+      createdAt: row.observedAt,
+    });
+  }
+  return rows;
+}
+
+export function mergeNewestFirst<T extends { id: string }>(
+  existing: T[],
+  extra: T[],
+  dateOf: (row: T) => Date,
+): T[] {
+  const seen = new Set(existing.map((row) => row.id));
+  const merged = [...existing];
+  for (const row of extra) {
+    if (seen.has(row.id)) continue;
+    seen.add(row.id);
+    merged.push(row);
+  }
+  return merged.sort((a, b) => dateOf(b).getTime() - dateOf(a).getTime());
 }

@@ -151,18 +151,81 @@ describe("computePassportReadiness", () => {
     expect(readiness.missingItems.length).toBeGreaterThan(0);
     expect(readiness.nextBestActions.length).toBeGreaterThan(0);
   });
+
+  it("reaches the publication threshold from supported inputs without sponsor data", () => {
+    const readiness = computePassportReadiness(
+      mockPassportContext({
+        missingDataFlags: [
+          "no_sponsor_readiness_data",
+          "no_recent_recovery_log",
+        ],
+        performanceAssessments: [{ id: "assess-1" }] as never,
+        contentAssets: [{ id: "asset-1" }] as never,
+        recruitingTargets: Array.from({ length: 8 }, (_, index) => ({
+          id: `target-${index}`,
+        })) as never,
+        proofCards: [
+          { proofType: "performance" },
+          { proofType: "content" },
+        ] as never,
+        reviewQueue: [],
+        momentumScores: {
+          performance: {
+            score: 56,
+            status: "building",
+            explanation: "ok",
+            topSignals: [],
+            nextBestAction: "train",
+          },
+          content: {
+            score: 6,
+            status: "weak",
+            explanation: "ok",
+            topSignals: [],
+            nextBestAction: "capture",
+          },
+          audience: {
+            score: 0,
+            status: "weak",
+            explanation: "ok",
+            topSignals: [],
+            nextBestAction: "post",
+          },
+          recruiting: {
+            score: 72,
+            status: "strong",
+            explanation: "ok",
+            topSignals: [],
+            nextBestAction: "outreach",
+          },
+          opportunity: {
+            score: 0,
+            status: "weak",
+            explanation: "ok",
+            topSignals: [],
+            nextBestAction: "unlock",
+          },
+        },
+      }),
+    );
+    expect(readiness.sponsorReadiness).toBe(0);
+    expect(readiness.overallScore).toBeGreaterThanOrEqual(60);
+  });
 });
 
 describe("review queue counts only pending items", () => {
-  it("excludes already approved or completed human-review actions", () => {
+  it("counts submitted or needs-review items, not unsubmitted todos", () => {
     const source = readFileSync(
       path.join(process.cwd(), "src/lib/reviews/get-review-queue.ts"),
       "utf8",
     );
-    expect(source).toContain('ne(autopilotActions.approvalStatus, "approved")');
-    expect(source).toContain('ne(autopilotActions.status, "completed")');
-    expect(source).not.toMatch(
-      /eq\(autopilotActions\.humanReviewRequired, true\),\s*eq\(autopilotActions\.status, "needs_review"\)/,
+    expect(source).toContain('eq(autopilotActions.status, "needs_review")');
+    expect(source).toContain('eq(autopilotActions.status, "submitted")');
+    expect(source).toContain(
+      'eq(autopilotActions.approvalStatus, "needs_review")',
+    );
+    expect(source).not.toContain(
+      "eq(autopilotActions.humanReviewRequired, true)",
     );
   });
 });
@@ -176,6 +239,15 @@ describe("buildPassportContext read-only", () => {
     expect(source).toContain("Read-only passport context builder");
     expect(source).not.toMatch(/\binsert\s*\(/);
     expect(source).not.toMatch(/\bupdate\s*\(/);
+  });
+
+  it("counts a current-week autopilot plan as weekly review evidence", () => {
+    const source = readFileSync(
+      path.join(process.cwd(), "src/lib/passport/build-passport-context.ts"),
+      "utf8",
+    );
+    expect(source).toContain("athleteGraph.plans.recentPlans.some");
+    expect(source).toContain("planDate >= weekStart");
   });
 });
 

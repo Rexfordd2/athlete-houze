@@ -209,7 +209,13 @@ export async function buildPassportContext(
   const reviewQueue = await getReviewQueue(db, athleteId);
   const alumniImpactStatus = checkAlumniImpactEligibility(athleteGraph);
   const hasWeeklyReview =
-    !!recentWeeklyReview || athleteGraph.reports.weeklyReports.length > 0;
+    !!recentWeeklyReview ||
+    athleteGraph.reports.weeklyReports.length > 0 ||
+    athleteGraph.plans.recentPlans.some((plan) => {
+      const planDate =
+        plan.planDate instanceof Date ? plan.planDate : new Date(plan.planDate);
+      return Number.isFinite(planDate.getTime()) && planDate >= weekStart;
+    });
   const missingDataFlags = buildMissingDataFlags(
     athleteGraph,
     completedThisWeek,

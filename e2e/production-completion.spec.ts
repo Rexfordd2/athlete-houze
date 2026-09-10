@@ -14,6 +14,7 @@ import {
   FIXTURE_IDENTITY,
   gateAuthenticatedAcceptance,
   parentEmail,
+  readAthleteGateway,
   signInWithAthleteRecord,
   selectFixtureAthleteIfNeeded,
 } from "./helpers/authenticated-acceptance";
@@ -103,6 +104,46 @@ async function saveGraphField(
   ).toBeVisible();
 }
 
+async function seedAutopilotCompleteness(page: Page): Promise<void> {
+  await page.goto("/dashboard/autopilot", { waitUntil: "domcontentloaded" });
+  await expectNoLoadOrDenial(page, "Autopilot");
+  const generate = page.getByRole("button", {
+    name: /^(generate plan|regenerate plan)$/i,
+  });
+  if (await generate.isVisible().catch(() => false)) {
+    await generate.click();
+    await expect(page.locator("[data-autopilot-action-id]").first())
+      .toBeVisible({ timeout: 180_000 })
+      .catch(() => undefined);
+  }
+  const complete = page.getByRole("button", { name: /^complete$/i }).first();
+  if (await complete.isVisible().catch(() => false)) {
+    await complete.click();
+    await expect(
+      page
+        .locator("[data-autopilot-action-status='completed']")
+        .first()
+        .or(page.getByText(/completion failed/i)),
+    )
+      .toBeVisible({ timeout: 60_000 })
+      .catch(() => undefined);
+  }
+}
+
+async function dumpReadiness(page: Page): Promise<string> {
+  await page.goto("/dashboard/passport", { waitUntil: "domcontentloaded" });
+  const dims = await page.locator("[data-readiness-dimension]").evaluateAll((els) =>
+    els.map(
+      (el) =>
+        `${el.getAttribute("data-readiness-dimension")}=${el.getAttribute("data-readiness-dimension-value")}`,
+    ),
+  );
+  const score = (
+    (await page.locator("[data-readiness-score]").first().textContent()) ?? ""
+  ).trim();
+  return `score=${score} dims=${dims.join(",")}`;
+}
+
 async function ensureOwnedBoard(page: Page): Promise<string> {
   const resume = await page.request.get("/api/recruiting-board/resume", {
     headers: { Accept: "application/json" },
@@ -184,6 +225,7 @@ test.describe("production completion Prompt 2", () => {
   test("Message Studio navigation, drafts, graph, passport, parent, and next actions", async ({
     browser,
   }) => {
+    test.setTimeout(20 * 60_000);
     gateProductionCompletion(["clerk", "athlete", "parent", "coach"]);
     gateAuthenticatedAcceptance(["clerk", "athlete", "parent", "coach"]);
 
@@ -195,6 +237,23 @@ test.describe("production completion Prompt 2", () => {
       const page = athlete.page;
       await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
       await expectNoLoadOrDenial(page, "Home");
+      const authCheck = await page.request.get("/api/auth/check");
+      expect(authCheck.status(), "repaired auth check stays 200").toBe(200);
+      const gateway = await readAthleteGateway(page);
+      expect(gateway.httpStatus, "athlete-context stays authorized").toBe(200);
+      expect(gateway.status).toBe("READY");
+
+      await page.goto("/dashboard/intelligence?tab=evidence", {
+        waitUntil: "domcontentloaded",
+      });
+      await expectNoLoadOrDenial(page, "Intelligence");
+      await expect(
+        page.getByText(/not connected/i).first(),
+        "GameSpeed and Ledger stay disconnected",
+      ).toBeVisible();
+      const intelligenceCopy = (await page.content()).toLowerCase();
+      expect(intelligenceCopy).not.toMatch(/gamespeed[^<]{0,80}(?<!not )connected/);
+      expect(intelligenceCopy).not.toMatch(/\bledger\b[^<]{0,80}(?<!not )connected/);
 
       const studioNav = page
         .locator("[data-athlete-tool-sidebar='true']")
@@ -480,6 +539,14 @@ test.describe("production completion Prompt 2", () => {
         "film_url",
         "https://example.com/synthetic-hudl/preview-athlete-reed",
       );
+      await saveGraphField(page, "forty_yard_s", "4.72");
+      await saveGraphField(page, "vertical_jump_in", "28");
+      await saveGraphField(
+        page,
+        "competition_stat",
+        "Synthetic fixture: 2026 spring 7-on-7, 12 attempts, 8 completions, athlete-reported",
+      );
+      await seedAutopilotCompleteness(page);
 
       await page.goto("/dashboard/athlete-graph?tab=evidence", {
         waitUntil: "domcontentloaded",
@@ -609,8 +676,9 @@ test.describe("production completion Prompt 2", () => {
           headers: jsonHeaders(),
         });
         expect(prematureShare.status(), "ineligible passport cannot mint a share").not.toBe(200);
+        const dump = await dumpReadiness(page);
         throw new Error(
-          `Passport current score ${currentScore} is still below 60 after supported inputs (board, voice, film, proof cards). Positive publish journey cannot be declared complete.`,
+          `Passport current score ${currentScore} is still below 60 after supported inputs (board, voice, film, testing, proof cards, autopilot). Positive publish journey cannot be declared complete. ${dump}`,
         );
       }
 

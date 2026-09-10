@@ -4,7 +4,9 @@ import {
   boardTargetsToRecruitingRows,
   canonicalArchetype,
   filmObservationsToContentAssets,
+  mergeNewestFirst,
   scoringIdForBoardTarget,
+  testingObservationsToAssessments,
   voiceValuesFromObservations,
 } from "./supported-passport-inputs";
 
@@ -85,5 +87,34 @@ describe("supported passport scoring inputs", () => {
     expect(assets).toHaveLength(1);
     expect(assets[0]?.status).toBe("ready");
     expect(assets[0]?.url).toBe("https://example.com/hudl/reed");
+  });
+
+  it("counts self-reported testing as assessments without inventing a GameSpeed score", () => {
+    const newer = new Date("2026-09-10T00:00:00.000Z");
+    const older = new Date("2026-08-01T00:00:00.000Z");
+    const assessments = testingObservationsToAssessments("athlete-1", [
+      {
+        id: "33333333-3333-4333-8333-333333333333",
+        attributeKey: "forty_yard_s",
+        valueText: "4.72",
+        observedAt: newer,
+      },
+      {
+        id: "44444444-4444-4444-8444-444444444444",
+        attributeKey: "vertical_jump_in",
+        valueText: "28",
+        observedAt: older,
+      },
+    ]);
+    expect(assessments).toHaveLength(2);
+    expect(assessments[0]?.score).toBeNull();
+    expect(assessments[0]?.assessmentType).toBe("self_reported_testing");
+    expect(assessments[0]?.summary).toMatch(/not a GameSpeed/i);
+    const merged = mergeNewestFirst(
+      [{ id: "old-asset", createdAt: older }],
+      [{ id: "film-asset", createdAt: newer }],
+      (row) => row.createdAt,
+    );
+    expect(merged.map((row) => row.id)).toEqual(["film-asset", "old-asset"]);
   });
 });

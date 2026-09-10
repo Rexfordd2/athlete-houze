@@ -111,7 +111,11 @@ export function PassportReadinessScore({
 
 function ScoreItem({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-sm border border-white/10 p-2">
+    <div
+      className="rounded-sm border border-white/10 p-2"
+      data-readiness-dimension={label.toLowerCase()}
+      data-readiness-dimension-value={value}
+    >
       <p className="text-xs text-muted">{label}</p>
       <p className="font-hud text-lg text-white">{value}</p>
     </div>

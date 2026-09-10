@@ -37,6 +37,9 @@ import {
   boardTargetsToRecruitingRows,
   canonicalArchetype,
   filmObservationsToContentAssets,
+  mergeNewestFirst,
+  PASSPORT_GRAPH_OBSERVATION_KEYS,
+  testingObservationsToAssessments,
   uniqueNonEmpty,
   voiceValuesFromObservations,
 } from "./supported-passport-inputs";
@@ -280,11 +283,10 @@ export async function buildAthleteContext(
       and(
         eq(athleteObservations.athleteId, athleteId),
         isNull(athleteObservations.archivedAt),
-        inArray(athleteGraphAttributeDefinitions.attributeKey, [
-          "athlete_strength",
-          "development_goal",
-          "film_url",
-        ]),
+        inArray(
+          athleteGraphAttributeDefinitions.attributeKey,
+          [...PASSPORT_GRAPH_OBSERVATION_KEYS],
+        ),
       ),
     )
     .orderBy(desc(athleteObservations.observedAt));
@@ -297,13 +299,23 @@ export async function buildAthleteContext(
   const mergedTargets = [...targets, ...boardTargets];
   const voice = voiceValuesFromObservations(voiceAndFilm);
   const filmAssets = filmObservationsToContentAssets(athleteId, voiceAndFilm);
+  const testingAssessments = testingObservationsToAssessments(
+    athleteId,
+    voiceAndFilm,
+  );
   const existingAssetUrls = new Set(
     assets.map((asset) => asset.url?.trim()).filter(Boolean),
   );
-  const mergedAssets = [
-    ...assets,
-    ...filmAssets.filter((asset) => !asset.url || !existingAssetUrls.has(asset.url)),
-  ];
+  const mergedAssets = mergeNewestFirst(
+    assets,
+    filmAssets.filter((asset) => !asset.url || !existingAssetUrls.has(asset.url)),
+    (asset) => asset.createdAt,
+  );
+  const mergedAssessments = mergeNewestFirst(
+    assessments,
+    testingAssessments,
+    (row) => row.assessedAt,
+  );
 
   const topTarget = mergedTargets[0];
   const topTargetOutreach = topTarget
@@ -352,7 +364,7 @@ export async function buildAthleteContext(
     brand,
 
     performance: {
-      assessments,
+      assessments: mergedAssessments,
       movementMetrics: movement,
       gamespeedScores: gamespeed,
       trainingSessions: sessions,
