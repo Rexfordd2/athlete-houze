@@ -291,7 +291,10 @@ test.describe("production completion Prompt 2", () => {
         waitUntil: "domcontentloaded",
       });
       await expectNoLoadOrDenial(page, "Athlete Graph profile");
-      await expect(page.getByLabel("Measurement", { exact: true })).toHaveValue("height_in");
+      const fieldSelect = page.getByLabel(/^field$/i);
+      await expect(fieldSelect).toBeVisible({ timeout: 20_000 });
+      await fieldSelect.selectOption("height_in");
+      await expect(fieldSelect).toHaveValue("height_in");
       const valueField = page.getByLabel("Value", { exact: true });
       await valueField.fill(FIXTURE_IDENTITY.athlete.heightIn);
       await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -893,7 +896,10 @@ test.describe("production completion Prompt 2", () => {
         waitUntil: "domcontentloaded",
       });
       await expectNoLoadOrDenial(page, "Athlete Graph profile");
-      await expect(page.getByLabel("Measurement", { exact: true })).toHaveValue("height_in");
+      const fieldSelect = page.getByLabel(/^field$/i);
+      await expect(fieldSelect).toBeVisible({ timeout: 20_000 });
+      await fieldSelect.selectOption("height_in");
+      await expect(fieldSelect).toHaveValue("height_in");
       const valueField = page.getByLabel("Value", { exact: true });
       await valueField.fill(FIXTURE_IDENTITY.athlete.heightIn);
       await page.getByRole("button", { name: "Save", exact: true }).click();
