@@ -414,7 +414,7 @@ async function waitForActiveAthleteBadge(
   }
 
   throw new Error(
-    `Expected [data-active-athlete] for "${displayName}" on ${page.url()} (athlete-context ${gateway.httpStatus} ${gateway.status}/${gateway.reasonCode}).`,
+    `Expected [data-active-athlete] for "${displayName}" on ${page.url()} (athlete-context ${gateway.httpStatus} ${gateway.status}/${gateway.reasonCode}; auth/check ${(await page.request.get("/api/auth/check")).status()}).`,
   );
 }
 
