@@ -181,21 +181,39 @@ async function isClerkSignInScreen(page: Page): Promise<boolean> {
   );
 }
 
+async function clerkBrowserSessionPresent(page: Page): Promise<boolean> {
+  return page
+    .evaluate(() =>
+      Boolean((window as { Clerk?: { session?: unknown } }).Clerk?.session),
+    )
+    .catch(() => false);
+}
+
 /**
  * Ticket sign-in can complete `/api/auth/check` on a public page while the
  * following `/dashboard` document still lands on Clerk's Sign in screen.
  * Retry the supported ticket helper on that screen before treating the
- * identity as ready.
+ * identity as ready. If Clerk already has a session, just leave Sign in.
  */
 async function recoverDashboardSession(page: Page, email: string): Promise<void> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (await clerkBrowserSessionPresent(page)) {
+      if (!(await isClerkSignInScreen(page))) return;
+      await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      continue;
+    }
     if (!(await isClerkSignInScreen(page))) return;
     await page.waitForFunction(
       () => Boolean((window as { Clerk?: unknown }).Clerk),
       null,
       { timeout: 30_000 },
     );
-    await clerk.signIn({ page, emailAddress: email });
+    try {
+      await clerk.signIn({ page, emailAddress: email });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!/already signed in/i.test(message)) throw error;
+    }
     await expect
       .poll(async () => (await page.request.get("/api/auth/check")).status(), {
         timeout: 30_000,
