@@ -127,7 +127,8 @@ async function expectDraftBodyContains(
   await expectDraftFieldContains(page, sessionId, messageId, "body", snippet);
 }
 
-const PARENT_APPROVE_NAME = /^(approve|re-approve new evidence)$/i;
+const PARENT_APPROVE_NAME =
+  /^(approve|approve reviewed proof|re-approve new evidence)$/i;
 
 async function waitForBoardQueue(page: Page, sessionId: string): Promise<QueueItem[]> {
   let queue: QueueItem[] = [];

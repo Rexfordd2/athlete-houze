@@ -136,7 +136,7 @@ export function PassportSharingActions({
                 run("Approval", () => approvePassportAction(passportId))
               }
             >
-              {shareReviewRequired
+              {shareReviewRequired && approvalStatus === "approved"
                 ? "Approve reviewed proof"
                 : shareScopeStale && approvalStatus === "approved"
                   ? "Re-approve new evidence"
