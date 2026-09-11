@@ -5,7 +5,7 @@ This is not a claim that software tests proved athlete confidence, motivation,
 or recruiting outcomes. Software tests are necessary and insufficient for
 launch completion.
 
-Verification time (UTC): `2026-09-11T06:20:00Z`
+Verification time (UTC): `2026-09-11T18:08:00Z`
 
 Classification: **PASS** = executed and succeeded. **FAIL** = executed and
 failed. **NOT RUN** = not executed this pass. **BLOCKED** = could not execute
@@ -98,7 +98,7 @@ Threshold remains `DEFAULT_PUBLISH_READINESS_THRESHOLD = 60`.
 | Migration `0033_athlete_source_connections` | **NOT RUN** | intentionally unapplied |
 | GameSpeed / Ledger / Stripe | **NOT RUN** | remain disconnected / manual checkout; `PROOF_SPRINT_CHECKOUT_URL` empty |
 | Audit script classification + distinct-count tests | **PASS** | `src/lib/passport/production-share-scope-audit.test.ts` (17) plus existing parser/threshold tests. Missing/null/malformed scope, malformed cards, duplicate active links, unknown fixture identity. Does not change `parseApprovedShareScope`. Full unit suite after the change: 191 files, 2227 passed, 1 skipped. |
-| Production published-Passport scope audit (current inventory) | **COUNTED** | Dedicated `PRODUCTION_AUDIT_DATABASE_URL` classified as production (host fingerprint hash `b4854b7d4dcf`), distinct from session preview `DATABASE_URL`. `PRODUCTION_AUDIT_DATABASE_NAME=neondb` matched `current_database()`. Role observed: `neondb_owner` (not a dedicated read-only role; session used `SET TRANSACTION READ ONLY`, no writes). `npx tsx scripts/audit-production-passport-share-scope.ts` exit 0, `result=COUNTED`. `published_passports=1`, `active_share_links=0`, `published_with_active_link=0`, valid=0, missing/invalid=0, distinct affected proof cards=0. Valid+invalid reconcile. No mass-revoke. No invented approvals. Worker `DATABASE_URL` binding and preview env were not changed. Current inventory is not historical access evidence. |
+| Production published-Passport scope audit (current inventory) | **COUNTED** | Dedicated `PRODUCTION_AUDIT_DATABASE_URL` classified as production (host fingerprint hash `b4854b7d4dcf`), distinct from session preview `DATABASE_URL`. `PRODUCTION_AUDIT_DATABASE_NAME=neondb` matched `current_database()`. Role observed: `athlete_houze_audit_ro` (not superuser; no CREATE; `athlete_passports` SELECT yes / INSERT, UPDATE, DELETE no). `npx tsx scripts/audit-production-passport-share-scope.ts` ran without `DATABASE_URL` fallback; exit 0, `result=COUNTED`. `published_passports=1`, `active_share_links=0`, `published_with_active_link=0`, valid=0, missing/invalid=0, distinct affected proof cards=0. Valid+invalid reconcile. No mass-revoke. No invented approvals. Worker `DATABASE_URL` binding and preview env were not changed. Current inventory is not historical access evidence. |
 | Real three-athlete pilot | **NOT RUN** | Pack prepared in `docs/pilot/OWNER_LED_PRODUCTION_ATHLETE_PILOT.md`. Not contacted. No invented observations. Software tests are not athlete confidence. |
 | GitHub Production environment configuration | **FAIL** | Latest miss on current main `b9017e0`: [34547296690](https://github.com/Rexfordd2/athlete-houze/actions/runs/34547296690). Same configuration stop as [34547199921](https://github.com/Rexfordd2/athlete-houze/actions/runs/34547199921) (`CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` / `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`). This session can read that the `production` environment exists and still receives API 403 for environment secrets/variables and has no admin/push rights. It did not write those three fields. Do not re-dispatch `34547296690`, `34547199921`, or `34541366013`. Wrangler remains the working deploy path. Live SHA stayed `ea74268` / Worker `5dc6468c-9c26-40b8-9b1f-409d27e7c5cb`. |
 | GitHub Verify on the sharing-fix descendant | **PASS** | [34546678708](https://github.com/Rexfordd2/athlete-houze/actions/runs/34546678708) on `16efa61`: typecheck, lint, `npm test`, `build`, `build:sites`. The earlier fail on `ea74268` ([34545635938](https://github.com/Rexfordd2/athlete-houze/actions/runs/34545635938)) was collection-time `getDb()` in the skipped preview suite; that is fixed on the descendant. Separate prior Verify [34541345727](https://github.com/Rexfordd2/athlete-houze/actions/runs/34541345727) succeeded and is not a deploy. |
@@ -117,7 +117,7 @@ Current classified production inventory from
 | Metric | Value |
 | --- | --- |
 | `database_name` | `neondb` (matches `PRODUCTION_AUDIT_DATABASE_NAME`) |
-| `database_role` | `neondb_owner` |
+| `database_role` | `athlete_houze_audit_ro` |
 | `published_passports` | 1 |
 | `active_share_links` | 0 |
 | `published_with_active_link` | 0 |
@@ -141,11 +141,10 @@ Classification used the production runtime `parseApprovedShareScope` once
 per Passport. The session preview `DATABASE_URL` was not queried for these
 counts. Worker secret values were not read or replaced.
 
-The observed role is `neondb_owner`, not a dedicated read-only role. The
-audit opened a `READ ONLY` / `REPEATABLE READ` transaction and performed
-no writes. Prefer rotating the Cursor audit secret to a scoped read-only
-role; do not change the production Worker `DATABASE_URL` binding to do
-that.
+The observed role is `athlete_houze_audit_ro`. Table privilege check on
+`athlete_passports`: SELECT yes; INSERT, UPDATE, DELETE no. Superuser /
+createdb / createrole are false. Worker `DATABASE_URL` was not read or
+replaced. Session preview `DATABASE_URL` was not used for these counts.
 
 Safe runtime behavior on `ea74268`: a missing/invalid scope now serves **no**
 coach-visible proof cards, even if live rows are still approved/shareable.
@@ -165,10 +164,6 @@ shown what before this deploy.
   `ea74268` / `5dc6468c-…` before any production workflow dispatch. Do not
   re-run `34547296690`, `34547199921`, or `34541366013`. Wrangler from an
   authorized session remains the working production path.
-- The Cursor audit secret currently authenticates as `neondb_owner`. Prefer
-  replacing it with a scoped read-only role in Cursor secrets only. Do not
-  change the production Worker `DATABASE_URL` binding or preview
-  `DATABASE_URL` to do that.
 - Historical production sharing impact remains **UNKNOWN**. Current
   inventory (`published_with_active_link=0`) cannot establish who saw what
   before `ea74268`.
