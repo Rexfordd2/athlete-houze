@@ -96,7 +96,7 @@ Threshold remains `DEFAULT_PUBLISH_READINESS_THRESHOLD = 60`.
 | Migration `0033_athlete_source_connections` | **NOT RUN** | intentionally unapplied |
 | GameSpeed / Ledger / Stripe | **NOT RUN** | remain disconnected / manual checkout; `PROOF_SPRINT_CHECKOUT_URL` empty |
 | Audit script classification + distinct-count tests | **PASS** | `src/lib/passport/production-share-scope-audit.test.ts` (17) plus existing parser/threshold tests. Missing/null/malformed scope, malformed cards, duplicate active links, unknown fixture identity. Does not change `parseApprovedShareScope`. Full unit suite after the change: 191 files, 2227 passed, 1 skipped. |
-| Production published-Passport scope audit | **UNKNOWN** | Script refused the Cursor `DATABASE_URL` (`classified_production=false`, preview family, `PREVIEW_DATABASE_ASSERTION=confirmed_non_production`, exit 2). No verified production connection was supplied. No preview counts used as production evidence. No mass-revoke. No invented approvals. |
+| Production published-Passport scope audit | **UNKNOWN** | Owner supplied `PRODUCTION_AUDIT_DATABASE_URL` / `PRODUCTION_AUDIT_DATABASE_NAME`. The URL was the same preview-family connection as session `DATABASE_URL` (`dedicated_audit_url_distinct_from_session_database_url=false`, host fingerprint hash `359f951e6ecf`, not `ep-rough-shadow-adoal8x9`). `npx tsx scripts/audit-production-passport-share-scope.ts` exited 2: `result=UNKNOWN`, `reason=dedicated_audit_url_matches_session_preview_url`. No preview counts used as production evidence. Preview env and Worker `DATABASE_URL` binding were not changed. No mass-revoke. No invented approvals. |
 | Real three-athlete pilot | **NOT RUN** | Pack prepared in `docs/pilot/OWNER_LED_PRODUCTION_ATHLETE_PILOT.md`. Not contacted. No invented observations. Software tests are not athlete confidence. |
 | GitHub Production environment configuration | **FAIL** | Latest miss on current main `b9017e0`: [34547296690](https://github.com/Rexfordd2/athlete-houze/actions/runs/34547296690). Same configuration stop as [34547199921](https://github.com/Rexfordd2/athlete-houze/actions/runs/34547199921) (`CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` / `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`). This session can read that the `production` environment exists and still receives API 403 for environment secrets/variables and has no admin/push rights. It did not write those three fields. Do not re-dispatch `34547296690`, `34547199921`, or `34541366013`. Wrangler remains the working deploy path. Live SHA stayed `ea74268` / Worker `5dc6468c-9c26-40b8-9b1f-409d27e7c5cb`. |
 | GitHub Verify on the sharing-fix descendant | **PASS** | [34546678708](https://github.com/Rexfordd2/athlete-houze/actions/runs/34546678708) on `16efa61`: typecheck, lint, `npm test`, `build`, `build:sites`. The earlier fail on `ea74268` ([34545635938](https://github.com/Rexfordd2/athlete-houze/actions/runs/34545635938)) was collection-time `getDb()` in the skipped preview suite; that is fixed on the descendant. Separate prior Verify [34541345727](https://github.com/Rexfordd2/athlete-houze/actions/runs/34541345727) succeeded and is not a deploy. |
@@ -133,20 +133,17 @@ The audit script was corrected before any production query:
 
 Facts that were checked this pass:
 
-- Live apex `/api/healthz` at 2026-09-11T03:37:28Z:
-  `releaseSha=ea742680e501409696caefed517f66188979a247`, `dbReachable=true`,
-  Worker version `5dc6468c-9c26-40b8-9b1f-409d27e7c5cb` still current.
-- Cursor `DATABASE_URL` is preview-family, not the production fingerprint
-  `ep-rough-shadow-adoal8x9-pooler.c-2.us-east-1.aws.neon.tech`.
-  `npx tsx scripts/audit-production-passport-share-scope.ts` exited 2:
+- Live Worker remained `5dc6468c-9c26-40b8-9b1f-409d27e7c5cb` (`ea74268`). Worker secret **name** `DATABASE_URL` is present; the value was not read or replaced.
+- Session `DATABASE_URL` is still preview-family (`PREVIEW_DATABASE_ASSERTION=confirmed_non_production`).
+- After the owner saved Cursor secrets, `PRODUCTION_AUDIT_DATABASE_URL` was set but identical to session `DATABASE_URL`. Host fingerprint hash `359f951e6ecf` does not match production `ep-rough-shadow-adoal8x9-pooler.c-2.us-east-1.aws.neon.tech`. `PRODUCTION_AUDIT_DATABASE_NAME` was set and is not the documented production name `neondb`.
+- `npx tsx scripts/audit-production-passport-share-scope.ts` exited 2:
   `result=UNKNOWN`,
-  `reason=connection_is_not_production_fingerprint; preview_or_other_host_must_not_be_used_as_production_evidence`.
-  Worker secret **name** `DATABASE_URL` is present; the value was not read.
-- A matching host alone would still be insufficient: the script now also
-  requires `PRODUCTION_AUDIT_DATABASE_NAME` to match `current_database()`
-  or `PRODUCTION_AUDIT_IDENTITY_CONFIRMED=confirmed` before counting.
-- No GitHub `production` environment secret/variable read or write
-  (API 403). Preview counts were not used as production evidence.
+  `reason=dedicated_audit_url_matches_session_preview_url; preview_or_other_host_must_not_be_used_as_production_evidence`.
+- A matching host alone would still be insufficient: the script also requires
+  `PRODUCTION_AUDIT_DATABASE_NAME` to match `current_database()` before counting.
+- No GitHub `production` environment secret/variable write (API 403). Preview
+  counts were not used as production evidence. Preview files and Worker
+  bindings were not modified.
 
 Until the owner runs `npx tsx scripts/audit-production-passport-share-scope.ts`
 with a verified production connection (prefer
@@ -187,12 +184,15 @@ owner/reviewer Approve path on those Passports only. Do not mass-revoke.
   `ea74268` / `5dc6468c-…` before any production workflow dispatch. Do not
   re-run `34547296690`, `34547199921`, or `34541366013`. Wrangler from an
   authorized session remains the working production path.
-- Verified production audit connection is still required. Provide
-  `PRODUCTION_AUDIT_DATABASE_URL` (preferred) or `DATABASE_URL` that
-  classifies as production, plus `PRODUCTION_AUDIT_DATABASE_NAME` or
-  `PRODUCTION_AUDIT_IDENTITY_CONFIRMED=confirmed`. Use a scoped read-only
-  role. Do not paste credentials into chat, replace the Worker binding, or
-  overwrite preview.
+- Verified production audit connection is still required. The Cursor secrets
+  that were entered classified as the existing preview `DATABASE_URL` and
+  were refused. Replace `PRODUCTION_AUDIT_DATABASE_URL` with a pooled
+  read-only URL whose host is
+  `ep-rough-shadow-adoal8x9-pooler.c-2.us-east-1.aws.neon.tech` (Neon project
+  `spring-king-25884763`, branch `production`), and set
+  `PRODUCTION_AUDIT_DATABASE_NAME` to that connection's `current_database()`
+  (documented production name `neondb`; confirm in Neon). Do not paste
+  credentials into chat, replace the Worker binding, or overwrite preview.
 - GameSpeed and Ledger remain not Connected; `0033` stays unapplied.
 - Sponsor dimension remains 0; eligibility does not require it.
 - Production proof-card rows from the blanket-approval window remain
