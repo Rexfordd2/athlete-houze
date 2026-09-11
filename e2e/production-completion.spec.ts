@@ -154,12 +154,37 @@ async function waitForBoardQueue(page: Page, sessionId: string): Promise<QueueIt
   return queue;
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 async function saveGraphField(
   page: Page,
   fieldId: string,
   value: string,
 ): Promise<void> {
-  await page.getByLabel("Field", { exact: true }).selectOption(fieldId);
+  const field = page.getByLabel("Field", { exact: true });
+  const form = page
+    .locator("form")
+    .filter({ has: page.getByLabel("Field", { exact: true }) });
+  const save = form.getByRole("button", { name: /^save$/i });
+  await expect(field).toBeVisible({ timeout: 20_000 });
+  await expect(save, "previous Graph save finished").toHaveText(/^save$/i, {
+    timeout: 15_000,
+  });
+  await field.selectOption(fieldId);
+  const selectedLabel = (
+    await field.evaluate((el) => {
+      if (!(el instanceof HTMLSelectElement)) return "";
+      return el.selectedOptions[0]?.textContent ?? "";
+    })
+  )
+    .split("—")
+    .pop()
+    ?.trim();
+  if (!selectedLabel) {
+    throw new Error(`Graph field ${fieldId} did not expose a visible label`);
+  }
   const valueField = page.getByLabel("Value", { exact: true });
   await expect(valueField).toBeVisible();
   const tagName = await valueField.evaluate((el) => el.tagName);
@@ -181,15 +206,16 @@ async function saveGraphField(
     await valueField.fill(value);
     await expect(valueField).toHaveValue(value);
   }
-  const save = page
-    .locator("form")
-    .filter({ has: page.getByLabel("Field", { exact: true }) })
-    .getByRole("button", { name: /^save$/i });
   await expect(save).toBeEnabled({ timeout: 10_000 });
   await save.click();
-  await expect(
-    page.getByText(/is now on the Evidence tab as self-reported/i),
-  ).toBeVisible();
+  await expect(form.getByRole("status")).toHaveText(
+    new RegExp(
+      `Saved\\.\\s+${escapeRegExp(selectedLabel)} is now on the Evidence tab as self-reported`,
+      "i",
+    ),
+    { timeout: 30_000 },
+  );
+  await expect(save).toHaveText(/^save$/i);
 }
 
 async function seedAutopilotCompleteness(page: Page): Promise<void> {

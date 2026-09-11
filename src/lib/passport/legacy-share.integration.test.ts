@@ -68,7 +68,9 @@ function htmlFor(result: Awaited<ReturnType<typeof getPassportByShareToken>>) {
 }
 
 describe.skipIf(!previewReady)("legacy share adapter fixtures (preview postgres)", () => {
-  const db = getDb();
+  // Lazy: Vitest still evaluates skipped describe bodies, so getDb() here
+  // would throw in CI where DATABASE_URL is unset.
+  let db: ReturnType<typeof getDb>;
   const ids: {
     userId: string;
     athleteId: string;
@@ -93,6 +95,7 @@ describe.skipIf(!previewReady)("legacy share adapter fixtures (preview postgres)
   }
 
   beforeAll(async () => {
+    db = getDb();
     await cleanup();
     const stamp = `synthetic-share-${ids.athleteId.slice(0, 8)}`;
     await db.insert(users).values({

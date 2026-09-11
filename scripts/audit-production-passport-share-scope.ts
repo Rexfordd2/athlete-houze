@@ -62,9 +62,10 @@ function currentWorkerVersionId(): string | null {
   try {
     const parsed = JSON.parse(result.stdout || "[]") as Array<{
       id?: string;
-      version_id?: string;
+      versions?: Array<{ version_id?: string }>;
     }>;
-    return parsed[0]?.id ?? parsed[0]?.version_id ?? null;
+    const latest = parsed.at(-1);
+    return latest?.versions?.[0]?.version_id ?? latest?.id ?? null;
   } catch {
     return null;
   }
