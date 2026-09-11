@@ -202,40 +202,92 @@ export function listProofCardsToPromote(
 
 export const SHARE_SAFE_VISIBILITIES = ["private_share", "public_demo"] as const;
 
+export const SHARE_REVIEW_REQUIRED_MESSAGE =
+  "Review required before sharing" as const;
+
 export function isShareSafeVisibility(
   visibility: string,
 ): visibility is (typeof SHARE_SAFE_VISIBILITIES)[number] {
   return (SHARE_SAFE_VISIBILITIES as readonly string[]).includes(visibility);
 }
 
+export function shareReviewRequired(
+  metadata: Record<string, unknown> | null | undefined,
+): boolean {
+  return parseApprovedShareScope(metadata) == null;
+}
+
+export type PassportShareUsabilityReason =
+  | "ok"
+  | "not_published"
+  | "review_required"
+  | "rejected"
+  | "archived"
+  | "visibility";
+
 /**
- * Coach-facing proof: only the approved snapshot, and only while the live
- * row remains approved + share-safe. Edited live content is replaced by the
- * approved snapshot fields so the shared view does not silently change.
+ * UI, share-link creation, token resolution, and Studio must use the same
+ * gate. A missing or unparsable review scope never authorizes coach-visible
+ * proof, even when live rows are approved/shareable from an earlier release.
+ */
+export function isPassportShareUsable(passport: {
+  status: string;
+  visibility: string;
+  approvalStatus: string;
+  metadata?: Record<string, unknown> | null;
+}): { usable: boolean; reason: PassportShareUsabilityReason } {
+  if (passport.status === "archived") {
+    return { usable: false, reason: "archived" };
+  }
+  if (passport.approvalStatus === "rejected") {
+    return { usable: false, reason: "rejected" };
+  }
+  if (passport.status !== "published") {
+    return { usable: false, reason: "not_published" };
+  }
+  if (
+    passport.visibility !== "private_share" &&
+    passport.visibility !== "public_demo"
+  ) {
+    return { usable: false, reason: "visibility" };
+  }
+  if (shareReviewRequired(passport.metadata)) {
+    return { usable: false, reason: "review_required" };
+  }
+  return { usable: true, reason: "ok" };
+}
+
+function currentlyShareAuthorized(
+  card: ProofCardShareFields,
+): boolean {
+  if (card.approvalStatus === "rejected") return false;
+  if (card.passportId == null) return false;
+  if (!isShareSafeVisibility(card.visibility)) return false;
+  if (isShareExcluded(card)) return false;
+  return card.approvalStatus === "approved";
+}
+
+/**
+ * Coach-facing proof requires an explicit authorized review snapshot.
+ * Missing, malformed, or unsupported scopes authorize nothing — live
+ * approvalStatus, share-safe visibility, or a score cannot reconstruct
+ * approval. Withdrawn permission (rejected, private, excluded, unlinked,
+ * or removed) drops the card even if it remains in an old snapshot.
+ * Remaining cards serve the reviewed field values, including confidence.
  */
 export function proofCardsForPublicShare(
   liveCards: ProofCardShareFields[],
   scope: ApprovedShareScope | null,
 ): ProofCardShareFields[] {
-  const shareableLive = liveCards.filter(
-    (card) =>
-      card.approvalStatus === "approved" && isShareSafeVisibility(card.visibility),
-  );
+  if (!scope) return [];
 
-  if (!scope) return shareableLive;
-
+  const shareableLive = liveCards.filter(currentlyShareAuthorized);
   const liveById = new Map(shareableLive.map((card) => [card.id, card]));
   const result: ProofCardShareFields[] = [];
 
   for (const approved of scope.cards) {
     const live = liveById.get(approved.id);
     if (!live) continue;
-    if (live.approvalStatus === "rejected") continue;
-    const liveFingerprint = proofCardContentFingerprint(live);
-    if (liveFingerprint === approved.contentFingerprint) {
-      result.push(live);
-      continue;
-    }
     result.push({
       ...live,
       title: approved.title,

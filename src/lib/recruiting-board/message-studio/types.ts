@@ -278,6 +278,7 @@ export interface AthleteMessageContext {
   communicationVoice: string | null;
   factIds: string[];
   approvedPassportShareUrl: string | null;
+  passportShareReviewRequired?: boolean;
   academicInterests: string | null;
   approvedEvidenceIds: string[];
 }
@@ -312,6 +313,8 @@ export interface ApprovedAthleteEvidence {
   };
   approvedPassportShareUrl: string | null;
   approvedPassportSharePath: string | null;
+  /** True when a published Passport has no valid reviewed proof-card scope. */
+  passportShareReviewRequired?: boolean;
   latestByKey?: Record<string, string | null>;
 }
 

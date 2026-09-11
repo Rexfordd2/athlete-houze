@@ -30,6 +30,8 @@ interface PassportSharingActionsProps {
   canReview: boolean;
   /** True when evidence changed after the last approval. Re-review is required to share it. */
   shareScopeStale?: boolean;
+  /** True when no valid reviewed proof-card scope exists. */
+  shareReviewRequired?: boolean;
 }
 
 type ActionResult = {
@@ -49,6 +51,7 @@ export function PassportSharingActions({
   canManage,
   canReview,
   shareScopeStale = false,
+  shareReviewRequired = false,
 }: PassportSharingActionsProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -77,6 +80,7 @@ export function PassportSharingActions({
 
   const published = status === "published";
   const approvalBlocked = humanReviewRequired && approvalStatus !== "approved";
+  const needsShareReview = shareReviewRequired || shareScopeStale;
   const publishBlocked =
     published ||
     approvalBlocked ||
@@ -91,6 +95,7 @@ export function PassportSharingActions({
       data-passport-status={status}
       data-passport-updated-at={expectedUpdatedAt ?? ""}
       data-share-scope-stale={shareScopeStale ? "true" : "false"}
+      data-share-review-required={shareReviewRequired ? "true" : "false"}
     >
       <h2 className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
         Publication and sharing
@@ -126,14 +131,16 @@ export function PassportSharingActions({
           </p>
           <div className="flex flex-wrap gap-2">
             <GlowButton
-              disabled={pending || (approvalStatus === "approved" && !shareScopeStale)}
+              disabled={pending || (approvalStatus === "approved" && !needsShareReview)}
               onClick={() =>
                 run("Approval", () => approvePassportAction(passportId))
               }
             >
-              {shareScopeStale && approvalStatus === "approved"
-                ? "Re-approve new evidence"
-                : "Approve"}
+              {shareReviewRequired
+                ? "Approve reviewed proof"
+                : shareScopeStale && approvalStatus === "approved"
+                  ? "Re-approve new evidence"
+                  : "Approve"}
             </GlowButton>
             <GlowButton
               variant="ghost"
@@ -165,7 +172,18 @@ export function PassportSharingActions({
               This passport needs reviewer approval before it can be published.
             </p>
           ) : null}
-          {!approvalBlocked && shareScopeStale ? (
+          {shareReviewRequired ? (
+            <p
+              className="text-sm text-amber-200"
+              role="status"
+              data-share-review-required-message
+            >
+              Review required before sharing. A reviewer must approve the exact
+              proof a coach may see. Publishing or an old approval status does
+              not reconstruct that review. Private editing stays available.
+            </p>
+          ) : null}
+          {!approvalBlocked && !shareReviewRequired && shareScopeStale ? (
             <p className="text-sm text-amber-200">
               New or edited proof was added after the last approval. It stays
               private until a reviewer approves that exact selection. Publishing
@@ -245,7 +263,7 @@ export function PassportSharingActions({
             </div>
             <GlowButton
               variant="ghost"
-              disabled={pending || !published}
+              disabled={pending || !published || shareReviewRequired}
               onClick={() =>
                 run("Share link", () =>
                   createPassportShareLinkAction(
@@ -264,6 +282,11 @@ export function PassportSharingActions({
           {!published ? (
             <p className="text-xs text-muted">
               Share links become available once the passport is published.
+            </p>
+          ) : shareReviewRequired ? (
+            <p className="text-xs text-muted">
+              Share links stay unavailable until a reviewer approves the
+              proof-card snapshot.
             </p>
           ) : null}
         </div>

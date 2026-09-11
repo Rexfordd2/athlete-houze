@@ -271,6 +271,9 @@ export function PassportWorkspace({
               canManage={canManage}
               canReview={canReview}
               shareScopeStale={Boolean(publicationEligibility?.shareScopeStale)}
+              shareReviewRequired={Boolean(
+                publicationEligibility?.shareReviewRequired,
+              )}
             />
           ) : null}
           <PassportShareLinksPanel shareLinks={shareLinks} />

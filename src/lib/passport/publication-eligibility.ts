@@ -1,6 +1,7 @@
 import type { AthletePassportRow, PassportProofCardRow } from "@/db/schema/passport";
 import {
   parseApprovedShareScope,
+  shareReviewRequired,
   shareScopeIsStale,
   type ProofCardShareFields,
 } from "./approved-share-scope";
@@ -45,6 +46,7 @@ export interface PublicationEligibility {
   ownedProofCardCount: number;
   approvedShareCardCount: number;
   shareScopeStale: boolean;
+  shareReviewRequired: boolean;
   blockers: PublicationBlocker[];
   suggestions: PublicationBlocker[];
   nextAction: PublicationNextAction | null;
@@ -174,6 +176,8 @@ export function evaluatePublicationEligibility(
   const scoreStale =
     storedScore != null && readiness != null && storedScore !== currentScore;
   const approvedShareScope = parseApprovedShareScope(passport?.metadata);
+  const reviewRequired =
+    passport != null && shareReviewRequired(passport.metadata);
   const shareScopeStale =
     Boolean(passport?.metadata?.reviewScopeStale) ||
     (passport != null &&
@@ -290,6 +294,7 @@ export function evaluatePublicationEligibility(
     ownedProofCardCount: ownedProofCards.length,
     approvedShareCardCount,
     shareScopeStale,
+    shareReviewRequired: reviewRequired,
     blockers,
     suggestions,
     nextAction,

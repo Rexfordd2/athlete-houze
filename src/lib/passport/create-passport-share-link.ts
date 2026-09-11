@@ -2,6 +2,10 @@ import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { DbClient } from "@/db/client";
 import { athletePassports, passportShareLinks } from "@/db/schema";
+import {
+  isPassportShareUsable,
+  SHARE_REVIEW_REQUIRED_MESSAGE,
+} from "./approved-share-scope";
 import { assertPassportMutationAllowed } from "./passport-mutation-guard";
 import type { PassportActor, ShareLinkResult } from "./types";
 
@@ -105,6 +109,15 @@ export async function createPassportShareLink(
 
   if (passport.humanReviewRequired && passport.approvalStatus !== "approved") {
     throw new PassportShareLinkError("Passport must be approved before creating share links");
+  }
+
+  const shareGate = isPassportShareUsable(passport);
+  if (!shareGate.usable) {
+    throw new PassportShareLinkError(
+      shareGate.reason === "review_required"
+        ? SHARE_REVIEW_REQUIRED_MESSAGE
+        : "Passport is not usable for sharing",
+    );
   }
 
   if (!input.audience) {

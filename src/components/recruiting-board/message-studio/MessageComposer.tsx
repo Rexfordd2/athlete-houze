@@ -272,6 +272,11 @@ export function MessageComposer({ studio, onReloadConflict }: MessageComposerPro
           >
             Insert Passport link
           </button>
+        ) : athleteContext?.passportShareReviewRequired ? (
+          <p className="text-sm text-amber-200" role="status">
+            Review required before sharing. Studio will not insert a coach or
+            recruiter Passport link until a reviewer approves the exact proof.
+          </p>
         ) : (
           <p className="text-sm text-muted">
             Create a published coach or recruiter Passport share first. Studio

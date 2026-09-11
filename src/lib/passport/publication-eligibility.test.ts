@@ -129,6 +129,23 @@ describe("evaluatePublicationEligibility", () => {
     });
     expect(result.eligible).toBe(true);
     expect(result.shareScopeStale).toBe(true);
+    expect(result.shareReviewRequired).toBe(true);
     expect(result.threshold).toBe(60);
+  });
+
+  it("flags a published passport with no snapshot as review required", () => {
+    const result = evaluatePublicationEligibility({
+      athleteId: "athlete-1",
+      passport: passport({
+        approvalStatus: "approved",
+        status: "published",
+        readinessScore: 80,
+        metadata: {},
+      }),
+      readiness: readiness(80),
+      ownedProofCards: [{ id: "c1", athleteId: "athlete-1" }],
+    });
+    expect(result.shareReviewRequired).toBe(true);
+    expect(result.reasonCode).toBe("already_published");
   });
 });

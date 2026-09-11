@@ -2,12 +2,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { athletePassports, passportProofCards } from "@/db/schema";
 import {
   buildApprovedShareScope,
+  isPassportShareUsable,
   listProofCardsToPromote,
   parseApprovedShareScope,
   proofCardContentFingerprint,
   proofCardsForPublicShare,
   proofCardShareState,
   selectReviewableProofCards,
+  shareReviewRequired,
+  SHARE_REVIEW_REQUIRED_MESSAGE,
   shareScopeIsStale,
   type ProofCardShareFields,
 } from "./approved-share-scope";
@@ -181,15 +184,97 @@ describe("approved share scope", () => {
     expect(titles.join(" ")).not.toMatch(/MARKER_REJECTED|MARKER_PRIVATE|MARKER_UNLINKED|MARKER_POST_APPROVAL|MARKER_FOREIGN|MARKER_OTHER_PASSPORT/);
   });
 
-  it("legacy published passports without a snapshot keep already share-safe cards", () => {
+  it("legacy published passports without a snapshot expose no coach-visible proof", () => {
     const live = {
       ...included,
       approvalStatus: "approved" as const,
       visibility: "private_share" as const,
     };
-    expect(proofCardsForPublicShare([live], null).map((row) => row.id)).toEqual([
-      "card-included",
-    ]);
+    expect(proofCardsForPublicShare([live], null).map((row) => row.id)).toEqual(
+      [],
+    );
+  });
+
+  it("malformed or unsupported review scopes authorize no proof", () => {
+    const live = {
+      ...included,
+      approvalStatus: "approved" as const,
+      visibility: "private_share" as const,
+    };
+    expect(
+      proofCardsForPublicShare(
+        [live],
+        parseApprovedShareScope({
+          approvedShareScope: { version: 99, reviewedAt: "x", reviewedBy: "y", cards: [] },
+        }),
+      ),
+    ).toEqual([]);
+    expect(
+      proofCardsForPublicShare(
+        [live],
+        parseApprovedShareScope({
+          approvedShareScope: { version: 1, reviewedAt: NOW.toISOString() },
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it("withdraws a previously scoped card that is later rejected, private, excluded, or unlinked", () => {
+    const scope = buildApprovedShareScope([included], {
+      athleteId: "athlete-1",
+      passportId: "passport-1",
+      reviewedBy: "Preview Parent Cole",
+      reviewedAt: NOW,
+    });
+    const promoted = {
+      ...included,
+      approvalStatus: "approved" as const,
+      visibility: "private_share" as const,
+    };
+    expect(
+      proofCardsForPublicShare(
+        [{ ...promoted, approvalStatus: "rejected" }],
+        scope,
+      ),
+    ).toEqual([]);
+    expect(
+      proofCardsForPublicShare(
+        [{ ...promoted, visibility: "internal" }],
+        scope,
+      ),
+    ).toEqual([]);
+    expect(
+      proofCardsForPublicShare(
+        [{ ...promoted, metadata: { excludedFromShare: true } }],
+        scope,
+      ),
+    ).toEqual([]);
+    expect(
+      proofCardsForPublicShare(
+        [{ ...promoted, passportId: null }],
+        scope,
+      ),
+    ).toEqual([]);
+  });
+
+  it("keeps reviewed confidence and copy after a live edit", () => {
+    const scope = buildApprovedShareScope([included], {
+      athleteId: "athlete-1",
+      passportId: "passport-1",
+      reviewedBy: "Preview Parent Cole",
+      reviewedAt: NOW,
+    });
+    const edited = {
+      ...included,
+      approvalStatus: "approved" as const,
+      visibility: "private_share" as const,
+      summary: "Silently changed after share",
+      confidenceScore: 12,
+    };
+    const shared = proofCardsForPublicShare([edited], scope);
+    expect(shared).toHaveLength(1);
+    expect(shared[0]?.summary).toBe("Visible to coaches after publish");
+    expect(shared[0]?.confidenceScore).toBe(80);
   });
 
   it("marks scope stale when a new reviewable card appears after approval", () => {
@@ -268,6 +353,42 @@ describe("approved share scope", () => {
         scope,
       ),
     ).toBe("pending");
+  });
+
+  it("treats a missing scope as review-required, not as reconstructed approval", () => {
+    const live = {
+      ...included,
+      approvalStatus: "approved" as const,
+      visibility: "private_share" as const,
+    };
+    expect(shareReviewRequired(undefined)).toBe(true);
+    expect(shareReviewRequired({ approvalStatus: "approved" })).toBe(true);
+    expect(
+      isPassportShareUsable({
+        status: "published",
+        visibility: "private_share",
+        approvalStatus: "approved",
+        metadata: {},
+      }),
+    ).toEqual({ usable: false, reason: "review_required" });
+    expect(SHARE_REVIEW_REQUIRED_MESSAGE).toBe("Review required before sharing");
+    const scoped = buildApprovedShareScope([included], {
+      athleteId: "athlete-1",
+      passportId: "passport-1",
+      reviewedBy: "Preview Parent Cole",
+      reviewedAt: NOW,
+    });
+    expect(
+      isPassportShareUsable({
+        status: "published",
+        visibility: "private_share",
+        approvalStatus: "approved",
+        metadata: { approvedShareScope: scoped },
+      }).usable,
+    ).toBe(true);
+    expect(proofCardShareState(live, { athleteId: "athlete-1", passportId: "passport-1" }, null)).toBe(
+      "pending",
+    );
   });
 });
 

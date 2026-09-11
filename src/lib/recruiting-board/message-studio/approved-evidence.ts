@@ -7,10 +7,13 @@ import {
   athleteGraphAttributeDefinitions,
   athleteObservations,
 } from "@/db/schema/athlete-graph";
-import { passportShareLinks } from "@/db/schema/passport";
+import { athletePassports, passportShareLinks } from "@/db/schema/passport";
 import { isOwnedAthleteUuid } from "@/lib/auth/owned-athlete-id";
 import { GRAPH_ORDINAL_LABELS } from "@/lib/athlete-graph/self-reported-fields";
 import { isApprovedAthleteHouzeOrigin } from "@/lib/http/approved-origins";
+import {
+  isPassportShareUsable,
+} from "@/lib/passport/approved-share-scope";
 import { isSafeHttpUrl } from "@/lib/recruiting-board/safety-gates";
 import type { ApprovedAthleteEvidence, ApprovedEvidenceItem } from "./types";
 
@@ -85,6 +88,7 @@ export async function loadApprovedAthleteEvidence(
     },
     approvedPassportShareUrl: null,
     approvedPassportSharePath: null,
+    passportShareReviewRequired: false,
   };
 
   if (!isOwnedAthleteUuid(athleteId)) return empty;
@@ -181,10 +185,27 @@ export async function loadApprovedAthleteEvidence(
     )
     .orderBy(desc(passportShareLinks.createdAt));
 
+  const [passport] = await db
+    .select({
+      status: athletePassports.status,
+      visibility: athletePassports.visibility,
+      approvalStatus: athletePassports.approvalStatus,
+      metadata: athletePassports.metadata,
+    })
+    .from(athletePassports)
+    .where(eq(athletePassports.athleteId, athleteId))
+    .limit(1);
+
+  const shareGate = passport
+    ? isPassportShareUsable(passport)
+    : { usable: false, reason: "not_published" as const };
+  const reviewRequired = shareGate.reason === "review_required";
+
   const shareUsable =
-    share &&
-    (share.audience === "coach" || share.audience === "recruiter") &&
-    (!share.expiresAt || share.expiresAt > new Date());
+    Boolean(share) &&
+    shareGate.usable &&
+    (share!.audience === "coach" || share!.audience === "recruiter") &&
+    (!share!.expiresAt || share!.expiresAt > new Date());
 
   const sharePath = shareUsable
     ? `/passport/share/${share.shareToken}`
@@ -209,6 +230,7 @@ export async function loadApprovedAthleteEvidence(
     },
     approvedPassportShareUrl: shareUrl,
     approvedPassportSharePath: sharePath,
+    passportShareReviewRequired: reviewRequired,
     latestByKey: Object.fromEntries(
       [...latestByKey.entries()].map(([key, row]) => [
         key,

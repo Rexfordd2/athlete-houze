@@ -854,15 +854,73 @@ describe("getPassportByShareToken", () => {
           createdAt: new Date(),
           visibility: "private_share",
           approvalStatus: "approved",
+          proofKey: "speed",
+          athleteId: "athlete-1",
+          passportId: "passport-1",
+          metadata: {},
+          updatedAt: new Date(),
         },
       ],
     });
     const result = await getPassportByShareToken(db, "valid-token");
     expect(result.found).toBe(true);
     expect(result.passport?.displayName).toBe("Demo Athlete");
+    expect(result.passport?.proofCards).toEqual([]);
+    expect(result.passport?.publicEvidence).toEqual([]);
+  });
+
+  it("serves only the reviewed snapshot when a valid scope exists", async () => {
+    const { getPassportByShareToken } = await import("./get-passport-by-share-token");
+    const { buildApprovedShareScope } = await import("./approved-share-scope");
+    const createdAt = new Date("2026-09-10T12:00:00.000Z");
+    const included = {
+      id: "card-1",
+      athleteId: "athlete-1",
+      passportId: "passport-1",
+      proofKey: "speed",
+      proofType: "performance" as const,
+      title: "Speed",
+      summary: "40 time",
+      metricLabel: "40yd",
+      metricValue: "4.5",
+      evidenceUrl: "https://example.com",
+      confidenceScore: 90,
+      visibility: "private_share" as const,
+      approvalStatus: "approved" as const,
+      metadata: {},
+      createdAt,
+      updatedAt: createdAt,
+    };
+    const rejected = {
+      ...included,
+      id: "card-rejected",
+      proofKey: "rejected",
+      title: "MARKER_REJECTED_bravo",
+      approvalStatus: "rejected" as const,
+    };
+    const scope = buildApprovedShareScope([included, rejected], {
+      athleteId: "athlete-1",
+      passportId: "passport-1",
+      reviewedBy: "Preview Parent Cole",
+      reviewedAt: createdAt,
+    });
+    const db = mockShareTokenDb({
+      link: activeLink,
+      passport: {
+        ...publishedPassport,
+        metadata: { approvedShareScope: scope },
+      },
+      proofCards: [
+        { ...included, summary: "edited live", confidenceScore: 1 },
+        rejected,
+      ],
+    });
+    const result = await getPassportByShareToken(db, "valid-token");
+    expect(result.found).toBe(true);
     expect(result.passport?.proofCards).toHaveLength(1);
     expect(result.passport?.proofCards[0]?.id).toBe("card-1");
-    expect(result.passport?.publicEvidence).toEqual([]);
+    expect(result.passport?.proofCards[0]?.summary).toBe("40 time");
+    expect(result.passport?.proofCards[0]?.confidenceScore).toBe(90);
   });
 
   it("includes share-safe evidence on a coach audience share", async () => {
@@ -925,7 +983,7 @@ describe("getPassportByShareToken", () => {
       "utf8",
     );
     expect(source).not.toContain("passportProofCards.athleteId");
-    expect(source).toContain('inArray(passportProofCards.visibility');
+    expect(source).toContain("proofCardsForPublicShare");
     expect(source).toContain('link.status !== "active"');
   });
 
@@ -969,6 +1027,14 @@ describe("createPassportShareLink", () => {
     approvalStatus: "approved",
     humanReviewRequired: true,
     displayName: "Demo Athlete",
+    metadata: {
+      approvedShareScope: {
+        version: 1,
+        reviewedAt: "2026-09-10T12:00:00.000Z",
+        reviewedBy: "Preview Parent Cole",
+        cards: [],
+      },
+    },
   };
 
   it("blocks approved-but-unpublished passport", async () => {
@@ -996,6 +1062,21 @@ describe("createPassportShareLink", () => {
         passportId: "passport-1",
       } as never),
     ).rejects.toThrow("Share audience must be selected explicitly");
+  });
+
+  it("blocks published passports that have no reviewed proof-card scope", async () => {
+    const { createPassportShareLink } = await import("./create-passport-share-link");
+    const db = mockShareLinkDb({
+      ...publishedPassport,
+      metadata: {},
+    });
+    await expect(
+      createPassportShareLink(db, {
+        athleteId: "athlete-1",
+        passportId: "passport-1",
+        audience: "coach",
+      }),
+    ).rejects.toThrow("Review required before sharing");
   });
 
   it("allows published passport to create share link", async () => {
@@ -1052,16 +1133,17 @@ describe("createPassportShareLink", () => {
 });
 
 describe("share proof card privacy (source contract)", () => {
-  it("filters by passportId, approved status, and share-safe visibility", () => {
+  it("filters share proof through the reviewed scope, not live approvalStatus alone", () => {
     const source = readFileSync(
       path.join(process.cwd(), "src/lib/passport/get-passport-by-share-token.ts"),
       "utf8",
     );
     expect(source).toContain("eq(passportProofCards.passportId, passport.id)");
-    expect(source).toContain('eq(passportProofCards.approvalStatus, "approved")');
-    expect(source).toContain("SHARE_SAFE_VISIBILITIES");
     expect(source).toContain("proofCardsForPublicShare");
     expect(source).toContain("parseApprovedShareScope");
+    expect(source).toContain("publicEvidence");
+    expect(source).toContain('link.status !== "active"');
+    expect(source).not.toContain("passportProofCards.athleteId");
   });
 });
 

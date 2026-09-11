@@ -36,6 +36,12 @@ export function MomentumProofCards({
       <p className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
         Momentum Proof Cards
       </p>
+      {athleteId && passportId && !scope ? (
+        <p className="mt-2 text-sm text-amber-200" role="status">
+          Review required before sharing. These cards stay private until a
+          reviewer approves the exact selection.
+        </p>
+      ) : null}
       {proofCards.length === 0 ? (
         <p className="mt-3 text-sm text-muted">
           No proof cards yet. Generate proof cards from completed actions and momentum data.

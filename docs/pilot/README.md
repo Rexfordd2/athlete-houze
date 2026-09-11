@@ -9,6 +9,7 @@ Use for technical problems, incorrect recruiting contacts, access problems, priv
 | Document | Purpose |
 |----------|---------|
 | [ATHLETE_HOUZE_FOOTBALL_PRIVATE_PILOT.md](./ATHLETE_HOUZE_FOOTBALL_PRIVATE_PILOT.md) | Participant instructions |
+| [OWNER_LED_PRODUCTION_ATHLETE_PILOT.md](./OWNER_LED_PRODUCTION_ATHLETE_PILOT.md) | Production owner-led three-athlete observation — **NOT RUN** |
 | [INVITATION_COPY.md](./INVITATION_COPY.md) | SMS + email invitation |
 | [OPERATOR_FIRST_INVITE_CHECKLIST.md](./OPERATOR_FIRST_INVITE_CHECKLIST.md) | Per-invite checklist |
 | [INVITE_TRACKER_TEMPLATE.md](./INVITE_TRACKER_TEMPLATE.md) | Tracker columns (no PII in repo) |

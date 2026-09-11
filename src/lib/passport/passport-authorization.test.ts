@@ -141,6 +141,14 @@ describe("passport workspace surface", () => {
     expect(actions).toContain("canReview ? (");
     expect(actions).toContain("canManage ? (");
     expect(actions).toContain("shareScopeStale");
+    expect(actions).toContain("shareReviewRequired");
+    expect(actions).toContain("Review required before sharing");
+    expect(read("src/app/passport/share/[token]/page.tsx")).toContain(
+      "PublicPassportShareDocument",
+    );
+    expect(read("src/components/passport/PublicPassportShareDocument.tsx")).toContain(
+      "Share-authorized Graph observations",
+    );
     // A rejection cannot be submitted without a reason.
     expect(actions).toContain("!reason.trim()");
   });

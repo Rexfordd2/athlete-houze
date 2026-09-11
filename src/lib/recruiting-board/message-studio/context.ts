@@ -21,6 +21,7 @@ function emptyEvidence(): ApprovedAthleteEvidence {
     },
     approvedPassportShareUrl: null,
     approvedPassportSharePath: null,
+    passportShareReviewRequired: false,
   };
 }
 
@@ -169,6 +170,7 @@ export function buildAthleteMessageContext(
     communicationVoice: null,
     factIds,
     approvedPassportShareUrl: evidence?.approvedPassportShareUrl ?? null,
+    passportShareReviewRequired: Boolean(evidence?.passportShareReviewRequired),
     academicInterests,
     approvedEvidenceIds: evidenceIds,
   };

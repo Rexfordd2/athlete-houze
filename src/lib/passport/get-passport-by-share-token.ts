@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import type { DbClient } from "@/db/client";
 import {
   athletePassports,
@@ -12,7 +12,6 @@ import {
 import {
   parseApprovedShareScope,
   proofCardsForPublicShare,
-  SHARE_SAFE_VISIBILITIES,
 } from "./approved-share-scope";
 import { sanitizePassportLanguage } from "./sanitize-passport-language";
 import type { PublicPassportView } from "./types";
@@ -59,13 +58,17 @@ export async function getPassportByShareToken(
   const liveProofCards = await db
     .select()
     .from(passportProofCards)
-    .where(
-      and(
-        eq(passportProofCards.passportId, passport.id),
-        eq(passportProofCards.approvalStatus, "approved"),
-        inArray(passportProofCards.visibility, [...SHARE_SAFE_VISIBILITIES]),
-      ),
-    );
+    .where(eq(passportProofCards.passportId, passport.id));
+  /**
+   * Proof cards are the reviewed snapshot (`approvedShareScope`). A missing
+   * or unparsable scope authorizes no coach-visible proof — live
+   * approvalStatus cannot reconstruct the prior blanket-approval exception.
+   *
+   * `publicEvidence` is a separate live set: current Athlete Graph
+   * observations whose visibility is already `share_safe_passport`. Those
+   * rows are not frozen by the proof-card snapshot and can change without
+   * a new review.
+   */
   const proofCards = proofCardsForPublicShare(
     liveProofCards,
     parseApprovedShareScope(passport.metadata),

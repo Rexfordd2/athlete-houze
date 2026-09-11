@@ -36,7 +36,11 @@ export {
 export {
   parseApprovedShareScope,
   proofCardContentFingerprint,
+  proofCardsForPublicShare,
+  isPassportShareUsable,
+  shareReviewRequired,
   SHARE_SAFE_VISIBILITIES,
+  SHARE_REVIEW_REQUIRED_MESSAGE,
 } from "./approved-share-scope";
 export type { ApprovedShareScope } from "./approved-share-scope";
 export {

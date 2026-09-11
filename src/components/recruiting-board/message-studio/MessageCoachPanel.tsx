@@ -191,6 +191,8 @@ export function MessageCoachPanel({ studio }: MessageCoachPanelProps) {
             <li className="break-all">
               Approved Passport: {athleteContext.approvedPassportShareUrl}
             </li>
+          ) : athleteContext?.passportShareReviewRequired ? (
+            <li>Review required before sharing</li>
           ) : null}
         </ul>
         {missingFacts.length > 0 ? (
