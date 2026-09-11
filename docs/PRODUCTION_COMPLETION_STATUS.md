@@ -5,7 +5,7 @@ This is not a claim that software tests proved athlete confidence, motivation,
 or recruiting outcomes. Software tests are necessary and insufficient for
 launch completion.
 
-Verification time (UTC): `2026-09-11T00:27:26Z`
+Verification time (UTC): `2026-09-11T03:42:00Z`
 
 Classification: **PASS** = executed and succeeded. **FAIL** = executed and
 failed. **NOT RUN** = not executed this pass. **BLOCKED** = could not execute
@@ -92,12 +92,13 @@ Threshold remains `DEFAULT_PUBLISH_READINESS_THRESHOLD = 60`.
 | Legacy no-snapshot sharing exception closed (code + unit) | **PASS** | `approved-share-scope.ts` returns `[]` when `!scope`; unit tests in `approved-share-scope.test.ts` / `passport.test.ts` / `publication-eligibility.test.ts` |
 | Adverse legacy / withdrawal / re-review fixtures (adapter-backed preview) | **PASS** | `legacy-share.integration.test.ts` inserts synthetic preview rows (legacy no-scope, invalid scope, rejected/private/excluded/unlinked/post-approval, withdrawal, explicit re-review) and asserts stored state plus `renderToStaticMarkup` HTML. Markers were inserted before asserting absence. Never wrote to production or beta. |
 | Live production HTML of those same adverse markers | **NOT RUN / BLOCKED** | no authorized production fixture controls for inserting those markers on live Reed. Checking that live HTML lacks a marker that was never inserted is not exclusion evidence. |
-| Beta freeze `f68801d` `appMode=preview` | **PASS** | read-only `https://beta.athletehouze.com/api/healthz` at 2026-09-11T00:27:34Z. No beta sign-in, write, or preview deploy. |
+| Beta freeze `f68801d` `appMode=preview` | **PASS** | read-only `https://beta.athletehouze.com/api/healthz` at 2026-09-11T03:37:30Z: `appMode=preview`, `releaseSha=f68801d5e40da527fbd9ab1262db9d6078a30627`. No beta sign-in, write, or preview deploy. |
 | Migration `0033_athlete_source_connections` | **NOT RUN** | intentionally unapplied |
 | GameSpeed / Ledger / Stripe | **NOT RUN** | remain disconnected / manual checkout; `PROOF_SPRINT_CHECKOUT_URL` empty |
-| Production published-Passport scope audit | **UNKNOWN** | see Data. Prepared query: `scripts/audit-production-passport-share-scope.ts`. No mass-revoke. No invented approvals. |
-| Real three-athlete pilot | **NOT RUN** | pack: `docs/pilot/OWNER_LED_PRODUCTION_ATHLETE_PILOT.md`. Not contacted. |
-| GitHub Production environment configuration | **FAIL** | Push of consolidated `main` ran [Deploy Athlete Houze production](https://github.com/Rexfordd2/athlete-houze/actions/runs/34547199921) on `16efa61`. Stopped at “Verify required deployment configuration”: `Missing production secret: CLOUDFLARE_ACCOUNT_ID`. The same job’s env also showed empty `CLOUDFLARE_API_TOKEN` and `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`. No `build:sites` / `deploy:sites` in that run. Live SHA stayed `ea74268`. This session cannot write GitHub environment secrets or variables (API 403). Earlier identical miss: [34541366013](https://github.com/Rexfordd2/athlete-houze/actions/runs/34541366013). Do not re-dispatch either run until the three fields exist. Wrangler is the working deploy path. |
+| Audit script classification + distinct-count tests | **PASS** | `src/lib/passport/production-share-scope-audit.test.ts` (17) plus existing parser/threshold tests. Missing/null/malformed scope, malformed cards, duplicate active links, unknown fixture identity. Does not change `parseApprovedShareScope`. |
+| Production published-Passport scope audit | **UNKNOWN** | Script refused the Cursor `DATABASE_URL` (`classified_production=false`, preview family, `PREVIEW_DATABASE_ASSERTION=confirmed_non_production`, exit 2). No verified production connection was supplied. No preview counts used as production evidence. No mass-revoke. No invented approvals. |
+| Real three-athlete pilot | **NOT RUN** | Pack prepared in `docs/pilot/OWNER_LED_PRODUCTION_ATHLETE_PILOT.md`. Not contacted. No invented observations. Software tests are not athlete confidence. |
+| GitHub Production environment configuration | **FAIL** | Latest miss on current main `b9017e0`: [34547296690](https://github.com/Rexfordd2/athlete-houze/actions/runs/34547296690). Same configuration stop as [34547199921](https://github.com/Rexfordd2/athlete-houze/actions/runs/34547199921) (`CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` / `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`). This session can read that the `production` environment exists and still receives API 403 for environment secrets/variables and has no admin/push rights. It did not write those three fields. Do not re-dispatch `34547296690`, `34547199921`, or `34541366013`. Wrangler remains the working deploy path. Live SHA stayed `ea74268` / Worker `5dc6468c-9c26-40b8-9b1f-409d27e7c5cb`. |
 | GitHub Verify on the sharing-fix descendant | **PASS** | [34546678708](https://github.com/Rexfordd2/athlete-houze/actions/runs/34546678708) on `16efa61`: typecheck, lint, `npm test`, `build`, `build:sites`. The earlier fail on `ea74268` ([34545635938](https://github.com/Rexfordd2/athlete-houze/actions/runs/34545635938)) was collection-time `getDb()` in the skipped preview suite; that is fixed on the descendant. Separate prior Verify [34541345727](https://github.com/Rexfordd2/athlete-houze/actions/runs/34541345727) succeeded and is not a deploy. |
 | Full live Playwright suite | **PASS** | 3 passed in 4.0m on apex `ea74268` (setup + eligible + below-threshold). Log: `/opt/cursor/artifacts/production_completion_e2e_37e0bd8.log` |
 | `npm run build:sites` + `npm run deploy:sites` | **PASS** | baked and live `releaseSha=ea742680e501409696caefed517f66188979a247` (Worker `5dc6468c-…`). Not rebuilt after e2e/CI-collection commits. |
@@ -110,32 +111,60 @@ product SHA. That is not athlete confidence and not launch completion.
 This session does **not** know how many published production Passports with
 active share links lack a valid `approvedShareScope`.
 
-Facts that were checked:
+The audit script was corrected before any production query:
 
-- Local / Cursor `DATABASE_URL` host is `ep-spring-base-…` (preview family).
-  `scripts/classify-database-targets.ts` and
-  `scripts/audit-production-passport-share-scope.ts` classify it
-  **not production**. `PREVIEW_DATABASE_ASSERTION=confirmed_non_production`.
-- Production fingerprint remains
+- Each published Passport with an active unexpired link is classified
+  once with the production runtime `parseApprovedShareScope`. Additional
+  stricter labels (empty `reviewedBy` / `reviewedAt` / empty `cards`) are
+  reported separately and do not change the parser.
+- Missing `cards` is invalid in TypeScript (the previous SQL `<>` NULL
+  path could omit it). Malformed card objects are invalid.
+- Distinct proof-card IDs are counted; duplicate active links on one
+  Passport do not multiply proof counts. Valid + invalid reconcile to the
+  distinct published-with-active-link total.
+- Identity is `synthetic` only from authorized fixture IDs or trustworthy
+  fixture metadata, `real` only from an authorized real-ID list, otherwise
+  `unknown`. Display-name / headline matches are a separate heuristic.
+- An `approved` review event is not proof of the currently shared content.
+  Content-specific evidence requires `action=approved_share_scope` plus
+  `approvedProofCardIds`.
+- Outputs stay redacted. Database errors are stripped of URLs, hosts,
+  emails, and IDs.
+
+Facts that were checked this pass:
+
+- Live apex `/api/healthz` at 2026-09-11T03:37:28Z:
+  `releaseSha=ea742680e501409696caefed517f66188979a247`, `dbReachable=true`,
+  Worker version `5dc6468c-9c26-40b8-9b1f-409d27e7c5cb` still current.
+- Cursor `DATABASE_URL` is preview-family, not the production fingerprint
   `ep-rough-shadow-adoal8x9-pooler.c-2.us-east-1.aws.neon.tech`.
-- Apex `/api/healthz` reports `dbReachable=true` on Worker `athlete-houze`.
-  That does not identify which Neon database the Worker uses, and this
-  session cannot read Worker secret values.
-- Wrangler `secret list` names are available; secret **values** are not.
-  The audit therefore cannot bind the Worker’s `DATABASE_URL` for a
-  classified production query.
-- No GitHub `production` environment secret/variable read or write (API 403).
-- Preview counts are not production evidence for either “no exposure” or
-  “production is misconfigured.”
+  `npx tsx scripts/audit-production-passport-share-scope.ts` exited 2:
+  `result=UNKNOWN`,
+  `reason=connection_is_not_production_fingerprint; preview_or_other_host_must_not_be_used_as_production_evidence`.
+  Worker secret **name** `DATABASE_URL` is present; the value was not read.
+- A matching host alone would still be insufficient: the script now also
+  requires `PRODUCTION_AUDIT_DATABASE_NAME` to match `current_database()`
+  or `PRODUCTION_AUDIT_IDENTITY_CONFIRMED=confirmed` before counting.
+- No GitHub `production` environment secret/variable read or write
+  (API 403). Preview counts were not used as production evidence.
 
 Until the owner runs `npx tsx scripts/audit-production-passport-share-scope.ts`
-with a connection classified as production against that fingerprint:
+with a verified production connection (prefer
+`PRODUCTION_AUDIT_DATABASE_URL`, scoped read-only role, classified against
+the production fingerprint, database name/branch/role confirmed against
+the Worker target):
 
 - `published_passports` = unknown
+- `active_share_links` = unknown
 - `published_with_active_link` = unknown
+- `published_active_valid_scope` = unknown
 - `published_active_missing_or_invalid_scope` = unknown
-- synthetic vs real split = unknown
-- whether review history can establish approved content = unknown
+- `distinct_affected_shareable_proof_cards` = unknown
+- `identity_synthetic` / `identity_real` / `identity_unknown` = unknown
+- whether content-specific review evidence can establish approved content
+  = unknown
+
+Current inventory, once counted, cannot establish who saw what previously.
 
 Safe runtime behavior on `ea74268`: a missing/invalid scope now serves **no**
 coach-visible proof cards, even if live rows are still approved/shareable.
@@ -148,11 +177,22 @@ owner/reviewer Approve path on those Passports only. Do not mass-revoke.
 ## Remaining gaps
 
 - GitHub `production` environment still needs three fields at
-  Settings → Environments → `production` (values stay out of git/chat):
+  Settings → Environments → `production` (values stay out of git/chat).
+  This session does **not** have environment-admin rights (API 403) and
+  must not retry that write. Exact owner task:
   1. Secret `CLOUDFLARE_ACCOUNT_ID`
   2. Secret `CLOUDFLARE_API_TOKEN` for the intended production account/Worker
   3. Variable `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` for the production Clerk instance
-  Wrangler from an authorized session remains the working production path.
+  After setting them, verify current main and the live Worker SHA
+  `ea74268` / `5dc6468c-…` before any production workflow dispatch. Do not
+  re-run `34547296690`, `34547199921`, or `34541366013`. Wrangler from an
+  authorized session remains the working production path.
+- Verified production audit connection is still required. Provide
+  `PRODUCTION_AUDIT_DATABASE_URL` (preferred) or `DATABASE_URL` that
+  classifies as production, plus `PRODUCTION_AUDIT_DATABASE_NAME` or
+  `PRODUCTION_AUDIT_IDENTITY_CONFIRMED=confirmed`. Use a scoped read-only
+  role. Do not paste credentials into chat, replace the Worker binding, or
+  overwrite preview.
 - GameSpeed and Ledger remain not Connected; `0033` stays unapplied.
 - Sponsor dimension remains 0; eligibility does not require it.
 - Production proof-card rows from the blanket-approval window remain
@@ -195,8 +235,12 @@ not as a production HTML injection on live Reed.
 ## Owner-led athlete pilot (prepared, not run)
 
 Use `docs/pilot/OWNER_LED_PRODUCTION_ATHLETE_PILOT.md` on production
-(athletehouze.com), not beta. Three athletes, unaided after a brief
-orientation. Capture their own confidence/motivation words. Do not contact
-participants from this repository. Do not invent feedback. GameSpeed and
-Ledger stay disconnected; that honest disabled state does not invalidate a
-passing core journey and does not replace the pilot.
+(athletehouze.com), not beta. Three athletes, normal sign-in, unaided after
+a brief orientation. Capture their own confidence/motivation words. Do not
+contact participants from this repository. Do not invent feedback.
+GameSpeed and Ledger stay disconnected; that honest disabled state does not
+invalidate a passing core journey and does not replace the pilot.
+
+Live origin at this pass remained https://athletehouze.com on Worker-baked
+`ea74268`. Main `b9017e0` still contains that product plus later
+docs/e2e/CI-collection commits. No product redeploy was performed.
