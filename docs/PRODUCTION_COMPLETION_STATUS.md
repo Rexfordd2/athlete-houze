@@ -18,8 +18,7 @@ could not classify the production data question.
 | --- | --- |
 | Live product / Worker-baked SHA | `ea742680e501409696caefed517f66188979a247` |
 | Tested product SHA | `ea742680e501409696caefed517f66188979a247` (apex Playwright) |
-| Branch HEAD after this record | docs/e2e/CI-collection descendant of `ea74268` (no runtime/build files after the live SHA) |
-| `origin/main` at verification start | `0230607e2bd4974d549731ced0d6127ed35949c4` (docs/e2e only after `f1a8b40`; sharing fix was not on main yet) |
+| Main (post-consolidation) | Contains Worker-baked `ea74268` plus later docs/e2e/CI-collection commits. Live `/api/healthz` SHA is the Worker bake, not a later docs HEAD. |
 | Production Worker | `athlete-houze` version `5dc6468c-9c26-40b8-9b1f-409d27e7c5cb` |
 | Immediate previous Worker | `1144311f-49bb-47b6-a62b-5c3f17275810` (`188c8e6`, first sharing-fix deploy) |
 | Prior reviewed-scope Worker | `a10b39bb-52e8-465f-ba03-c8a196e3c731` (`f1a8b40`) |
@@ -98,8 +97,8 @@ Threshold remains `DEFAULT_PUBLISH_READINESS_THRESHOLD = 60`.
 | GameSpeed / Ledger / Stripe | **NOT RUN** | remain disconnected / manual checkout; `PROOF_SPRINT_CHECKOUT_URL` empty |
 | Production published-Passport scope audit | **UNKNOWN** | see Data. Prepared query: `scripts/audit-production-passport-share-scope.ts`. No mass-revoke. No invented approvals. |
 | Real three-athlete pilot | **NOT RUN** | pack: `docs/pilot/OWNER_LED_PRODUCTION_ATHLETE_PILOT.md`. Not contacted. |
-| GitHub Production environment configuration | **FAIL** | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` still cannot be set from this session (Actions secrets/variables API 403, including public-key fetch). Run [34541366013](https://github.com/Rexfordd2/athlete-houze/actions/runs/34541366013) is the earlier missing-secret failure; do not re-dispatch it until the three fields exist. Separate Verify run [34541345727](https://github.com/Rexfordd2/athlete-houze/actions/runs/34541345727) succeeded and is not a deploy. |
-| GitHub Verify on the sharing-fix commit `ea74268` | **FAIL** | run [34545635938](https://github.com/Rexfordd2/athlete-houze/actions/runs/34545635938): skipped preview suite still called `getDb()` at collection time (`DATABASE_URL is not set`). Fixed on the docs/e2e descendant; does not change live SHA. |
+| GitHub Production environment configuration | **FAIL** | Push of consolidated `main` ran [Deploy Athlete Houze production](https://github.com/Rexfordd2/athlete-houze/actions/runs/34547199921) on `16efa61`. Stopped at “Verify required deployment configuration”: `Missing production secret: CLOUDFLARE_ACCOUNT_ID`. The same job’s env also showed empty `CLOUDFLARE_API_TOKEN` and `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`. No `build:sites` / `deploy:sites` in that run. Live SHA stayed `ea74268`. This session cannot write GitHub environment secrets or variables (API 403). Earlier identical miss: [34541366013](https://github.com/Rexfordd2/athlete-houze/actions/runs/34541366013). Do not re-dispatch either run until the three fields exist. Wrangler is the working deploy path. |
+| GitHub Verify on the sharing-fix descendant | **PASS** | [34546678708](https://github.com/Rexfordd2/athlete-houze/actions/runs/34546678708) on `16efa61`: typecheck, lint, `npm test`, `build`, `build:sites`. The earlier fail on `ea74268` ([34545635938](https://github.com/Rexfordd2/athlete-houze/actions/runs/34545635938)) was collection-time `getDb()` in the skipped preview suite; that is fixed on the descendant. Separate prior Verify [34541345727](https://github.com/Rexfordd2/athlete-houze/actions/runs/34541345727) succeeded and is not a deploy. |
 | Full live Playwright suite | **PASS** | 3 passed in 4.0m on apex `ea74268` (setup + eligible + below-threshold). Log: `/opt/cursor/artifacts/production_completion_e2e_37e0bd8.log` |
 | `npm run build:sites` + `npm run deploy:sites` | **PASS** | baked and live `releaseSha=ea742680e501409696caefed517f66188979a247` (Worker `5dc6468c-…`). Not rebuilt after e2e/CI-collection commits. |
 
