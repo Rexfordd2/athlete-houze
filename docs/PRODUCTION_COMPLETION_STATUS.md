@@ -5,12 +5,14 @@ This is not a claim that software tests proved athlete confidence, motivation,
 or recruiting outcomes. Software tests are necessary and insufficient for
 launch completion.
 
-Verification time (UTC): `2026-09-11T03:42:00Z`
+Verification time (UTC): `2026-09-11T06:20:00Z`
 
 Classification: **PASS** = executed and succeeded. **FAIL** = executed and
 failed. **NOT RUN** = not executed this pass. **BLOCKED** = could not execute
 because a required control is missing. **UNKNOWN** = executed a check that
-could not classify the production data question.
+could not classify the production data question. **COUNTED** = current
+inventory was read from a classified production connection; this is not
+historical access evidence and not athlete confidence.
 
 ## Release identity
 
@@ -96,7 +98,7 @@ Threshold remains `DEFAULT_PUBLISH_READINESS_THRESHOLD = 60`.
 | Migration `0033_athlete_source_connections` | **NOT RUN** | intentionally unapplied |
 | GameSpeed / Ledger / Stripe | **NOT RUN** | remain disconnected / manual checkout; `PROOF_SPRINT_CHECKOUT_URL` empty |
 | Audit script classification + distinct-count tests | **PASS** | `src/lib/passport/production-share-scope-audit.test.ts` (17) plus existing parser/threshold tests. Missing/null/malformed scope, malformed cards, duplicate active links, unknown fixture identity. Does not change `parseApprovedShareScope`. Full unit suite after the change: 191 files, 2227 passed, 1 skipped. |
-| Production published-Passport scope audit | **UNKNOWN** | Owner supplied `PRODUCTION_AUDIT_DATABASE_URL` / `PRODUCTION_AUDIT_DATABASE_NAME`. The URL was the same preview-family connection as session `DATABASE_URL` (`dedicated_audit_url_distinct_from_session_database_url=false`, host fingerprint hash `359f951e6ecf`, not `ep-rough-shadow-adoal8x9`). `npx tsx scripts/audit-production-passport-share-scope.ts` exited 2: `result=UNKNOWN`, `reason=dedicated_audit_url_matches_session_preview_url`. No preview counts used as production evidence. Preview env and Worker `DATABASE_URL` binding were not changed. No mass-revoke. No invented approvals. |
+| Production published-Passport scope audit (current inventory) | **COUNTED** | Dedicated `PRODUCTION_AUDIT_DATABASE_URL` classified as production (host fingerprint hash `b4854b7d4dcf`), distinct from session preview `DATABASE_URL`. `PRODUCTION_AUDIT_DATABASE_NAME=neondb` matched `current_database()`. Role observed: `neondb_owner` (not a dedicated read-only role; session used `SET TRANSACTION READ ONLY`, no writes). `npx tsx scripts/audit-production-passport-share-scope.ts` exit 0, `result=COUNTED`. `published_passports=1`, `active_share_links=0`, `published_with_active_link=0`, valid=0, missing/invalid=0, distinct affected proof cards=0. Valid+invalid reconcile. No mass-revoke. No invented approvals. Worker `DATABASE_URL` binding and preview env were not changed. Current inventory is not historical access evidence. |
 | Real three-athlete pilot | **NOT RUN** | Pack prepared in `docs/pilot/OWNER_LED_PRODUCTION_ATHLETE_PILOT.md`. Not contacted. No invented observations. Software tests are not athlete confidence. |
 | GitHub Production environment configuration | **FAIL** | Latest miss on current main `b9017e0`: [34547296690](https://github.com/Rexfordd2/athlete-houze/actions/runs/34547296690). Same configuration stop as [34547199921](https://github.com/Rexfordd2/athlete-houze/actions/runs/34547199921) (`CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` / `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`). This session can read that the `production` environment exists and still receives API 403 for environment secrets/variables and has no admin/push rights. It did not write those three fields. Do not re-dispatch `34547296690`, `34547199921`, or `34541366013`. Wrangler remains the working deploy path. Live SHA stayed `ea74268` / Worker `5dc6468c-9c26-40b8-9b1f-409d27e7c5cb`. |
 | GitHub Verify on the sharing-fix descendant | **PASS** | [34546678708](https://github.com/Rexfordd2/athlete-houze/actions/runs/34546678708) on `16efa61`: typecheck, lint, `npm test`, `build`, `build:sites`. The earlier fail on `ea74268` ([34545635938](https://github.com/Rexfordd2/athlete-houze/actions/runs/34545635938)) was collection-time `getDb()` in the skipped preview suite; that is fixed on the descendant. Separate prior Verify [34541345727](https://github.com/Rexfordd2/athlete-houze/actions/runs/34541345727) succeeded and is not a deploy. |
@@ -106,70 +108,49 @@ Threshold remains `DEFAULT_PUBLISH_READINESS_THRESHOLD = 60`.
 Core eligible + below-threshold journeys are **PASS** on the final live
 product SHA. That is not athlete confidence and not launch completion.
 
-## Production-data uncertainty (precise)
+## Production-data inventory (current, not historical)
 
-This session does **not** know how many published production Passports with
-active share links lack a valid `approvedShareScope`.
+Current classified production inventory from
+`npx tsx scripts/audit-production-passport-share-scope.ts` at
+2026-09-11T06:20Z:
 
-The audit script was corrected before any production query:
+| Metric | Value |
+| --- | --- |
+| `database_name` | `neondb` (matches `PRODUCTION_AUDIT_DATABASE_NAME`) |
+| `database_role` | `neondb_owner` |
+| `published_passports` | 1 |
+| `active_share_links` | 0 |
+| `published_with_active_link` | 0 |
+| `published_active_valid_scope` | 0 |
+| `published_active_missing_or_invalid_scope` | 0 |
+| `valid_plus_invalid_equals_published_with_active_link` | true |
+| `distinct_affected_shareable_proof_cards` | 0 |
+| `identity_synthetic` / `identity_real` / `identity_unknown` | 0 / 0 / 0 (no published Passport currently has an active unexpired link) |
+| `missing_scope_passports_with_any_approval_review_event` | 0 |
+| `missing_scope_passports_with_content_specific_share_scope_approval` | 0 |
 
-- Each published Passport with an active unexpired link is classified
-  once with the production runtime `parseApprovedShareScope`. Additional
-  stricter labels (empty `reviewedBy` / `reviewedAt` / empty `cards`) are
-  reported separately and do not change the parser.
-- Missing `cards` is invalid in TypeScript (the previous SQL `<>` NULL
-  path could omit it). Malformed card objects are invalid.
-- Distinct proof-card IDs are counted; duplicate active links on one
-  Passport do not multiply proof counts. Valid + invalid reconcile to the
-  distinct published-with-active-link total.
-- Identity is `synthetic` only from authorized fixture IDs or trustworthy
-  fixture metadata, `real` only from an authorized real-ID list, otherwise
-  `unknown`. Display-name / headline matches are a separate heuristic.
-- An `approved` review event is not proof of the currently shared content.
-  Content-specific evidence requires `action=approved_share_scope` plus
-  `approvedProofCardIds`.
-- Outputs stay redacted. Database errors are stripped of URLs, hosts,
-  emails, and IDs.
+No currently published Passport has an active unexpired share link, so there
+is no current-inventory owner re-review list. Do not mass-revoke. Do not
+invent approvals.
 
-Facts that were checked this pass:
+This current snapshot **cannot** establish who saw what before `ea74268`.
+Historical production sharing impact remains **UNKNOWN**. Adverse live HTML
+fixtures remain **NOT RUN / BLOCKED**.
 
-- Live Worker remained `5dc6468c-9c26-40b8-9b1f-409d27e7c5cb` (`ea74268`). Worker secret **name** `DATABASE_URL` is present; the value was not read or replaced.
-- Session `DATABASE_URL` is still preview-family (`PREVIEW_DATABASE_ASSERTION=confirmed_non_production`).
-- After the owner saved Cursor secrets, `PRODUCTION_AUDIT_DATABASE_URL` was set but identical to session `DATABASE_URL`. Host fingerprint hash `359f951e6ecf` does not match production `ep-rough-shadow-adoal8x9-pooler.c-2.us-east-1.aws.neon.tech`. `PRODUCTION_AUDIT_DATABASE_NAME` was set and is not the documented production name `neondb`.
-- `npx tsx scripts/audit-production-passport-share-scope.ts` exited 2:
-  `result=UNKNOWN`,
-  `reason=dedicated_audit_url_matches_session_preview_url; preview_or_other_host_must_not_be_used_as_production_evidence`.
-- A matching host alone would still be insufficient: the script also requires
-  `PRODUCTION_AUDIT_DATABASE_NAME` to match `current_database()` before counting.
-- No GitHub `production` environment secret/variable write (API 403). Preview
-  counts were not used as production evidence. Preview files and Worker
-  bindings were not modified.
+Classification used the production runtime `parseApprovedShareScope` once
+per Passport. The session preview `DATABASE_URL` was not queried for these
+counts. Worker secret values were not read or replaced.
 
-Until the owner runs `npx tsx scripts/audit-production-passport-share-scope.ts`
-with a verified production connection (prefer
-`PRODUCTION_AUDIT_DATABASE_URL`, scoped read-only role, classified against
-the production fingerprint, database name/branch/role confirmed against
-the Worker target):
-
-- `published_passports` = unknown
-- `active_share_links` = unknown
-- `published_with_active_link` = unknown
-- `published_active_valid_scope` = unknown
-- `published_active_missing_or_invalid_scope` = unknown
-- `distinct_affected_shareable_proof_cards` = unknown
-- `identity_synthetic` / `identity_real` / `identity_unknown` = unknown
-- whether content-specific review evidence can establish approved content
-  = unknown
-
-Current inventory, once counted, cannot establish who saw what previously.
+The observed role is `neondb_owner`, not a dedicated read-only role. The
+audit opened a `READ ONLY` / `REPEATABLE READ` transaction and performed
+no writes. Prefer rotating the Cursor audit secret to a scoped read-only
+role; do not change the production Worker `DATABASE_URL` binding to do
+that.
 
 Safe runtime behavior on `ea74268`: a missing/invalid scope now serves **no**
 coach-visible proof cards, even if live rows are still approved/shareable.
 That reduces live HTML exposure going forward. It does not inventory who was
-shown what before this deploy, and it does not invent a replacement approval.
-
-If the audit later finds real records that need re-review, use the existing
-owner/reviewer Approve path on those Passports only. Do not mass-revoke.
+shown what before this deploy.
 
 ## Remaining gaps
 
@@ -184,19 +165,15 @@ owner/reviewer Approve path on those Passports only. Do not mass-revoke.
   `ea74268` / `5dc6468c-…` before any production workflow dispatch. Do not
   re-run `34547296690`, `34547199921`, or `34541366013`. Wrangler from an
   authorized session remains the working production path.
-- Verified production audit connection is still required. The Cursor secrets
-  that were entered classified as the existing preview `DATABASE_URL` and
-  were refused. Replace `PRODUCTION_AUDIT_DATABASE_URL` with a pooled
-  read-only URL whose host is
-  `ep-rough-shadow-adoal8x9-pooler.c-2.us-east-1.aws.neon.tech` (Neon project
-  `spring-king-25884763`, branch `production`), and set
-  `PRODUCTION_AUDIT_DATABASE_NAME` to that connection's `current_database()`
-  (documented production name `neondb`; confirm in Neon). Do not paste
-  credentials into chat, replace the Worker binding, or overwrite preview.
+- The Cursor audit secret currently authenticates as `neondb_owner`. Prefer
+  replacing it with a scoped read-only role in Cursor secrets only. Do not
+  change the production Worker `DATABASE_URL` binding or preview
+  `DATABASE_URL` to do that.
+- Historical production sharing impact remains **UNKNOWN**. Current
+  inventory (`published_with_active_link=0`) cannot establish who saw what
+  before `ea74268`.
 - GameSpeed and Ledger remain not Connected; `0033` stays unapplied.
 - Sponsor dimension remains 0; eligibility does not require it.
-- Production proof-card rows from the blanket-approval window remain
-  **uninventoried**.
 - Real athlete pilot remains **NOT RUN**. Success there is whether athletes
   can name a next action, an evidenced strength, a college-fit reason, a
   reviewed draft, and a realistic training action — measured from their
