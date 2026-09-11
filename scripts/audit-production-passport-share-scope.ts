@@ -116,8 +116,11 @@ async function main() {
   console.log("mode=read_only");
   console.log(`worker=${PRODUCTION_WORKER_NAME}`);
   console.log(`database_url_configured=${Boolean(url)}`);
+  const dedicatedUrl = process.env.PRODUCTION_AUDIT_DATABASE_URL?.trim() ?? "";
+  const sessionUrl = process.env.DATABASE_URL?.trim() ?? "";
+  console.log(`dedicated_audit_url_configured=${Boolean(dedicatedUrl)}`);
   console.log(
-    `dedicated_audit_url_configured=${Boolean(process.env.PRODUCTION_AUDIT_DATABASE_URL?.trim())}`,
+    `dedicated_audit_url_distinct_from_session_database_url=${Boolean(dedicatedUrl) && dedicatedUrl !== sessionUrl}`,
   );
 
   const host = url ? databaseHostFingerprint(url) : null;
@@ -143,7 +146,9 @@ async function main() {
   if (!classifiedProduction) {
     console.log("result=UNKNOWN");
     console.log(
-      "reason=connection_is_not_production_fingerprint; preview_or_other_host_must_not_be_used_as_production_evidence",
+      dedicatedUrl && dedicatedUrl === sessionUrl
+        ? "reason=dedicated_audit_url_matches_session_preview_url; preview_or_other_host_must_not_be_used_as_production_evidence"
+        : "reason=connection_is_not_production_fingerprint; preview_or_other_host_must_not_be_used_as_production_evidence",
     );
     printPreparedQuery();
     process.exit(2);
