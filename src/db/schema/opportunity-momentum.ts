@@ -1,11 +1,13 @@
 import {
   boolean,
+  check,
   index,
   pgTable,
   text,
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { athletes } from "./core";
 import { recruitingBoardSessions } from "./recruiting-board";
 
@@ -30,6 +32,10 @@ export const recruitingPositionOpportunityEvidence = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
+    check(
+      "recruiting_position_opportunity_owner_chk",
+      sql`${table.athleteId} IS NOT NULL OR ${table.recruitingSessionId} IS NOT NULL`,
+    ),
     index("recruiting_position_opportunity_owner_idx").on(table.athleteId, table.organizationId),
     index("recruiting_position_opportunity_session_idx").on(
       table.recruitingSessionId,
@@ -58,6 +64,10 @@ export const recruitingMomentumEvents = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
+    check(
+      "recruiting_momentum_events_owner_chk",
+      sql`${table.athleteId} IS NOT NULL OR ${table.recruitingSessionId} IS NOT NULL`,
+    ),
     index("recruiting_momentum_events_owner_idx").on(table.athleteId, table.organizationId),
     index("recruiting_momentum_events_session_idx").on(
       table.recruitingSessionId,

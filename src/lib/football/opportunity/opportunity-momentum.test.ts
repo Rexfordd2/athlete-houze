@@ -7,6 +7,11 @@ import {
   createMemoryOpportunityMomentumStore,
   resetMemoryOpportunityMomentumStoreForTests,
 } from "./store-memory";
+import {
+  OpportunityOwnershipError,
+  isValidOpportunityOwner,
+  normalizeOpportunityOwner,
+} from "./ownership";
 
 const OWNER_A = {
   athleteId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -104,10 +109,73 @@ describe("position opportunity and recruiting momentum", () => {
       path.join(process.cwd(), "src/db/migrations/0036_position_opportunity_and_momentum.sql"),
       "utf8",
     );
+    const schema = readFileSync(
+      path.join(process.cwd(), "src/db/schema/opportunity-momentum.ts"),
+      "utf8",
+    );
     expect(sql).toContain("recruiting_position_opportunity_evidence");
     expect(sql).toContain("recruiting_momentum_events");
     expect(sql).not.toContain("momentum_level");
     expect(sql).not.toContain("DROP TABLE");
     expect(sql).toMatch(/Do not run on production without review/);
+    expect(sql).toContain("recruiting_position_opportunity_owner_chk");
+    expect(sql).toContain("recruiting_momentum_events_owner_chk");
+    expect(sql.match(/"athlete_id" IS NOT NULL OR "recruiting_session_id" IS NOT NULL/g)).toHaveLength(
+      2,
+    );
+    expect(schema).toContain("recruiting_position_opportunity_owner_chk");
+    expect(schema).toContain("recruiting_momentum_events_owner_chk");
+  });
+
+  it("accepts athlete-only, session-only, or both owners and rejects orphan rows", async () => {
+    expect(isValidOpportunityOwner({ athleteId: OWNER_A.athleteId, sessionId: null })).toBe(true);
+    expect(isValidOpportunityOwner({ athleteId: null, sessionId: OWNER_A.sessionId })).toBe(true);
+    expect(
+      isValidOpportunityOwner({ athleteId: OWNER_A.athleteId, sessionId: OWNER_A.sessionId }),
+    ).toBe(true);
+    expect(isValidOpportunityOwner({ athleteId: null, sessionId: null })).toBe(false);
+    expect(isValidOpportunityOwner({ athleteId: "  ", sessionId: "" })).toBe(false);
+
+    expect(normalizeOpportunityOwner({ athleteId: OWNER_A.athleteId, sessionId: null })).toEqual({
+      athleteId: OWNER_A.athleteId,
+      sessionId: null,
+    });
+    expect(normalizeOpportunityOwner({ athleteId: null, sessionId: OWNER_A.sessionId })).toEqual({
+      athleteId: null,
+      sessionId: OWNER_A.sessionId,
+    });
+    expect(
+      normalizeOpportunityOwner({
+        athleteId: OWNER_A.athleteId,
+        sessionId: OWNER_A.sessionId,
+      }),
+    ).toEqual(OWNER_A);
+    expect(() => normalizeOpportunityOwner({ athleteId: null, sessionId: null })).toThrow(
+      OpportunityOwnershipError,
+    );
+
+    const store = createMemoryOpportunityMomentumStore();
+    const athleteOnly = await store.addOpportunity(
+      evidence("official_current_roster", { sessionId: null }),
+    );
+    expect(athleteOnly.athleteId).toBe(OWNER_A.athleteId);
+    expect(athleteOnly.sessionId).toBeNull();
+
+    const sessionOnly = await store.addMomentumEvent(
+      event("athlete_contacted", { athleteId: null, sessionId: OWNER_A.sessionId }),
+    );
+    expect(sessionOnly.athleteId).toBeNull();
+    expect(sessionOnly.sessionId).toBe(OWNER_A.sessionId);
+
+    const both = await store.addOpportunity(evidence("official_questionnaire"));
+    expect(both.athleteId).toBe(OWNER_A.athleteId);
+    expect(both.sessionId).toBe(OWNER_A.sessionId);
+
+    await expect(
+      store.addOpportunity(evidence("roster_count", { athleteId: null, sessionId: null })),
+    ).rejects.toBeInstanceOf(OpportunityOwnershipError);
+    await expect(
+      store.addMomentumEvent(event("no_response", { athleteId: null, sessionId: null })),
+    ).rejects.toBeInstanceOf(OpportunityOwnershipError);
   });
 });

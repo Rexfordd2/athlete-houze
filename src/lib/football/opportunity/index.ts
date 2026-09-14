@@ -11,3 +11,9 @@ export {
   resetMemoryOpportunityMomentumStoreForTests,
 } from "./store-memory";
 export type { OpportunityMomentumStore } from "./store.types";
+export {
+  OpportunityOwnershipError,
+  isValidOpportunityOwner,
+  normalizeOpportunityOwner,
+  type OpportunityOwner,
+} from "./ownership";

@@ -9,6 +9,7 @@ import {
 import { withSchemaReadiness } from "@/lib/db/schema-readiness";
 import type { PositionOpportunityEvidenceKind } from "./derive";
 import type { RecruitingMomentumEventType } from "../momentum/derive";
+import { normalizeOpportunityOwner } from "./ownership";
 import type { OpportunityMomentumStore } from "./store.types";
 
 function toIso(value: Date | string | null | undefined): string | null {
@@ -47,10 +48,11 @@ export function createDrizzleOpportunityMomentumStore(): OpportunityMomentumStor
     },
     async addOpportunity(row) {
       return withSchemaReadiness(async () => {
+        const owner = normalizeOpportunityOwner(row);
         const db = getDb();
         await db.insert(recruitingPositionOpportunityEvidence).values({
-          athleteId: row.athleteId,
-          recruitingSessionId: row.sessionId,
+          athleteId: owner.athleteId,
+          recruitingSessionId: owner.sessionId,
           organizationId: row.organizationId,
           organizationName: row.organizationName,
           evidenceKind: row.evidenceKind,
@@ -60,7 +62,7 @@ export function createDrizzleOpportunityMomentumStore(): OpportunityMomentumStor
           verified: row.verified,
           lastVerifiedAt: row.lastVerifiedAt ? new Date(row.lastVerifiedAt) : null,
         });
-        return row;
+        return { ...row, athleteId: owner.athleteId, sessionId: owner.sessionId };
       }, "football.opportunity.add");
     },
     async listMomentum(input) {
@@ -92,10 +94,11 @@ export function createDrizzleOpportunityMomentumStore(): OpportunityMomentumStor
     },
     async addMomentumEvent(row) {
       return withSchemaReadiness(async () => {
+        const owner = normalizeOpportunityOwner(row);
         const db = getDb();
         await db.insert(recruitingMomentumEvents).values({
-          athleteId: row.athleteId,
-          recruitingSessionId: row.sessionId,
+          athleteId: owner.athleteId,
+          recruitingSessionId: owner.sessionId,
           organizationId: row.organizationId,
           organizationName: row.organizationName,
           eventType: row.eventType,
@@ -105,7 +108,7 @@ export function createDrizzleOpportunityMomentumStore(): OpportunityMomentumStor
           sourceUrl: row.sourceUrl,
           verified: row.verified,
         });
-        return row;
+        return { ...row, athleteId: owner.athleteId, sessionId: owner.sessionId };
       }, "football.momentum.add");
     },
   };

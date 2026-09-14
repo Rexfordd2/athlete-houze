@@ -1,5 +1,6 @@
 import type { PositionOpportunityEvidence } from "./derive";
 import type { RecruitingMomentumEvent } from "../momentum/derive";
+import { normalizeOpportunityOwner } from "./ownership";
 import type { OpportunityMomentumStore } from "./store.types";
 
 const opportunity: PositionOpportunityEvidence[] = [];
@@ -26,8 +27,10 @@ export function createMemoryOpportunityMomentumStore(): OpportunityMomentumStore
       );
     },
     async addOpportunity(row) {
-      opportunity.push(row);
-      return row;
+      const owner = normalizeOpportunityOwner(row);
+      const stored = { ...row, athleteId: owner.athleteId, sessionId: owner.sessionId };
+      opportunity.push(stored);
+      return stored;
     },
     async listMomentum(input) {
       return momentum.filter(
@@ -35,8 +38,10 @@ export function createMemoryOpportunityMomentumStore(): OpportunityMomentumStore
       );
     },
     async addMomentumEvent(row) {
-      momentum.push(row);
-      return row;
+      const owner = normalizeOpportunityOwner(row);
+      const stored = { ...row, athleteId: owner.athleteId, sessionId: owner.sessionId };
+      momentum.push(stored);
+      return stored;
     },
   };
 }

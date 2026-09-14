@@ -34,6 +34,12 @@ DO $$ BEGIN
     ON DELETE CASCADE;
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
 
+DO $$ BEGIN
+  ALTER TABLE "recruiting_position_opportunity_evidence"
+    ADD CONSTRAINT "recruiting_position_opportunity_owner_chk"
+    CHECK ("athlete_id" IS NOT NULL OR "recruiting_session_id" IS NOT NULL);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+
 CREATE INDEX IF NOT EXISTS "recruiting_position_opportunity_owner_idx"
   ON "recruiting_position_opportunity_evidence" ("athlete_id", "organization_id");--> statement-breakpoint
 
@@ -67,6 +73,12 @@ DO $$ BEGIN
     ADD CONSTRAINT "recruiting_momentum_events_session_fk"
     FOREIGN KEY ("recruiting_session_id") REFERENCES "public"."recruiting_board_sessions"("id")
     ON DELETE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+
+DO $$ BEGIN
+  ALTER TABLE "recruiting_momentum_events"
+    ADD CONSTRAINT "recruiting_momentum_events_owner_chk"
+    CHECK ("athlete_id" IS NOT NULL OR "recruiting_session_id" IS NOT NULL);
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
 
 CREATE INDEX IF NOT EXISTS "recruiting_momentum_events_owner_idx"
