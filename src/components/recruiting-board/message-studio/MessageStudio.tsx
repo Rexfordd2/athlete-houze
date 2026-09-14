@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { SchoolQueue } from "./SchoolQueue";
 import { MessageComposer } from "./MessageComposer";
 import { MessageCoachPanel } from "./MessageCoachPanel";
-import { useMessageStudio } from "./useMessageStudio";
+import { DraftTriggerInbox } from "./DraftTriggerInbox";
 
 const MOBILE_STEPS = [
   { id: "school", label: "School" },
@@ -35,6 +35,7 @@ export function MessageStudio({ sessionId, initialTargetId = null }: MessageStud
 
   return (
     <div className="space-y-4">
+      <DraftTriggerInbox sessionId={sessionId} />
       {studio.queueError ? (
         <p className="text-sm text-red-300">{studio.queueError}</p>
       ) : null}

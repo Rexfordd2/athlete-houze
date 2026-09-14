@@ -30,6 +30,19 @@ describe("Message Studio UI contracts", () => {
     expect(src).not.toMatch(/Send email|Auto-send|Connect Gmail/i);
   });
 
+  it("shows an event-driven copy-only draft inbox", () => {
+    const inbox = read("DraftTriggerInbox.tsx");
+    expect(inbox).toMatch(/reason/);
+    expect(inbox).toMatch(/Review/);
+    expect(inbox).toMatch(/Edit draft/);
+    expect(inbox).toMatch(/Copy/);
+    expect(inbox).toMatch(/Dismiss/);
+    expect(inbox).not.toMatch(/Send email|SMTP|mailto/i);
+    expect(inbox).toMatch(/never sends recruiting messages/i);
+    const studio = read("MessageStudio.tsx");
+    expect(studio).toContain("DraftTriggerInbox");
+  });
+
   it("AI coach requires acceptance compare view", () => {
     const coach = read("MessageCoachPanel.tsx");
     const compare = read("AiSuggestionCompare.tsx");

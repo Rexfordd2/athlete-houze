@@ -151,3 +151,47 @@ export const recruitingMessageAiAudits = pgTable(
       .where(sql`${table.idempotencyKey} IS NOT NULL`),
   ],
 );
+
+export const recruitingMessageDraftTriggers = pgTable(
+  "recruiting_message_draft_triggers",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    athleteId: text("athlete_id").notNull(),
+    recruitingSessionId: uuid("recruiting_session_id")
+      .notNull()
+      .references(() => recruitingBoardSessions.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id").notNull(),
+    organizationName: text("organization_name").notNull().default(""),
+    triggerType: text("trigger_type").notNull(),
+    triggerFamily: text("trigger_family").notNull(),
+    triggerDate: timestamp("trigger_date", { withTimezone: true }).notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    whyThisDraftExists: text("why_this_draft_exists").notNull(),
+    supportingClaimsJson: jsonb("supporting_claims_json")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    draftText: text("draft_text").notNull().default(""),
+    claimsLedgerJson: jsonb("claims_ledger_json")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    status: text("status").notNull().default("suggested"),
+    researchOnly: boolean("research_only").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
+    copiedAt: timestamp("copied_at", { withTimezone: true }),
+    supersededAt: timestamp("superseded_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("recruiting_message_draft_triggers_session_idx").on(table.recruitingSessionId),
+    index("recruiting_message_draft_triggers_athlete_idx").on(
+      table.athleteId,
+      table.organizationId,
+    ),
+    uniqueIndex("recruiting_message_draft_triggers_active_fingerprint_uidx")
+      .on(table.athleteId, table.fingerprint)
+      .where(sql`${table.status} IN ('suggested', 'editing', 'ready_to_copy')`),
+  ],
+);
