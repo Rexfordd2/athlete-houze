@@ -79,6 +79,10 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
   const [footballObservations, setFootballObservations] = useState<
     PublicProgramFootballObservation[]
   >([]);
+  const [opportunityView, setOpportunityView] = useState<{
+    opportunity: { status: string; explanation: string };
+    momentum: { level: number; explanation: string };
+  } | null>(null);
   const provenance = target
     ? {
         ...buildTargetProvenance({
@@ -125,6 +129,27 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
           observations?: PublicProgramFootballObservation[];
         };
         setFootballObservations(body.observations ?? []);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [exp.sessionId, target?.organizationId]);
+
+  useEffect(() => {
+    const organizationId = target?.organizationId?.trim();
+    if (!organizationId || !exp.sessionId) return;
+    const controller = new AbortController();
+    authorizedRecruitingBoardFetch(
+      `/api/recruiting-board/${encodeURIComponent(exp.sessionId)}/fitmap/opportunity?organizationId=${encodeURIComponent(organizationId)}`,
+      { signal: controller.signal },
+    )
+      .then(async (response) => {
+        if (!response.ok) return;
+        setOpportunityView(
+          (await response.json()) as {
+            opportunity: { status: string; explanation: string };
+            momentum: { level: number; explanation: string };
+          },
+        );
       })
       .catch(() => undefined);
     return () => controller.abort();
@@ -522,6 +547,18 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
                 <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/50">
                   {activeSection?.summary}
                 </p>
+                {section === "roster" && opportunityView ? (
+                  <div className="mt-4 space-y-3 text-sm text-white/75">
+                    <p>
+                      Position opportunity: {opportunityView.opportunity.status}.{" "}
+                      {opportunityView.opportunity.explanation}
+                    </p>
+                    <p>
+                      Recruiting momentum: {opportunityView.momentum.level}/5.{" "}
+                      {opportunityView.momentum.explanation}
+                    </p>
+                  </div>
+                ) : null}
               </div>
               <div className="rounded-lg border border-white/10 bg-black/15 p-4">
                 <p className="font-hud text-xs uppercase tracking-[0.14em] text-gold">

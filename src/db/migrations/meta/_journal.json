@@ -253,6 +253,13 @@
       "when": 1784000000035,
       "tag": "0035_program_football_observations",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1784000000036,
+      "tag": "0036_position_opportunity_and_momentum",
+      "breakpoints": true
     }
   ]
 }
