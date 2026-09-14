@@ -58,6 +58,14 @@ const DIRECTORY_FIXTURES = [
     officialWebsite: "https://njcaa.example.edu",
     rosterPageUrl: null,
   },
+  {
+    name: "3C2A Example",
+    division: null,
+    subdivision: null,
+    governingBody: "cccaa" as const,
+    officialWebsite: "https://ccc.example.edu",
+    rosterPageUrl: "https://ccc.example.edu/sports/football/roster",
+  },
 ] as const;
 
 describe("directory stored-link acceptance", () => {
