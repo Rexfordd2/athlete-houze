@@ -139,7 +139,6 @@ export function FootballIdentityClient() {
   useEffect(() => {
     if (!sessionId) return;
     let cancelled = false;
-    setStatus("loading");
     authorizedRecruitingBoardFetch(
       `/api/recruiting-board/${encodeURIComponent(sessionId)}/fitmap/football-identity`,
     )

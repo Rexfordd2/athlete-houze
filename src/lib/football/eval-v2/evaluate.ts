@@ -1,4 +1,4 @@
-import { FOOTBALL_IDENTITY_SCALE, isUnknownAthleteRating } from "../identity/types";
+import { FOOTBALL_IDENTITY_SCALE } from "../identity/types";
 import { resolveFootballIdentityQuestions } from "../identity/questions";
 import { getFootballTaxonomyConcept } from "../taxonomy-v1";
 import { isEligibleProgramEvidence } from "../observations/types";
@@ -274,9 +274,14 @@ export function evaluateFootballFitV2(input: EvaluateFootballFitV2Input): Footba
       const observation =
         eligibleObservation(input.observations, athleteKey, now) ??
         eligibleObservation(input.observations, programKey, now);
-      if (isUnknownAthleteRating(athleteRating) || observation == null || observation.usageRating == null) {
+      if (
+        athleteRating == null ||
+        athleteRating === 0 ||
+        observation == null ||
+        observation.usageRating == null
+      ) {
         missing.push(concept?.label ?? athleteKey);
-        if (isUnknownAthleteRating(athleteRating)) {
+        if (athleteRating == null || athleteRating === 0) {
           actions.push(`Record whether ${concept?.label ?? athleteKey} has been part of your actual role, or leave it unknown.`);
         } else {
           actions.push(`Verify current program usage of ${concept?.label ?? athleteKey} from an official source.`);

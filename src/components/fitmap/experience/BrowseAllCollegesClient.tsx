@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import type { ProgramResourceLink } from "@/lib/college-universe/program-links";
 import { formatProgramLabel } from "@/lib/college-universe/division-label";
 import { loadResearchSaves } from "@/lib/college-universe/research-saves-client";
+import { FITMAP_COLLEGES_PATH, withFitMapSession } from "@/lib/fitmap/experience/paths";
 import { ProgramResourceLinks } from "./ProgramResourceLinks";
 import { useFitMapExperience } from "./useFitMapExperience";
 import { RecruitingFitMapShell } from "./RecruitingFitMapShell";

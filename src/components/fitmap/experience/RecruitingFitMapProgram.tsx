@@ -22,6 +22,7 @@ import { cn } from "@/lib/cn";
 import { studioDraftsHref } from "@/lib/recruiting-board/message-studio/studio-href";
 import { authorizedRecruitingBoardFetch } from "@/lib/recruiting-board/authorized-board-fetch";
 import type { PublicProgramFootballObservation } from "@/lib/football/observations";
+import { FamilyDecisionPanel } from "./FamilyDecisionPanel";
 import { RecruitingFitMapShell } from "./RecruitingFitMapShell";
 import { useFitMapExperience } from "./useFitMapExperience";
 

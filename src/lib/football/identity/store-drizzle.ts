@@ -13,7 +13,6 @@ import {
   normalizeFootballIdentityOwner,
 } from "./service";
 import type {
-  FootballIdentityOwner,
   FootballIdentityProfile,
   FootballIdentityRating,
   SaveFootballIdentityInput,

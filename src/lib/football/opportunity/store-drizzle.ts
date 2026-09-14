@@ -7,8 +7,8 @@ import {
   recruitingPositionOpportunityEvidence,
 } from "@/db/schema/opportunity-momentum";
 import { withSchemaReadiness } from "@/lib/db/schema-readiness";
-import type { PositionOpportunityEvidence, PositionOpportunityEvidenceKind } from "./derive";
-import type { RecruitingMomentumEvent, RecruitingMomentumEventType } from "../momentum/derive";
+import type { PositionOpportunityEvidenceKind } from "./derive";
+import type { RecruitingMomentumEventType } from "../momentum/derive";
 import type { OpportunityMomentumStore } from "./store.types";
 
 function toIso(value: Date | string | null | undefined): string | null {

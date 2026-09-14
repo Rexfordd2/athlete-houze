@@ -144,7 +144,7 @@ export function applyFootballIdentitySave(
       ? (existing?.primaryPosition ?? null)
       : parseFootballPositionId(input.primaryPosition);
 
-  if (input.primaryPosition != null && input.primaryPosition !== "" && !primaryPosition) {
+  if (typeof input.primaryPosition === "string" && input.primaryPosition.trim() && !primaryPosition) {
     throw new FootballIdentityValidationError("Unknown primary position.");
   }
 

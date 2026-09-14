@@ -6,6 +6,7 @@ import { SchoolQueue } from "./SchoolQueue";
 import { MessageComposer } from "./MessageComposer";
 import { MessageCoachPanel } from "./MessageCoachPanel";
 import { DraftTriggerInbox } from "./DraftTriggerInbox";
+import { useMessageStudio } from "./useMessageStudio";
 
 const MOBILE_STEPS = [
   { id: "school", label: "School" },

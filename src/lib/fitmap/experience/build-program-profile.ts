@@ -10,6 +10,7 @@ import {
   VISIT_VERIFY_QUESTIONS,
 } from "./campus-lifestyle";
 import type { FitMapProgramSection } from "./paths";
+import { FITMAP_PROGRAM_SECTION_LABELS } from "./paths";
 import type { PublicProgramFootballObservation } from "@/lib/football/observations";
 
 export interface ProgramProfileView {

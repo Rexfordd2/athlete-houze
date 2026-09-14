@@ -18,17 +18,14 @@ import {
 } from "@/lib/football/identity";
 import { getFootballIdentityStore } from "@/lib/football/identity/get-store";
 import { parseFootballPositionId } from "@/lib/football/taxonomy-v1";
-import { parseFootballIdentityRating } from "@/lib/football/identity/types";
+import { isFootballIdentityEvidenceState, parseFootballIdentityRating } from "@/lib/football/identity/types";
 import { isOwnedAthleteUuid } from "@/lib/auth/owned-athlete-id";
 import { getRecruitingSessionStore } from "@/lib/recruiting-board/get-session-store";
 import {
   InvalidRecruitingSessionIdError,
   normalizeRecruitingSessionId,
 } from "@/lib/recruiting-board/session-id";
-import {
-  recruitingBoardStoreErrorResponse,
-  tryRecruitingBoardStoreErrorResponse,
-} from "@/lib/recruiting-board/session-store-http";
+import { tryRecruitingBoardStoreErrorResponse } from "@/lib/recruiting-board/session-store-http";
 
 interface RouteContext {
   params: Promise<{ sessionId: string }>;
@@ -145,10 +142,14 @@ export async function PATCH(request: Request, context: RouteContext) {
     const ratings = (parsed.ratings ?? []).map((row) => {
       const rating = parseFootballIdentityRating(row.rating);
       if (rating == null) throw new FootballIdentityValidationError("Invalid rating.");
+      const evidenceState = row.evidenceState;
+      if (evidenceState != null && !isFootballIdentityEvidenceState(evidenceState)) {
+        throw new FootballIdentityValidationError("Invalid evidence state.");
+      }
       return {
         taxonomyKey: row.taxonomyKey,
         rating,
-        evidenceState: row.evidenceState,
+        evidenceState,
       };
     });
     const profile = await getFootballIdentityStore().save({
