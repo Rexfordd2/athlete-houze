@@ -3,6 +3,12 @@ import type { CollegeAthleticProgramRecord, CollegeInstitutionRecord } from "./t
 import { NO_VERIFIED_FOOTBALL_COPY } from "./types";
 import { dedupeCampuses } from "./campus-dedupe";
 import { isRecruitingRelevantInstitution, institutionHasCollegiateAthletics } from "./recruiting-relevant";
+import {
+  buildDetailProgramLinks,
+  buildSearchProgramLinks,
+  toSafeStoredHref,
+  type ProgramResourceLink,
+} from "./program-links";
 
 export type CollegeSearchFilters = {
   query?: string;
@@ -70,6 +76,7 @@ export type PublicInstitutionCard = {
   subdivision: string | null;
   conference: string | null;
   distanceMiles: number | null;
+  programLinks: ProgramResourceLink[];
 };
 
 export const DEFAULT_COLLEGE_SEARCH_PAGE_SIZE = 25;
@@ -105,9 +112,12 @@ export type PublicInstitutionDetail = PublicInstitutionCard & {
     verificationStatus: string;
     lastVerifiedAt: string | null;
     officialAthleticsUrl: string | null;
+    sportPageUrl: string | null;
     staffPageUrl: string | null;
     rosterPageUrl: string | null;
+    schedulePageUrl: string | null;
     recruitingQuestionnaireUrl: string | null;
+    links: ProgramResourceLink[];
     preferredSourceProvider?: string | null;
     sources?: Array<{
       provider: string;
@@ -377,6 +387,19 @@ function toCard(
     subdivision: football?.subdivision ?? null,
     conference: football?.conference ?? null,
     distanceMiles,
+    programLinks: buildSearchProgramLinks({
+      officialWebsite: institution.officialWebsite,
+      officialAthleticsUrl: football?.officialAthleticsUrl,
+      sportPageUrl: football?.sportPageUrl,
+      staffPageUrl: football?.staffPageUrl,
+      rosterPageUrl: football?.rosterPageUrl,
+      schedulePageUrl: football?.schedulePageUrl,
+      recruitingQuestionnaireUrl: football?.recruitingQuestionnaireUrl,
+      verificationStatus:
+        football?.verificationStatus ??
+        (institution.lastVerifiedAt ? "verified" : "unverified"),
+      lastVerifiedAt: football?.lastVerifiedAt ?? institution.lastVerifiedAt,
+    }),
   };
 }
 
@@ -550,10 +573,10 @@ export async function getPublicInstitutionDetail(
   return {
     ...card,
     zipCode: institution.zipCode,
-    officialWebsite: institution.officialWebsite,
-    admissionsUrl: institution.admissionsUrl,
-    financialAidUrl: institution.financialAidUrl,
-    academicProgramUrl: institution.academicProgramUrl,
+    officialWebsite: toSafeStoredHref(institution.officialWebsite),
+    admissionsUrl: toSafeStoredHref(institution.admissionsUrl),
+    financialAidUrl: toSafeStoredHref(institution.financialAidUrl),
+    academicProgramUrl: toSafeStoredHref(institution.academicProgramUrl),
     institutionStatus: institution.institutionStatus,
     accreditationStatus: institution.accreditationStatus,
     intendedMajors: institution.intendedMajors,
@@ -580,10 +603,26 @@ export async function getPublicInstitutionDetail(
         programStatus: row.programStatus,
         verificationStatus: row.verificationStatus,
         lastVerifiedAt: row.lastVerifiedAt,
-        officialAthleticsUrl: row.officialAthleticsUrl,
-        staffPageUrl: row.staffPageUrl,
-        rosterPageUrl: row.rosterPageUrl,
-        recruitingQuestionnaireUrl: row.recruitingQuestionnaireUrl,
+        officialAthleticsUrl: toSafeStoredHref(row.officialAthleticsUrl),
+        sportPageUrl: toSafeStoredHref(row.sportPageUrl),
+        staffPageUrl: toSafeStoredHref(row.staffPageUrl),
+        rosterPageUrl: toSafeStoredHref(row.rosterPageUrl),
+        schedulePageUrl: toSafeStoredHref(row.schedulePageUrl),
+        recruitingQuestionnaireUrl: toSafeStoredHref(row.recruitingQuestionnaireUrl),
+        links: buildDetailProgramLinks({
+          officialWebsite: institution.officialWebsite,
+          admissionsUrl: institution.admissionsUrl,
+          financialAidUrl: institution.financialAidUrl,
+          academicProgramUrl: institution.academicProgramUrl,
+          officialAthleticsUrl: row.officialAthleticsUrl,
+          sportPageUrl: row.sportPageUrl,
+          staffPageUrl: row.staffPageUrl,
+          rosterPageUrl: row.rosterPageUrl,
+          schedulePageUrl: row.schedulePageUrl,
+          recruitingQuestionnaireUrl: row.recruitingQuestionnaireUrl,
+          verificationStatus: row.verificationStatus,
+          lastVerifiedAt: row.lastVerifiedAt ?? institution.lastVerifiedAt,
+        }),
         preferredSourceProvider: row.sourceProvider ?? null,
         sources: programSources.map((mapping) => ({
           provider: mapping.sourceProvider,

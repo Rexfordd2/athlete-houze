@@ -5,9 +5,10 @@ import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { cn } from "@/lib/cn";
-import { FITMAP_COLLEGES_PATH, withFitMapSession } from "@/lib/fitmap/experience/paths";
+import type { ProgramResourceLink } from "@/lib/college-universe/program-links";
 import { formatProgramLabel } from "@/lib/college-universe/division-label";
 import { loadResearchSaves } from "@/lib/college-universe/research-saves-client";
+import { ProgramResourceLinks } from "./ProgramResourceLinks";
 import { useFitMapExperience } from "./useFitMapExperience";
 import { RecruitingFitMapShell } from "./RecruitingFitMapShell";
 
@@ -26,6 +27,7 @@ type Card = {
   division: string | null;
   subdivision?: string | null;
   conference: string | null;
+  programLinks?: ProgramResourceLink[];
 };
 
 const DIRECTORY_LEVEL_LABELS: Record<string, string> = {
@@ -604,6 +606,7 @@ export function BrowseAllCollegesClient() {
                     {scope === "football" ? (
                       <p className="mt-3 text-sm leading-relaxed text-amber-100/90">{programLabel}</p>
                     ) : null}
+                    <ProgramResourceLinks links={row.programLinks ?? []} />
 
                     <div className="mt-auto flex flex-wrap gap-2 border-t border-white/10 pt-3">
                       <button

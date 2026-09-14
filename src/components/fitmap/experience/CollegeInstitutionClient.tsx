@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { formatProgramLabel } from "@/lib/college-universe/division-label";
+import type { ProgramResourceLink } from "@/lib/college-universe/program-links";
+import { ProgramResourceLinks } from "./ProgramResourceLinks";
 import { useFitMapExperience } from "./useFitMapExperience";
 import { RecruitingFitMapShell } from "./RecruitingFitMapShell";
 
@@ -18,6 +20,10 @@ type Detail = {
   division: string | null;
   conference: string | null;
   officialWebsite: string | null;
+  admissionsUrl?: string | null;
+  financialAidUrl?: string | null;
+  academicProgramUrl?: string | null;
+  programLinks?: ProgramResourceLink[];
   aliases: string[];
   campuses: Array<{ campusName: string; campusKind: string; city: string | null; state: string | null }>;
   programs: Array<{
@@ -32,6 +38,12 @@ type Detail = {
     verificationStatus: string;
     lastVerifiedAt: string | null;
     officialAthleticsUrl: string | null;
+    sportPageUrl?: string | null;
+    staffPageUrl?: string | null;
+    rosterPageUrl?: string | null;
+    schedulePageUrl?: string | null;
+    recruitingQuestionnaireUrl?: string | null;
+    links?: ProgramResourceLink[];
     preferredSourceProvider?: string | null;
     sources?: Array<{
       provider: string;
@@ -97,15 +109,14 @@ export function CollegeInstitutionClient({ publicKey }: { publicKey: string }) {
             {detail.aliases.length > 0 ? (
               <p className="text-sm text-muted">Also known as: {detail.aliases.join(", ")}</p>
             ) : null}
-            {detail.officialWebsite ? (
-              <a
-                href={detail.officialWebsite}
-                className="inline-flex min-h-11 items-center text-electric underline-offset-2 hover:underline"
-                rel="noreferrer"
-              >
-                Official website
-              </a>
-            ) : null}
+            <ProgramResourceLinks
+              heading="Stored program resources"
+              links={
+                detail.programs.find((row) => row.sport === "football")?.links ??
+                detail.programLinks ??
+                []
+              }
+            />
             <div>
               <h2 className="font-display text-lg text-white">Campuses</h2>
               <ul className="mt-2 space-y-1 text-sm text-muted">
