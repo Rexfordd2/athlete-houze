@@ -20,7 +20,8 @@ import {
 import { recordFitMapSafeEventClient } from "@/lib/fitmap/experience/record-event-client";
 import { cn } from "@/lib/cn";
 import { studioDraftsHref } from "@/lib/recruiting-board/message-studio/studio-href";
-import { FamilyDecisionPanel } from "./FamilyDecisionPanel";
+import { authorizedRecruitingBoardFetch } from "@/lib/recruiting-board/authorized-board-fetch";
+import type { PublicProgramFootballObservation } from "@/lib/football/observations";
 import { RecruitingFitMapShell } from "./RecruitingFitMapShell";
 import { useFitMapExperience } from "./useFitMapExperience";
 
@@ -75,6 +76,9 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
   const [universeSources, setUniverseSources] = useState<
     Array<{ provider: string; role: "preferred" | "supporting"; evidenceClass: string }>
   >([]);
+  const [footballObservations, setFootballObservations] = useState<
+    PublicProgramFootballObservation[]
+  >([]);
   const provenance = target
     ? {
         ...buildTargetProvenance({
@@ -96,6 +100,7 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
         shortlistItem,
         snapshot,
         decision,
+        footballObservations,
       })
     : null;
   const activeSection = profile?.sections.find((item) => item.id === section) ?? null;
@@ -105,6 +110,25 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
       recordFitMapSafeEventClient(exp.sessionId, "program_viewed");
     }
   }, [target, exp.sessionId]);
+
+  useEffect(() => {
+    const organizationId = target?.organizationId?.trim();
+    if (!organizationId || !exp.sessionId) return;
+    const controller = new AbortController();
+    authorizedRecruitingBoardFetch(
+      `/api/recruiting-board/${encodeURIComponent(exp.sessionId)}/fitmap/football-observations?organizationId=${encodeURIComponent(organizationId)}`,
+      { signal: controller.signal },
+    )
+      .then(async (response) => {
+        if (!response.ok) return;
+        const body = (await response.json()) as {
+          observations?: PublicProgramFootballObservation[];
+        };
+        setFootballObservations(body.observations ?? []);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [exp.sessionId, target?.organizationId]);
 
   useEffect(() => {
     const name = target?.organizationName?.trim();
@@ -400,6 +424,48 @@ export function RecruitingFitMapProgram({ programId }: { programId: string }) {
               <div className="rounded-lg border border-white/10 bg-black/15 p-4">
                 <p className="text-xs uppercase tracking-wider text-white/40">Evidence type</p>
                 <p className="mt-1 text-sm text-white">{profile.styleSummary.evidenceKind}</p>
+              </div>
+              <div>
+                <p className="text-xs uppercase tracking-wider text-white/40">
+                  Football observations
+                </p>
+                {profile.footballObservations.length > 0 ? (
+                  <div className="mt-2 overflow-x-auto">
+                    <table className="w-full min-w-[36rem] border-collapse text-sm">
+                      <thead>
+                        <tr className="text-left text-white/45">
+                          <th className="pb-2 pr-3">Concept</th>
+                          <th className="pb-2 pr-3">Usage</th>
+                          <th className="pb-2 pr-3">Evidence class</th>
+                          <th className="pb-2 pr-3">Season</th>
+                          <th className="pb-2 pr-3">Source</th>
+                          <th className="pb-2 pr-3">Verified date</th>
+                          <th className="pb-2">Confidence</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {profile.footballObservations.map((row) => (
+                          <tr
+                            key={`${row.concept}-${row.season}-${row.evidenceClass}`}
+                            className="border-t border-white/10 text-white/80"
+                          >
+                            <td className="py-2 pr-3">{row.concept}</td>
+                            <td className="py-2 pr-3">{row.usage}</td>
+                            <td className="py-2 pr-3">{row.evidenceClass}</td>
+                            <td className="py-2 pr-3">{row.season ?? "Unknown"}</td>
+                            <td className="py-2 pr-3">{row.source ?? "Not stored"}</td>
+                            <td className="py-2 pr-3">
+                              {row.lastVerifiedAt ? row.lastVerifiedAt.slice(0, 10) : "Not stored"}
+                            </td>
+                            <td className="py-2">{row.confidence}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-sm text-white/45">No stored football observations.</p>
+                )}
               </div>
               <div>
                 <p className="text-xs uppercase tracking-wider text-white/40">Stored tags</p>

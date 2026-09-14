@@ -10,7 +10,7 @@ import {
   VISIT_VERIFY_QUESTIONS,
 } from "./campus-lifestyle";
 import type { FitMapProgramSection } from "./paths";
-import { FITMAP_PROGRAM_SECTION_LABELS } from "./paths";
+import type { PublicProgramFootballObservation } from "@/lib/football/observations";
 
 export interface ProgramProfileView {
   targetId: string;
@@ -36,6 +36,7 @@ export interface ProgramProfileView {
     tags: string[];
     usableForAlignment: boolean;
   };
+  footballObservations: PublicProgramFootballObservation[];
 }
 
 const UNKNOWN_SECTION = "Not stored from an official source. Unknown until verified.";
@@ -48,6 +49,7 @@ export function buildProgramProfileView(input: {
   preferences?: FitMapPreferenceInput | null;
   schemeTags?: string[];
   evidenceClass?: "declared" | "observed" | "inferred" | "verified_feedback" | "unverified";
+  footballObservations?: PublicProgramFootballObservation[];
   now?: Date;
 }): ProgramProfileView {
   const sourceUrl = hasUsableSourceUrl(input.target) ? input.target.bestContactUrl.trim() : null;
@@ -140,5 +142,6 @@ export function buildProgramProfileView(input: {
       tags: style.knownTags,
       usableForAlignment: style.usableForAlignment,
     },
+    footballObservations: input.footballObservations ?? [],
   };
 }
