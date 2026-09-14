@@ -5,6 +5,9 @@ import {
 } from "@/lib/auth/api-guards";
 import { FITMAP_EVAL_DISCLAIMER } from "@/lib/fitmap/copy";
 import { evaluateFitMapForBoard } from "@/lib/fitmap/engine/evaluate-for-board";
+import { preferencesFromIntake } from "@/lib/fitmap/engine/evaluate";
+import { evaluateFitMapForBoardV2 } from "@/lib/football/eval-v2/evaluate-for-board";
+import { isOwnedAthleteUuid } from "@/lib/auth/owned-athlete-id";
 import { getFitMapSnapshotStore } from "@/lib/fitmap/get-snapshot-store";
 import { persistFitMapSnapshots } from "@/lib/fitmap/persist-snapshots";
 import { getCollegeUniverseStore } from "@/lib/college-universe/get-store";
@@ -38,8 +41,9 @@ export async function GET(request: Request, context: RouteContext) {
     return invalidSessionResponse();
   }
 
+  let access;
   try {
-    await requireApiOwnedSession(sessionId, "read", request);
+    access = await requireApiOwnedSession(sessionId, "read", request);
   } catch (error) {
     return ownershipErrorResponse(error);
   }
@@ -123,9 +127,45 @@ export async function GET(request: Request, context: RouteContext) {
       evaluations,
     });
 
+    let footballEvaluations: unknown[] = [];
+    try {
+      footballEvaluations = await evaluateFitMapForBoardV2({
+        sessionId,
+        athleteId: isOwnedAthleteUuid(access.athleteId) ? access.athleteId : null,
+        targets: targets.map((target) => ({
+          id: target.id,
+          organizationId: target.organizationId,
+          organizationName: target.organizationName,
+        })),
+        v1InputForTarget: (targetId) => {
+          const snapshot = evaluations.find((row) => row.targetId === targetId);
+          if (!snapshot) return null;
+          const target = targets.find((row) => row.id === targetId);
+          return {
+            preferences: preferencesFromIntake(session.intake),
+            program: {
+              sport: "football",
+              division: target?.opportunityLevel ?? null,
+              verificationStatus: target?.verificationStatus ?? "unverified",
+            },
+            school: target?.organizationId
+              ? schoolsByOrganizationId[target.organizationId] ?? null
+              : null,
+            boardTarget: {
+              targetId,
+              organizationName: target?.organizationName ?? snapshot.organizationName ?? "",
+            },
+          };
+        },
+      });
+    } catch {
+      footballEvaluations = [];
+    }
+
     return NextResponse.json({
       sessionId,
       evaluations,
+      footballEvaluations,
       persistedCount: persisted.saved.length,
       persistStatus: persisted.skippedReason,
       disclaimer: FITMAP_EVAL_DISCLAIMER,
