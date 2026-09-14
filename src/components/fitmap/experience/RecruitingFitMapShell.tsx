@@ -8,6 +8,7 @@ import { FITMAP_DISCLAIMER } from "@/lib/fitmap/copy";
 import {
   FITMAP_COLLEGES_PATH,
   FITMAP_COMPARE_PATH,
+  FITMAP_IDENTITY_PATH,
   FITMAP_SHORTLIST_PATH,
   RECRUITING_FITMAP_PATH,
   withFitMapSession,
@@ -23,6 +24,12 @@ const SUBNAV = [
     href: RECRUITING_FITMAP_PATH,
     label: "Explore",
     prefixes: [FITMAP_COLLEGES_PATH, `${RECRUITING_FITMAP_PATH}/programs`],
+  },
+  {
+    id: "identity",
+    href: FITMAP_IDENTITY_PATH,
+    label: "Identity",
+    prefixes: [FITMAP_IDENTITY_PATH],
   },
   {
     id: "shortlist",

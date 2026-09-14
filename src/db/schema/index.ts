@@ -25,3 +25,4 @@ export * from "./ownership";
 export * from "./intelligence-spine";
 export * from "./fitmap";
 export * from "./college-universe";
+export * from "./football-identity";
