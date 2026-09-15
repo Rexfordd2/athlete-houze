@@ -3,9 +3,10 @@
  * Read-only production Clerk class/instance check.
  * Never prints key values, emails, or Clerk user IDs.
  */
+import { existsSync } from "node:fs";
 import {
+  PRODUCTION_RELEASE_ENV_FILE,
   assertLiveClerkPair,
-  classifyClerkKey,
   loadProductionReleaseEnvFile,
   resolveProductionClerkInputs,
 } from "@/lib/deployment/load-production-release-env";
@@ -27,7 +28,7 @@ async function main() {
   const inputs = resolveProductionClerkInputs(fileEnv);
   console.log(`publishable_class=${inputs.publishableClass}`);
   console.log(`secret_class=${inputs.secretClass}`);
-  console.log(`release_env_file_present=${Object.keys(fileEnv).length > 0}`);
+  console.log(`release_env_file_present=${existsSync(PRODUCTION_RELEASE_ENV_FILE)}`);
   if (inputs.publishableClass !== "pk_live" || inputs.secretClass !== "sk_live") {
     console.log("same_production_instance=UNKNOWN");
     console.log("clerk_reachable=NO");
