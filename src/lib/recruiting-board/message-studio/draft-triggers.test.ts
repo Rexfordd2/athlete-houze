@@ -139,4 +139,23 @@ describe("event-driven message draft triggers", () => {
     expect(sql).toMatch(/Athlete Houze never sends/);
     expect(AI_UNAVAILABLE_PUBLIC.length).toBeGreaterThan(8);
   });
+
+  it("keeps draft-trigger POST athlete-owned, copy-only, and QA-safe", () => {
+    const route = readFileSync(
+      path.join(
+        process.cwd(),
+        "src/app/api/recruiting-board/[sessionId]/messages/draft-triggers/route.ts",
+      ),
+      "utf8",
+    );
+    expect(route).toContain("requireApiOwnedSession");
+    expect(route).toContain("suggestDraftTrigger");
+    expect(route).toContain("new_academic_update");
+    expect(route).toContain("new_profile_proof");
+    expect(route).not.toContain("coach_reply_logged");
+    expect(route).not.toContain("visit_invite");
+    expect(route).not.toContain("film_requested");
+    expect(route).toContain("send: false");
+    expect(route).not.toMatch(/SMTP|mailto|twilio/i);
+  });
 });
