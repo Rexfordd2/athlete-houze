@@ -58,8 +58,16 @@ export function RecruitingFitMapShell({
 
   return (
     <div className="space-y-4 overflow-x-hidden">
-      <header className="flex flex-col gap-3 border-b border-white/10 pb-3 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0">
+      <header
+        className="flex flex-col gap-3 border-b border-white/10 pb-3 lg:flex-row lg:items-end lg:justify-between lg:gap-6"
+        data-fitmap-header="true"
+      >
+        {/*
+         * Intro is flex-1 min-w-0 so it uses leftover row space. The section
+         * nav stays w-full while stacked, then lg:w-auto shrink-0 so it cannot
+         * steal 100% of a desktop row and collapse the copy to one character.
+         */}
+        <div className="min-w-0 flex-1" data-fitmap-intro="true">
           <h1 className="font-display text-xl leading-tight text-white sm:text-2xl">
             Recruiting FitMap
           </h1>
@@ -70,8 +78,9 @@ export function RecruitingFitMapShell({
         </div>
 
         <nav
-          className="flex w-full max-w-full shrink-0 gap-1 overflow-x-auto rounded-sm border border-white/10 bg-black/25 p-1"
+          className="flex w-full gap-1 overflow-x-auto rounded-sm border border-white/10 bg-black/25 p-1 lg:w-auto lg:max-w-none lg:shrink-0"
           aria-label="Recruiting FitMap sections"
+          data-fitmap-subnav="true"
         >
           {SUBNAV.map((item) => {
             const active =
@@ -83,6 +92,7 @@ export function RecruitingFitMapShell({
                 href={withFitMapSession(item.href, session)}
                 prefetch={false}
                 aria-current={active ? "page" : undefined}
+                data-fitmap-subnav-item={item.id}
                 className={cn(
                   "flex min-h-11 shrink-0 items-center rounded-sm px-3 font-hud text-sm font-semibold uppercase tracking-[0.08em] transition focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/70 sm:px-4",
                   active

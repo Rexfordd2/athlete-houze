@@ -14,6 +14,7 @@ import {
   offeredToolNames,
   signInWithAthleteRecord,
 } from "../helpers/authenticated-acceptance";
+import { assertFitMapIntroLayout } from "../helpers/fitmap-intro-layout";
 import {
   buildRecruitingBoardPayload,
   RECRUITING_INTAKE_DEFAULTS,
@@ -133,6 +134,7 @@ test.describe("athlete Home to Board to FitMap and back", () => {
         { waitUntil: "domcontentloaded" },
       );
       await expectNoLoadOrDenial(page, "FitMap colleges");
+      await assertFitMapIntroLayout(page, "FitMap colleges default viewport");
       const addShortlist = page.getByRole("button", {
         name: /add to shortlist/i,
       }).first();

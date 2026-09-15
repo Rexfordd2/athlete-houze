@@ -207,6 +207,21 @@ describe("FitMap surface contracts", () => {
     expect(middleware).toContain("isFitMapResearchOperatorApi");
   });
 
+  it("keeps the desktop intro in a growing column beside an auto-width section nav", () => {
+    const shell = read("src/components/fitmap/experience/RecruitingFitMapShell.tsx");
+    expect(shell).toContain("data-fitmap-header");
+    expect(shell).toContain("data-fitmap-intro");
+    expect(shell).toContain("data-fitmap-subnav-item");
+    expect(shell).toContain("flex flex-col gap-3");
+    expect(shell).toContain("lg:flex-row");
+    expect(shell).toContain("lg:gap-6");
+    expect(shell).toContain('className="min-w-0 flex-1"');
+    expect(shell).toContain(
+      'className="flex w-full gap-1 overflow-x-auto rounded-sm border border-white/10 bg-black/25 p-1 lg:w-auto lg:max-w-none lg:shrink-0"',
+    );
+    expect(shell).not.toContain("w-full max-w-full shrink-0");
+  });
+
   it("registers Recruiting FitMap as Guided/Beta until persistence ownership is proven", () => {
     expect(FEATURE_READINESS.fitmap).toBe("guided-demo");
     expect(SYSTEM_MODULES.some((module) => module.id === "fitmap")).toBe(true);

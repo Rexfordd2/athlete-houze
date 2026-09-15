@@ -104,6 +104,16 @@ describe("college universe surface contracts", () => {
 
     const coverageApi = read("src/app/api/college-universe/coverage/route.ts");
     expect(coverageApi).toContain("requireApiOperator");
+    expect(coverageApi).toContain("assertOperatorUiEnabled");
+    expect(coverageApi).toContain("ownershipErrorResponse");
+    expect(coverageApi).not.toContain("requireAuthenticatedIdentity");
+    /*
+     * Coverage is operator-only by design. A signed-in athlete is
+     * existence-hidden (404), which is NORMAL_ATHLETE_OPERATOR_COVERAGE_DENIED
+     * PASS — not a product defect. Do not expose this route to athletes.
+     */
+    const guards = read("src/lib/auth/api-guards.ts");
+    expect(guards).toContain('NextResponse.json({ error: "Not found" }, { status: 404 })');
   });
 
   it("does not mark Recruiting FitMap Live", () => {
