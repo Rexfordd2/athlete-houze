@@ -29,6 +29,8 @@
     "prod:migrate:0030": "tsx scripts/prod-backup-and-migrate-0030.ts",
     "prod:migrate:0031": "tsx scripts/prod-backup-and-migrate-0031.ts",
     "prod:migrate:0032": "tsx scripts/prod-backup-and-migrate-0032.ts",
+    "prod:migrate:fitmap-v2": "tsx scripts/prod-migrate-fitmap-v2.ts",
+    "prod:clerk:validate": "tsx scripts/validate-production-clerk.ts",
     "inspect:athlete-links": "tsx scripts/inspect-athlete-link-backfill.ts",
     "deployment:smoke": "tsx scripts/deployment-smoke.ts",
     "demo:smoke": "tsx scripts/demo-smoke.ts",

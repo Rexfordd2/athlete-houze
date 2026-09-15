@@ -20,6 +20,11 @@ import {
   scanArtifactForForbiddenPaths,
   scrubForbiddenArtifactPaths,
 } from "@/lib/deployment/artifact-guard";
+import {
+  loadProductionReleaseEnvFile,
+  productionBuildChildEnv,
+  resolveProductionClerkInputs,
+} from "@/lib/deployment/load-production-release-env";
 import { PRODUCTION_WRANGLER_CONFIG } from "@/lib/deployment/preview-environment";
 import { withBakedReleaseMarker } from "@/lib/deployment/release-marker";
 import {
@@ -41,12 +46,17 @@ function main() {
 
   console.log(`> Production OpenNext build using ${PRODUCTION_WRANGLER_CONFIG}`);
 
+  const releaseEnv = loadProductionReleaseEnvFile();
+  const clerk = resolveProductionClerkInputs(releaseEnv);
+  console.log(`> Production Clerk publishable class: ${clerk.publishableClass}`);
+  const childEnv = productionBuildChildEnv(clerk);
+
   const buildStatus = withBakedReleaseMarker(releaseSha, () => {
     const result = spawnSync("npx", ["opennextjs-cloudflare", "build"], {
       stdio: "inherit",
       shell: process.platform === "win32",
       env: {
-        ...process.env,
+        ...childEnv,
         ...(releaseSha
           ? { RELEASE_SHA: releaseSha, NEXT_PUBLIC_RELEASE_SHA: releaseSha }
           : {}),
