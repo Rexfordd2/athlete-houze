@@ -15,6 +15,7 @@ import {
   buildRecruiterMapRedirectTarget,
   buildRecruitingBoardAliasTarget,
   isAthleteNavPathActive,
+  projectAthleteNavGroups,
   projectAthleteTools,
 } from "./athlete-nav";
 
@@ -108,7 +109,18 @@ describe("athlete recruiting navigation", () => {
     expect(hrefs.some((h) => h.includes("recruiter-map"))).toBe(false);
     expect(new Set(labels).size).toBe(labels.length);
     expect(new Set(hrefs).size).toBe(hrefs.length);
-    expect(ATHLETE_NAV_GROUPS.map((g) => g.label)).toEqual(["Tools", "Account"]);
+    expect(ATHLETE_NAV_GROUPS.map((g) => g.label)).toEqual([
+      "Athlete Houze",
+      "Recruiting",
+      "Team",
+      "Account",
+    ]);
+    expect(ATHLETE_NAV_GROUPS.find((g) => g.id === "core")?.items.map((i) => i.id)).toEqual(
+      ["home", "athlete-graph", "intelligence", "autopilot", "passport"],
+    );
+    expect(
+      ATHLETE_NAV_GROUPS.find((g) => g.id === "recruiting")?.items.map((i) => i.id),
+    ).toEqual(["recruiting-board", "message-studio", "fitmap"]);
   });
 
   it("athlete nav excludes founder and operator tools", () => {
@@ -142,7 +154,7 @@ describe("athlete recruiting navigation", () => {
      * authorized projection of it rather than the raw live list — a coach must
      * not be offered `journey` destinations their ceiling withholds.
      */
-    expect(source).toContain("projectAthleteTools");
+    expect(source).toContain("projectAthleteNavGroups");
     expect(source).not.toContain("ATHLETE_TOOL_NAV_LIVE");
     expect(source).toContain("export function AthleteToolSidebar");
     expect(source).toContain("export function AthleteToolDrawer");
@@ -206,6 +218,10 @@ describe("athlete recruiting navigation", () => {
     expect(projectAthleteTools([])).toEqual([]);
     expect(projectAthleteTools(["highlights"]).map((item) => item.id)).toEqual([
       "highlights",
+    ]);
+    expect(projectAthleteNavGroups(["highlights"]).map((group) => group.id)).toEqual([
+      "team",
+      "account",
     ]);
 
     const context = readFileSync(
@@ -333,19 +349,31 @@ describe("athlete recruiting navigation", () => {
     expect(hrefs).not.toContain("/dashboard/pilot-proof");
     expect(hrefs).not.toContain("/dashboard/gtm-proof");
     expect(hrefs).not.toContain("/ecosystem-demo");
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "athlete-graph")?.href).toBe(
+      "/dashboard/athlete-graph",
+    );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "intelligence")?.href).not.toMatch(
+      /recruiting|fitmap/i,
+    );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "athlete-graph")?.href).not.toMatch(
+      /recruiting|fitmap/i,
+    );
+    expect(ATHLETE_PRODUCT_NAV.find((i) => i.id === "autopilot")?.href).not.toMatch(
+      /recruiting|fitmap/i,
+    );
   });
 
   it("every retained tool is a direct destination; nested workflows stay live", () => {
-    // Home plus the retained tools the customer decision keeps, in menu order.
+    // Home plus the retained tools. Athlete Houze core precedes recruiting domain.
     expect(ATHLETE_PRODUCT_NAV.filter((i) => i.id !== "settings").map((i) => i.id)).toEqual([
       "home",
+      "athlete-graph",
+      "intelligence",
+      "autopilot",
+      "passport",
       "recruiting-board",
       "message-studio",
       "fitmap",
-      "athlete-graph",
-      "intelligence",
-      "passport",
-      "autopilot",
       "support-team",
       "highlights",
     ]);

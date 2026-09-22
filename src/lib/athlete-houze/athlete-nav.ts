@@ -91,6 +91,47 @@ export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
     detail: "One next action with the reason behind it.",
   },
   {
+    id: "athlete-graph",
+    readResource: "journey",
+    label: "Athlete Graph",
+    href: "/dashboard/athlete-graph",
+    status: "live_beta",
+    title: "Athlete Graph",
+    subtitle: "Saved identity, sources, evidence, and progress",
+    detail: "The durable athlete record and its evidence.",
+    activePrefixes: ["/dashboard/profile", "/dashboard/progress"],
+  },
+  {
+    id: "intelligence",
+    readResource: "journey",
+    label: "Intelligence",
+    href: "/dashboard/intelligence",
+    status: "live_beta",
+    title: "Intelligence",
+    subtitle: "Current state, cross-source findings, and next actions",
+    detail: "What changed and what needs attention.",
+  },
+  {
+    id: "autopilot",
+    readResource: "journey",
+    label: "AI Autopilot",
+    href: "/dashboard/autopilot",
+    status: "live_beta",
+    title: "AI Autopilot",
+    subtitle: "Suggested next step and task queue",
+    detail: "Suggested next step and your task queue.",
+  },
+  {
+    id: "passport",
+    readResource: "journey",
+    label: "Athlete Passport",
+    href: "/dashboard/passport",
+    status: "live_beta",
+    title: "Athlete Passport",
+    subtitle: "Your saved portfolio and sharing controls",
+    detail: "Your portfolio preview, editing, and sharing.",
+  },
+  {
     id: "recruiting-board",
     readResource: "recruiting_board",
     label: "Recruiting Board",
@@ -127,47 +168,6 @@ export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
     subtitle: "Search programs, shortlist, and compare",
     detail: "Search the college universe and compare programs.",
     activePrefixes: [RECRUITING_FITMAP_PATH, FITMAP_LEGACY_PATH],
-  },
-  {
-    id: "athlete-graph",
-    readResource: "journey",
-    label: "Athlete Graph",
-    href: "/dashboard/athlete-graph",
-    status: "live_beta",
-    title: "Athlete Graph",
-    subtitle: "Saved identity, sources, evidence, and progress",
-    detail: "The durable athlete record and its evidence.",
-    activePrefixes: ["/dashboard/profile", "/dashboard/progress"],
-  },
-  {
-    id: "intelligence",
-    readResource: "journey",
-    label: "Intelligence",
-    href: "/dashboard/intelligence",
-    status: "live_beta",
-    title: "Intelligence",
-    subtitle: "Current state, cross-source findings, and next actions",
-    detail: "What changed and what needs attention.",
-  },
-  {
-    id: "passport",
-    readResource: "journey",
-    label: "Athlete Passport",
-    href: "/dashboard/passport",
-    status: "live_beta",
-    title: "Athlete Passport",
-    subtitle: "Your saved portfolio and sharing controls",
-    detail: "Your portfolio preview, editing, and sharing.",
-  },
-  {
-    id: "autopilot",
-    readResource: "journey",
-    label: "AI Autopilot",
-    href: "/dashboard/autopilot",
-    status: "live_beta",
-    title: "AI Autopilot",
-    subtitle: "Suggested next step and task queue",
-    detail: "Suggested next step and your task queue.",
   },
   {
     id: "support-team",
@@ -330,14 +330,60 @@ export const ATHLETE_PRODUCT_NAV: readonly AthleteNavItem[] = [
 /** Backwards-compatible alias for the preserved-but-unpromoted surfaces. */
 export const ATHLETE_NAV_PRESERVED: readonly AthleteNavItem[] = ATHLETE_NAV_COMPAT;
 
+function navItemById(id: string): AthleteNavItem {
+  const item = ATHLETE_TOOL_NAV.find((entry) => entry.id === id);
+  if (!item) {
+    throw new Error(`Athlete nav is missing registry item "${id}".`);
+  }
+  return item;
+}
+
 /**
- * Grouping for the mobile drawer and any grouped presentation. Derived from
- * the same registry — it is a view, not a second menu.
+ * Grouping for the sidebar and drawer. Same registry as the flat tool list —
+ * this is a view of Athlete Houze core vs recruiting domain, not a second menu.
  */
 export const ATHLETE_NAV_GROUPS: readonly AthleteNavGroup[] = [
-  { id: "tools", label: "Tools", items: ATHLETE_TOOL_NAV_LIVE },
+  {
+    id: "core",
+    label: "Athlete Houze",
+    items: [
+      navItemById("home"),
+      navItemById("athlete-graph"),
+      navItemById("intelligence"),
+      navItemById("autopilot"),
+      navItemById("passport"),
+    ],
+  },
+  {
+    id: "recruiting",
+    label: "Recruiting",
+    items: [
+      navItemById("recruiting-board"),
+      navItemById("message-studio"),
+      navItemById("fitmap"),
+    ],
+  },
+  {
+    id: "team",
+    label: "Team",
+    items: [navItemById("support-team"), navItemById("highlights")],
+  },
   { id: "account", label: "Account", items: ATHLETE_UTILITY_NAV },
-] as const;
+];
+
+/** Authorized projection of grouped nav. Empty groups are omitted. */
+export function projectAthleteNavGroups(
+  allowedToolIds: readonly string[] | null,
+): readonly AthleteNavGroup[] {
+  const allowed = new Set(projectAthleteTools(allowedToolIds).map((item) => item.id));
+  return ATHLETE_NAV_GROUPS.map((group) => ({
+    ...group,
+    items:
+      group.id === "account"
+        ? group.items
+        : group.items.filter((item) => allowed.has(item.id)),
+  })).filter((group) => group.items.length > 0);
+}
 
 /** Future athlete destinations — not linked until a live route exists. */
 export const ATHLETE_NAV_FUTURE: readonly AthleteNavItem[] = [] as const;

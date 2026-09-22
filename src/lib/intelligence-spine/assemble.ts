@@ -35,6 +35,7 @@ import {
   buildIntegrationInventory,
   extractSignalsFromReports,
   persistAthleteSignals,
+  upsertSignals,
   type AthleteSignal,
   type IntegrationInventoryItem,
 } from "@/lib/integrations";
@@ -149,6 +150,8 @@ export async function assembleAthleteIntelligence(
     viewerRole: StakeholderRole;
     persist?: boolean;
     aiInterpret?: (prompt: string) => Promise<unknown>;
+    /** Optional domain-adapter signals. Callers may pass FitMap/other adapters; this module never imports them. */
+    extraSignals?: AthleteSignal[];
   },
 ): Promise<IntelligenceBundle> {
   try {
@@ -171,7 +174,10 @@ export async function assembleAthleteIntelligence(
       reports,
       displayName: athlete?.displayName,
     });
-    const signals = extractSignalsFromReports(reports);
+    const signals = upsertSignals(
+      extractSignalsFromReports(reports),
+      opts.extraSignals ?? [],
+    );
     const sync = buildSyncStatus(reports);
     let nilConnection: Awaited<ReturnType<typeof loadNilRosterConnectionView>> | null =
       null;

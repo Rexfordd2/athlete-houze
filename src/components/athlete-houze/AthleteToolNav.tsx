@@ -12,10 +12,10 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {
-  ATHLETE_UTILITY_NAV,
   athleteNavHref,
   isAthleteNavPathActive,
-  projectAthleteTools,
+  projectAthleteNavGroups,
+  type AthleteNavGroup,
   type AthleteNavItem,
 } from "@/lib/athlete-houze/athlete-nav";
 import { normalizeRecruitingSessionId } from "@/lib/recruiting-board/session-id";
@@ -94,6 +94,49 @@ function ToolLink({
   );
 }
 
+function NavGroupList({
+  groups,
+  sessionId,
+  pathname,
+  onNavigate,
+}: {
+  groups: readonly AthleteNavGroup[];
+  sessionId: string | null;
+  pathname: string;
+  onNavigate?: () => void;
+}) {
+  return (
+    <>
+      {groups.map((group, index) => (
+        <div
+          key={group.id}
+          className={
+            index === 0
+              ? "space-y-1"
+              : "space-y-1 border-t border-white/10 pt-4"
+          }
+        >
+          <p className="px-3 font-hud text-[10px] uppercase tracking-[0.22em] text-muted">
+            {group.label}
+          </p>
+          <ul className="space-y-1">
+            {group.items.map((item) => (
+              <li key={item.id}>
+                <ToolLink
+                  item={item}
+                  sessionId={sessionId}
+                  pathname={pathname}
+                  onNavigate={onNavigate}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </>
+  );
+}
+
 /**
  * Destinations this viewer may open.
  *
@@ -120,7 +163,7 @@ export function AthleteToolSidebar({
 }: AthleteToolNavProps) {
   const pathname = usePathname();
   const sessionId = useSessionSelector();
-  const tools = projectAthleteTools(allowedToolIds);
+  const groups = projectAthleteNavGroups(allowedToolIds);
 
   return (
     <nav
@@ -129,25 +172,7 @@ export function AthleteToolSidebar({
       data-athlete-tool-sidebar="true"
     >
       <div className="sticky top-24 space-y-6">
-        <ul className="space-y-1">
-          {tools.map((item) => (
-            <li key={item.id}>
-              <ToolLink item={item} sessionId={sessionId} pathname={pathname} />
-            </li>
-          ))}
-        </ul>
-        <div className="space-y-1 border-t border-white/10 pt-4">
-          <p className="px-3 font-hud text-[10px] uppercase tracking-[0.22em] text-muted">
-            Account
-          </p>
-          <ul className="space-y-1">
-            {ATHLETE_UTILITY_NAV.map((item) => (
-              <li key={item.id}>
-                <ToolLink item={item} sessionId={sessionId} pathname={pathname} />
-              </li>
-            ))}
-          </ul>
-        </div>
+        <NavGroupList groups={groups} sessionId={sessionId} pathname={pathname} />
       </div>
     </nav>
   );
@@ -192,7 +217,7 @@ export function AthleteToolDrawer({
 }) {
   const pathname = usePathname();
   const sessionId = useSessionSelector();
-  const tools = projectAthleteTools(allowedToolIds);
+  const groups = projectAthleteNavGroups(allowedToolIds);
   // Keyed by pathname so a route change closes the drawer during render,
   // without an effect and without stealing focus from the new page.
   const [openForPath, setOpenForPath] = useState<string | null>(null);
@@ -377,36 +402,13 @@ export function AthleteToolDrawer({
                     Loading the tools you can open…
                   </p>
                 ) : (
-                  <ul className="space-y-1">
-                    {tools.map((item) => (
-                      <li key={item.id}>
-                        <ToolLink
-                          item={item}
-                          sessionId={sessionId}
-                          pathname={pathname}
-                          onNavigate={() => setOpen(false)}
-                        />
-                      </li>
-                    ))}
-                  </ul>
+                  <NavGroupList
+                    groups={groups}
+                    sessionId={sessionId}
+                    pathname={pathname}
+                    onNavigate={() => setOpen(false)}
+                  />
                 )}
-                <div className="space-y-1 border-t border-white/10 pt-4">
-                  <p className="px-3 font-hud text-[10px] uppercase tracking-[0.22em] text-muted">
-                    Account
-                  </p>
-                  <ul className="space-y-1">
-                    {ATHLETE_UTILITY_NAV.map((item) => (
-                      <li key={item.id}>
-                        <ToolLink
-                          item={item}
-                          sessionId={sessionId}
-                          pathname={pathname}
-                          onNavigate={() => setOpen(false)}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                </div>
               </div>
             </div>,
             document.body,

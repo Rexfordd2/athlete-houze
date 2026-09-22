@@ -19,7 +19,6 @@ import {
   INTELLIGENCE_TABS,
   resolveIntelligenceTab,
 } from "@/lib/intelligence-spine/intelligence-tabs";
-import { RECRUITING_FITMAP_PATH } from "@/lib/athlete-houze/athlete-nav";
 import { loadNextStep } from "@/lib/next-step/load-next-step";
 import {
   canReviewAutopilotForAthlete,
@@ -78,10 +77,10 @@ function FailureState({
         Back to Home
       </Link>
       <Link
-        href={RECRUITING_FITMAP_PATH}
+        href="/dashboard/athlete-graph"
         className="inline-flex min-h-11 items-center rounded-sm border border-gold/40 bg-gold/10 px-4 py-2 font-hud text-xs uppercase tracking-wider text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
       >
-        Open Recruiting FitMap
+        Open Athlete Graph
       </Link>
     </AthleteSurfaceState>
   );
@@ -135,7 +134,7 @@ export default async function IntelligencePage({
         <FailureState
           kind="empty"
           title="Intelligence is not ready yet"
-          body="This module has nothing to show yet. Recruiting FitMap and your saved work are unchanged. No private evidence was fabricated."
+          body="This module has nothing to show yet. Athlete Graph and your saved work are unchanged. No private evidence was fabricated."
         />
       );
     }
@@ -143,7 +142,7 @@ export default async function IntelligencePage({
         <FailureState
           kind="server-error"
           title="Intelligence could not load"
-          body="This is a temporary problem, not a missing profile. Your Recruiting FitMap and profile are unchanged — retry shortly."
+          body="This is a temporary problem, not a missing profile. Your Athlete Graph and profile are unchanged — retry shortly."
         />
     );
   }

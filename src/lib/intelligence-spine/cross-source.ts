@@ -304,6 +304,9 @@ export function analyzeCrossSource(opts: {
       ...evidenceFromTrend(vantaTrend!, "Vanta physical signal flat or down"),
       ...evidenceFromSignals(recruitingSignals, "Recruiting interest"),
     ];
+    const recruitingSources = [
+      ...new Set(recruitingSignals.map((signal) => signal.source)),
+    ];
     crossSystemInsights.push({
       id: "cross-processing-vs-first-step",
       layer: "cross_system",
@@ -312,11 +315,7 @@ export function analyzeCrossSource(opts: {
       evidence,
       confidence: recruitingPresent ? 0.72 : 0.64,
       freshness: "current",
-      sources: [
-        "gamespeed",
-        "vanta",
-        ...(recruitingPresent ? ["nil_roster"] : []),
-      ],
+      sources: ["gamespeed", "vanta", ...recruitingSources],
     });
     priorities.push({
       id: "priority-first-step",
