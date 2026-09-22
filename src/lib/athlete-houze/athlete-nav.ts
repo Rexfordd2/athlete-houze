@@ -135,7 +135,7 @@ export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
     href: "/dashboard/athlete-graph",
     status: "live_beta",
     title: "Athlete Graph",
-    subtitle: "Saved identity, evidence, and progress",
+    subtitle: "Saved identity, sources, evidence, and progress",
     detail: "The durable athlete record and its evidence.",
     activePrefixes: ["/dashboard/profile", "/dashboard/progress"],
   },
@@ -146,7 +146,7 @@ export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
     href: "/dashboard/intelligence",
     status: "live_beta",
     title: "Intelligence",
-    subtitle: "Findings, supporting evidence, and trends",
+    subtitle: "Current state, cross-source findings, and next actions",
     detail: "What changed and what needs attention.",
   },
   {

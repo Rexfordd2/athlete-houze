@@ -21,6 +21,7 @@ import {
   recordIngestLatency,
   recordIntelligenceMetric,
 } from "./observability";
+import { extractSignalsFromReport, persistAthleteSignals } from "@/lib/integrations";
 
 export type IngestResult =
   | {
@@ -276,6 +277,13 @@ export async function ingestAppReport(
         sourceApp: data.sourceApp,
         externalAthleteId: data.externalAthleteId,
       });
+    }
+    if (athleteId) {
+      try {
+        await persistAthleteSignals(db, extractSignalsFromReport(inserted));
+      } catch {
+        // athlete_signals may not be migrated on this deployment yet.
+      }
     }
   }
   recordIngestLatency(Date.now() - started);
