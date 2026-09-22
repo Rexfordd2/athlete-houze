@@ -33,10 +33,120 @@ describe("production deploy workflow", () => {
       path.join(process.cwd(), ".github/workflows/deploy-production.yml"),
       "utf8",
     );
-    expect(source).toMatch(/\n    steps:\n/);
+    const workflow = parseGitHubActionsWorkflow(source);
+
+    expect(workflow.triggers).toEqual(
+      expect.arrayContaining(["push", "workflow_dispatch"]),
+    );
+    expect(workflow.pushBranches).toContain("main");
+    expect(workflow.jobs.length).toBeGreaterThan(0);
+    expect(
+      workflow.jobs.some((job) => job.stepNames.length > 0),
+      "at least one job must have executable steps",
+    ).toBe(true);
+    expect(workflow.stepNames).toContain("Guard production dispatch to main");
     expect(source).toContain("Production dispatch is only allowed from main");
     expect(source).toContain("health.dbReachable !== true");
     expect(source).toContain("health.launchReady !== true");
     expect(source).toContain("authenticatedWorkflowReady");
   });
 });
+
+/**
+ * Minimal GitHub Actions workflow reader. Indentation-tolerant and
+ * line-ending-agnostic so Windows checkouts cannot fail a real safety check.
+ */
+function parseGitHubActionsWorkflow(source: string): {
+  triggers: string[];
+  pushBranches: string[];
+  jobs: Array<{ id: string; stepNames: string[] }>;
+  stepNames: string[];
+} {
+  const lines = source.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+  const triggers: string[] = [];
+  const pushBranches: string[] = [];
+  const jobs: Array<{ id: string; stepNames: string[] }> = [];
+  let section: "root" | "on" | "jobs" = "root";
+  let currentJob: { id: string; stepNames: string[] } | null = null;
+  let inPushBranches = false;
+  let inSteps = false;
+  let stepsIndent = 0;
+
+  for (const raw of lines) {
+    const indent = raw.match(/^ */)?.[0].length ?? 0;
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+
+    if (indent === 0 && line === "on:") {
+      section = "on";
+      inPushBranches = false;
+      inSteps = false;
+      continue;
+    }
+    if (indent === 0 && line === "jobs:") {
+      section = "jobs";
+      currentJob = null;
+      inSteps = false;
+      continue;
+    }
+    if (indent === 0 && line.endsWith(":")) {
+      section = "root";
+      inSteps = false;
+      continue;
+    }
+
+    if (section === "on") {
+      if (indent === 2 && line.endsWith(":")) {
+        const key = line.slice(0, -1);
+        triggers.push(key);
+        inPushBranches = key === "push";
+        continue;
+      }
+      if (indent === 2 && !line.includes(":")) {
+        triggers.push(line.replace(/,$/, ""));
+        continue;
+      }
+      if (inPushBranches && /branches:/.test(line)) {
+        const inline = line.match(/\[([^\]]+)\]/)?.[1];
+        if (inline) {
+          pushBranches.push(
+            ...inline.split(",").map((part) => part.trim().replace(/['"]/g, "")),
+          );
+        }
+      }
+      if (inPushBranches && indent >= 6 && line.startsWith("-")) {
+        pushBranches.push(line.replace(/^-+\s*/, "").replace(/['"]/g, ""));
+      }
+      continue;
+    }
+
+    if (section !== "jobs") continue;
+
+    if (indent === 2 && line.endsWith(":") && !line.startsWith("-")) {
+      currentJob = { id: line.slice(0, -1), stepNames: [] };
+      jobs.push(currentJob);
+      inSteps = false;
+      continue;
+    }
+    if (!currentJob) continue;
+
+    if (/^steps:\s*$/.test(line)) {
+      inSteps = true;
+      stepsIndent = indent;
+      continue;
+    }
+    if (inSteps && indent <= stepsIndent && !line.startsWith("-")) {
+      inSteps = false;
+    }
+    if (inSteps && indent > stepsIndent && line.startsWith("- name:")) {
+      currentJob.stepNames.push(line.replace(/^- name:\s*/, "").trim());
+    }
+  }
+
+  return {
+    triggers,
+    pushBranches,
+    jobs,
+    stepNames: jobs.flatMap((job) => job.stepNames),
+  };
+}

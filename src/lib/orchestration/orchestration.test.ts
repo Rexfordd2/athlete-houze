@@ -526,7 +526,8 @@ describe("production mutation guard blocks orchestration", () => {
 });
 
 describe("updateActionStatus server action completion guard", () => {
-  // Server-action dynamic import regularly approaches/exceeds 5s under suite load.
+  // Next.js server-action dynamic import is paid on first load. Measured
+  // ~15s under a full Windows vitest run; 15s left no remaining budget.
   it(
     "rejects completed status — must use completeAction",
     async () => {
@@ -537,7 +538,7 @@ describe("updateActionStatus server action completion guard", () => {
       expect(result.success).toBe(false);
       expect(result.error).toContain("completeAutopilotAction");
     },
-    15_000,
+    30_000,
   );
 });
 

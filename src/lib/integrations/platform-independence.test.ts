@@ -347,6 +347,14 @@ describe("FitMap adapter — recruiting domain feeds platform signals", () => {
       insight.evidence.some((item) => item.source === "recruiting_fitmap"),
     );
     expect(recruitingCited).toBe(true);
+    const insightSources = analysis.crossSystemInsights.flatMap((insight) => insight.sources);
+    expect(insightSources).toContain("recruiting_fitmap");
+    expect(insightSources).not.toContain("nil_roster");
+    expect(
+      analysis.crossSystemInsights.some((insight) =>
+        insight.evidence.some((item) => item.source === "nil_roster"),
+      ),
+    ).toBe(false);
   });
 });
 
@@ -405,5 +413,144 @@ describe("Campus Access is independent of FitMap", () => {
     });
     expect(JSON.stringify(rollup)).not.toMatch(/fitmap/i);
     expect(rollup.authorizedAthleteCount).toBe(1);
+  });
+});
+
+describe("empty / partial / stale / error states", () => {
+  it("zero integrations stay insufficient and do not invent a performance finding", () => {
+    const analysis = analyzeCrossSource({
+      reports: [],
+      graph: buildAthleteGraphFromReports([]),
+      momentum: computeSpineMomentum([]),
+      integrations: buildIntegrationInventory({ connectivity: [] }),
+      evidenceVersion: "empty",
+      signals: [],
+    });
+    expect(analysis.dataAdequacy).toBe("insufficient");
+    expect(analysis.crossSystemInsights).toEqual([]);
+    expect(analysis.nextBestActions[0]?.action).toMatch(
+      /connect or capture a vanta|freshness window|evidence capture/i,
+    );
+    expect(JSON.stringify(analysis.nextBestActions)).not.toMatch(/fitmap/i);
+  });
+
+  it("a single connected source is partial, not a poor-performance judgment", () => {
+    const reports = vantaPlusGameSpeedReports().filter((row) => row.sourceApp === "vanta");
+    const analysis = analyzeCrossSource({
+      reports,
+      graph: buildAthleteGraphFromReports(reports),
+      momentum: computeSpineMomentum(reports),
+      integrations: buildIntegrationInventory({
+        connectivity: [
+          {
+            sourceApp: "vanta",
+            status: "Connected",
+            reportCount: reports.length,
+            lastSuccessAt: daysAgo(1),
+            stale: false,
+            reason: "Linked reports present for this athlete.",
+          },
+        ],
+      }),
+      evidenceVersion: evidenceVersionFromReports(reports),
+    });
+    expect(analysis.dataAdequacy).toBe("partial");
+    expect(JSON.stringify(analysis)).not.toMatch(/poor performance|below average|failing/i);
+  });
+
+  it("FitMap-only evidence does not invent GameSpeed or Vanta measurements", () => {
+    const fitMapSignals = fitMapSignalsFromSnapshot({
+      athleteId: ATHLETE_NO_FITMAP,
+      decisions: [
+        {
+          id: "dec-only",
+          organizationName: "Example State",
+          decision: "shortlist",
+          updatedAt: daysAgo(1),
+        },
+      ],
+    });
+    const analysis = analyzeCrossSource({
+      reports: [],
+      graph: buildAthleteGraphFromReports([]),
+      momentum: computeSpineMomentum([]),
+      integrations: buildIntegrationInventory({ connectivity: [] }),
+      evidenceVersion: "fitmap-only",
+      signals: fitMapSignals,
+      recruiting: recruitingHintsFromFitMapSignals(fitMapSignals),
+    });
+    expect(analysis.crossSystemInsights).toEqual([]);
+    expect(JSON.stringify(analysis)).not.toMatch(/peakVelocity|gamespeed\.score/i);
+    expect(fitMapSignals.every((signal) => signal.source === "recruiting_fitmap")).toBe(true);
+  });
+
+  it("stale linked evidence is a freshness gap, not a declining metric", () => {
+    const stale = daysAgo(40);
+    const reports = [
+      asRow(
+        vantaAssessmentFixture({
+          eventId: "vanta-stale-only-001",
+          idempotencyKey: "vanta:stale-only:001",
+          athleteId: ATHLETE_NO_FITMAP,
+          occurredAt: stale,
+          reportedAt: stale,
+        }),
+      ),
+    ];
+    const analysis = analyzeCrossSource({
+      reports,
+      graph: buildAthleteGraphFromReports(reports),
+      momentum: computeSpineMomentum(reports),
+      integrations: buildIntegrationInventory({
+        connectivity: [
+          {
+            sourceApp: "vanta",
+            status: "Connected",
+            reportCount: 1,
+            lastSuccessAt: stale,
+            stale: true,
+            reason: "Freshest linked report is older than the stale window.",
+          },
+        ],
+      }),
+      evidenceVersion: evidenceVersionFromReports(reports),
+    });
+    expect(["stale", "partial", "insufficient"]).toContain(analysis.dataAdequacy);
+    expect(JSON.stringify(analysis.risks).toLowerCase()).not.toMatch(
+      /slow|weak|declining athlete/,
+    );
+  });
+
+  it("Intelligence empty-state copy does not send the athlete into FitMap", () => {
+    const page = readFileSync(
+      path.join(ROOT, "src/app/dashboard/intelligence/page.tsx"),
+      "utf8",
+    );
+    expect(page).not.toMatch(/RECRUITING_FITMAP_PATH|Open Recruiting FitMap/);
+    expect(page).toContain("/dashboard/athlete-graph");
+    expect(page).toContain("Open Athlete Graph");
+  });
+
+  it("Autopilot handoff keeps Intelligence actions proposed, human-approved, and copy/draft-only", () => {
+    const reports = vantaPlusGameSpeedReports();
+    const analysis = analyzeCrossSource({
+      reports,
+      graph: buildAthleteGraphFromReports(reports),
+      momentum: computeSpineMomentum(reports),
+      integrations: vantaGameSpeedInventory(),
+      evidenceVersion: evidenceVersionFromReports(reports),
+    });
+    const autopilot = mergeIntelligenceIntoAutopilot({
+      analysis,
+      fallback: buildAutopilotFromIntelligence({
+        reports,
+        graph: buildAthleteGraphFromReports(reports),
+        momentum: computeSpineMomentum(reports),
+      }),
+    });
+    expect(autopilot.notes.some((note) => /copy\/draft-only/i.test(note))).toBe(true);
+    expect(autopilot.actions.every((action) => action.status === "proposed")).toBe(true);
+    expect(autopilot.actions.some((action) => action.humanApprovalRequired)).toBe(true);
+    expect(JSON.stringify(autopilot)).not.toMatch(/send email|send sms|auto-message/i);
   });
 });

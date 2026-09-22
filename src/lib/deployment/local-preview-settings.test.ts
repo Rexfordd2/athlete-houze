@@ -145,13 +145,23 @@ describe("save command and test loader", () => {
     fs.symlinkSync(path.join(project, "node_modules"), path.join(root, "node_modules"), process.platform === "win32" ? "junction" : "dir");
     fs.writeFileSync(path.join(root, ".gitignore"), ".env*\nnode_modules/\n");
     fs.writeFileSync(path.join(root, "package.json"), '{"private":true}');
-    const git = spawnSync("git", ["init", "-q"], { cwd: root });
+    const git = spawnSync("git", ["init", "-q"], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 15_000,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     expect(git.status).toBe(0);
     return root;
   }
   function run(root: string, file: string, args: string[] = [], values: Record<string, string> = {}) {
     return spawnSync(process.execPath, ["--import", "tsx", path.join(root, file), ...args], {
-      cwd: path.join(root, "e2e"), encoding: "utf8",
+      cwd: path.join(root, "e2e"),
+      encoding: "utf8",
+      timeout: 25_000,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
       env: {
         PATH: process.env.PATH,
         SystemRoot: process.env.SystemRoot,
@@ -161,7 +171,7 @@ describe("save command and test loader", () => {
     });
   }
 
-  it("saves from supplied environment and reads it in a fresh process from a nested directory without echoing values", () => {
+  it("saves from supplied environment and reads it in a fresh process from a nested directory without echoing values", { timeout: 60_000 }, () => {
     const root = commandFixture();
     const values = { CLOUDFLARE_API_TOKEN: "SENTINEL_CF_TOKEN_$#", CLERK_SECRET_KEY: "sk_test_SENTINEL_SECRET", DATABASE_URL: "postgresql://fixture:sentinel@preview.test/db", NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_SENTINEL_PUBLIC" };
     const saved = run(root, "scripts/save-preview-env.ts", ["--from-env"], values);
