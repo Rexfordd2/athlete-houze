@@ -1,8 +1,6 @@
 name: Deploy Athlete Houze production
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -14,6 +12,7 @@ concurrency:
 
 jobs:
   verify-deploy-smoke:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: production
@@ -32,12 +31,12 @@ jobs:
       - name: Guard production dispatch to main
         shell: bash
         run: |
-          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${GITHUB_REF}" != "refs/heads/main" ]; then
-            echo "Production dispatch is only allowed from main. Refusing ${GITHUB_REF}."
+          if [ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ]; then
+            echo "Production deployment requires an explicit manual dispatch."
             exit 1
           fi
-          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ "${GITHUB_REF}" != "refs/heads/main" ]; then
-            echo "Production push deploys are only allowed from main."
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "Production dispatch is only allowed from main. Refusing ${GITHUB_REF}."
             exit 1
           fi
 
