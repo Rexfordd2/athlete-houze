@@ -3,6 +3,9 @@
  * Additive CREATE TABLE / INDEX IF NOT EXISTS. Does not wipe schema.
  * Does not touch production. Does not belong in the FitMap 0033–0037 migrator.
  * Uses .env.preview.local exclusively.
+ *
+ * Schema changes MUST use DATABASE_URL_UNPOOLED (direct Neon host).
+ * The runtime app continues to use pooled DATABASE_URL.
  */
 import dotenv from "dotenv";
 import { PRODUCTION_DATABASE_HOST_FINGERPRINT_DEFAULT } from "@/lib/deployment/preview-environment";
@@ -12,11 +15,22 @@ import postgres from "postgres";
 
 dotenv.config({ path: ".env.preview.local", override: true });
 
-const PROD_HOST =
-  process.env.PRODUCTION_DATABASE_HOST_FINGERPRINT?.trim().toLowerCase() ??
-  PRODUCTION_DATABASE_HOST_FINGERPRINT_DEFAULT;
 const EXPECTED_DB = "athlete_houze_football_beta_preview";
 const EXPECTED_HOST_FRAGMENT = "ep-spring-base-atxgcqmq";
+const EXPECTED_DIRECT_HOST =
+  "ep-spring-base-atxgcqmq.c-9.us-east-1.aws.neon.tech";
+
+function productionFingerprint(): string {
+  const configured = process.env.PRODUCTION_DATABASE_HOST_FINGERPRINT?.trim().toLowerCase();
+  // An inverted fingerprint that names the preview host must not classify
+  // the preview database as production.
+  if (configured && !configured.includes(EXPECTED_HOST_FRAGMENT)) {
+    return configured;
+  }
+  return PRODUCTION_DATABASE_HOST_FINGERPRINT_DEFAULT;
+}
+
+const PROD_HOST = productionFingerprint();
 
 const TAG = "0038_unified_operating_system";
 
@@ -46,11 +60,18 @@ function classifyUrl(url: string) {
   return { host, db };
 }
 
-function assertPreviewOnly(url: string) {
+function assertPreviewDirectMigrationUrl(url: string) {
   const { host, db } = classifyUrl(url);
-  if (db !== EXPECTED_DB) throw new Error(`REFUSE: unexpected db name`);
+  if (db === "neondb") throw new Error("REFUSE: neondb is not the preview database");
+  if (db !== EXPECTED_DB) throw new Error("REFUSE: unexpected db name");
   if (!host.includes(EXPECTED_HOST_FRAGMENT)) {
     throw new Error("REFUSE: host is not football-beta preview project");
+  }
+  if (host.includes("-pooler")) {
+    throw new Error("REFUSE: migration requires the direct/non-pooler preview host");
+  }
+  if (host !== EXPECTED_DIRECT_HOST) {
+    throw new Error("REFUSE: host is not the preview direct compute");
   }
   if (host === PROD_HOST || host.includes("ep-rough-shadow-adoal8x9")) {
     throw new Error("REFUSE: classified as production");
@@ -65,10 +86,13 @@ function assertPreviewOnly(url: string) {
 }
 
 async function main() {
-  const url = process.env.DATABASE_URL?.trim();
-  if (!url) throw new Error("DATABASE_URL missing in .env.preview.local");
-  const { host, db } = assertPreviewOnly(url);
+  const url = process.env.DATABASE_URL_UNPOOLED?.trim();
+  if (!url) {
+    throw new Error("DATABASE_URL_UNPOOLED missing in .env.preview.local");
+  }
+  const { host, db } = assertPreviewDirectMigrationUrl(url);
   console.log("Target classification: PASS");
+  console.log("  purpose: direct_unpooled_migration");
   console.log(`  host: ${host}`);
   console.log(`  db: ${db}`);
 
