@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -46,6 +47,36 @@ describe("production deploy workflow", () => {
     expect(deploySource).toContain("authenticatedWorkflowReady");
     expect(deploySource).toMatch(/environment:\s*production/);
     expect(deploySource).toContain("Verify required deployment configuration");
+  });
+
+  it("requires manual dispatch and rejects other events or branches before packaging", () => {
+    const normalized = deploySource.replace(/\r\n/g, "\n");
+    const triggerBlock = normalized.match(/^on:\n([\s\S]*?)(?=^\S)/m)?.[1];
+    expect(triggerBlock?.trim()).toBe("workflow_dispatch:");
+    expect(normalized).toContain(
+      "if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'",
+    );
+
+    const guard = normalized.match(
+      /- name: Guard production dispatch to main\n        shell: bash\n        run: \|\n([\s\S]*?)(?=\n      - name:)/,
+    )?.[1];
+    expect(guard).toBeDefined();
+    expect(normalized.indexOf("Guard production dispatch to main")).toBeLessThan(
+      normalized.indexOf("Build the Cloudflare package"),
+    );
+    for (const [event, ref, expectedStatus] of [
+      ["workflow_dispatch", "refs/heads/main", 0],
+      ["workflow_dispatch", "refs/heads/feature", 1],
+      ["workflow_dispatch", "refs/tags/main", 1],
+      ["push", "refs/heads/main", 1],
+      ["pull_request", "refs/heads/main", 1],
+    ] as const) {
+      const result = spawnSync("bash", ["-c", guard!], {
+        env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_REF: ref },
+        encoding: "utf8",
+      });
+      expect(result.status, event + " " + ref + ": " + result.stderr).toBe(expectedStatus);
+    }
   });
 
   it("keeps production Worker packaging on deploy, not PR verify", () => {
