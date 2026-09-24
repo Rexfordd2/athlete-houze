@@ -3,6 +3,7 @@ import type { GraphAudience } from "./visibility";
 
 export const ATHLETE_GRAPH_TABS = [
   { id: "profile", label: "Profile" },
+  { id: "sources", label: "Sources" },
   { id: "evidence", label: "Evidence" },
   { id: "progress", label: "Progress" },
 ] as const;

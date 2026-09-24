@@ -29,6 +29,16 @@ import {
   recordProjectionSuccess,
   recordIntelligenceMetric,
 } from "./observability";
+import { analyzeCrossSource, type IntelligenceAnalysis } from "./cross-source";
+import { mergeIntelligenceIntoAutopilot } from "./promote-actions";
+import {
+  buildIntegrationInventory,
+  extractSignalsFromReports,
+  persistAthleteSignals,
+  upsertSignals,
+  type AthleteSignal,
+  type IntegrationInventoryItem,
+} from "@/lib/integrations";
 
 export type SyncStatus = {
   sourceApp: string;
@@ -68,6 +78,9 @@ export type IntelligenceBundle = {
   momentum: ReturnType<typeof computeSpineMomentum>;
   autopilot: ReturnType<typeof buildAutopilotFromIntelligence>;
   briefs: StakeholderBrief[];
+  signals?: AthleteSignal[];
+  integrations?: IntegrationInventoryItem[];
+  analysis?: IntelligenceAnalysis;
   ai: { used: boolean; fallbackReason: string | null; stale: boolean };
   computation: {
     lastSuccessfulAt: string;
@@ -137,6 +150,8 @@ export async function assembleAthleteIntelligence(
     viewerRole: StakeholderRole;
     persist?: boolean;
     aiInterpret?: (prompt: string) => Promise<unknown>;
+    /** Optional domain-adapter signals. Callers may pass FitMap/other adapters; this module never imports them. */
+    extraSignals?: AthleteSignal[];
   },
 ): Promise<IntelligenceBundle> {
   try {
@@ -159,10 +174,51 @@ export async function assembleAthleteIntelligence(
       reports,
       displayName: athlete?.displayName,
     });
-    const autopilot = buildAutopilotFromIntelligence({
+    const signals = upsertSignals(
+      extractSignalsFromReports(reports),
+      opts.extraSignals ?? [],
+    );
+    const sync = buildSyncStatus(reports);
+    let nilConnection: Awaited<ReturnType<typeof loadNilRosterConnectionView>> | null =
+      null;
+    try {
+      nilConnection = await loadNilRosterConnectionView(db, opts.athleteId);
+    } catch {
+      nilConnection = null;
+    }
+    const connectivity = buildSourceConnectivity({
+      sync,
+      connections: nilConnection
+        ? [
+            {
+              sourceApp: "nil_roster",
+              status: nilConnection.status,
+              enrollmentKind: nilConnection.enrollmentKind,
+              consentedAt: nilConnection.consentedAt,
+              lastSyncAt: nilConnection.lastSyncAt,
+              productionReportCount: nilConnection.productionReportCount,
+              canaryReportCount: nilConnection.canaryReportCount,
+            },
+          ]
+        : [],
+    });
+    const integrations = buildIntegrationInventory({ connectivity });
+    const analysis = analyzeCrossSource({
+      reports,
+      graph,
+      momentum,
+      integrations,
+      evidenceVersion,
+      signals,
+    });
+    const fallbackAutopilot = buildAutopilotFromIntelligence({
       reports,
       momentum,
       graph,
+    });
+    const autopilot = mergeIntelligenceIntoAutopilot({
+      analysis,
+      fallback: fallbackAutopilot,
     });
 
     const { briefs, aiUsed, aiFallbackReason } = await generateStakeholderBriefs({
@@ -205,32 +261,14 @@ export async function assembleAthleteIntelligence(
           staleAfter: new Date(Date.now() + STALE_MS),
         });
       }
+
+      try {
+        await persistAthleteSignals(db, signals);
+      } catch {
+        // Signals table may not be migrated yet. Assembly still returns in-memory signals.
+      }
     }
 
-    const sync = buildSyncStatus(reports);
-    let nilConnection: Awaited<ReturnType<typeof loadNilRosterConnectionView>> | null =
-      null;
-    try {
-      nilConnection = await loadNilRosterConnectionView(db, opts.athleteId);
-    } catch {
-      nilConnection = null;
-    }
-    const connectivity = buildSourceConnectivity({
-      sync,
-      connections: nilConnection
-        ? [
-            {
-              sourceApp: "nil_roster",
-              status: nilConnection.status,
-              enrollmentKind: nilConnection.enrollmentKind,
-              consentedAt: nilConnection.consentedAt,
-              lastSyncAt: nilConnection.lastSyncAt,
-              productionReportCount: nilConnection.productionReportCount,
-              canaryReportCount: nilConnection.canaryReportCount,
-            },
-          ]
-        : [],
-    });
     const empty = reports.length === 0;
     const partial =
       sync
@@ -292,6 +330,9 @@ export async function assembleAthleteIntelligence(
       momentum,
       autopilot,
       briefs,
+      signals,
+      integrations,
+      analysis,
       ai: {
         used: aiUsed,
         fallbackReason: aiFallbackReason,

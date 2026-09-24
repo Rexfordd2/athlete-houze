@@ -2,6 +2,7 @@ import type { AthleteRelationshipType } from "@/db/schema";
 import type { StakeholderRole } from "./contract";
 import type { IntelligenceBundle } from "./assemble";
 import { canRoleReadEventType, canRoleReadGraphNode } from "./role-access";
+import { filterAnalysisForEvidence, type IntelligenceAnalysis } from "./cross-source";
 
 /**
  * The viewer role is derived from the caller's stored relationship to the
@@ -100,6 +101,27 @@ export function projectIntelligenceForRole(opts: {
       evidenceEventIds: keepEvidence(brief.evidenceEventIds),
     }));
 
+  const emptyAnalysis: IntelligenceAnalysis = {
+    currentState: [],
+    whatChanged: [],
+    crossSystemInsights: [],
+    opportunities: [],
+    risks: [],
+    priorities: [],
+    nextBestActions: [],
+    generatedAt: bundle.computation.lastSuccessfulAt,
+    evidenceVersion: bundle.evidenceVersion,
+    dataAdequacy: "insufficient",
+  };
+  const analysis = filterAnalysisForEvidence(
+    bundle.analysis ?? emptyAnalysis,
+    readableEvidenceIds,
+  );
+
+  const signals = (bundle.signals ?? []).filter((signal) =>
+    canRoleReadEventType(viewerRole, String(signal.metadata.eventType ?? "")),
+  );
+
   return {
     ...bundle,
     reports: visibleReports.map((report) =>
@@ -108,6 +130,9 @@ export function projectIntelligenceForRole(opts: {
     graph,
     autopilot,
     briefs,
+    signals,
+    integrations: bundle.integrations ?? [],
+    analysis,
     sync: includeDiagnostics ? bundle.sync : [],
     connectivity: includeDiagnostics ? bundle.connectivity : [],
     nilRosterConnection:

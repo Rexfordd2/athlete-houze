@@ -15,6 +15,7 @@ import type {
   GraphSupportingEvidence,
   GraphTrendRow,
 } from "@/lib/athlete-graph/load-graph-tab";
+import type { GraphSourcesTab } from "@/lib/athlete-graph/load-graph-sources";
 
 const DOMAIN_LABELS: Record<string, string> = {
   physical_capacity: "Physical capacity",
@@ -204,6 +205,90 @@ function ProfileTab({
             ))}
           </ul>
         )}
+      </Panel>
+    </div>
+  );
+}
+
+function SourcesTab({
+  integrations,
+  domains,
+  lastUpdatedAt,
+}: {
+  integrations: GraphSourcesTab["integrations"];
+  domains: GraphSourcesTab["domains"];
+  lastUpdatedAt: string | null;
+}) {
+  return (
+    <div className="space-y-8">
+      <Panel title="Connected sources" headingId="graph-sources">
+        <p className="text-sm text-muted">
+          {lastUpdatedAt
+            ? `Newest linked record ${formatDate(lastUpdatedAt)}.`
+            : "No linked source records yet. Planned products stay labeled Planned — they are not Connected."}
+        </p>
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+          {integrations.map((item) => (
+            <li
+              key={item.source}
+              className="rounded-sm border border-white/10 bg-black/20 p-4"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-sm text-white">{item.product}</p>
+                <p className="font-hud text-[10px] uppercase tracking-[0.12em] text-gold">
+                  {item.currentStatus}
+                </p>
+              </div>
+              <p className="mt-1 text-xs text-muted">
+                {item.lifecycle.replaceAll("_", " ")}
+                {item.lastSyncAt
+                  ? ` · last sync ${formatDate(item.lastSyncAt)}`
+                  : " · never synced"}
+                {item.writeAccess ? " · Houze can write" : " · ingest only"}
+              </p>
+              <p className="mt-2 text-xs text-white/70">{item.reason}</p>
+              {item.availableData.length > 0 ? (
+                <p className="mt-2 text-xs text-muted">
+                  Knows: {item.availableData.join(", ")}
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </Panel>
+
+      <Panel title="Athlete domains" headingId="graph-domains">
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {domains.map((node) => (
+            <li
+              key={node.id}
+              className="rounded-sm border border-white/10 px-4 py-3"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-sm text-white">{node.label}</p>
+                <p className="text-xs text-muted">{domainLabel(node.domain)}</p>
+              </div>
+              <p className="mt-1 text-xs text-muted">
+                {node.status} · {node.trend.replaceAll("_", " ")}
+                {node.confidence != null
+                  ? ` · confidence ${Math.round(node.confidence * 100)}%`
+                  : " · confidence unknown"}
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                Source: {node.sources.join(", ") || "none"}
+                {node.lastUpdatedAt
+                  ? ` · ${formatDate(node.lastUpdatedAt)}`
+                  : " · no timestamp"}
+                {` · ${node.evidenceCount} record${node.evidenceCount === 1 ? "" : "s"}`}
+              </p>
+              <p className="mt-2 text-xs">
+                <Link href="/dashboard/intelligence" className="text-gold underline">
+                  Open Intelligence for what this means
+                </Link>
+              </p>
+            </li>
+          ))}
+        </ul>
       </Panel>
     </div>
   );
@@ -423,6 +508,12 @@ function ProgressTab({
 export type AthleteGraphTabContent =
   | { tab: "profile"; identity: GraphIdentity; canEdit: boolean }
   | {
+      tab: "sources";
+      integrations: GraphSourcesTab["integrations"];
+      domains: GraphSourcesTab["domains"];
+      lastUpdatedAt: string | null;
+    }
+  | {
       tab: "evidence";
       observations: GraphEvidenceRow[];
       supporting: GraphSupportingEvidence[];
@@ -460,8 +551,8 @@ export function AthleteGraphWorkspace({
         </p>
         <h1 className="font-display text-2xl text-white sm:text-3xl">{displayName}</h1>
         <p className="max-w-2xl text-sm text-muted">
-          Everything saved about this athlete, with the date, unit, and source on
-          each record.
+          Connected systems, what they currently know, what changed, and where
+          each record came from.
         </p>
       </header>
 
@@ -478,6 +569,12 @@ export function AthleteGraphWorkspace({
           supporting={content.supporting}
           observationsTruncated={content.observationsTruncated}
           supportingTruncated={content.supportingTruncated}
+        />
+      ) : content.tab === "sources" ? (
+        <SourcesTab
+          integrations={content.integrations}
+          domains={content.domains}
+          lastUpdatedAt={content.lastUpdatedAt}
         />
       ) : content.tab === "progress" ? (
         <ProgressTab

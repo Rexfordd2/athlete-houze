@@ -55,3 +55,9 @@ export {
   type FitMapDecisionKind,
   type FitMapDecisionRecord,
 } from "./decisions";
+export {
+  fitMapSignalsFromSnapshot,
+  recruitingHintsFromFitMapSignals,
+  type FitMapSignalInput,
+  type FitMapSignalDecision,
+} from "./athlete-signal-adapter";

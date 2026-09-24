@@ -77,6 +77,7 @@ export const GRAPH_NODE_FIELD_KEYS: Record<string, IntelligenceFieldKey> = {
   recruiting_signal: "recruiting_profile",
   nil_readiness: "nil_readiness",
   brand_portfolio: "portfolio",
+  cognitive_gamespeed: "performance_summary",
 };
 
 export function canRoleReadGraphNode(role: StakeholderRole, nodeId: string): boolean {
@@ -93,6 +94,7 @@ export function canRoleReadGraphNode(role: StakeholderRole, nodeId: string): boo
 const EVENT_FIELD_RULES: Array<{ prefix: string; field: IntelligenceFieldKey }> = [
   { prefix: "recruiting.achievement", field: "achievements" },
   { prefix: "performance.", field: "performance_summary" },
+  { prefix: "gamespeed.", field: "performance_summary" },
   { prefix: "recruiting.", field: "recruiting_profile" },
   { prefix: "athlete.profile", field: "recruiting_profile" },
   { prefix: "nil.", field: "nil_readiness" },

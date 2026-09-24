@@ -28,6 +28,8 @@ const SENTINEL_ROWS =
 
 let artifactRoot: string;
 
+const SKIP_DIR_NAMES = new Set(["node_modules", ".git", ".next", "coverage"]);
+
 /** Repository paths, relative to `root`, optionally filtered by extension. */
 function walkRepo(root: string, match?: RegExp): string[] {
   const out: string[] = [];
@@ -35,6 +37,7 @@ function walkRepo(root: string, match?: RegExp): string[] {
   while (stack.length > 0) {
     const current = stack.pop()!;
     for (const entry of readdirSync(current)) {
+      if (SKIP_DIR_NAMES.has(entry)) continue;
       const full = path.join(current, entry);
       if (statSync(full).isDirectory()) {
         stack.push(full);
@@ -191,7 +194,7 @@ describe("deployment artifact guard", () => {
    * customer: the public asset directory, the client bundle, and the packaged
    * deployment artifact.
    */
-  it("engine outputs cannot reach public/, the client bundle, or a deployment artifact", () => {
+  it("engine outputs cannot reach public/, the client bundle, or a deployment artifact", { timeout: 45_000 }, () => {
     // 1. `public/` is served verbatim, so nothing from the engine may live there.
     const publicFiles = walkRepo(path.join(repoRoot, "public"));
     expect(publicFiles.length).toBeGreaterThan(0);

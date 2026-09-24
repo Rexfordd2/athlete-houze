@@ -16,6 +16,7 @@ import {
   loadGraphProfileTab,
   loadGraphProgressTab,
 } from "@/lib/athlete-graph/load-graph-tab";
+import { loadGraphSourcesTab } from "@/lib/athlete-graph/load-graph-sources";
 import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import { redirect } from "next/navigation";
@@ -57,6 +58,13 @@ export default async function AthleteGraphPage({
       ]);
       identity = profile;
       content = { tab: "evidence", ...evidence };
+    } else if (tab === "sources") {
+      const [profile, sources] = await Promise.all([
+        withDbTimeout(loadGraphProfileTab(db, access.athleteId), 6_000, "Athlete Graph"),
+        withDbTimeout(loadGraphSourcesTab(db, access.athleteId), 6_000, "Athlete Graph"),
+      ]);
+      identity = profile;
+      content = { tab: "sources", ...sources };
     } else if (tab === "progress") {
       const [profile, progress, graph] = await Promise.all([
         withDbTimeout(loadGraphProfileTab(db, access.athleteId), 6_000, "Athlete Graph"),

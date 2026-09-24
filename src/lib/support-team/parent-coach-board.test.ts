@@ -23,7 +23,9 @@ import type {
 const ROOT = process.cwd();
 
 function read(relative: string): string {
-  return readFileSync(path.join(ROOT, relative), "utf8");
+  return readFileSync(path.join(ROOT, relative), "utf8")
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n");
 }
 
 function link(

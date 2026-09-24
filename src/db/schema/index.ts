@@ -28,3 +28,4 @@ export * from "./college-universe";
 export * from "./football-identity";
 export * from "./program-football-observations";
 export * from "./opportunity-momentum";
+export * from "./access";

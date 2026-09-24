@@ -123,6 +123,7 @@ function FindingsTab({ bundle }: { bundle: ProjectedIntelligenceBundle }) {
   const missingProof = bundle.graph.nodes.filter(
     (node) => node.evidenceCount === 0,
   );
+  const analysis = bundle.analysis;
 
   return (
     <div className="space-y-8">
@@ -171,6 +172,94 @@ function FindingsTab({ bundle }: { bundle: ProjectedIntelligenceBundle }) {
         )}
       </section>
 
+      {analysis ? (
+        <section aria-labelledby="cross-source-heading" className="space-y-6">
+          <SectionHeading id="cross-source-heading">
+            Cross-source Intelligence
+          </SectionHeading>
+          <p className="text-sm text-muted">
+            Data adequacy: {analysis.dataAdequacy.replaceAll("_", " ")}. Stale or
+            missing sources are named as gaps — they are never scored as poor
+            metrics.
+          </p>
+          {analysis.crossSystemInsights.length > 0 ? (
+            <div className="space-y-3">
+              <p className="text-xs uppercase tracking-[0.15em] text-muted">
+                Relationships between sources
+              </p>
+              {analysis.crossSystemInsights.map((insight) => (
+                <article
+                  key={insight.id}
+                  className="glass-hud space-y-2 rounded-sm border border-gold/25 p-4"
+                >
+                  <p className="text-sm text-white">{insight.title}</p>
+                  <p className="text-sm text-white/80">{insight.body}</p>
+                  <details>
+                    <summary className="cursor-pointer text-xs text-gold">
+                      Evidence ({insight.evidence.length}) ·{" "}
+                      {insight.sources.join(", ")} · confidence{" "}
+                      {Math.round(insight.confidence * 100)}%
+                    </summary>
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted">
+                      {insight.evidence.map((item) => (
+                        <li key={`${insight.id}-${item.eventId}`}>
+                          {item.source} · {item.signalType} · {item.summary} ·{" "}
+                          {item.timestamp
+                            ? new Date(item.timestamp).toLocaleDateString()
+                            : "no timestamp"}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-muted">
+              No cross-source relationship fired. That requires current evidence
+              from more than one linked source — it is not inferred from a
+              single summary.
+            </p>
+          )}
+          {analysis.opportunities.length > 0 ? (
+            <div className="space-y-2">
+              <p className="text-xs uppercase tracking-[0.15em] text-muted">
+                Opportunities
+              </p>
+              {analysis.opportunities.map((insight) => (
+                <p key={insight.id} className="text-sm text-white">
+                  {insight.title}: {insight.body}
+                </p>
+              ))}
+            </div>
+          ) : null}
+          {analysis.risks.length > 0 ? (
+            <div className="space-y-2">
+              <p className="text-xs uppercase tracking-[0.15em] text-muted">
+                Risks / gaps
+              </p>
+              {analysis.risks.map((insight) => (
+                <p key={insight.id} className="text-sm text-amber-100">
+                  {insight.title}: {insight.body}
+                </p>
+              ))}
+            </div>
+          ) : null}
+          {analysis.priorities.length > 0 ? (
+            <div className="space-y-2">
+              <p className="text-xs uppercase tracking-[0.15em] text-muted">
+                Priorities
+              </p>
+              <ol className="list-decimal space-y-1 pl-5 text-sm text-white">
+                {analysis.priorities.map((insight) => (
+                  <li key={insight.id}>{insight.title}</li>
+                ))}
+              </ol>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
       {/*
         The action belongs directly under the finding it comes from. What is
         still missing is real, but it is background for the reader, so it sits
@@ -186,7 +275,25 @@ function FindingsTab({ bundle }: { bundle: ProjectedIntelligenceBundle }) {
               className="glass-hud rounded-sm border border-white/10 p-4"
             >
               <p className="text-sm text-white">{action.action}</p>
-              <p className="mt-1 text-xs text-muted">{action.reason}</p>
+                  <p className="mt-1 text-xs text-muted">{action.reason}</p>
+                  {bundle.analysis?.nextBestActions
+                    .find((nba) => `intel:${nba.id}` === action.id)
+                    ?.evidence.length ? (
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-xs text-gold">
+                        Why this action
+                      </summary>
+                      <ul className="mt-1 list-disc pl-5 text-xs text-muted">
+                        {bundle.analysis.nextBestActions
+                          .find((nba) => `intel:${nba.id}` === action.id)!
+                          .evidence.map((item) => (
+                            <li key={item.eventId}>
+                              {item.source}: {item.summary}
+                            </li>
+                          ))}
+                      </ul>
+                    </details>
+                  ) : null}
               <p className="mt-2 text-xs text-muted">
                 Owner {action.owner} · {action.priority} ·{" "}
                 {action.recommendedCadence}
@@ -495,8 +602,8 @@ export function IntelligenceDashboard({
           {bundle.displayName}
         </h1>
         <p className="max-w-2xl text-sm text-muted">
-          What changed, what evidence supports it, what is missing, and what to do
-          next — derived only from accepted evidence you are authorized to read.
+          Current state, what changed, how sources relate, and what to do next —
+          derived only from accepted evidence you are authorized to read.
         </p>
         <Link
           href={MESSAGE_STUDIO_PATH}

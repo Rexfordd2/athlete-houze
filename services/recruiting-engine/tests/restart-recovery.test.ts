@@ -28,6 +28,27 @@ const SAFE_RESULT = parsedWeeklyPackageToEngineResult(
   buildDevSeedWeeklyPackage("web-athlete-restart-test"),
 );
 
+async function waitForPersistedJobStatus(
+  dataDir: string,
+  jobId: string,
+  expected: string[],
+) {
+  await vi.waitFor(async () => {
+    const jobsDir = path.join(dataDir, "jobs");
+    const files = await readdir(jobsDir).catch(() => []);
+    const raw = await Promise.all(
+      files
+        .filter((file) => file.endsWith(".json"))
+        .map(async (file) => {
+          const text = await readFile(path.join(jobsDir, file), "utf8");
+          return JSON.parse(text) as { jobId?: string; status?: string };
+        }),
+    );
+    const persisted = raw.find((job) => job.jobId === jobId);
+    expect(expected).toContain(persisted?.status);
+  });
+}
+
 const EMPTY_RESULT = {
   ...SAFE_RESULT,
   best_25_targets: [],
@@ -76,6 +97,11 @@ describe("recruiting engine restart recovery", () => {
       expect(job?.status).toBe("completed");
       expect(job?.result?.best_25_targets.length).toBeGreaterThan(0);
     });
+    // In-memory completion can land before the Windows atomic rename finishes.
+    // Opening a second store too early still reads `running` and recovers it as
+    // interrupted/failed — the same durable-write race the empty-package test
+    // already waits out.
+    await waitForPersistedJobStatus(dataDir, created.jobId, ["completed"]);
 
     const second = await buildQueue(dataDir);
     const job = second.getJob(created.jobId);
@@ -189,6 +215,7 @@ describe("recruiting engine restart recovery", () => {
     await vi.waitFor(() => {
       expect(first.getJob(a.jobId)?.status).toBe("completed");
     });
+    await waitForPersistedJobStatus(dataDir, a.jobId, ["completed"]);
 
     const second = await buildQueue(dataDir);
     const b = await second.createJob(SAMPLE_REQUEST, {

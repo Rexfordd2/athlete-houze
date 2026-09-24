@@ -73,6 +73,13 @@ const NODE_DEFS: Array<{
     eventPrefixes: ["portfolio.", "brand.", "athlete.profile"],
     sourceApp: "nil_roster",
   },
+  {
+    id: "cognitive_gamespeed",
+    label: "Cognitive / GameSpeed",
+    domain: "game_processing",
+    eventPrefixes: ["gamespeed."],
+    sourceApp: "gamespeed",
+  },
 ];
 
 function matchesNode(report: AppReportRow, def: (typeof NODE_DEFS)[number]): boolean {

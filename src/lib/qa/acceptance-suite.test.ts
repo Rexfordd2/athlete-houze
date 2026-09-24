@@ -2,6 +2,10 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+function toPosix(relative: string): string {
+  return relative.split(path.sep).join("/");
+}
+
 function read(relative: string): string {
   return readFileSync(path.join(process.cwd(), relative), "utf8");
 }
@@ -13,7 +17,7 @@ function walk(dir: string, out: string[] = []): string[] {
       walk(relative, out);
       continue;
     }
-    if (relative.endsWith(".ts")) out.push(relative);
+    if (relative.endsWith(".ts")) out.push(toPosix(relative));
   }
   return out;
 }

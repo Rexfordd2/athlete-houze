@@ -47,6 +47,7 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/dashboard/passport(.*)",
   "/dashboard/highlights(.*)",
   "/dashboard/intelligence(.*)",
+  "/dashboard/campus-access(.*)",
   "/dashboard/proof-sprint(.*)",
   "/dashboard/parent-summary(.*)",
   // Session-scoped board APIs only — do not match static siblings like
@@ -67,6 +68,7 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/api/passport/publish(.*)",
   "/api/passport/share-link(.*)",
   "/api/athletes/(.*)/intelligence(.*)",
+  "/api/campus/(.*)",
   "/api/orchestration/run(.*)",
   "/api/agents/(.*)",
   "/api/autopilot-actions/(.*)",
