@@ -10,9 +10,16 @@
  *   PRODUCTION_0038_CONFIRMATION=confirmed_production_0038   live production
  *   PRODUCTION_0038_REHEARSAL=confirmed_clone_rehearsal      Neon branch clone
  *
- * `--check-only` performs static validation and never opens a connection.
+ * Rehearsal additionally requires PRODUCTION_0038_REHEARSAL_ENDPOINT_ID to
+ * name the exact clone endpoint, so "any non-production Neon endpoint" is not
+ * enough to run.
  *
- * Never prints DATABASE_URL, passwords, or query parameters.
+ * `--check-only` performs static validation and never opens a connection. It
+ * exits 0 with PROD_0038_CHECK_ONLY_PASS or non-zero with
+ * PROD_0038_CHECK_ONLY_REFUSED, so it is usable as a CI gate.
+ *
+ * Never prints DATABASE_URL, passwords, or query parameters. pg_dump receives
+ * its credentials through the child environment, never through argv.
  */
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -22,6 +29,7 @@ import dotenv from "dotenv";
 import postgres from "postgres";
 import {
   BASELINE_COUNT_TABLES,
+  CHECK_ONLY_REFUSED_MARKER,
   MIGRATION_0038_FILE,
   MIGRATION_0038_FOREIGN_KEYS,
   MIGRATION_0038_INDEXES,
@@ -29,12 +37,17 @@ import {
   MIGRATION_0038_PREREQUISITE_TABLES,
   MIGRATION_0038_TABLES,
   MIGRATION_0038_TAG,
+  buildPgDumpChildEnv,
+  buildPgDumpInvocation,
   classifyMigrationState,
   compareCounts,
+  evaluateCheckOnly,
   inspectMigrationSql,
   resolveMigrationMode,
   resolvePgDumpBinary,
+  sanitizePgDumpError,
   splitMigrationStatements,
+  validateJournalStampCount,
   type CountRow,
 } from "@/lib/deployment/migration-0038";
 import { formatMigrationTarget } from "@/lib/deployment/migration-target";
@@ -56,9 +69,18 @@ function fail(message: string, reasons: readonly string[] = []): never {
   process.exit(1);
 }
 
+function refuseCheckOnly(reasons: readonly string[]): never {
+  console.error("\ntarget check: REFUSE");
+  for (const reason of reasons) console.error(`  - ${reason}`);
+  console.error(`\n${CHECK_ONLY_REFUSED_MARKER} (no connection opened, no changes made)`);
+  process.exit(1);
+}
+
 function readMigrationBody(): string {
   if (!existsSync(MIGRATION_0038_FILE)) {
-    fail(`migration file missing: ${MIGRATION_0038_FILE}`);
+    const reason = `migration file missing: ${MIGRATION_0038_FILE}`;
+    if (CHECK_ONLY) refuseCheckOnly([reason]);
+    fail(reason);
   }
   return readFileSync(MIGRATION_0038_FILE, "utf8");
 }
@@ -78,15 +100,34 @@ function createBackup(connectionUrl: string, label: string): string {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const file = path.join(BACKUP_DIR, `${label}-pre-0038-${stamp}.dump`);
 
-  const result = spawnSync(
-    resolution.binary,
-    ["--format=custom", "--no-owner", "--no-acl", `--file=${file}`, connectionUrl],
-    { stdio: ["ignore", "pipe", "pipe"] },
-  );
+  const built = buildPgDumpInvocation({
+    binary: resolution.binary,
+    connectionUrl,
+    outputFile: file,
+  });
+  if (!built.invocation) fail(`pg_dump connection parameters unusable: ${built.error}`);
+  const invocation = built.invocation;
+  const { PGHOST, PGPORT, PGDATABASE, PGSSLMODE } = invocation.credentialEnv;
+  console.log(`pg_dump target: ${PGHOST}:${PGPORT}/${PGDATABASE} sslmode=${PGSSLMODE}`);
+  console.log("pg_dump credentials: child environment (libpq), not argv");
+
+  const result = spawnSync(invocation.binary, invocation.args, {
+    stdio: ["ignore", "pipe", "pipe"],
+    env: buildPgDumpChildEnv(process.env, invocation.credentialEnv),
+  });
+  if (result.error) {
+    fail("pg_dump could not be executed", [
+      sanitizePgDumpError(result.error.message, { secrets: invocation.secrets }),
+    ]);
+  }
   if (result.status !== 0) {
-    const stderr = result.stderr?.toString("utf8") ?? "";
-    // stderr may echo the connection string; report only a trimmed reason.
-    fail(`pg_dump failed with status ${result.status}`, [stderr.slice(0, 200)]);
+    const status =
+      result.status === null ? `signal ${result.signal ?? "unknown"}` : String(result.status);
+    fail(`pg_dump exited with status ${status}`, [
+      `stderr (sanitized): ${sanitizePgDumpError(result.stderr?.toString("utf8"), {
+        secrets: invocation.secrets,
+      })}`,
+    ]);
   }
   if (!existsSync(file)) fail("backup file was not created");
   const bytes = statSync(file).size;
@@ -99,7 +140,7 @@ function createBackup(connectionUrl: string, label: string): string {
 
 async function main() {
   console.log(`=== ${MIGRATION_0038_TAG} runner ===`);
-  console.log(CHECK_ONLY ? "mode: CHECK-ONLY (no connection)" : "");
+  if (CHECK_ONLY) console.log("mode: CHECK-ONLY (no connection)");
 
   // --- 1. Static SQL safety, before any target or network work. ------------
   const body = readMigrationBody();
@@ -111,8 +152,11 @@ async function main() {
     return acc;
   }, {});
   for (const [cls, count] of Object.entries(tally)) console.log(`  ${cls}: ${count}`);
-  if (!inspection.safe) fail("migration body failed additive safety validation", inspection.violations);
-  console.log("additive safety: PASS");
+  // Check-only reports every reason at once, so it defers the exit to the gate.
+  if (!inspection.safe && !CHECK_ONLY) {
+    fail("migration body failed additive safety validation", inspection.violations);
+  }
+  console.log(`additive safety: ${inspection.safe ? "PASS" : "FAIL"}`);
 
   const hash = createHash("sha256").update(body).digest("hex");
   console.log(`migration sha256: ${hash.slice(0, 16)}...`);
@@ -122,6 +166,7 @@ async function main() {
     databaseUrl: process.env.DATABASE_URL,
     productionConfirmation: process.env.PRODUCTION_0038_CONFIRMATION,
     rehearsalConfirmation: process.env.PRODUCTION_0038_REHEARSAL,
+    rehearsalEndpointId: process.env.PRODUCTION_0038_REHEARSAL_ENDPOINT_ID,
     productionHostFingerprint: process.env.PRODUCTION_DATABASE_HOST_FINGERPRINT,
   });
 
@@ -132,12 +177,10 @@ async function main() {
   }
 
   if (CHECK_ONLY) {
-    console.log(
-      resolution.allowed
-        ? "\ntarget check: PASS"
-        : `\ntarget check: REFUSE\n  - ${resolution.reasons.join("\n  - ")}`,
-    );
-    console.log("\nPROD_0038_CHECK_ONLY_OK (no connection opened, no changes made)");
+    const outcome = evaluateCheckOnly({ inspection, resolution });
+    if (!outcome.passed) refuseCheckOnly(outcome.reasons);
+    console.log("\ntarget check: PASS");
+    console.log(`\n${outcome.marker} (no connection opened, no changes made)`);
     return;
   }
 
@@ -184,22 +227,27 @@ async function main() {
     const stamped = await sql<{ n: number }[]>`
       select count(*)::int as n from drizzle.__drizzle_migrations where hash=${hash}
     `;
+    const journalStampCount = stamped[0]?.n ?? 0;
     const existing = await sql<{ table_name: string }[]>`
       select table_name from information_schema.tables
       where table_schema='public' and table_name in ${sql(MIGRATION_0038_TABLES as unknown as string[])}
     `;
     const state = classifyMigrationState({
-      hashStamped: (stamped[0]?.n ?? 0) > 0,
+      journalStampCount,
       existingTables: existing.map((r) => r.table_name),
     });
 
     console.log(`\n--- migration state ---`);
+    console.log(`journal entries for this hash: ${journalStampCount} (exactly 1 required)`);
     console.log(`state: ${state.state}`);
     console.log(`detail: ${state.detail}`);
 
     if (state.state === "PARTIAL_OR_SUSPICIOUS") {
-      fail("refusing to repair an unexplained partial state", [
-        `already present: ${state.presentTables.join(", ")}`,
+      fail("refusing to continue from an unexplained journal or schema state", [
+        state.detail,
+        state.presentTables.length > 0
+          ? `already present: ${state.presentTables.join(", ")}`
+          : "no 0038 tables present",
         "inspect the database manually; this runner never auto-repairs",
       ]);
     }
@@ -209,10 +257,7 @@ async function main() {
       if (missing.length > 0) {
         fail("hash is stamped but expected objects are missing", missing);
       }
-      const dupes = await sql<{ n: number }[]>`
-        select count(*)::int as n from drizzle.__drizzle_migrations where hash=${hash}
-      `;
-      console.log(`journal entries for this hash: ${dupes[0]?.n ?? 0}`);
+      console.log(`journal: ${state.journalStamp.reason}`);
       console.log("schema verification: PASS");
       console.log("\nno backup taken, no DDL executed, no journal entry added");
       console.log(`PROD_0038_MIGRATE_ALREADY_APPLIED mode=${mode}`);
@@ -253,10 +298,9 @@ async function main() {
     const stampCount = await sql<{ n: number }[]>`
       select count(*)::int as n from drizzle.__drizzle_migrations where hash=${hash}
     `;
-    if ((stampCount[0]?.n ?? 0) !== 1) {
-      fail(`journal stamp appears ${stampCount[0]?.n ?? 0} times; expected exactly 1`);
-    }
-    console.log("journal: exactly one entry for 0038");
+    const stampCheck = validateJournalStampCount(stampCount[0]?.n ?? 0);
+    if (!stampCheck.valid) fail(stampCheck.reason);
+    console.log(`journal: ${stampCheck.reason}`);
 
     console.log(`\n--- data preservation ---`);
     const after = await tableCounts(sql);

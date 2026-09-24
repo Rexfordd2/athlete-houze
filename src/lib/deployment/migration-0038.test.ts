@@ -2,28 +2,40 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   BASELINE_COUNT_TABLES,
+  CHECK_ONLY_PASS_MARKER,
+  CHECK_ONLY_REFUSED_MARKER,
   EXPECTED_DATABASE_NAME,
   MIGRATION_0038_FILE,
   MIGRATION_0038_FOREIGN_KEYS,
   MIGRATION_0038_INDEXES,
   MIGRATION_0038_TABLES,
   MIGRATION_0038_TAG,
+  PG_LIBPQ_ENV_KEYS,
   PRODUCTION_0038_CONFIRMATION_VALUE,
+  PRODUCTION_0038_REHEARSAL_ENDPOINT_ID_VAR,
   PRODUCTION_0038_REHEARSAL_VALUE,
   WINDOWS_PG_DUMP_FALLBACK,
+  buildPgDumpChildEnv,
+  buildPgDumpInvocation,
   classifyMigrationState,
   classifyStatement,
   compareCounts,
+  evaluateCheckOnly,
   inspectMigrationSql,
   resolveMigrationMode,
   resolvePgDumpBinary,
+  resolveRehearsalEndpointBinding,
+  sanitizePgDumpError,
   splitMigrationStatements,
+  validateJournalStampCount,
 } from "./migration-0038";
 
-const PROD_DIRECT = `postgresql://u:secret@ep-rough-shadow-adoal8x9.c-2.us-east-1.aws.neon.tech/${EXPECTED_DATABASE_NAME}`;
-const PROD_POOLED = `postgresql://u:secret@ep-rough-shadow-adoal8x9-pooler.c-2.us-east-1.aws.neon.tech/${EXPECTED_DATABASE_NAME}`;
-const CLONE_DIRECT = `postgresql://u:secret@ep-quiet-brook-a1b2c3d4.c-2.us-east-1.aws.neon.tech/${EXPECTED_DATABASE_NAME}`;
-const CLONE_POOLED = `postgresql://u:secret@ep-quiet-brook-a1b2c3d4-pooler.c-2.us-east-1.aws.neon.tech/${EXPECTED_DATABASE_NAME}`;
+const PROD_ENDPOINT = "ep-rough-shadow-adoal8x9";
+const CLONE_ENDPOINT = "ep-quiet-brook-a1b2c3d4";
+const PROD_DIRECT = `postgresql://u:secret@${PROD_ENDPOINT}.c-2.us-east-1.aws.neon.tech/${EXPECTED_DATABASE_NAME}`;
+const PROD_POOLED = `postgresql://u:secret@${PROD_ENDPOINT}-pooler.c-2.us-east-1.aws.neon.tech/${EXPECTED_DATABASE_NAME}`;
+const CLONE_DIRECT = `postgresql://u:secret@${CLONE_ENDPOINT}.c-2.us-east-1.aws.neon.tech/${EXPECTED_DATABASE_NAME}`;
+const CLONE_POOLED = `postgresql://u:secret@${CLONE_ENDPOINT}-pooler.c-2.us-east-1.aws.neon.tech/${EXPECTED_DATABASE_NAME}`;
 
 /**
  * The 0038 SQL ships in the Unified Intelligence branch, so it is absent until
@@ -33,6 +45,12 @@ const CLONE_POOLED = `postgresql://u:secret@ep-quiet-brook-a1b2c3d4-pooler.c-2.u
  */
 const HAS_REAL_0038 = existsSync(MIGRATION_0038_FILE);
 const realBody = HAS_REAL_0038 ? readFileSync(MIGRATION_0038_FILE, "utf8") : "";
+
+/**
+ * The runner is an executable with top-level dotenv loading, so it cannot be
+ * imported into a test. Its wiring to these helpers is asserted from source.
+ */
+const RUNNER_SOURCE = readFileSync("scripts/prod-backup-and-migrate-0038.ts", "utf8");
 
 const FIXTURE_0038 = `-- Additive unified operating-system layer.
 CREATE TABLE IF NOT EXISTS "athlete_signals" (
@@ -56,9 +74,10 @@ const prod = (databaseUrl: string) => ({
   databaseUrl,
   productionConfirmation: PRODUCTION_0038_CONFIRMATION_VALUE,
 });
-const rehearse = (databaseUrl: string) => ({
+const rehearse = (databaseUrl: string, rehearsalEndpointId = CLONE_ENDPOINT) => ({
   databaseUrl,
   rehearsalConfirmation: PRODUCTION_0038_REHEARSAL_VALUE,
+  rehearsalEndpointId,
 });
 
 describe("target mode — production", () => {
@@ -140,6 +159,110 @@ describe("target mode — rehearsal", () => {
     });
     expect(result.allowed).toBe(false);
     expect(result.reasons.join(" ")).toContain("exactly one mode");
+  });
+});
+
+describe("rehearsal endpoint binding", () => {
+  const clone = { endpointId: CLONE_ENDPOINT };
+
+  it("accepts the exact clone endpoint", () => {
+    const binding = resolveRehearsalEndpointBinding({
+      expectedEndpointId: CLONE_ENDPOINT,
+      target: clone,
+    });
+    expect(binding.bound).toBe(true);
+    expect(binding.reasons).toEqual([]);
+  });
+
+  it("rejects a missing expected endpoint id", () => {
+    const binding = resolveRehearsalEndpointBinding({
+      expectedEndpointId: undefined,
+      target: clone,
+    });
+    expect(binding.bound).toBe(false);
+    expect(binding.reasons.join(" ")).toContain(PRODUCTION_0038_REHEARSAL_ENDPOINT_ID_VAR);
+  });
+
+  it("rejects a blank expected endpoint id", () => {
+    const binding = resolveRehearsalEndpointBinding({
+      expectedEndpointId: "   ",
+      target: clone,
+    });
+    expect(binding.bound).toBe(false);
+  });
+
+  it("rejects a target that is not the named clone", () => {
+    const binding = resolveRehearsalEndpointBinding({
+      expectedEndpointId: "ep-some-other-clone-99998888",
+      target: clone,
+    });
+    expect(binding.bound).toBe(false);
+    expect(binding.reasons.join(" ")).toContain("does not match");
+  });
+
+  it("rejects naming the production endpoint as the rehearsal clone", () => {
+    const binding = resolveRehearsalEndpointBinding({
+      expectedEndpointId: PROD_ENDPOINT,
+      target: { endpointId: PROD_ENDPOINT },
+    });
+    expect(binding.bound).toBe(false);
+    expect(binding.reasons.join(" ")).toContain("production endpoint");
+  });
+
+  it("rejects a value that is not a bare Neon endpoint id", () => {
+    const binding = resolveRehearsalEndpointBinding({
+      expectedEndpointId: "ep-quiet-brook-a1b2c3d4.c-2.us-east-1.aws.neon.tech",
+      target: clone,
+    });
+    expect(binding.bound).toBe(false);
+    expect(binding.reasons.join(" ")).toContain("bare Neon endpoint id");
+  });
+
+  it("rejects a target with no Neon endpoint id", () => {
+    const binding = resolveRehearsalEndpointBinding({
+      expectedEndpointId: CLONE_ENDPOINT,
+      target: { endpointId: null },
+    });
+    expect(binding.bound).toBe(false);
+    expect(binding.reasons.join(" ")).toContain("no Neon endpoint id");
+  });
+});
+
+describe("rehearsal mode is bound to one clone", () => {
+  it("refuses rehearsal when the expected endpoint id is absent", () => {
+    const result = resolveMigrationMode({
+      databaseUrl: CLONE_DIRECT,
+      rehearsalConfirmation: PRODUCTION_0038_REHEARSAL_VALUE,
+    });
+    expect(result.allowed).toBe(false);
+    expect(result.reasons.join(" ")).toContain(PRODUCTION_0038_REHEARSAL_ENDPOINT_ID_VAR);
+  });
+
+  it("refuses a non-production clone that is not the named one", () => {
+    const result = resolveMigrationMode(
+      rehearse(CLONE_DIRECT, "ep-different-clone-55556666"),
+    );
+    expect(result.allowed).toBe(false);
+    expect(result.reasons.join(" ")).toContain("does not match");
+  });
+
+  it("accepts only the exact named clone", () => {
+    const result = resolveMigrationMode(rehearse(CLONE_DIRECT, CLONE_ENDPOINT));
+    expect(result.allowed).toBe(true);
+    expect(result.mode).toBe("rehearsal");
+  });
+
+  it("refuses production even when it is named as the rehearsal endpoint", () => {
+    const result = resolveMigrationMode(rehearse(PROD_DIRECT, PROD_ENDPOINT));
+    expect(result.allowed).toBe(false);
+    expect(result.reasons.join(" ")).toContain("must not target the live production");
+    expect(result.reasons.join(" ")).toContain("production endpoint");
+  });
+
+  it("refuses the pooled form of the named clone", () => {
+    const result = resolveMigrationMode(rehearse(CLONE_POOLED, CLONE_ENDPOINT));
+    expect(result.allowed).toBe(false);
+    expect(result.reasons.join(" ")).toContain("pooled");
   });
 });
 
@@ -304,6 +427,68 @@ describe("migration state classification", () => {
   });
 });
 
+describe("journal stamp count", () => {
+  it("rejects zero entries as not already-applied", () => {
+    const check = validateJournalStampCount(0);
+    expect(check.valid).toBe(false);
+    expect(check.verdict).toBe("absent");
+  });
+
+  it("accepts exactly one entry", () => {
+    const check = validateJournalStampCount(1);
+    expect(check.valid).toBe(true);
+    expect(check.verdict).toBe("valid");
+  });
+
+  it.each([2, 3, 17])("rejects %i entries as a duplicated stamp", (count) => {
+    const check = validateJournalStampCount(count);
+    expect(check.valid).toBe(false);
+    expect(check.verdict).toBe("duplicated");
+    expect(check.reason).toContain("exactly 1 is required");
+  });
+
+  it("rejects a non-integer or negative count", () => {
+    expect(validateJournalStampCount(-1).verdict).toBe("invalid");
+    expect(validateJournalStampCount(1.5).verdict).toBe("invalid");
+  });
+
+  it("treats one stamp as ALREADY_APPLIED", () => {
+    const result = classifyMigrationState({
+      journalStampCount: 1,
+      existingTables: [...MIGRATION_0038_TABLES],
+    });
+    expect(result.state).toBe("ALREADY_APPLIED");
+    expect(result.journalStampCount).toBe(1);
+  });
+
+  it("refuses duplicate stamps instead of continuing as already-applied", () => {
+    const result = classifyMigrationState({
+      journalStampCount: 2,
+      existingTables: [...MIGRATION_0038_TABLES],
+    });
+    expect(result.state).toBe("PARTIAL_OR_SUSPICIOUS");
+    expect(result.detail).toContain("2 entries");
+    expect(result.journalStamp.valid).toBe(false);
+  });
+
+  it("never reports ALREADY_APPLIED without a stamp", () => {
+    const result = classifyMigrationState({
+      journalStampCount: 0,
+      existingTables: [...MIGRATION_0038_TABLES],
+    });
+    expect(result.state).toBe("PARTIAL_OR_SUSPICIOUS");
+  });
+
+  it("prefers the explicit count over the legacy boolean", () => {
+    const result = classifyMigrationState({
+      hashStamped: true,
+      journalStampCount: 3,
+      existingTables: [...MIGRATION_0038_TABLES],
+    });
+    expect(result.state).toBe("PARTIAL_OR_SUSPICIOUS");
+  });
+});
+
 describe("pg_dump resolution", () => {
   it("prefers PG_DUMP_BIN when it exists", () => {
     const result = resolvePgDumpBinary({
@@ -352,6 +537,259 @@ describe("pg_dump resolution", () => {
       platform: "linux",
     });
     expect(result.binary).toBeNull();
+  });
+});
+
+describe("pg_dump invocation keeps credentials out of argv", () => {
+  const URL_WITH_SECRET =
+    "postgresql://neondb_owner:SUPER_SECRET_PASSWORD@ep-quiet-brook-a1b2c3d4.c-2.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
+
+  const build = (connectionUrl = URL_WITH_SECRET) =>
+    buildPgDumpInvocation({
+      binary: "pg_dump",
+      connectionUrl,
+      outputFile: "/tmp/clone-pre-0038.dump",
+    });
+
+  it("never places the connection url or credentials in argv", () => {
+    const { invocation } = build();
+    const argv = invocation!.args.join(" ");
+    expect(argv).not.toContain(URL_WITH_SECRET);
+    expect(argv).not.toContain("postgresql://");
+    expect(argv).not.toContain("SUPER_SECRET_PASSWORD");
+    expect(argv).not.toContain("neondb_owner");
+    expect(invocation!.args).toEqual([
+      "--format=custom",
+      "--no-owner",
+      "--no-acl",
+      "--file=/tmp/clone-pre-0038.dump",
+    ]);
+  });
+
+  it("passes the parsed libpq values through the child environment", () => {
+    const { invocation } = build();
+    expect(invocation!.credentialEnv).toEqual({
+      PGHOST: "ep-quiet-brook-a1b2c3d4.c-2.us-east-1.aws.neon.tech",
+      PGPORT: "5432",
+      PGDATABASE: "neondb",
+      PGUSER: "neondb_owner",
+      PGPASSWORD: "SUPER_SECRET_PASSWORD",
+      PGSSLMODE: "require",
+    });
+  });
+
+  it("keeps an explicit port and decodes percent-encoded credentials", () => {
+    const { invocation } = build(
+      "postgresql://own%40er:p%40ss%3Aword@ep-x-1.neon.tech:6543/neondb",
+    );
+    expect(invocation!.credentialEnv.PGPORT).toBe("6543");
+    expect(invocation!.credentialEnv.PGUSER).toBe("own@er");
+    expect(invocation!.credentialEnv.PGPASSWORD).toBe("p@ss:word");
+  });
+
+  it("defaults to sslmode=require and ignores an unrecognized mode", () => {
+    expect(build("postgresql://u:p@ep-x-1.neon.tech/neondb").invocation!.credentialEnv.PGSSLMODE).toBe(
+      "require",
+    );
+    expect(
+      build("postgresql://u:p@ep-x-1.neon.tech/neondb?sslmode=bogus").invocation!.credentialEnv
+        .PGSSLMODE,
+    ).toBe("require");
+    expect(
+      build("postgresql://u:p@ep-x-1.neon.tech/neondb?sslmode=verify-full").invocation!.credentialEnv
+        .PGSSLMODE,
+    ).toBe("verify-full");
+  });
+
+  it("reports parse failures without echoing the url", () => {
+    for (const bad of ["", "not-a-url", "postgresql://ep-x-1.neon.tech/neondb"]) {
+      const result = buildPgDumpInvocation({
+        binary: "pg_dump",
+        connectionUrl: bad,
+        outputFile: "/tmp/x.dump",
+      });
+      expect(result.invocation).toBeNull();
+      expect(result.error).toBeTruthy();
+      expect(result.error).not.toContain("postgresql://");
+    }
+  });
+
+  it("clears inherited libpq variables before applying the parsed ones", () => {
+    const { invocation } = build();
+    const child = buildPgDumpChildEnv(
+      {
+        PATH: "/usr/bin",
+        PGPASSWORD: "STALE_OPERATOR_PASSWORD",
+        PGSERVICE: "stale-service",
+        PGHOST: "stale.example.com",
+      },
+      invocation!.credentialEnv,
+    );
+    expect(child.PATH).toBe("/usr/bin");
+    expect(child.PGSERVICE).toBeUndefined();
+    expect(child.PGHOST).toBe("ep-quiet-brook-a1b2c3d4.c-2.us-east-1.aws.neon.tech");
+    expect(child.PGPASSWORD).toBe("SUPER_SECRET_PASSWORD");
+  });
+
+  it("omits PGPASSWORD entirely when the url carries no password", () => {
+    const { invocation } = build("postgresql://u@ep-x-1.neon.tech/neondb");
+    expect(invocation!.credentialEnv.PGPASSWORD).toBeUndefined();
+    const child = buildPgDumpChildEnv({ PGPASSWORD: "STALE" }, invocation!.credentialEnv);
+    expect(child.PGPASSWORD).toBeUndefined();
+    expect(PG_LIBPQ_ENV_KEYS).toContain("PGPASSWORD");
+  });
+});
+
+describe("pg_dump stderr sanitization", () => {
+  const LEAKY_STDERR = [
+    "pg_dump: error: connection to server failed",
+    "pg_dump: detail: connection string: postgresql://user:SUPER_SECRET_PASSWORD@host/neondb",
+    'pg_dump: error: FATAL: password authentication failed',
+  ].join("\n");
+
+  it("removes the password, the scheme, and the credential pair", () => {
+    const rendered = sanitizePgDumpError(LEAKY_STDERR);
+    expect(rendered).not.toContain("SUPER_SECRET_PASSWORD");
+    expect(rendered).not.toContain("postgresql://");
+    expect(rendered).not.toContain("user:");
+  });
+
+  it("stays safe when the leak sits past the first 200 characters", () => {
+    const padded = `${"pg_dump: notice: retrying. ".repeat(20)}${LEAKY_STDERR}`;
+    const rendered = sanitizePgDumpError(padded, { maxLength: 4000 });
+    expect(rendered).not.toContain("SUPER_SECRET_PASSWORD");
+    expect(rendered).not.toContain("postgresql://");
+    expect(rendered).not.toContain("user:");
+  });
+
+  it("also redacts the known secrets supplied by the invocation", () => {
+    const { invocation } = buildPgDumpInvocation({
+      binary: "pg_dump",
+      connectionUrl: "postgresql://neondb_owner:SUPER_SECRET_PASSWORD@ep-x-1.neon.tech/neondb",
+      outputFile: "/tmp/x.dump",
+    });
+    const rendered = sanitizePgDumpError(
+      "pg_dump: password SUPER_SECRET_PASSWORD rejected for neondb_owner",
+      { secrets: invocation!.secrets },
+    );
+    expect(rendered).not.toContain("SUPER_SECRET_PASSWORD");
+    expect(rendered).not.toContain("neondb_owner");
+  });
+
+  it("redacts libpq keyword/value connection parameters", () => {
+    const rendered = sanitizePgDumpError(
+      "pg_dump: error: host=ep-x-1.neon.tech user=neondb_owner password=hunter2 dbname=neondb",
+    );
+    expect(rendered).not.toContain("hunter2");
+    expect(rendered).not.toContain("neondb_owner");
+  });
+
+  it("keeps a usable non-secret summary", () => {
+    const rendered = sanitizePgDumpError(LEAKY_STDERR);
+    expect(rendered).toContain("pg_dump");
+    expect(rendered).toContain("connection to server failed");
+  });
+
+  it("reports absent stderr instead of an empty string", () => {
+    expect(sanitizePgDumpError(undefined)).toBe("(no stderr captured)");
+    expect(sanitizePgDumpError("   \n")).toBe("(no stderr captured)");
+  });
+
+  it("truncates only after redaction", () => {
+    const rendered = sanitizePgDumpError(`${LEAKY_STDERR} ${"x".repeat(1000)}`, {
+      maxLength: 120,
+    });
+    expect(rendered.length).toBeLessThanOrEqual(123);
+    expect(rendered).not.toContain("SUPER_SECRET_PASSWORD");
+  });
+});
+
+describe("check-only gate", () => {
+  const safeSql = { safe: true, violations: [] as string[] };
+  const unsafeSql = { safe: false, violations: ["forbidden statement present: DROP TABLE"] };
+
+  it("exits 0 with the pass marker when SQL and target both pass", () => {
+    const outcome = evaluateCheckOnly({
+      inspection: safeSql,
+      resolution: resolveMigrationMode(rehearse(CLONE_DIRECT)),
+    });
+    expect(outcome.passed).toBe(true);
+    expect(outcome.exitCode).toBe(0);
+    expect(outcome.marker).toBe(CHECK_ONLY_PASS_MARKER);
+    expect(outcome.reasons).toEqual([]);
+  });
+
+  it("exits non-zero with the refused marker when the target is refused", () => {
+    const outcome = evaluateCheckOnly({
+      inspection: safeSql,
+      resolution: resolveMigrationMode(prod(PROD_POOLED)),
+    });
+    expect(outcome.passed).toBe(false);
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.marker).toBe(CHECK_ONLY_REFUSED_MARKER);
+    expect(outcome.reasons.join(" ")).toContain("pooled");
+  });
+
+  it("refuses when the SQL is unsafe even if the target is allowed", () => {
+    const outcome = evaluateCheckOnly({
+      inspection: unsafeSql,
+      resolution: resolveMigrationMode(rehearse(CLONE_DIRECT)),
+    });
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.marker).toBe(CHECK_ONLY_REFUSED_MARKER);
+    expect(outcome.reasons.join(" ")).toContain("DROP TABLE");
+  });
+
+  it("refuses an unbound rehearsal", () => {
+    const outcome = evaluateCheckOnly({
+      inspection: safeSql,
+      resolution: resolveMigrationMode({
+        databaseUrl: CLONE_DIRECT,
+        rehearsalConfirmation: PRODUCTION_0038_REHEARSAL_VALUE,
+      }),
+    });
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.reasons.join(" ")).toContain(PRODUCTION_0038_REHEARSAL_ENDPOINT_ID_VAR);
+  });
+
+  it("never opens a connection in either direction", () => {
+    for (const resolution of [
+      resolveMigrationMode(rehearse(CLONE_DIRECT)),
+      resolveMigrationMode(prod(PROD_POOLED)),
+    ]) {
+      expect(evaluateCheckOnly({ inspection: safeSql, resolution }).opensConnection).toBe(false);
+    }
+  });
+
+  it("no longer reports the old unconditional success marker", () => {
+    expect(CHECK_ONLY_PASS_MARKER).toBe("PROD_0038_CHECK_ONLY_PASS");
+    expect(CHECK_ONLY_REFUSED_MARKER).toBe("PROD_0038_CHECK_ONLY_REFUSED");
+    expect(RUNNER_SOURCE).not.toContain("PROD_0038_CHECK_ONLY_OK");
+  });
+});
+
+describe("runner wiring", () => {
+  it("returns from the check-only branch before constructing a client", () => {
+    const checkOnlyBranch = RUNNER_SOURCE.indexOf("if (CHECK_ONLY) {");
+    const connection = RUNNER_SOURCE.indexOf("postgres(url");
+    expect(checkOnlyBranch).toBeGreaterThan(-1);
+    expect(connection).toBeGreaterThan(checkOnlyBranch);
+  });
+
+  it("spawns pg_dump with the built argv rather than the connection url", () => {
+    expect(RUNNER_SOURCE).toContain("spawnSync(invocation.binary, invocation.args");
+    expect(RUNNER_SOURCE).not.toMatch(/`--file=\$\{file\}`,\s*connectionUrl/);
+  });
+
+  it("sanitizes pg_dump stderr instead of slicing it", () => {
+    expect(RUNNER_SOURCE).toContain("sanitizePgDumpError(result.stderr");
+    expect(RUNNER_SOURCE).not.toContain("stderr.slice(0, 200)");
+  });
+
+  it("binds rehearsal to the configured clone endpoint", () => {
+    expect(RUNNER_SOURCE).toContain(
+      `process.env.${PRODUCTION_0038_REHEARSAL_ENDPOINT_ID_VAR}`,
+    );
   });
 });
 

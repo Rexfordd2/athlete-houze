@@ -13,8 +13,10 @@
  */
 import {
   classifyMigrationTarget,
+  neonEndpointId,
   type MigrationTarget,
 } from "./migration-target";
+import { PRODUCTION_DATABASE_HOST_FINGERPRINT_DEFAULT } from "./preview-environment";
 
 export const MIGRATION_0038_TAG = "0038_unified_operating_system";
 export const MIGRATION_0038_FILE = `src/db/migrations/${MIGRATION_0038_TAG}.sql`;
@@ -25,6 +27,14 @@ export const EXPECTED_DATABASE_NAME = "neondb";
 /** Distinct confirmations — one may never stand in for the other. */
 export const PRODUCTION_0038_CONFIRMATION_VALUE = "confirmed_production_0038";
 export const PRODUCTION_0038_REHEARSAL_VALUE = "confirmed_clone_rehearsal";
+
+/**
+ * Rehearsal must be bound to one specific Neon branch clone, not merely to
+ * "some endpoint that is not production". The operator sets this to the
+ * endpoint id returned by the Neon branch creation, e.g. `ep-actual-clone-id`.
+ */
+export const PRODUCTION_0038_REHEARSAL_ENDPOINT_ID_VAR =
+  "PRODUCTION_0038_REHEARSAL_ENDPOINT_ID";
 
 export const MIGRATION_0038_TABLES = [
   "athlete_signals",
@@ -110,6 +120,66 @@ export interface ModeResolution {
   reasons: string[];
 }
 
+export interface RehearsalEndpointBinding {
+  bound: boolean;
+  /** Normalized expected endpoint id, or null when the operator omitted it. */
+  expectedEndpointId: string | null;
+  reasons: string[];
+}
+
+/**
+ * Binds rehearsal to one exact Neon branch clone.
+ *
+ * "Not production" is too broad a permission for a run that takes a backup and
+ * executes DDL: any other reachable Neon endpoint would satisfy it. The
+ * operator must name the clone endpoint up front, and the live target has to
+ * be that endpoint and nothing else.
+ */
+export function resolveRehearsalEndpointBinding(input: {
+  expectedEndpointId: string | null | undefined;
+  target: Pick<MigrationTarget, "endpointId"> | null;
+  productionHostFingerprint?: string;
+}): RehearsalEndpointBinding {
+  const reasons: string[] = [];
+  const expected = input.expectedEndpointId?.trim().toLowerCase() ?? "";
+
+  if (!expected) {
+    return {
+      bound: false,
+      expectedEndpointId: null,
+      reasons: [
+        `${PRODUCTION_0038_REHEARSAL_ENDPOINT_ID_VAR} must be set to the Neon branch clone endpoint id in rehearsal mode`,
+      ],
+    };
+  }
+
+  if (!/^ep-[a-z0-9-]+$/.test(expected)) {
+    reasons.push(
+      `${PRODUCTION_0038_REHEARSAL_ENDPOINT_ID_VAR} must be a bare Neon endpoint id such as ep-quiet-brook-a1b2c3d4`,
+    );
+  }
+
+  const productionEndpoint = neonEndpointId(
+    input.productionHostFingerprint?.trim() || PRODUCTION_DATABASE_HOST_FINGERPRINT_DEFAULT,
+  );
+  if (productionEndpoint && expected === productionEndpoint) {
+    reasons.push(
+      `${PRODUCTION_0038_REHEARSAL_ENDPOINT_ID_VAR} names the production endpoint; rehearsal requires a Neon branch clone`,
+    );
+  }
+
+  const actual = input.target?.endpointId?.trim().toLowerCase() ?? "";
+  if (!actual) {
+    reasons.push("target has no Neon endpoint id to bind the rehearsal to");
+  } else if (actual !== expected) {
+    reasons.push(
+      `target endpoint ${actual} does not match ${PRODUCTION_0038_REHEARSAL_ENDPOINT_ID_VAR}=${expected}`,
+    );
+  }
+
+  return { bound: reasons.length === 0, expectedEndpointId: expected, reasons };
+}
+
 /**
  * Chooses production vs rehearsal from the confirmations present, then applies
  * the rules for that mode. Pooled hosts are refused in both.
@@ -118,6 +188,7 @@ export function resolveMigrationMode(env: {
   databaseUrl: string | undefined;
   productionConfirmation?: string;
   rehearsalConfirmation?: string;
+  rehearsalEndpointId?: string;
   productionHostFingerprint?: string;
   expectedDatabase?: string;
 }): ModeResolution {
@@ -213,6 +284,13 @@ export function resolveMigrationMode(env: {
         "rehearsal mode must not target the live production endpoint; use a Neon branch clone",
       );
     }
+    reasons.push(
+      ...resolveRehearsalEndpointBinding({
+        expectedEndpointId: env.rehearsalEndpointId,
+        target,
+        productionHostFingerprint: env.productionHostFingerprint,
+      }).reasons,
+    );
   }
 
   return { allowed: reasons.length === 0, mode, target, reasons };
@@ -356,44 +434,110 @@ export interface MigrationStateResult {
   detail: string;
   presentTables: string[];
   missingTables: string[];
+  journalStampCount: number;
+  journalStamp: JournalStampValidation;
+}
+
+export type JournalStampVerdict = "valid" | "absent" | "duplicated" | "invalid";
+
+export interface JournalStampValidation {
+  valid: boolean;
+  verdict: JournalStampVerdict;
+  count: number;
+  reason: string;
 }
 
 /**
- * ALREADY_APPLIED  hash stamped (schema is verified separately by the runner)
- * FRESH            hash absent and none of the 0038 tables exist
- * PARTIAL          hash absent but some 0038 tables exist — never auto-repaired
+ * Exactly one journal row may exist for the 0038 hash.
+ *
+ * Zero means the migration is not stamped, so the already-applied path must
+ * not be taken. Two or more means the journal was stamped more than once —
+ * previously this only printed a count and continued, which let a duplicated
+ * stamp pass as a healthy already-applied state. Duplicates are now refused;
+ * this runner never de-duplicates a journal on its own.
+ */
+export function validateJournalStampCount(count: number): JournalStampValidation {
+  if (!Number.isInteger(count) || count < 0) {
+    return {
+      valid: false,
+      verdict: "invalid",
+      count,
+      reason: `journal stamp count ${count} is not a non-negative integer`,
+    };
+  }
+  if (count === 0) {
+    return {
+      valid: false,
+      verdict: "absent",
+      count,
+      reason: `no journal entry for the ${MIGRATION_0038_TAG} hash`,
+    };
+  }
+  if (count === 1) {
+    return {
+      valid: true,
+      verdict: "valid",
+      count,
+      reason: `exactly one journal entry for the ${MIGRATION_0038_TAG} hash`,
+    };
+  }
+  return {
+    valid: false,
+    verdict: "duplicated",
+    count,
+    reason: `journal holds ${count} entries for the ${MIGRATION_0038_TAG} hash; exactly 1 is required`,
+  };
+}
+
+/**
+ * ALREADY_APPLIED  exactly one journal stamp (schema verified by the runner)
+ * FRESH            no stamp and none of the 0038 tables exist
+ * PARTIAL          no stamp but some 0038 tables exist, or a duplicated stamp
+ *                  — never auto-repaired
  */
 export function classifyMigrationState(input: {
-  hashStamped: boolean;
+  /** Legacy boolean form; `journalStampCount` takes precedence when given. */
+  hashStamped?: boolean;
+  journalStampCount?: number;
   existingTables: readonly string[];
 }): MigrationStateResult {
   const expected = new Set<string>(MIGRATION_0038_TABLES);
   const present = input.existingTables.filter((t) => expected.has(t));
   const missing = MIGRATION_0038_TABLES.filter((t) => !input.existingTables.includes(t));
+  const count = input.journalStampCount ?? (input.hashStamped ? 1 : 0);
+  const journalStamp = validateJournalStampCount(count);
+  const base = {
+    presentTables: present,
+    missingTables: [...missing],
+    journalStampCount: count,
+    journalStamp,
+  };
 
-  if (input.hashStamped) {
+  if (journalStamp.valid) {
     return {
       state: "ALREADY_APPLIED",
-      detail: `${MIGRATION_0038_TAG} hash is already stamped`,
-      presentTables: present,
-      missingTables: [...missing],
+      detail: `${MIGRATION_0038_TAG} hash is stamped exactly once`,
+      ...base,
     };
+  }
+
+  if (journalStamp.verdict !== "absent") {
+    return { state: "PARTIAL_OR_SUSPICIOUS", detail: journalStamp.reason, ...base };
   }
 
   if (present.length === 0) {
     return {
       state: "FRESH",
       detail: "hash absent and no 0038 objects exist",
+      ...base,
       presentTables: [],
-      missingTables: [...missing],
     };
   }
 
   return {
     state: "PARTIAL_OR_SUSPICIOUS",
     detail: `hash absent but ${present.length} of ${MIGRATION_0038_TABLES.length} 0038 tables already exist`,
-    presentTables: present,
-    missingTables: [...missing],
+    ...base,
   };
 }
 
@@ -449,6 +593,211 @@ export function resolvePgDumpBinary(opts: {
     binary: null,
     source: "unresolved",
     detail: "pg_dump not found; set PG_DUMP_BIN or add pg_dump to PATH",
+  };
+}
+
+// ---------------------------------------------------------------------------
+// pg_dump invocation — credentials travel in the child environment, not argv
+// ---------------------------------------------------------------------------
+
+/**
+ * libpq reads every one of these from the environment. They are cleared from
+ * the inherited environment before the parsed values are applied, so a stray
+ * PGPASSWORD or PGSERVICE on the operator's machine cannot redirect the dump.
+ */
+export const PG_LIBPQ_ENV_KEYS = [
+  "PGHOST",
+  "PGHOSTADDR",
+  "PGPORT",
+  "PGDATABASE",
+  "PGUSER",
+  "PGPASSWORD",
+  "PGPASSFILE",
+  "PGSSLMODE",
+  "PGSSLROOTCERT",
+  "PGSERVICE",
+  "PGSERVICEFILE",
+  "PGOPTIONS",
+  "PGREQUIRESSL",
+] as const;
+
+const SSL_MODES = new Set([
+  "disable",
+  "allow",
+  "prefer",
+  "require",
+  "verify-ca",
+  "verify-full",
+]);
+
+export interface PgDumpCredentialEnv {
+  PGHOST: string;
+  PGPORT: string;
+  PGDATABASE: string;
+  PGUSER: string;
+  PGSSLMODE: string;
+  PGPASSWORD?: string;
+}
+
+export interface PgDumpInvocation {
+  binary: string;
+  /** Never contains the connection string, the user, or the password. */
+  args: string[];
+  credentialEnv: PgDumpCredentialEnv;
+  /** Values that must be redacted out of any diagnostic this run emits. */
+  secrets: string[];
+}
+
+export interface PgDumpInvocationResult {
+  invocation: PgDumpInvocation | null;
+  /** Parse failure description; never echoes the URL or any credential. */
+  error: string | null;
+}
+
+/**
+ * Builds a pg_dump call that keeps credentials out of the process list.
+ *
+ * Passing the connection string positionally publishes `user:password@host`
+ * to anything that can read argv — `ps`, Windows Task Manager, container
+ * inspectors, crash handlers. libpq accepts the same connection parameters
+ * through the environment, which is only visible to the process owner, so the
+ * URL is parsed here and handed to the child that way instead.
+ */
+export function buildPgDumpInvocation(input: {
+  binary: string;
+  connectionUrl: string;
+  outputFile: string;
+}): PgDumpInvocationResult {
+  const raw = input.connectionUrl?.trim() ?? "";
+  if (!raw) return { invocation: null, error: "DATABASE_URL is empty" };
+
+  let parsed: URL;
+  try {
+    parsed = new URL(raw.replace(/^postgres(ql)?:\/\//i, "http://"));
+  } catch {
+    return { invocation: null, error: "DATABASE_URL could not be parsed" };
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const database = decodeURIComponent((parsed.pathname || "").replace(/^\//, "").split("/")[0] ?? "");
+  const user = decodeURIComponent(parsed.username);
+  const password = decodeURIComponent(parsed.password);
+
+  if (!host) return { invocation: null, error: "DATABASE_URL has no host" };
+  if (!database) return { invocation: null, error: "DATABASE_URL has no database name" };
+  if (!user) return { invocation: null, error: "DATABASE_URL has no username" };
+
+  const requested = parsed.searchParams.get("sslmode")?.trim().toLowerCase() ?? "";
+  const credentialEnv: PgDumpCredentialEnv = {
+    PGHOST: host,
+    PGPORT: parsed.port || "5432",
+    PGDATABASE: database,
+    PGUSER: user,
+    PGSSLMODE: SSL_MODES.has(requested) ? requested : "require",
+  };
+  if (password) credentialEnv.PGPASSWORD = password;
+
+  return {
+    invocation: {
+      binary: input.binary,
+      args: ["--format=custom", "--no-owner", "--no-acl", `--file=${input.outputFile}`],
+      credentialEnv,
+      secrets: [raw, password, user].filter((value) => value.length > 0),
+    },
+    error: null,
+  };
+}
+
+/** Inherited environment minus every libpq variable, plus the parsed values. */
+export function buildPgDumpChildEnv<T extends Record<string, string | undefined>>(
+  baseEnv: T,
+  credentialEnv: PgDumpCredentialEnv,
+): T & PgDumpCredentialEnv {
+  const child: Record<string, string | undefined> = { ...baseEnv };
+  for (const key of PG_LIBPQ_ENV_KEYS) delete child[key];
+  return { ...child, ...credentialEnv } as T & PgDumpCredentialEnv;
+}
+
+export const PG_DUMP_REDACTION = "[redacted]";
+
+/**
+ * Renders pg_dump failure output safely.
+ *
+ * pg_dump echoes the connection it was given, so its stderr routinely carries
+ * `postgresql://user:password@host/db`. Truncating to the first N characters
+ * does not help — the URL is usually inside them. Every URI, every bare
+ * `user:password@host` pair, and every known credential value is removed
+ * before anything reaches a log.
+ */
+export function sanitizePgDumpError(
+  raw: string | null | undefined,
+  options: {
+    secrets?: readonly (string | null | undefined)[];
+    maxLength?: number;
+  } = {},
+): string {
+  const maxLength = options.maxLength ?? 300;
+  let text = raw == null ? "" : String(raw);
+  if (!text.trim()) return "(no stderr captured)";
+
+  for (const secret of options.secrets ?? []) {
+    const value = secret?.trim();
+    if (!value) continue;
+    text = text.split(value).join(PG_DUMP_REDACTION);
+  }
+
+  text = text
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S*/gi, PG_DUMP_REDACTION)
+    .replace(/\S+:\S*@\S+/g, PG_DUMP_REDACTION)
+    .replace(
+      /\b(password|pgpassword|user|pguser|dbname|passfile)\s*[=:]\s*\S+/gi,
+      (_match, key: string) => `${key}=${PG_DUMP_REDACTION}`,
+    )
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return text.length > maxLength ? `${text.slice(0, maxLength)}...` : text;
+}
+
+// ---------------------------------------------------------------------------
+// Check-only gate
+// ---------------------------------------------------------------------------
+
+export const CHECK_ONLY_PASS_MARKER = "PROD_0038_CHECK_ONLY_PASS";
+export const CHECK_ONLY_REFUSED_MARKER = "PROD_0038_CHECK_ONLY_REFUSED";
+
+export interface CheckOnlyOutcome {
+  passed: boolean;
+  exitCode: 0 | 1;
+  marker: typeof CHECK_ONLY_PASS_MARKER | typeof CHECK_ONLY_REFUSED_MARKER;
+  /** Check-only is a static gate; it is defined never to connect. */
+  opensConnection: false;
+  reasons: string[];
+}
+
+/**
+ * Decides the `--check-only` exit status.
+ *
+ * The previous runner printed `target check: REFUSE` and then a success
+ * marker with exit 0, so CI could not use check-only as a gate. A refusal is
+ * now a non-zero exit with its own marker.
+ */
+export function evaluateCheckOnly(input: {
+  inspection: Pick<SqlInspection, "safe" | "violations">;
+  resolution: Pick<ModeResolution, "allowed" | "reasons">;
+}): CheckOnlyOutcome {
+  const reasons = [
+    ...input.inspection.violations.map((v) => `static SQL: ${v}`),
+    ...input.resolution.reasons.map((r) => `target: ${r}`),
+  ];
+  const passed = input.inspection.safe && input.resolution.allowed;
+
+  return {
+    passed,
+    exitCode: passed ? 0 : 1,
+    marker: passed ? CHECK_ONLY_PASS_MARKER : CHECK_ONLY_REFUSED_MARKER,
+    opensConnection: false,
+    reasons,
   };
 }
 
