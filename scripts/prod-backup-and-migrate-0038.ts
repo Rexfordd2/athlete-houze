@@ -1,0 +1,339 @@
+/**
+ * Guarded runner for migration 0038 against production or a Neon clone.
+ *
+ * Deliberately does NOT shell out to drizzle-kit. Production's drizzle journal
+ * was stamped by this script family rather than by drizzle-kit, so a replay
+ * would re-execute already-applied migrations. This applies only 0038 and
+ * stamps only 0038, both inside one transaction.
+ *
+ * Modes (exactly one):
+ *   PRODUCTION_0038_CONFIRMATION=confirmed_production_0038   live production
+ *   PRODUCTION_0038_REHEARSAL=confirmed_clone_rehearsal      Neon branch clone
+ *
+ * `--check-only` performs static validation and never opens a connection.
+ *
+ * Never prints DATABASE_URL, passwords, or query parameters.
+ */
+import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import dotenv from "dotenv";
+import postgres from "postgres";
+import {
+  BASELINE_COUNT_TABLES,
+  MIGRATION_0038_FILE,
+  MIGRATION_0038_FOREIGN_KEYS,
+  MIGRATION_0038_INDEXES,
+  MIGRATION_0038_PREREQUISITE_COLUMNS,
+  MIGRATION_0038_PREREQUISITE_TABLES,
+  MIGRATION_0038_TABLES,
+  MIGRATION_0038_TAG,
+  classifyMigrationState,
+  compareCounts,
+  inspectMigrationSql,
+  resolveMigrationMode,
+  resolvePgDumpBinary,
+  splitMigrationStatements,
+  type CountRow,
+} from "@/lib/deployment/migration-0038";
+import { formatMigrationTarget } from "@/lib/deployment/migration-target";
+
+dotenv.config({ path: ".env.local" });
+dotenv.config();
+
+const CHECK_ONLY = process.argv.includes("--check-only");
+
+const BACKUP_DIR = path.join(
+  process.env.PROD_MIGRATION_BACKUP_DIR?.trim() ||
+    path.join(process.env.USERPROFILE ?? process.env.HOME ?? process.cwd(), "Desktop"),
+  "athlete-houze-backups",
+);
+
+function fail(message: string, reasons: readonly string[] = []): never {
+  console.error(`\nPROD_0038_MIGRATE_FAIL: ${message}`);
+  for (const reason of reasons) console.error(`  - ${reason}`);
+  process.exit(1);
+}
+
+function readMigrationBody(): string {
+  if (!existsSync(MIGRATION_0038_FILE)) {
+    fail(`migration file missing: ${MIGRATION_0038_FILE}`);
+  }
+  return readFileSync(MIGRATION_0038_FILE, "utf8");
+}
+
+function createBackup(connectionUrl: string, label: string): string {
+  const resolution = resolvePgDumpBinary({
+    explicit: process.env.PG_DUMP_BIN,
+    pathHasPgDump:
+      spawnSync("pg_dump", ["--version"], { shell: true }).status === 0,
+    fileExists: existsSync,
+    platform: process.platform,
+  });
+  if (!resolution.binary) fail(resolution.detail);
+  console.log(`pg_dump source: ${resolution.source}`);
+
+  mkdirSync(BACKUP_DIR, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const file = path.join(BACKUP_DIR, `${label}-pre-0038-${stamp}.dump`);
+
+  const result = spawnSync(
+    resolution.binary,
+    ["--format=custom", "--no-owner", "--no-acl", `--file=${file}`, connectionUrl],
+    { stdio: ["ignore", "pipe", "pipe"] },
+  );
+  if (result.status !== 0) {
+    const stderr = result.stderr?.toString("utf8") ?? "";
+    // stderr may echo the connection string; report only a trimmed reason.
+    fail(`pg_dump failed with status ${result.status}`, [stderr.slice(0, 200)]);
+  }
+  if (!existsSync(file)) fail("backup file was not created");
+  const bytes = statSync(file).size;
+  if (bytes < 4096) fail(`backup looks truncated (${bytes} bytes)`);
+
+  console.log(`backup_file: ${file}`);
+  console.log(`backup_bytes: ${bytes}`);
+  return file;
+}
+
+async function main() {
+  console.log(`=== ${MIGRATION_0038_TAG} runner ===`);
+  console.log(CHECK_ONLY ? "mode: CHECK-ONLY (no connection)" : "");
+
+  // --- 1. Static SQL safety, before any target or network work. ------------
+  const body = readMigrationBody();
+  const inspection = inspectMigrationSql(body);
+  console.log(`\n--- static SQL validation ---`);
+  console.log(`statements: ${inspection.statementCount}`);
+  const tally = inspection.classes.reduce<Record<string, number>>((acc, cls) => {
+    acc[cls] = (acc[cls] ?? 0) + 1;
+    return acc;
+  }, {});
+  for (const [cls, count] of Object.entries(tally)) console.log(`  ${cls}: ${count}`);
+  if (!inspection.safe) fail("migration body failed additive safety validation", inspection.violations);
+  console.log("additive safety: PASS");
+
+  const hash = createHash("sha256").update(body).digest("hex");
+  console.log(`migration sha256: ${hash.slice(0, 16)}...`);
+
+  // --- 2. Target classification. -------------------------------------------
+  const resolution = resolveMigrationMode({
+    databaseUrl: process.env.DATABASE_URL,
+    productionConfirmation: process.env.PRODUCTION_0038_CONFIRMATION,
+    rehearsalConfirmation: process.env.PRODUCTION_0038_REHEARSAL,
+    productionHostFingerprint: process.env.PRODUCTION_DATABASE_HOST_FINGERPRINT,
+  });
+
+  console.log(`\n--- target ---`);
+  console.log(`mode: ${resolution.mode ?? "(unresolved)"}`);
+  if (resolution.target) {
+    for (const line of formatMigrationTarget(resolution.target)) console.log(`  ${line}`);
+  }
+
+  if (CHECK_ONLY) {
+    console.log(
+      resolution.allowed
+        ? "\ntarget check: PASS"
+        : `\ntarget check: REFUSE\n  - ${resolution.reasons.join("\n  - ")}`,
+    );
+    console.log("\nPROD_0038_CHECK_ONLY_OK (no connection opened, no changes made)");
+    return;
+  }
+
+  if (!resolution.allowed) fail("target refused", resolution.reasons);
+  const mode = resolution.mode!;
+  if (mode === "rehearsal") {
+    console.log("\n*** REHEARSAL MODE — Neon clone, not live production ***");
+  } else {
+    console.log("\n*** PRODUCTION MODE ***");
+  }
+
+  const url = process.env.DATABASE_URL!.trim();
+  const sql = postgres(url, { max: 1, ssl: "require", connect_timeout: 20 });
+
+  try {
+    // --- 3. Read-only prerequisites. ---------------------------------------
+    console.log(`\n--- prerequisites ---`);
+    for (const { table, column } of MIGRATION_0038_PREREQUISITE_COLUMNS) {
+      const rows = await sql<{ n: number }[]>`
+        select count(*)::int as n from information_schema.columns
+        where table_schema='public' and table_name=${table} and column_name=${column}
+      `;
+      if ((rows[0]?.n ?? 0) === 0) fail(`missing FK prerequisite ${table}.${column}`);
+      console.log(`  ${table}.${column}: present`);
+    }
+    for (const table of MIGRATION_0038_PREREQUISITE_TABLES) {
+      const rows = await sql<{ n: number }[]>`
+        select count(*)::int as n from information_schema.tables
+        where table_schema='public' and table_name=${table}
+      `;
+      if ((rows[0]?.n ?? 0) === 0) {
+        fail(`missing prerequisite table ${table} — apply migrations 0033–0037 first`);
+      }
+      console.log(`  ${table}: present`);
+    }
+    const journal = await sql<{ n: number }[]>`
+      select count(*)::int as n from information_schema.tables
+      where table_schema='drizzle' and table_name='__drizzle_migrations'
+    `;
+    if ((journal[0]?.n ?? 0) === 0) fail("drizzle.__drizzle_migrations is missing");
+    console.log("  drizzle.__drizzle_migrations: present");
+
+    // --- 4. Migration state. ------------------------------------------------
+    const stamped = await sql<{ n: number }[]>`
+      select count(*)::int as n from drizzle.__drizzle_migrations where hash=${hash}
+    `;
+    const existing = await sql<{ table_name: string }[]>`
+      select table_name from information_schema.tables
+      where table_schema='public' and table_name in ${sql(MIGRATION_0038_TABLES as unknown as string[])}
+    `;
+    const state = classifyMigrationState({
+      hashStamped: (stamped[0]?.n ?? 0) > 0,
+      existingTables: existing.map((r) => r.table_name),
+    });
+
+    console.log(`\n--- migration state ---`);
+    console.log(`state: ${state.state}`);
+    console.log(`detail: ${state.detail}`);
+
+    if (state.state === "PARTIAL_OR_SUSPICIOUS") {
+      fail("refusing to repair an unexplained partial state", [
+        `already present: ${state.presentTables.join(", ")}`,
+        "inspect the database manually; this runner never auto-repairs",
+      ]);
+    }
+
+    if (state.state === "ALREADY_APPLIED") {
+      const missing = await missingSchemaObjects(sql);
+      if (missing.length > 0) {
+        fail("hash is stamped but expected objects are missing", missing);
+      }
+      const dupes = await sql<{ n: number }[]>`
+        select count(*)::int as n from drizzle.__drizzle_migrations where hash=${hash}
+      `;
+      console.log(`journal entries for this hash: ${dupes[0]?.n ?? 0}`);
+      console.log("schema verification: PASS");
+      console.log("\nno backup taken, no DDL executed, no journal entry added");
+      console.log(`PROD_0038_MIGRATE_ALREADY_APPLIED mode=${mode}`);
+      return;
+    }
+
+    // --- 5. Baseline counts, then backup, then the transaction. -------------
+    console.log(`\n--- baseline counts ---`);
+    const before = await tableCounts(sql);
+    for (const row of before) {
+      console.log(`  ${row.table}: ${row.count === null ? "(absent)" : row.count}`);
+    }
+
+    console.log(`\n--- backup ---`);
+    createBackup(url, mode === "production" ? "neondb" : "clone");
+
+    const statements = splitMigrationStatements(body);
+    console.log(`\n--- applying ${MIGRATION_0038_TAG} (${statements.length} statements, single transaction) ---`);
+    await sql.begin(async (tx) => {
+      for (const statement of statements) {
+        await tx.unsafe(statement);
+      }
+      await tx`
+        insert into drizzle.__drizzle_migrations (hash, created_at)
+        values (${hash}, ${Date.now()})
+      `;
+    });
+    console.log("commit: PASS (schema + journal stamp committed together)");
+
+    // --- 6. Post-migration verification. ------------------------------------
+    console.log(`\n--- schema verification ---`);
+    const missing = await missingSchemaObjects(sql);
+    if (missing.length > 0) fail("post-migration verification failed", missing);
+    console.log(`tables: ${MIGRATION_0038_TABLES.length}/${MIGRATION_0038_TABLES.length} present`);
+    console.log(`indexes: ${MIGRATION_0038_INDEXES.length}/${MIGRATION_0038_INDEXES.length} present`);
+    console.log(`foreign keys: ${MIGRATION_0038_FOREIGN_KEYS.length}/${MIGRATION_0038_FOREIGN_KEYS.length} present`);
+
+    const stampCount = await sql<{ n: number }[]>`
+      select count(*)::int as n from drizzle.__drizzle_migrations where hash=${hash}
+    `;
+    if ((stampCount[0]?.n ?? 0) !== 1) {
+      fail(`journal stamp appears ${stampCount[0]?.n ?? 0} times; expected exactly 1`);
+    }
+    console.log("journal: exactly one entry for 0038");
+
+    console.log(`\n--- data preservation ---`);
+    const after = await tableCounts(sql);
+    const rows: CountRow[] = before.map((b) => ({
+      table: b.table,
+      before: b.count,
+      after: after.find((a) => a.table === b.table)?.count ?? null,
+    }));
+    const comparison = compareCounts(rows);
+    for (const row of comparison.rows) {
+      console.log(
+        `  ${row.table}: before=${row.before ?? "-"} after=${row.after ?? "-"} delta=${row.delta ?? "-"} ${row.result}`,
+      );
+    }
+    if (!comparison.preserved) {
+      fail("row counts changed during an additive migration", comparison.drifted);
+    }
+    console.log("data preservation: PASS");
+
+    console.log(`\nPROD_0038_MIGRATE_OK mode=${mode}`);
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
+}
+
+type Sql = ReturnType<typeof postgres>;
+
+async function missingSchemaObjects(sql: Sql): Promise<string[]> {
+  const missing: string[] = [];
+
+  const tables = await sql<{ table_name: string }[]>`
+    select table_name from information_schema.tables
+    where table_schema='public' and table_name in ${sql(MIGRATION_0038_TABLES as unknown as string[])}
+  `;
+  const haveTables = new Set(tables.map((r) => r.table_name));
+  for (const t of MIGRATION_0038_TABLES) if (!haveTables.has(t)) missing.push(`missing table ${t}`);
+
+  const indexes = await sql<{ indexname: string }[]>`
+    select indexname from pg_indexes
+    where schemaname='public' and indexname in ${sql(MIGRATION_0038_INDEXES as unknown as string[])}
+  `;
+  const haveIndexes = new Set(indexes.map((r) => r.indexname));
+  for (const i of MIGRATION_0038_INDEXES) if (!haveIndexes.has(i)) missing.push(`missing index ${i}`);
+
+  const fks = await sql<{ conname: string }[]>`
+    select conname from pg_constraint
+    where contype='f' and conname in ${sql(MIGRATION_0038_FOREIGN_KEYS as unknown as string[])}
+  `;
+  const haveFks = new Set(fks.map((r) => r.conname));
+  for (const f of MIGRATION_0038_FOREIGN_KEYS) if (!haveFks.has(f)) missing.push(`missing foreign key ${f}`);
+
+  return missing;
+}
+
+async function tableCounts(sql: Sql): Promise<Array<{ table: string; count: number | null }>> {
+  const out: Array<{ table: string; count: number | null }> = [];
+  for (const table of BASELINE_COUNT_TABLES) {
+    const exists = await sql<{ n: number }[]>`
+      select count(*)::int as n from information_schema.tables
+      where table_schema='public' and table_name=${table}
+    `;
+    if ((exists[0]?.n ?? 0) === 0) {
+      out.push({ table, count: null });
+      continue;
+    }
+    const rows = await sql.unsafe<{ c: number }[]>(
+      `select count(*)::int as c from public."${table}"`,
+    );
+    out.push({ table, count: rows[0]?.c ?? null });
+  }
+  return out;
+}
+
+main().catch((error) => {
+  console.error(
+    "\nPROD_0038_MIGRATE_FAIL:",
+    error instanceof Error ? error.message : String(error),
+  );
+  process.exit(1);
+});

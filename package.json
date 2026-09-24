@@ -11,6 +11,7 @@
     "db:generate": "drizzle-kit generate",
     "predb:migrate": "tsx scripts/db-migrate-guard.ts",
     "db:migrate": "drizzle-kit migrate",
+    "prod:migrate:0038": "tsx scripts/prod-backup-and-migrate-0038.ts",
     "db:push": "drizzle-kit push",
     "db:seed": "tsx src/db/seed/index.ts",
     "db:studio": "drizzle-kit studio",
