@@ -11,6 +11,7 @@
  * Everything here is side-effect free so it can be unit tested without a
  * database, a filesystem, or a Neon account.
  */
+import { createHash } from "node:crypto";
 import {
   classifyMigrationTarget,
   neonEndpointId,
@@ -106,6 +107,135 @@ export const BASELINE_COUNT_TABLES = [
   "college_universe_athletic_programs",
   "college_universe_program_seasons",
 ] as const;
+
+// ---------------------------------------------------------------------------
+// Operation selection — the runner must never mutate by default
+// ---------------------------------------------------------------------------
+
+export type MigrationOperation = "check" | "apply";
+
+export const MIGRATION_OPERATION_FLAGS: Record<MigrationOperation, string> = {
+  check: "--check-only",
+  apply: "--apply",
+};
+
+export const REFUSE_NO_OPERATION_MARKER = "PROD_0038_REFUSE_NO_OPERATION";
+
+/** Operator-facing commands that carry their flag inside the script itself. */
+export const MIGRATION_0038_CHECK_COMMAND = "npm run prod:migrate:0038:check";
+export const MIGRATION_0038_APPLY_COMMAND = "npm run prod:migrate:0038:apply";
+
+export interface OperationResolution {
+  operation: MigrationOperation | null;
+  valid: boolean;
+  reasons: string[];
+}
+
+/**
+ * Requires exactly one explicit operation flag.
+ *
+ * Observed on 2026-09-24: `npm run prod:migrate:0038 -- --check-only` is not
+ * safe under PowerShell, because npm.ps1 consumes the `--` separator and the
+ * flag never reaches process.argv. The runner then saw no `--check-only`, and
+ * its default branch was the mutating one — a swallowed argument silently
+ * upgraded a read-only gate into a migration.
+ *
+ * The default is therefore no longer "apply"; it is "refuse". Absent, doubled,
+ * and unrecognized arguments all fail closed, so argv damage can only ever
+ * produce a refusal.
+ */
+export function resolveMigrationOperation(argv: readonly string[]): OperationResolution {
+  const reasons: string[] = [];
+  const selected = new Set<MigrationOperation>();
+  const unknown: string[] = [];
+
+  for (const rawToken of argv) {
+    const token = rawToken.trim();
+    // A surviving `--` separator is npm plumbing, not an instruction.
+    if (token === "" || token === "--") continue;
+    if (token === MIGRATION_OPERATION_FLAGS.check) {
+      selected.add("check");
+    } else if (token === MIGRATION_OPERATION_FLAGS.apply) {
+      selected.add("apply");
+    } else {
+      unknown.push(token);
+    }
+  }
+
+  for (const token of unknown) {
+    reasons.push(`unrecognized argument ${token}`);
+  }
+
+  if (selected.size === 0) {
+    reasons.push(
+      `no operation selected; run ${MIGRATION_0038_CHECK_COMMAND} to validate or ` +
+        `${MIGRATION_0038_APPLY_COMMAND} to migrate`,
+    );
+  } else if (selected.size > 1) {
+    reasons.push(
+      `both ${MIGRATION_OPERATION_FLAGS.check} and ${MIGRATION_OPERATION_FLAGS.apply} were given; choose exactly one`,
+    );
+  }
+
+  if (reasons.length > 0) return { operation: null, valid: false, reasons };
+  return { operation: [...selected][0], valid: true, reasons: [] };
+}
+
+// ---------------------------------------------------------------------------
+// Rehearsed migration content pin
+// ---------------------------------------------------------------------------
+
+/**
+ * SHA-256 of the exact 0038 body rehearsed against a production clone.
+ *
+ * Computed over the canonical form (see `canonicalizeMigrationBody`), so the
+ * value is identical on every checkout. `core.autocrlf=true` hands Windows a
+ * CRLF working copy of a file stored with LF, and hashing the raw bytes would
+ * therefore produce a different digest on Windows than in CI or on Linux —
+ * both for this pin and for the journal stamp written into the database.
+ */
+export const EXPECTED_MIGRATION_0038_SHA256 =
+  "3cdaa2b1e5ae94ac1863a625eb0f13f081e99c09f37a0d6302448d3558f6022e";
+
+export const MIGRATION_0038_CONTENT_CHANGED_MESSAGE =
+  "0038 migration contents changed since rehearsal; repeat production-clone rehearsal";
+
+/** Strips a BOM and normalizes line endings so the digest is checkout-stable. */
+export function canonicalizeMigrationBody(body: string): string {
+  return body.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
+}
+
+/** Digest of the canonical body; also the value stamped into the journal. */
+export function migrationBodySha256(body: string): string {
+  return createHash("sha256").update(canonicalizeMigrationBody(body), "utf8").digest("hex");
+}
+
+export interface MigrationContentVerification {
+  matches: boolean;
+  expected: string;
+  actual: string;
+  reason: string;
+}
+
+/**
+ * Refuses a 0038 body that differs from the rehearsed one, so a later edit on
+ * the migration's own PR cannot reach production without a fresh rehearsal.
+ */
+export function verifyMigrationContent(
+  body: string,
+  expected: string = EXPECTED_MIGRATION_0038_SHA256,
+): MigrationContentVerification {
+  const actual = migrationBodySha256(body);
+  const matches = actual === expected;
+  return {
+    matches,
+    expected,
+    actual,
+    reason: matches
+      ? "migration body matches the rehearsed 0038 content"
+      : `${MIGRATION_0038_CONTENT_CHANGED_MESSAGE} (expected ${expected.slice(0, 16)}..., got ${actual.slice(0, 16)}...)`,
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Target mode resolution
@@ -781,16 +911,23 @@ export interface CheckOnlyOutcome {
  * The previous runner printed `target check: REFUSE` and then a success
  * marker with exit 0, so CI could not use check-only as a gate. A refusal is
  * now a non-zero exit with its own marker.
+ *
+ * Check refuses on anything apply would refuse on, including a changed
+ * migration body. A gate that passes where the real run would stop is the
+ * same defect in a new place.
  */
 export function evaluateCheckOnly(input: {
   inspection: Pick<SqlInspection, "safe" | "violations">;
   resolution: Pick<ModeResolution, "allowed" | "reasons">;
+  content?: Pick<MigrationContentVerification, "matches" | "reason">;
 }): CheckOnlyOutcome {
   const reasons = [
     ...input.inspection.violations.map((v) => `static SQL: ${v}`),
+    ...(input.content && !input.content.matches ? [`content: ${input.content.reason}`] : []),
     ...input.resolution.reasons.map((r) => `target: ${r}`),
   ];
-  const passed = input.inspection.safe && input.resolution.allowed;
+  const passed =
+    input.inspection.safe && input.resolution.allowed && (input.content?.matches ?? true);
 
   return {
     passed,

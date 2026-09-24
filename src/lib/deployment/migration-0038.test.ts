@@ -5,6 +5,16 @@ import {
   CHECK_ONLY_PASS_MARKER,
   CHECK_ONLY_REFUSED_MARKER,
   EXPECTED_DATABASE_NAME,
+  EXPECTED_MIGRATION_0038_SHA256,
+  MIGRATION_0038_APPLY_COMMAND,
+  MIGRATION_0038_CHECK_COMMAND,
+  MIGRATION_0038_CONTENT_CHANGED_MESSAGE,
+  MIGRATION_OPERATION_FLAGS,
+  REFUSE_NO_OPERATION_MARKER,
+  canonicalizeMigrationBody,
+  migrationBodySha256,
+  resolveMigrationOperation,
+  verifyMigrationContent,
   MIGRATION_0038_FILE,
   MIGRATION_0038_FOREIGN_KEYS,
   MIGRATION_0038_INDEXES,
@@ -51,6 +61,9 @@ const realBody = HAS_REAL_0038 ? readFileSync(MIGRATION_0038_FILE, "utf8") : "";
  * imported into a test. Its wiring to these helpers is asserted from source.
  */
 const RUNNER_SOURCE = readFileSync("scripts/prod-backup-and-migrate-0038.ts", "utf8");
+const PACKAGE_SCRIPTS = (
+  JSON.parse(readFileSync("package.json", "utf8")) as { scripts: Record<string, string> }
+).scripts;
 
 const FIXTURE_0038 = `-- Additive unified operating-system layer.
 CREATE TABLE IF NOT EXISTS "athlete_signals" (
@@ -704,6 +717,153 @@ describe("pg_dump stderr sanitization", () => {
   });
 });
 
+describe("operation selection fails closed", () => {
+  it("refuses an invocation with no operation flag", () => {
+    const result = resolveMigrationOperation([]);
+    expect(result.valid).toBe(false);
+    expect(result.operation).toBeNull();
+    expect(result.reasons.join(" ")).toContain("no operation selected");
+  });
+
+  it("resolves --check-only to check", () => {
+    const result = resolveMigrationOperation(["--check-only"]);
+    expect(result.valid).toBe(true);
+    expect(result.operation).toBe("check");
+  });
+
+  it("resolves --apply to apply", () => {
+    const result = resolveMigrationOperation(["--apply"]);
+    expect(result.valid).toBe(true);
+    expect(result.operation).toBe("apply");
+  });
+
+  it("refuses both operations at once", () => {
+    const result = resolveMigrationOperation(["--check-only", "--apply"]);
+    expect(result.valid).toBe(false);
+    expect(result.operation).toBeNull();
+    expect(result.reasons.join(" ")).toContain("exactly one");
+  });
+
+  it.each([["--dry-run"], ["--force"], ["--yes"], ["-c"], ["--check"], ["apply"]])(
+    "refuses the unrecognized argument %s",
+    (token) => {
+      const result = resolveMigrationOperation([token]);
+      expect(result.valid).toBe(false);
+      expect(result.reasons.join(" ")).toContain("unrecognized argument");
+    },
+  );
+
+  it("refuses an unknown flag even alongside a valid operation", () => {
+    const result = resolveMigrationOperation(["--apply", "--force"]);
+    expect(result.valid).toBe(false);
+    expect(result.operation).toBeNull();
+  });
+
+  it("tolerates a repeated flag as one operation", () => {
+    expect(resolveMigrationOperation(["--apply", "--apply"]).operation).toBe("apply");
+  });
+
+  /**
+   * npm.ps1 consumes `--`, so PowerShell can deliver an empty argv or a bare
+   * separator where the operator typed `-- --check-only`. Both must refuse.
+   */
+  it.each([
+    ["flag fully swallowed", [] as string[]],
+    ["separator survived, flag swallowed", ["--"]],
+    ["only whitespace survived", ["  "]],
+  ])("refuses the PowerShell argv damage case: %s", (_label, argv) => {
+    const result = resolveMigrationOperation(argv);
+    expect(result.valid).toBe(false);
+    expect(result.operation).toBeNull();
+  });
+
+  it("still honours the flag when the separator also arrives intact", () => {
+    expect(resolveMigrationOperation(["--", "--check-only"]).operation).toBe("check");
+  });
+});
+
+describe("dedicated npm scripts carry their own flag", () => {
+  it("defines a check script containing --check-only", () => {
+    expect(PACKAGE_SCRIPTS["prod:migrate:0038:check"]).toContain(
+      MIGRATION_OPERATION_FLAGS.check,
+    );
+    expect(PACKAGE_SCRIPTS["prod:migrate:0038:check"]).not.toContain(
+      MIGRATION_OPERATION_FLAGS.apply,
+    );
+  });
+
+  it("defines an apply script containing --apply", () => {
+    expect(PACKAGE_SCRIPTS["prod:migrate:0038:apply"]).toContain(
+      MIGRATION_OPERATION_FLAGS.apply,
+    );
+    expect(PACKAGE_SCRIPTS["prod:migrate:0038:apply"]).not.toContain(
+      MIGRATION_OPERATION_FLAGS.check,
+    );
+  });
+
+  it("leaves the bare script without an operation so it refuses", () => {
+    const bare = PACKAGE_SCRIPTS["prod:migrate:0038"];
+    expect(bare).toBeDefined();
+    expect(bare).not.toContain(MIGRATION_OPERATION_FLAGS.check);
+    expect(bare).not.toContain(MIGRATION_OPERATION_FLAGS.apply);
+    expect(resolveMigrationOperation([]).valid).toBe(false);
+  });
+
+  it("documents the dedicated commands rather than forwarded flags", () => {
+    expect(MIGRATION_0038_CHECK_COMMAND).toBe("npm run prod:migrate:0038:check");
+    expect(MIGRATION_0038_APPLY_COMMAND).toBe("npm run prod:migrate:0038:apply");
+    expect(RUNNER_SOURCE).not.toContain("prod:migrate:0038 -- --check-only");
+  });
+});
+
+describe("rehearsed migration content pin", () => {
+  const REHEARSED = 'CREATE TABLE IF NOT EXISTS "a" ("id" uuid);\n';
+
+  it("hashes CRLF and LF checkouts identically", () => {
+    const lf = 'CREATE TABLE IF NOT EXISTS "a" (\n  "id" uuid\n);\n';
+    const crlf = lf.replace(/\n/g, "\r\n");
+    expect(canonicalizeMigrationBody(crlf)).toBe(lf);
+    expect(migrationBodySha256(crlf)).toBe(migrationBodySha256(lf));
+  });
+
+  it("ignores a byte-order mark", () => {
+    expect(migrationBodySha256(`\uFEFF${REHEARSED}`)).toBe(migrationBodySha256(REHEARSED));
+  });
+
+  it("accepts a body whose digest matches the pin", () => {
+    const result = verifyMigrationContent(REHEARSED, migrationBodySha256(REHEARSED));
+    expect(result.matches).toBe(true);
+    expect(result.reason).toContain("matches the rehearsed");
+  });
+
+  it("refuses a body edited after rehearsal", () => {
+    const edited = `${REHEARSED}DROP TABLE "a";\n`;
+    const result = verifyMigrationContent(edited, migrationBodySha256(REHEARSED));
+    expect(result.matches).toBe(false);
+    expect(result.reason).toContain(MIGRATION_0038_CONTENT_CHANGED_MESSAGE);
+  });
+
+  it("refuses a single-character edit", () => {
+    const pin = migrationBodySha256(REHEARSED);
+    expect(verifyMigrationContent(REHEARSED.replace("uuid", "uuId"), pin).matches).toBe(false);
+  });
+
+  it("reports only truncated digests, never the body", () => {
+    const result = verifyMigrationContent("SELECT 1;", migrationBodySha256(REHEARSED));
+    expect(result.reason).not.toContain("SELECT 1");
+    expect(result.reason).not.toContain(result.actual);
+  });
+
+  it("pins a full 64-character lowercase sha256", () => {
+    expect(EXPECTED_MIGRATION_0038_SHA256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it.runIf(HAS_REAL_0038)("matches the real rehearsed 0038 file on any checkout", () => {
+    expect(migrationBodySha256(realBody)).toBe(EXPECTED_MIGRATION_0038_SHA256);
+    expect(verifyMigrationContent(realBody).matches).toBe(true);
+  });
+});
+
 describe("check-only gate", () => {
   const safeSql = { safe: true, violations: [] as string[] };
   const unsafeSql = { safe: false, violations: ["forbidden statement present: DROP TABLE"] };
@@ -752,6 +912,26 @@ describe("check-only gate", () => {
     expect(outcome.reasons.join(" ")).toContain(PRODUCTION_0038_REHEARSAL_ENDPOINT_ID_VAR);
   });
 
+  it("refuses when the migration body no longer matches the rehearsed content", () => {
+    const outcome = evaluateCheckOnly({
+      inspection: safeSql,
+      resolution: resolveMigrationMode(rehearse(CLONE_DIRECT)),
+      content: { matches: false, reason: MIGRATION_0038_CONTENT_CHANGED_MESSAGE },
+    });
+    expect(outcome.passed).toBe(false);
+    expect(outcome.marker).toBe(CHECK_ONLY_REFUSED_MARKER);
+    expect(outcome.reasons.join(" ")).toContain("repeat production-clone rehearsal");
+  });
+
+  it("passes when the content matches", () => {
+    const outcome = evaluateCheckOnly({
+      inspection: safeSql,
+      resolution: resolveMigrationMode(rehearse(CLONE_DIRECT)),
+      content: { matches: true, reason: "ok" },
+    });
+    expect(outcome.passed).toBe(true);
+  });
+
   it("never opens a connection in either direction", () => {
     for (const resolution of [
       resolveMigrationMode(rehearse(CLONE_DIRECT)),
@@ -774,6 +954,41 @@ describe("runner wiring", () => {
     const connection = RUNNER_SOURCE.indexOf("postgres(url");
     expect(checkOnlyBranch).toBeGreaterThan(-1);
     expect(connection).toBeGreaterThan(checkOnlyBranch);
+  });
+
+  /**
+   * The swallowed-flag path must be unreachable from a connection, so the
+   * refusal has to be lexically ahead of every mutating call site.
+   */
+  it("resolves the operation before any connection or backup call site", () => {
+    const resolveAt = RUNNER_SOURCE.indexOf("resolveMigrationOperation(process.argv");
+    const refuseAt = RUNNER_SOURCE.indexOf("REFUSE_NO_OPERATION_MARKER}");
+    const connectAt = RUNNER_SOURCE.indexOf("postgres(url");
+    const backupAt = RUNNER_SOURCE.indexOf("createBackup(url");
+
+    expect(resolveAt).toBeGreaterThan(-1);
+    expect(refuseAt).toBeGreaterThan(resolveAt);
+    expect(connectAt).toBeGreaterThan(refuseAt);
+    expect(backupAt).toBeGreaterThan(refuseAt);
+    expect(REFUSE_NO_OPERATION_MARKER).toBe("PROD_0038_REFUSE_NO_OPERATION");
+  });
+
+  it("derives CHECK_ONLY from the resolved operation, not a raw argv scan", () => {
+    expect(RUNNER_SOURCE).toContain('OPERATION.operation === "check"');
+    expect(RUNNER_SOURCE).not.toContain('process.argv.includes("--check-only")');
+  });
+
+  it("verifies the rehearsed content hash before applying", () => {
+    const verifyAt = RUNNER_SOURCE.indexOf("verifyMigrationContent(body)");
+    const connectAt = RUNNER_SOURCE.indexOf("postgres(url");
+    expect(verifyAt).toBeGreaterThan(-1);
+    expect(connectAt).toBeGreaterThan(verifyAt);
+    expect(RUNNER_SOURCE).toContain("if (!content.matches && !CHECK_ONLY) fail(content.reason)");
+  });
+
+  it("stamps the journal with the checkout-stable canonical digest", () => {
+    expect(RUNNER_SOURCE).toContain("migrationBodySha256(body)");
+    expect(RUNNER_SOURCE).not.toContain('createHash("sha256").update(body)');
   });
 
   it("spawns pg_dump with the built argv rather than the connection url", () => {

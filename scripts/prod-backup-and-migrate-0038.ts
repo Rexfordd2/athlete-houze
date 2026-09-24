@@ -14,14 +14,20 @@
  * name the exact clone endpoint, so "any non-production Neon endpoint" is not
  * enough to run.
  *
- * `--check-only` performs static validation and never opens a connection. It
- * exits 0 with PROD_0038_CHECK_ONLY_PASS or non-zero with
- * PROD_0038_CHECK_ONLY_REFUSED, so it is usable as a CI gate.
+ * Exactly one operation flag is required and there is no default:
+ *
+ *   npm run prod:migrate:0038:check    static + target validation, no connection
+ *   npm run prod:migrate:0038:apply    the only mutating entry point
+ *
+ * Both scripts carry their own flag. Never document or rely on the forwarded
+ * form, where the bare script is followed by a separator and the flag: npm.ps1
+ * eats the separator under PowerShell, and before this runner failed closed
+ * that silently turned the read-only gate into a migration. Invoked with no
+ * operation, the runner now refuses before it touches the network.
  *
  * Never prints DATABASE_URL, passwords, or query parameters. pg_dump receives
  * its credentials through the child environment, never through argv.
  */
-import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -30,6 +36,8 @@ import postgres from "postgres";
 import {
   BASELINE_COUNT_TABLES,
   CHECK_ONLY_REFUSED_MARKER,
+  MIGRATION_0038_APPLY_COMMAND,
+  MIGRATION_0038_CHECK_COMMAND,
   MIGRATION_0038_FILE,
   MIGRATION_0038_FOREIGN_KEYS,
   MIGRATION_0038_INDEXES,
@@ -37,17 +45,22 @@ import {
   MIGRATION_0038_PREREQUISITE_TABLES,
   MIGRATION_0038_TABLES,
   MIGRATION_0038_TAG,
+  REFUSE_NO_OPERATION_MARKER,
   buildPgDumpChildEnv,
   buildPgDumpInvocation,
+  canonicalizeMigrationBody,
   classifyMigrationState,
   compareCounts,
   evaluateCheckOnly,
   inspectMigrationSql,
+  migrationBodySha256,
   resolveMigrationMode,
+  resolveMigrationOperation,
   resolvePgDumpBinary,
   sanitizePgDumpError,
   splitMigrationStatements,
   validateJournalStampCount,
+  verifyMigrationContent,
   type CountRow,
 } from "@/lib/deployment/migration-0038";
 import { formatMigrationTarget } from "@/lib/deployment/migration-target";
@@ -55,7 +68,22 @@ import { formatMigrationTarget } from "@/lib/deployment/migration-target";
 dotenv.config({ path: ".env.local" });
 dotenv.config();
 
-const CHECK_ONLY = process.argv.includes("--check-only");
+/**
+ * Resolved at module scope, before anything that could connect or mutate is
+ * even defined, so an argv-damaged invocation cannot reach a database.
+ */
+const OPERATION = resolveMigrationOperation(process.argv.slice(2));
+if (!OPERATION.valid) {
+  console.error(`\n=== ${MIGRATION_0038_TAG} runner ===`);
+  console.error("operation: REFUSED");
+  for (const reason of OPERATION.reasons) console.error(`  - ${reason}`);
+  console.error(`\n  check:  ${MIGRATION_0038_CHECK_COMMAND}`);
+  console.error(`  apply:  ${MIGRATION_0038_APPLY_COMMAND}`);
+  console.error(`\n${REFUSE_NO_OPERATION_MARKER} (no connection opened, no changes made)`);
+  process.exit(2);
+}
+
+const CHECK_ONLY = OPERATION.operation === "check";
 
 const BACKUP_DIR = path.join(
   process.env.PROD_MIGRATION_BACKUP_DIR?.trim() ||
@@ -140,10 +168,10 @@ function createBackup(connectionUrl: string, label: string): string {
 
 async function main() {
   console.log(`=== ${MIGRATION_0038_TAG} runner ===`);
-  if (CHECK_ONLY) console.log("mode: CHECK-ONLY (no connection)");
+  console.log(`operation: ${OPERATION.operation === "check" ? "CHECK (no connection)" : "APPLY"}`);
 
   // --- 1. Static SQL safety, before any target or network work. ------------
-  const body = readMigrationBody();
+  const body = canonicalizeMigrationBody(readMigrationBody());
   const inspection = inspectMigrationSql(body);
   console.log(`\n--- static SQL validation ---`);
   console.log(`statements: ${inspection.statementCount}`);
@@ -158,8 +186,12 @@ async function main() {
   }
   console.log(`additive safety: ${inspection.safe ? "PASS" : "FAIL"}`);
 
-  const hash = createHash("sha256").update(body).digest("hex");
+  // --- 1b. The body must be the one that was rehearsed. --------------------
+  const hash = migrationBodySha256(body);
+  const content = verifyMigrationContent(body);
   console.log(`migration sha256: ${hash.slice(0, 16)}...`);
+  console.log(`rehearsed content match: ${content.matches ? "PASS" : "FAIL"}`);
+  if (!content.matches && !CHECK_ONLY) fail(content.reason);
 
   // --- 2. Target classification. -------------------------------------------
   const resolution = resolveMigrationMode({
@@ -177,7 +209,7 @@ async function main() {
   }
 
   if (CHECK_ONLY) {
-    const outcome = evaluateCheckOnly({ inspection, resolution });
+    const outcome = evaluateCheckOnly({ inspection, resolution, content });
     if (!outcome.passed) refuseCheckOnly(outcome.reasons);
     console.log("\ntarget check: PASS");
     console.log(`\n${outcome.marker} (no connection opened, no changes made)`);
