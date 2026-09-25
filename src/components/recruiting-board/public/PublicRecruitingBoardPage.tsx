@@ -9,13 +9,17 @@ import { PublicPreviewResultView } from "@/components/recruiting-board/public/Pu
 import { ProductChrome } from "@/components/athlete-houze/ProductChrome";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { GlowButton } from "@/components/ui/GlowButton";
+import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { useSessionAthlete } from "@/hooks/useSessionAthlete";
 import { cn } from "@/lib/cn";
+import { RECRUITING_BOARD_START_PATH } from "@/lib/athlete-houze/athlete-nav";
 import { isSafeHttpUrl } from "@/lib/recruiting-board/safety-gates";
 import type { PublicPreviewResult } from "@/lib/recruiting-board/public-preview-match";
 import {
   PUBLIC_BOARD_COPY,
   PUBLIC_BOARD_DATA_LABEL,
+  PUBLIC_BOARD_PREVIEW_DISTINCTION,
+  PRIVATE_BOARD_CTA_LABEL,
   PUBLIC_BOARD_FOOTBALL_TYPE_OPTIONS,
   PUBLIC_BOARD_LEVEL_OPTIONS,
   PUBLIC_BOARD_UNKNOWN_LABEL,
@@ -178,12 +182,41 @@ function PublicOpportunityCard({
   );
 }
 
+/**
+ * This page is a public research preview, not the athlete's board. The
+ * private board is personalized to the Athlete Graph and lives behind sign-in;
+ * the dashboard route authenticates a signed-out visitor and opens the board
+ * for a signed-in athlete, so one link serves both.
+ */
+function PublicPreviewDistinction() {
+  return (
+    <GlassPanel
+      className="flex flex-col gap-3 border border-electric/30 p-4 sm:flex-row sm:items-center sm:justify-between"
+      data-public-recruiting-preview="true"
+    >
+      <p className="max-w-2xl text-sm leading-relaxed text-white/90">
+        {PUBLIC_BOARD_PREVIEW_DISTINCTION}
+      </p>
+      <PrefetchSafeLink
+        href={RECRUITING_BOARD_START_PATH}
+        prefetch={false}
+        data-private-board-cta="true"
+        className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-sm bg-gradient-to-r from-gold to-gold-dark px-5 py-2.5 font-hud text-xs uppercase tracking-wider text-carbon transition hover:shadow-[0_0_24px_rgba(201,169,98,0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+      >
+        {PRIVATE_BOARD_CTA_LABEL}
+      </PrefetchSafeLink>
+    </GlassPanel>
+  );
+}
+
 function PublicOpportunityExplorer({
   onStartIntake,
   buildsUnavailableMessage,
+  privateSavingEnabled,
 }: {
   onStartIntake: () => void;
   buildsUnavailableMessage: string | null;
+  privateSavingEnabled: boolean;
 }) {
   const [filters, setFilters] = useState<PublicBoardFilters>(() =>
     resetPublicBoardFilters(),
@@ -208,7 +241,7 @@ function PublicOpportunityExplorer({
     <div className="space-y-8">
       <header className="space-y-3">
         <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
-          Athlete Houze · Private beta
+          Athlete Houze · Public research preview
         </p>
         <h1 className="font-display text-3xl text-white md:text-4xl">
           {PUBLIC_BOARD_COPY.title}
@@ -335,6 +368,7 @@ function PublicOpportunityExplorer({
         <div className="flex flex-wrap gap-3">
           <GlowButton
             type="button"
+            variant="ghost"
             onClick={onStartIntake}
             className="min-h-12 px-5 py-3 text-sm"
           >
@@ -345,7 +379,10 @@ function PublicOpportunityExplorer({
         <p className="text-xs text-muted">{PUBLIC_BOARD_COPY.sessionOnly}</p>
       </GlassPanel>
 
-      <ManualBetaOnboardingCta context="public-board" />
+      <ManualBetaOnboardingCta
+        context="public-board"
+        privateSavingEnabled={privateSavingEnabled}
+      />
     </div>
   );
 }
@@ -501,10 +538,13 @@ function PublicRecruitingBoardContent({
   return (
     <ProductChrome>
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-24 sm:px-6">
+        <PublicPreviewDistinction />
+
         {phase === "explore" ? (
           <PublicOpportunityExplorer
             onStartIntake={startIntake}
             buildsUnavailableMessage={buildsUnavailableMessage}
+            privateSavingEnabled={privateSavingEnabled}
           />
         ) : null}
 
@@ -538,7 +578,10 @@ function PublicRecruitingBoardContent({
               onSubmitOverride={submitPublicPreview}
             />
             <SessionOnlyNotice onBackToPublic={backToExplore} />
-            <ManualBetaOnboardingCta context="intake" />
+            <ManualBetaOnboardingCta
+              context="intake"
+              privateSavingEnabled={privateSavingEnabled}
+            />
           </div>
         ) : null}
 
@@ -654,23 +697,11 @@ function PublicRecruitingBoardContent({
 
             <GlassPanel className="space-y-2 p-4">
               <p className="text-sm text-muted">
-                Continue in the Connected Experience to review Graph, Passport,
-                Momentum, Autopilot, and Parent View from this same session — or
-                open the session-only NILRoster Portfolio Preview.
+                These results are a public research preview. Your private
+                Recruiting Board, Athlete Graph, and weekly next step live in
+                your athlete workspace.
               </p>
               <div className="flex flex-wrap gap-4">
-                <a
-                  href="/experience"
-                  className="inline-flex min-h-11 items-center text-sm text-gold underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-                >
-                  Open Session Command Center
-                </a>
-                <a
-                  href="/portfolio-preview"
-                  className="inline-flex min-h-11 items-center text-sm text-white underline-offset-2 hover:text-gold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-                >
-                  Open NILRoster Portfolio Preview
-                </a>
                 <a
                   href="/founding-athlete"
                   className="inline-flex min-h-11 items-center text-sm text-white underline-offset-2 hover:text-gold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
@@ -681,7 +712,10 @@ function PublicRecruitingBoardContent({
             </GlassPanel>
 
             <SessionOnlyNotice onBackToPublic={backToExplore} />
-            <ManualBetaOnboardingCta context="result" />
+            <ManualBetaOnboardingCta
+              context="result"
+              privateSavingEnabled={privateSavingEnabled}
+            />
           </div>
         ) : null}
       </div>
