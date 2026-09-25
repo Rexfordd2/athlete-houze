@@ -176,16 +176,15 @@ export function AccountReadinessPanel({ initialView }: AccountReadinessPanelProp
             ))}
           </ul>
           <p className="mt-3 text-sm text-amber-50/80">
-            Public session-only Recruiting Board and Command Center stay available
-            without creating an account. There is no pressure to unlock saved
-            profiles.
+            The public session-only Recruiting Board stays available without
+            creating an account. There is no pressure to unlock saved profiles.
           </p>
           <p className="mt-3">
             <a
-              href="/experience"
+              href="/recruiting-board"
               className="inline-flex min-h-11 items-center text-sm text-gold underline-offset-4 hover:underline"
             >
-              Continue with session-only Command Center
+              Continue with the session-only public Recruiting Board
             </a>
           </p>
         </section>

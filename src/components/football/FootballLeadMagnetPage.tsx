@@ -218,7 +218,10 @@ function FootballLeadMagnetContent({
               onStartNewIntake={startNewIntake}
             />
           ) : null}
-          <ManualBetaOnboardingCta context="football-result" />
+          <ManualBetaOnboardingCta
+            context="football-result"
+            privateSavingEnabled={privateSavingEnabled}
+          />
         </div>
       ) : null}
     </ProductChrome>

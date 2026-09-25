@@ -13,7 +13,9 @@ export const FOUNDING_PILOT_SUBJECT = "Founding Athlete Pilot Conversation";
 
 export const FOUNDING_PILOT_CTA_LABEL = "Discuss the Founding Athlete Pilot";
 
-export const FOUNDING_PILOT_SECONDARY_CTA_LABEL = "Try the Session Experience First";
+export const FOUNDING_PILOT_SECONDARY_CTA_LABEL = "Try the Free Opportunity Scan First";
+
+export const FOUNDING_PILOT_SECONDARY_CTA_HREF = "/opportunity-scan";
 
 export const FOUNDING_PILOT_EXTERNAL_NOTICE =
   "Selecting this action opens your email app to contact Athlete Houze. You leave the Athlete Houze page for that external mail destination.";

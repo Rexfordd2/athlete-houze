@@ -47,10 +47,11 @@ export default function AccountReadinessPage() {
           </p>
           <div className="flex flex-wrap gap-4 text-sm">
             <Link
-              href="/experience"
+              href="/dashboard"
+              prefetch={false}
               className="text-electric underline-offset-4 hover:underline"
             >
-              Session Command Center
+              Your athlete workspace
             </Link>
             <Link
               href="/recruiting-board"

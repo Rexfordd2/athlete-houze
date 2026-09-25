@@ -15,8 +15,19 @@ export const MANUAL_BETA_CTA_LABEL = "Create Beta Account";
 
 export const MANUAL_BETA_HEADLINE = "Join the Athlete Houze Private Beta";
 
+/** Used where the server has not confirmed private saving is open. */
 export const MANUAL_BETA_EXPLAINER =
-  "Create an account to enter the private beta workspace. Durable athlete saving and sharing remain gated until the required acknowledgements are available.";
+  "Create an account to enter the private beta workspace. Private athlete saving opens once the current Privacy and Terms notices are available. Sharing with coaches or the public is always a separate choice you review first.";
+
+/** Used only when the server-side legal gate reports private saving is open. */
+export const MANUAL_BETA_EXPLAINER_PRIVATE_SAVING =
+  "Create an account to save your athlete record in a private workspace. Saving does not share anything — coaches or the public see nothing unless you review and approve it.";
+
+export function manualBetaExplainer(privateSavingEnabled: boolean): string {
+  return privateSavingEnabled
+    ? MANUAL_BETA_EXPLAINER_PRIVATE_SAVING
+    : MANUAL_BETA_EXPLAINER;
+}
 
 export const MANUAL_BETA_MINOR_NOTICE =
   "You must be 13 or older. Athletes ages 13–17 need a parent or legal guardian.";

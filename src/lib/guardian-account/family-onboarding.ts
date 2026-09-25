@@ -72,7 +72,7 @@ export async function createFamilyShell(input: {
     return {
       ok: false,
       reason: "Guardian accounts are disabled.",
-      recovery: "Use the session-only Command Center without creating a family account.",
+      recovery: "Use the session-only public Recruiting Board without creating a family account.",
     };
   }
   if (input.repo.kind !== "memory") {

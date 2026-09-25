@@ -150,7 +150,7 @@ export const PILOT_FAQ: ReadonlyArray<{ question: string; answer: string }> = [
   {
     question: "Does my athlete need an account?",
     answer:
-      "No. The current pilot uses the session experience and a human-guided conversation. Saved athlete accounts remain blocked.",
+      "No. The pilot starts with a human-guided conversation and the free Opportunity Scan. A private athlete account is optional and separate from the pilot.",
   },
   {
     question: "Is the information saved?",
