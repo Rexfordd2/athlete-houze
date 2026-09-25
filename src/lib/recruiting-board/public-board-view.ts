@@ -58,6 +58,11 @@ export const PUBLIC_BOARD_COPY = {
     "Signed-out answers are used for this browser session only. Sign in to keep this public board on your account.",
 } as const;
 
+export const PUBLIC_BOARD_PREVIEW_DISTINCTION =
+  "This is a public research preview. Your private Recruiting Board is personalized to your Athlete Graph.";
+
+export const PRIVATE_BOARD_CTA_LABEL = "Open my private Recruiting Board";
+
 export const PUBLIC_BOARD_LEVEL_OPTIONS: {
   value: PublicBoardLevelFilter;
   label: string;

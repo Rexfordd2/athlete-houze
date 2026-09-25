@@ -4,10 +4,12 @@ import {
   AwaitingOthersList,
   NextStepCard,
 } from "@/components/next-step/NextStepCard";
+import { StartHerePath } from "@/components/next-step/StartHerePath";
 import type { AthleteOverviewModel } from "@/lib/athlete-experience";
 import { RECRUITING_FITMAP_PATH } from "@/lib/athlete-houze/athlete-nav";
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
 import type { NextStepModel } from "@/lib/next-step/types";
+import { startHereAfterThis, type StartHereView } from "@/lib/next-step/start-here";
 
 interface AthleteOverviewHomeProps {
   model: AthleteOverviewModel;
@@ -18,6 +20,8 @@ interface AthleteOverviewHomeProps {
   /** Whether this viewer may write for this athlete. */
   canWrite: boolean;
   canReview?: boolean;
+  /** Where the shared step sits in the first three stages. Presentation only. */
+  startHere?: StartHereView | null;
 }
 
 /**
@@ -31,14 +35,18 @@ export function AthleteOverviewHome({
   nextStepAction = null,
   canWrite,
   canReview = false,
+  startHere = null,
 }: AthleteOverviewHomeProps) {
   /*
    * Supporting recruiting items, minus anything the emphasized card already
-   * shows. The queue is context, not a second copy of "Do this next".
+   * shows. The queue is context, not a second copy of "Do this next", and a
+   * first-time athlete gets only the one step.
    */
-  const alsoQueued = model.primaryActions
-    .filter((action) => action.href !== nextStep.step?.href)
-    .slice(0, 2);
+  const alsoQueued = startHere?.firstRun
+    ? []
+    : model.primaryActions
+        .filter((action) => action.href !== nextStep.step?.href)
+        .slice(0, 2);
 
   return (
     <div className="space-y-6 overflow-x-hidden" data-athlete-overview="true">
@@ -76,12 +84,19 @@ export function AthleteOverviewHome({
         </AthleteSurfaceState>
       ) : null}
 
+      {startHere ? <StartHerePath view={startHere} /> : null}
+
       {nextStep.step ? (
         <NextStepCard
           step={nextStep.step}
           action={nextStepAction}
           canWrite={canWrite}
           canReview={canReview}
+          afterThis={
+            startHere
+              ? startHereAfterThis(nextStep.step, startHere.currentStage)
+              : null
+          }
         />
       ) : (
         <AthleteSurfaceState
@@ -92,6 +107,7 @@ export function AthleteOverviewHome({
           <Link
             href={RECRUITING_FITMAP_PATH}
             prefetch={false}
+            data-primary-action="true"
             className="inline-flex min-h-11 items-center rounded-sm border border-gold/40 bg-gold/10 px-4 py-2 font-hud text-xs uppercase tracking-wider text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
           >
             Open Recruiting FitMap
@@ -121,7 +137,7 @@ export function AthleteOverviewHome({
                   <Link
                     href={action.href}
                     prefetch={false}
-                    className="mt-2 inline-flex min-h-11 items-center font-hud text-[10px] uppercase tracking-wider text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                    className="mt-2 inline-flex min-h-11 items-center font-hud text-[10px] uppercase tracking-wider text-muted underline-offset-2 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
                   >
                     Open
                   </Link>

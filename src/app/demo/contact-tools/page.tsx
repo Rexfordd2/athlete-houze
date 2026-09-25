@@ -10,6 +10,7 @@ export const dynamic = "force-static";
 export default function DemoContactToolsPage() {
   return (
     <PageShell
+      navAudience="investor"
       title="Contact tools"
       subtitle="Demo — fictional sample schools and contact-lake preview. Not live recruiting."
     >

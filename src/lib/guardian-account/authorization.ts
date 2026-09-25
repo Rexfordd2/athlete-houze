@@ -119,7 +119,7 @@ export function authorizeGuardianAccountsFeature(
       allowed: false,
       reason: "Guardian accounts are disabled.",
       recovery:
-        "Session-only Command Center and Recruiting Board remain available without a saved account.",
+        "The session-only public Recruiting Board remains available without a saved account.",
     };
   }
   return { allowed: true };

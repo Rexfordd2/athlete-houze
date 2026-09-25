@@ -13,6 +13,7 @@ export default async function FounderDemandCrmPage({
 
   return (
     <PageShell
+      navAudience="investor"
       label="Founder Tools · Internal only"
       title="Demand Validation CRM"
       subtitle="Founder/operator infrastructure — not part of the athlete-facing MVP."

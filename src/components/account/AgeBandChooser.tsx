@@ -89,10 +89,10 @@ export function AgeBandChooser({ onResolved }: AgeBandChooserProps) {
           {decision.ageBand === "under_13" ? (
             <p className="mt-3">
               <a
-                href="/experience"
+                href="/recruiting-board"
                 className="inline-flex min-h-11 items-center text-sm text-gold underline-offset-4 hover:underline"
               >
-                Open session-only Command Center
+                Open the session-only public Recruiting Board
               </a>
             </p>
           ) : null}

@@ -27,6 +27,7 @@ import {
   FOUNDING_PILOT_FORBIDDEN_KEYS,
   FOUNDING_PILOT_PUBLIC_LABEL,
   FOUNDING_PILOT_ROUTE,
+  FOUNDING_PILOT_SECONDARY_CTA_HREF,
   FOUNDING_PILOT_SECONDARY_CTA_LABEL,
   FOUNDING_PILOT_SUBJECT,
   PILOT_DOES_NOT,
@@ -147,7 +148,8 @@ describe("Founding Athlete Pilot funnel", () => {
   it("7. no athlete information enters URLs", () => {
     const page = read("src/components/founding-athlete/FoundingAthletePilotPage.tsx");
     expect(page).not.toMatch(/searchParams|URLSearchParams|\?position=|\?gradYear=|\?school=/);
-    expect(page).toContain('href="/experience"');
+    expect(page).toContain("href={FOUNDING_PILOT_SECONDARY_CTA_HREF}");
+    expect(FOUNDING_PILOT_SECONDARY_CTA_HREF).toBe("/opportunity-scan");
     expect(page).toContain('href="#pilot-eligibility"');
     expect(page).not.toMatch(/href=\{`[^`]*\$\{/);
     const href = buildFoundingPilotMailtoHref();
@@ -280,15 +282,15 @@ describe("Founding Athlete Pilot funnel", () => {
     expect(page).toContain("tryBuildFoundingPilotMailtoHref");
   });
 
-  it("19. /experience remains usable signed out", () => {
+  it("19. /experience stays reachable signed out as a transition, and the pilot's no-account path is the scan", () => {
     const experience = read("src/app/experience/page.tsx");
     const middleware = read("src/middleware.ts");
-    expect(experience).toContain("CommandCenterPage");
+    expect(experience).toContain("ExperienceTransitionPage");
     expect(middleware).not.toMatch(/"\/experience/);
     const page = read("src/components/founding-athlete/FoundingAthletePilotPage.tsx");
     expect(page).toContain("FOUNDING_PILOT_SECONDARY_CTA_LABEL");
-    expect(page).toContain('href="/experience"');
-    expect(FOUNDING_PILOT_SECONDARY_CTA_LABEL).toBe("Try the Session Experience First");
+    expect(page).not.toContain('href="/experience"');
+    expect(FOUNDING_PILOT_SECONDARY_CTA_LABEL).toBe("Try the Free Opportunity Scan First");
   });
 
   it("20. recruiting fixture hard-filters selected states instead of padding nationally", () => {
@@ -354,7 +356,8 @@ describe("Founding Athlete Pilot funnel", () => {
   it("25. homepage primary business CTA remains Create Beta Account", () => {
     const chrome = read("src/components/athlete-houze/ProductChrome.tsx");
     const hero = read("src/components/athlete-houze/ProductHero.tsx");
-    expect(chrome).toContain("Create Beta Account");
+    // Chrome enters the account flow through AuthEntryLinks (Create account / Sign in).
+    expect(chrome).toContain("AuthEntryLinks");
     expect(hero).toContain("Create Beta Account");
     // Founding pilot is footer discovery, not a new primary nav CTA.
     expect(chrome).toContain('href="/founding-athlete"');
@@ -363,7 +366,7 @@ describe("Founding Athlete Pilot funnel", () => {
       chrome.indexOf("] as const;"),
     );
     expect(productLinksBlock).not.toContain("founding-athlete");
-    expect(chrome).toContain("Enter experience");
+    expect(chrome).not.toContain("Enter experience");
   });
 
   it("26. keyboard navigation passes", () => {

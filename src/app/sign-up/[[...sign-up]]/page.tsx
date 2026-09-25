@@ -2,6 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { SignUpPanel } from "@/components/auth/SignUpPanel";
+import {
+  SHARING_IS_SEPARATE_COPY,
+  privateSavingCopy,
+} from "@/lib/athlete-houze/athlete-workspace-copy";
+import { isPrivateOnboardingLegalAllowed } from "@/lib/privacy/legal-documents";
 
 export const metadata: Metadata = {
   title: "Sign up | Athlete Houze",
@@ -12,6 +17,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function SignUpPage() {
+  const privateSavingEnabled = isPrivateOnboardingLegalAllowed();
   return (
     <main
       id="main"
@@ -20,10 +26,18 @@ export default function SignUpPage() {
       <h1 className="mb-2 font-hud text-2xl tracking-wide text-white">
         Create account
       </h1>
-      <p className="mb-3 max-w-md text-center text-sm text-muted">
-        Join the Athlete Houze private beta. Account access opens the beta workspace;
-        durable athlete profile saving and sharing remain gated until required
-        acknowledgements are available.
+      <p className="mb-2 max-w-md text-center text-sm text-muted">
+        Join the Athlete Houze private beta. Your account opens a private athlete
+        workspace with one clear next step.
+      </p>
+      <p
+        className="mb-1 max-w-md text-center text-xs leading-relaxed text-white/80"
+        data-private-saving={privateSavingEnabled ? "available" : "paused"}
+      >
+        {privateSavingCopy(privateSavingEnabled)}
+      </p>
+      <p className="mb-3 max-w-md text-center text-xs leading-relaxed text-white/80">
+        {SHARING_IS_SEPARATE_COPY}
       </p>
       <p className="mb-6 max-w-md text-center text-xs leading-relaxed text-muted">
         You must be 13 or older. Athletes ages 13–17 need a parent or legal guardian.

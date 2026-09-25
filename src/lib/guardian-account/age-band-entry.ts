@@ -57,9 +57,9 @@ const UNDER_13: AgeBandEntryDecision = {
   nextStep: "session_only",
   headline: "Saved accounts are available for ages 13 and older",
   explanation:
-    "Athlete Houze does not create saved athlete profiles or collect personal information for users under 13. You can still explore the session-only Command Center without creating an account.",
+    "Athlete Houze does not create saved athlete profiles or collect personal information for users under 13. You can still explore the session-only public Recruiting Board without creating an account.",
   recovery:
-    "Continue with the session-only Command Center, or return when a parent or guardian age 13+ account path is appropriate.",
+    "Continue with the session-only public Recruiting Board, or return when a parent or guardian age 13+ account path is appropriate.",
   collectsIdentifyingInformation: false,
   mayBeginSavedAccountOnboarding: false,
   analyticsEvent: null,
@@ -91,7 +91,7 @@ const AGES_18_PLUS: AgeBandEntryDecision = {
   explanation:
     "Athletes 18 or older use a self-controlled account. Saved private profiles stay disabled until legal documents, counsel approval, and production migration gates are complete.",
   recovery:
-    "Review account readiness for remaining blockers, or continue using the session-only Command Center.",
+    "Review account readiness for remaining blockers, or continue using the session-only public Recruiting Board.",
   collectsIdentifyingInformation: false,
   mayBeginSavedAccountOnboarding: false,
   mayCreateSavedProfile: false,

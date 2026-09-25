@@ -63,7 +63,9 @@
     "test:e2e:retained:required": "AH_AUTHENTICATED_ACCEPTANCE=required playwright test e2e/retained-tools --project=chromium",
     "test:e2e:user-a": "playwright test e2e/user-a-ownership.spec.ts --project=chromium",
     "test:e2e:user-a-pass3": "playwright test e2e/user-a-pass3-restart.spec.ts --project=chromium",
-    "test:e2e:user-b": "playwright test e2e/user-b-denial.spec.ts --project=chromium"
+    "test:e2e:user-b": "playwright test e2e/user-b-denial.spec.ts --project=chromium",
+    "test:e2e:wayfinding": "playwright test --config playwright.wayfinding.config.ts",
+    "test:e2e:wayfinding:signed-in": "playwright test e2e/athlete-wayfinding.spec.ts --project=chromium"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.5.18",

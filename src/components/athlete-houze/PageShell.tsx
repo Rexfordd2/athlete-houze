@@ -1,5 +1,5 @@
 import { cn } from "@/lib/cn";
-import { SystemNav } from "./SystemNav";
+import { SystemNav, type SystemNavAudience } from "./SystemNav";
 
 interface PageShellProps {
   label?: string;
@@ -9,6 +9,11 @@ interface PageShellProps {
   compactHeader?: boolean;
   /** Hero section carries the headline — hide duplicate page title */
   heroMode?: boolean;
+  /**
+   * Athlete-safe links by default. Investor, founder, and demo pages opt into
+   * their own cross-links so athlete pages never surface them.
+   */
+  navAudience?: SystemNavAudience;
   children: React.ReactNode;
 }
 
@@ -18,6 +23,7 @@ export function PageShell({
   subtitle,
   compactHeader = false,
   heroMode = false,
+  navAudience = "athlete",
   children,
 }: PageShellProps) {
   return (
@@ -56,7 +62,7 @@ export function PageShell({
               <p className="mt-1 max-w-2xl text-sm text-muted">{subtitle}</p>
             ) : null}
           </div>
-          <SystemNav />
+          <SystemNav audience={navAudience} />
         </div>
       </header>
       <main

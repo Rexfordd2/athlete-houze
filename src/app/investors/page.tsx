@@ -15,6 +15,7 @@ export const metadata: Metadata = {
 export default function InvestorsRoute() {
   return (
     <PageShell
+      navAudience="investor"
       label="Investors"
       title="Investor Presentation"
       subtitle="Evidence-controlled narrative — Momentum, not magic. The moat is the Athlete Graph."

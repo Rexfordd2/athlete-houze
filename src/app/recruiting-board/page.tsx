@@ -3,18 +3,19 @@ import { PublicRecruitingBoardPage } from "@/components/recruiting-board/public/
 import { isPrivateOnboardingLegalAllowed } from "@/lib/privacy/legal-documents";
 
 /**
- * Public Recruiting Board — browse public-source opportunities, run progressive
- * intake against the local catalog matcher (session-only), and continue via the
- * manual beta pathway. Private athlete saving remains blocked; authenticated
- * dashboard board remains `/dashboard/recruiting-board`.
+ * Public Recruiting Board research preview — browse public-source
+ * opportunities and run progressive intake against the local catalog matcher
+ * (session-only). It is not the athlete's board: the private, Athlete
+ * Graph-personalized board is `/dashboard/recruiting-board`, and the page says
+ * so and links there.
  * force-dynamic avoids year-long CDN caches of obsolete HTML.
  */
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Recruiting Board · Athlete Houze",
+  title: "Public Recruiting Board Preview · Athlete Houze",
   description:
-    "Browse public-source football recruiting opportunities, understand fit, identify missing information, and take a clear next step. Draft-only — no automated outreach.",
+    "A public research preview of football recruiting opportunities from public sources. Your private Recruiting Board is personalized to your Athlete Graph. Draft-only — no automated outreach.",
 };
 
 export default function RecruitingBoardPublicPage() {

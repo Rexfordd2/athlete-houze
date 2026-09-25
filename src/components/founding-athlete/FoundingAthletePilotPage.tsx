@@ -10,6 +10,7 @@ import {
   FOUNDING_PILOT_HERO_HEADLINE,
   FOUNDING_PILOT_HERO_SUPPORT,
   FOUNDING_PILOT_PUBLIC_LABEL,
+  FOUNDING_PILOT_SECONDARY_CTA_HREF,
   FOUNDING_PILOT_SECONDARY_CTA_LABEL,
   PILOT_AGE_BAND_OPTIONS,
   PILOT_AUDIENCE,
@@ -89,7 +90,7 @@ export function FoundingAthletePilotPage() {
           </p>
           <div className="flex flex-wrap gap-3">
             <a
-              href="/experience"
+              href={FOUNDING_PILOT_SECONDARY_CTA_HREF}
               onClick={handleExperienceOpen}
               className="inline-flex min-h-11 items-center rounded-sm border border-gold/40 bg-gold/10 px-4 py-2 text-sm text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
             >
@@ -300,7 +301,7 @@ export function FoundingAthletePilotPage() {
           <h2 className="font-display text-2xl text-white">Next step</h2>
           <p className="text-sm text-white/90">
             The legitimate next step is a human fit conversation about the
-            Founding Athlete Pilot — or trying the session experience first
+            Founding Athlete Pilot — or trying the free Opportunity Scan first
             without creating an account.
           </p>
           {!ageBand ? (
@@ -344,7 +345,7 @@ export function FoundingAthletePilotPage() {
               </button>
             )}
             <a
-              href="/experience"
+              href={FOUNDING_PILOT_SECONDARY_CTA_HREF}
               onClick={handleExperienceOpen}
               className="inline-flex min-h-11 items-center rounded-sm border border-white/20 px-4 py-2 text-sm text-white hover:border-gold/40 hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
             >

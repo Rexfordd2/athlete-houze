@@ -264,7 +264,9 @@ describe("session athlete command center", () => {
     expect(command).not.toMatch(/searchParams|URLSearchParams|router\.push\(`.*position/);
     expect(command).not.toMatch(/\?position=|\?gradYear=/);
     const experience = read("src/app/experience/page.tsx");
-    expect(experience).toContain("CommandCenterPage");
+    // Retired bookmark: a transition screen, not the session Command Center.
+    expect(experience).not.toContain("CommandCenterPage");
+    expect(experience).not.toMatch(/searchParams|URLSearchParams/);
     expect(experience).toContain("force-dynamic");
   });
 
@@ -338,10 +340,15 @@ describe("session athlete command center", () => {
     expect(href.startsWith("/sign-up")).toBe(true);
     expect(href).not.toMatch(/^mailto:/i);
     const chrome = read("src/components/athlete-houze/ProductChrome.tsx");
-    expect(chrome).toContain("Create Beta Account");
-    expect(chrome).toContain("buildManualBetaMailtoHref");
-    expect(chrome).toContain('href: "/experience"');
-    expect(chrome).toContain('href: "/investor-deck"');
+    // Athlete-facing chrome enters the account flow through AuthEntryLinks and
+    // no longer links the retired experience or investor surfaces.
+    expect(chrome).toContain("AuthEntryLinks");
+    expect(chrome).not.toMatch(/mailto:/i);
+    expect(chrome).not.toContain('href: "/experience"');
+    expect(chrome).not.toContain('href: "/investor-deck"');
+    const hero = read("src/components/athlete-houze/ProductHero.tsx");
+    expect(hero).toContain("Create Beta Account");
+    expect(hero).toContain("buildManualBetaMailtoHref");
   });
 
   it("23. legal/private-saving/automated-outreach features remain disabled by default", () => {
@@ -352,7 +359,8 @@ describe("session athlete command center", () => {
 
   it("24. experience route exists and reset clears the in-memory session", () => {
     const page = read("src/app/experience/page.tsx");
-    expect(page).toContain("CommandCenterPage");
+    expect(page).toContain("ExperienceTransitionPage");
+    expect(page).toContain('redirect("/dashboard")');
     commitSessionIntake(DOCUMENTED_INTAKE_FIXTURE, {
       calculatedAt: "2026-08-08T00:00:00.000Z",
     });
