@@ -8,6 +8,7 @@ import {
   canWriteAutopilotForAthlete,
 } from "@/app/actions/autopilot-actions";
 import { loadNextStep } from "@/lib/next-step/load-next-step";
+import { buildStartHereView } from "@/lib/next-step/start-here";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import { redirect } from "next/navigation";
 
@@ -62,6 +63,16 @@ export default async function DashboardPage() {
     loadError: nextStep.model.loadError,
   });
 
+  /*
+   * Start Here is read off the step `loadNextStep` already chose. It never
+   * picks a step of its own, so Home, Autopilot, and Intelligence still agree.
+   */
+  const startHere = buildStartHereView({
+    model: nextStep.model,
+    hasBoardSession: Boolean(nextStep.sessionId),
+    savedActionCount: nextStep.autopilotActions.length,
+  });
+
   return (
     <AthleteOverviewHome
       model={overviewModel}
@@ -69,6 +80,7 @@ export default async function DashboardPage() {
       nextStepAction={nextStep.stepAction}
       canWrite={canWrite}
       canReview={canReview}
+      startHere={startHere}
     />
   );
 }

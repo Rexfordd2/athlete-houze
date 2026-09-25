@@ -4,6 +4,7 @@ import { GlassPanel } from "@/components/ui/GlassPanel";
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
 import type { AwaitingOthers, NextStep } from "@/lib/next-step/types";
 import { NEXT_STEP_KIND_LABELS, nextStepKind } from "@/lib/next-step/types";
+import { startHereDoneWhen } from "@/lib/next-step/start-here";
 
 /**
  * The one emphasized next step, rendered identically on Home and Autopilot.
@@ -19,6 +20,7 @@ export function NextStepCard({
   canWrite,
   mutationsEnabled = true,
   canReview = false,
+  afterThis = null,
 }: {
   step: NextStep;
   /** The saved row behind `step`, when the step is an Autopilot action. */
@@ -31,13 +33,22 @@ export function NextStepCard({
   canWrite: boolean;
   mutationsEnabled?: boolean;
   canReview?: boolean;
+  /** What the athlete should expect once this step is finished (Home only). */
+  afterThis?: string | null;
 }) {
   const dueLabel = step.dueAt
     ? new Date(step.dueAt).toLocaleDateString()
     : null;
   const kind = nextStepKind(step);
+  /*
+   * Recruiting and Proof Sprint reasons are the "why"; a saved Autopilot row's
+   * reason is its description, and its why is shown on its own line below.
+   */
+  const reasonIsWhy =
+    step.autopilotActionId === null && step.tier !== "planned_complete";
   const doneWhen =
     action?.expectedOutcome?.trim() ||
+    startHereDoneWhen(step) ||
     (step.blocking
       ? "This is complete when the required review or missing input is finished."
       : "This is complete when you have done the action and saved it. Copying a draft is not sending a message.");
@@ -63,6 +74,9 @@ export function NextStepCard({
           {step.title}
         </h2>
         <p className="max-w-2xl text-sm leading-relaxed text-white/85">
+          {reasonIsWhy ? (
+            <span className="text-white">Why it matters: </span>
+          ) : null}
           {step.reason}
         </p>
         {action?.whyItMatters ? (
@@ -76,18 +90,24 @@ export function NextStepCard({
         <p className="text-xs text-muted">
           {[
             dueLabel ? `Due ${dueLabel}` : null,
-            step.estimatedEffort,
+            step.estimatedEffort ? `Estimated effort: ${step.estimatedEffort}` : null,
             step.blocking ? "Needed before the next step" : null,
           ]
             .filter(Boolean)
             .join(" · ")}
         </p>
+        {afterThis ? (
+          <p className="max-w-2xl text-xs text-white/70" data-next-step-after="true">
+            After this: {afterThis}
+          </p>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
         <Link
           href={step.href}
           prefetch={false}
+          data-primary-action="true"
           className="inline-flex min-h-11 items-center rounded-sm border border-gold/50 bg-gold/20 px-5 py-2.5 font-hud text-xs uppercase tracking-wider text-gold transition hover:bg-gold/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
         >
           {step.ctaLabel}
