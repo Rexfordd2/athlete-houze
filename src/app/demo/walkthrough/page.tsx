@@ -13,6 +13,7 @@ export const metadata = {
 export default function DemoWalkthroughPage() {
   return (
     <PageShell
+      navAudience="investor"
       label="Founder Demo"
       title="Founder Demo Walkthrough"
       subtitle="Read-only guide for parent, coach, sponsor, school, and investor demos. Investor close: /investors (legacy /investor-package redirects). No auth, no submissions, no live AI — momentum, not magic."

@@ -294,7 +294,7 @@ describe("session NILRoster portfolio preview", () => {
   it("17. no athlete data enters URLs", () => {
     const ui = read("src/components/session-athlete/PortfolioPreviewPage.tsx");
     expect(ui).not.toMatch(/searchParams|URLSearchParams|\?position=|\?gradYear=/);
-    expect(ui).toContain('router.push("/experience")');
+    expect(ui).toContain('router.push("/recruiting-board")');
     expect(ui).not.toMatch(/router\.push\(`.*\$\{/);
   });
 
@@ -337,7 +337,9 @@ describe("session NILRoster portfolio preview", () => {
     const ui = read("src/components/session-athlete/PortfolioPreviewPage.tsx");
     expect(ui).toContain("Continue to session intake");
     expect(ui).toContain("No session athlete yet");
-    expect(ui).toContain('href="/experience"');
+    // Session intake now lives on the public Recruiting Board; /experience is retired.
+    expect(ui).toContain('href="/recruiting-board"');
+    expect(ui).not.toContain('href="/experience"');
   });
 
   it("22. existing Recruiting Board filters and reset remain intact", () => {
@@ -348,7 +350,8 @@ describe("session NILRoster portfolio preview", () => {
     expect(page).toContain("resetPublicBoardFilters");
     expect(page).toContain("Reset to public board");
     expect(page).toContain("resetSession");
-    expect(page).toContain("/portfolio-preview");
+    // Demo-only Portfolio Preview is no longer promoted from the athlete board.
+    expect(page).not.toContain("/portfolio-preview");
   });
 
   it("23. Command Center remains session-only", () => {
@@ -409,12 +412,14 @@ describe("session NILRoster portfolio preview", () => {
     expect(href.startsWith("/sign-up")).toBe(true);
     expect(href).not.toMatch(/^mailto:/i);
     const chrome = read("src/components/athlete-houze/ProductChrome.tsx");
-    expect(chrome).toContain("Create Beta Account");
-    expect(chrome).toContain('href: "/portfolio-preview"');
-    expect(chrome).toContain('label: "Portfolio Preview"');
-    // Primary gold CTA remains Connected Experience, not portfolio.
-    expect(chrome).toContain('href="/experience"');
-    expect(chrome).toContain("Enter experience");
+    expect(chrome).toContain("AuthEntryLinks");
+    // Athlete-facing chrome no longer surfaces demo-only or retired surfaces.
+    expect(chrome).not.toContain('href: "/portfolio-preview"');
+    expect(chrome).not.toContain("Portfolio Preview");
+    expect(chrome).not.toContain('href="/experience"');
+    expect(chrome).not.toContain("Enter experience");
+    const hero = read("src/components/athlete-houze/ProductHero.tsx");
+    expect(hero).toContain("Create Beta Account");
   });
 
   it("30. no production migration or database write occurs", () => {

@@ -6,20 +6,29 @@ import { AHMonogram } from "@/components/brand/Logo";
 import { AuthEntryLinks } from "@/components/auth/AuthEntryLinks";
 import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { cn } from "@/lib/cn";
-import { FOUNDER_TOOLS_LINK } from "./SystemNav";
-import { buildManualBetaMailtoHref } from "@/lib/recruiting-board/manual-beta-onboarding";
 
+/**
+ * Athlete-facing public navigation.
+ *
+ * This chrome is what a first-time athlete sees before an account exists, so
+ * it only offers what an athlete can use: what the product does, the active
+ * guided entry points, account entry, and the legal pages. Investor, founder,
+ * operator, walkthrough, and demo-only surfaces keep their routes and are
+ * reached from their own entry points (`PageShell` with the investor
+ * audience), never from here.
+ *
+ * `headerClass` controls when a link fits in the header row; every link stays
+ * in the footer at every width.
+ */
 const PRODUCT_LINKS = [
-  { href: "/opportunity-scan", label: "Opportunity Scan", prefetch: true, alwaysVisible: true },
-  { href: "/proof-sprint", label: "Proof Sprint", prefetch: true, alwaysVisible: true },
-  { href: "/recruiting-board", label: "Recruiting Board", prefetch: true, alwaysVisible: false },
-  { href: "/experience", label: "Connected Experience", prefetch: true, alwaysVisible: false },
-  { href: "/portfolio-preview", label: "Portfolio Preview", prefetch: true, alwaysVisible: false },
-  { href: "/investor-deck", label: "Investor experience", prefetch: true, alwaysVisible: false },
-  { href: "/dashboard/passport", label: "Passport", prefetch: false, alwaysVisible: false },
+  { href: "/", label: "What Athlete Houze Does", prefetch: true, alwaysVisible: false, headerClass: "hidden lg:inline-flex" },
+  { href: "/opportunity-scan", label: "Opportunity Scan", prefetch: true, alwaysVisible: true, headerClass: "hidden sm:inline-flex" },
+  { href: "/proof-sprint", label: "Proof Sprint", prefetch: true, alwaysVisible: true, headerClass: "hidden lg:inline-flex" },
+  { href: "/recruiting-board", label: "Recruiting Board", prefetch: true, alwaysVisible: false, headerClass: null },
+  { href: "/dashboard/passport", label: "Passport", prefetch: false, alwaysVisible: false, headerClass: null },
 ] as const;
 
-const ACCOUNT_HREF = buildManualBetaMailtoHref();
+const FOOTER_LINKS = PRODUCT_LINKS.filter((link) => link.href !== "/dashboard/passport");
 
 interface ProductChromeProps {
   children: React.ReactNode;
@@ -62,25 +71,29 @@ export function ProductChrome({ children }: ProductChromeProps) {
             </div>
           </PrefetchSafeLink>
 
-          <nav className="flex min-w-0 items-center gap-3 sm:gap-5" aria-label="Primary navigation">
-            {PRODUCT_LINKS.filter((link) => link.alwaysVisible).map((link) => (
+          <nav
+            className="flex min-w-0 items-center gap-3 sm:gap-5"
+            aria-label="Primary navigation"
+            data-athlete-public-nav="header"
+          >
+            {PRODUCT_LINKS.filter((link) => link.headerClass).map((link) => (
               <PrefetchSafeLink
                 key={link.href}
                 href={link.href}
                 prefetch={link.prefetch}
                 className={cn(
-                  "font-hud text-[10px] uppercase tracking-wider text-muted transition hover:text-gold sm:text-xs",
-                  link.alwaysVisible ? "inline" : "hidden sm:inline",
+                  "min-h-11 items-center font-hud text-xs uppercase tracking-wider text-muted transition hover:text-gold",
+                  link.headerClass,
                 )}
               >
                 {link.label}
               </PrefetchSafeLink>
             ))}
             <AuthEntryLinks
-              returnTo="/opportunity-scan"
+              returnTo="/dashboard"
               variant="header"
               showContinueSetup={false}
-              className="hidden sm:flex"
+              className="flex-nowrap gap-3"
             />
           </nav>
         </div>
@@ -88,73 +101,61 @@ export function ProductChrome({ children }: ProductChromeProps) {
 
       <main id="main">{children}</main>
 
-      <footer className="border-t border-white/10 bg-graphite/40">
+      <footer
+        className="border-t border-white/10 bg-graphite/40"
+        data-athlete-public-nav="footer"
+      >
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
             <p className="font-display text-sm text-white">Athlete Houze</p>
             <p className="mt-1 text-xs text-muted">Guided beta · Momentum, not magic.</p>
           </div>
-          <div className="flex flex-wrap gap-4 font-hud text-[10px] uppercase tracking-wider">
-            <PrefetchSafeLink href="/privacy" className="text-muted transition hover:text-gold">
+          <nav
+            aria-label="Footer"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1 font-hud text-[10px] uppercase tracking-wider"
+          >
+            {FOOTER_LINKS.map((link) => (
+              <PrefetchSafeLink
+                key={link.href}
+                href={link.href}
+                prefetch={link.prefetch}
+                className="inline-flex min-h-11 items-center text-muted transition hover:text-gold"
+              >
+                {link.label}
+              </PrefetchSafeLink>
+            ))}
+            <PrefetchSafeLink
+              href="/founding-athlete"
+              className="inline-flex min-h-11 items-center text-muted transition hover:text-gold"
+            >
+              Guided Pilot
+            </PrefetchSafeLink>
+            <PrefetchSafeLink
+              href="/privacy"
+              className="inline-flex min-h-11 items-center text-muted transition hover:text-gold"
+            >
               Privacy
             </PrefetchSafeLink>
-            <PrefetchSafeLink href="/terms" className="text-muted transition hover:text-gold">
+            <PrefetchSafeLink
+              href="/terms"
+              className="inline-flex min-h-11 items-center text-muted transition hover:text-gold"
+            >
               Terms
             </PrefetchSafeLink>
             <PrefetchSafeLink
               href="/dashboard"
               prefetch={false}
-              className="text-muted transition hover:text-gold"
+              className="inline-flex min-h-11 items-center text-muted transition hover:text-gold"
             >
               Account
             </PrefetchSafeLink>
-            <a href={ACCOUNT_HREF} className="text-muted transition hover:text-gold">
-              Create Beta Account
-            </a>
             <AuthEntryLinks
-              returnTo="/opportunity-scan"
+              returnTo="/dashboard"
               variant="inline"
               showContinueSetup={false}
               className="contents"
             />
-          </div>
-        </div>
-        <div className="mx-auto max-w-7xl px-4 pb-8 sm:px-6">
-          <p className="font-hud text-[10px] uppercase tracking-[0.2em] text-muted">
-            Ecosystem and future capabilities
-          </p>
-          <div className="mt-3 flex flex-wrap gap-4 font-hud text-[10px] uppercase tracking-wider">
-            <PrefetchSafeLink href="/experience" className="text-muted transition hover:text-gold">
-              Enter experience
-            </PrefetchSafeLink>
-            <PrefetchSafeLink href="/recruiting-board" className="text-muted transition hover:text-gold">
-              Recruiting Board
-            </PrefetchSafeLink>
-            <PrefetchSafeLink href="/portfolio-preview" className="text-muted transition hover:text-gold">
-              Portfolio Preview
-            </PrefetchSafeLink>
-            <PrefetchSafeLink href="/investor-deck" className="text-muted transition hover:text-gold">
-              Investor experience
-            </PrefetchSafeLink>
-            <PrefetchSafeLink
-              href="/founding-athlete"
-              className="text-muted transition hover:text-gold"
-            >
-              Guided Pilot
-            </PrefetchSafeLink>
-            <PrefetchSafeLink href="/ecosystem-demo" className="text-muted transition hover:text-gold">
-              Ecosystem
-            </PrefetchSafeLink>
-            <PrefetchSafeLink href="/investor-package" className="text-muted transition hover:text-gold">
-              Investors
-            </PrefetchSafeLink>
-            <PrefetchSafeLink href="/demo/walkthrough" className="text-muted transition hover:text-gold">
-              Walkthrough
-            </PrefetchSafeLink>
-            <PrefetchSafeLink href={FOUNDER_TOOLS_LINK.href} className="text-muted transition hover:text-gold">
-              {FOUNDER_TOOLS_LINK.label}
-            </PrefetchSafeLink>
-          </div>
+          </nav>
         </div>
       </footer>
     </div>

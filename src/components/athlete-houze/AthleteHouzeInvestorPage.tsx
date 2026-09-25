@@ -8,6 +8,7 @@ export function AthleteHouzeInvestorPage() {
 
   return (
     <PageShell
+      navAudience="investor"
       label="Investor Package"
       title="Investor Package"
       subtitle={`Honest proof narrative — ${proof.trustLine} ${proof.moatLine}`}
