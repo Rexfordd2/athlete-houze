@@ -16,6 +16,11 @@ import type {
   GraphTrendRow,
 } from "@/lib/athlete-graph/load-graph-tab";
 import type { GraphSourcesTab } from "@/lib/athlete-graph/load-graph-sources";
+import {
+  NO_AUTOMATIC_SYNC_COPY,
+  buildExternalProductCards,
+  isExternalProduct,
+} from "@/lib/integrations/external-product-status";
 
 const DOMAIN_LABELS: Record<string, string> = {
   physical_capacity: "Physical capacity",
@@ -219,16 +224,19 @@ function SourcesTab({
   domains: GraphSourcesTab["domains"];
   lastUpdatedAt: string | null;
 }) {
+  const firstParty = integrations.filter((item) => !isExternalProduct(item.source));
+  const externalProducts = buildExternalProductCards(integrations);
+
   return (
     <div className="space-y-8">
-      <Panel title="Connected sources" headingId="graph-sources">
+      <Panel title="Athlete Houze sources" headingId="graph-sources">
         <p className="text-sm text-muted">
           {lastUpdatedAt
             ? `Newest linked record ${formatDate(lastUpdatedAt)}.`
-            : "No linked source records yet. Planned products stay labeled Planned — they are not Connected."}
+            : "No linked source records yet."}
         </p>
         <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-          {integrations.map((item) => (
+          {firstParty.map((item) => (
             <li
               key={item.source}
               className="rounded-sm border border-white/10 bg-black/20 p-4"
@@ -250,6 +258,53 @@ function SourcesTab({
               {item.availableData.length > 0 ? (
                 <p className="mt-2 text-xs text-muted">
                   Knows: {item.availableData.join(", ")}
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </Panel>
+
+      <Panel title="Other athlete apps" headingId="graph-external-products">
+        <p className="text-sm text-muted">
+          These apps are separate from Athlete Houze. Each one shows whether it
+          is connected for you — never assumed from what Athlete Houze supports.
+        </p>
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+          {externalProducts.map((card) => (
+            <li
+              key={card.source}
+              data-external-product={card.source}
+              data-external-status={card.status}
+              className="rounded-sm border border-white/10 bg-black/20 p-4"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-sm text-white">{card.product}</p>
+                <p
+                  className={
+                    card.status === "Connected"
+                      ? "font-hud text-[10px] uppercase tracking-[0.12em] text-electric"
+                      : "font-hud text-[10px] uppercase tracking-[0.12em] text-muted"
+                  }
+                >
+                  {card.status}
+                </p>
+              </div>
+              <dl className="mt-2 space-y-2 text-xs">
+                <div>
+                  <dt className="text-white">What this tool does</dt>
+                  <dd className="text-muted">{card.whatItDoes}</dd>
+                </div>
+                <div>
+                  <dt className="text-white">When Athlete Houze may ask you to use it</dt>
+                  <dd className="text-muted">{card.whenAsked}</dd>
+                </div>
+              </dl>
+              {card.noAutomaticSync ? (
+                <p className="mt-2 text-xs text-white/70">{NO_AUTOMATIC_SYNC_COPY}</p>
+              ) : card.lastSyncAt ? (
+                <p className="mt-2 text-xs text-muted">
+                  Last sync {formatDate(card.lastSyncAt)}
                 </p>
               ) : null}
             </li>

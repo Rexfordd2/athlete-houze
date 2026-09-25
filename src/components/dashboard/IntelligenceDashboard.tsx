@@ -362,6 +362,9 @@ function EvidenceTab({
           athleteId={bundle.athleteId}
           canManage={canWrite}
           initial={bundle.nilRosterConnection}
+          inventoryItem={
+            bundle.integrations?.find((item) => item.source === "nil_roster") ?? null
+          }
         />
       ) : null}
       <section aria-labelledby="graph-heading" className="space-y-3">
