@@ -5,6 +5,8 @@
 import { clerk, setupClerkTestingToken } from "@clerk/testing/playwright";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { enforceAuthenticatedE2ePreviewSafety } from "../../src/lib/deployment/authenticated-e2e-safety";
+import { assertVercelAutomationBypassPresent } from "../../src/lib/deployment/vercel-protection-bypass";
+import { installVercelProtectionBypass } from "./vercel-protection-bypass";
 
 const PREVIEW_BASE =
   process.env.PLAYWRIGHT_BASE_URL?.trim() ||
@@ -33,14 +35,18 @@ export async function createFreshAuthenticatedContextForExistingUser(
   emailAddress: string,
 ): Promise<FreshAuthenticatedContext> {
   enforceAuthenticatedE2ePreviewSafety(process.env);
+  assertVercelAutomationBypassPresent(process.env);
   const context = await browser.newContext({
     baseURL: PREVIEW_BASE,
   });
   const page = await context.newPage();
 
   // Token must be registered before any Clerk or application navigation.
+  // The preview bypass is registered after it and falls through for every
+  // non-preview origin, so Clerk's route still owns Clerk requests.
   await setupClerkTestingToken({ context });
   await setupClerkTestingToken({ page });
+  await installVercelProtectionBypass(context);
 
   // Public surface that boots Clerk without private board data.
   await page.goto("/football", {

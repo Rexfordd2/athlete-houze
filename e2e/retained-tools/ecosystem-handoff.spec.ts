@@ -146,6 +146,10 @@ test.describe("Ecosystem external task handoff", () => {
           problems,
           `Home with an outbound task lays out at ${viewport.label}`,
         ).toEqual([]);
+        await page.screenshot({
+          path: `test-results/ecosystem-handoff-${viewport.width}.png`,
+          fullPage: true,
+        });
       }
     } finally {
       await context.close().catch(() => undefined);

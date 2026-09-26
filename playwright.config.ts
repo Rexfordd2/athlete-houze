@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { loadClerkTestingEnv } from "./e2e/helpers/clerk-testing-env";
 import { enforceAuthenticatedE2ePreviewSafety } from "./src/lib/deployment/authenticated-e2e-safety";
+import { assertVercelAutomationBypassPresent } from "./src/lib/deployment/vercel-protection-bypass";
 
 /**
  * Clerk keys load from `e2e/.env.clerk.testing.local` — the same file the
@@ -12,6 +13,7 @@ import { enforceAuthenticatedE2ePreviewSafety } from "./src/lib/deployment/authe
  */
 loadClerkTestingEnv();
 enforceAuthenticatedE2ePreviewSafety(process.env);
+assertVercelAutomationBypassPresent(process.env);
 
 const PREVIEW_BASE_URL =
   process.env.PLAYWRIGHT_BASE_URL?.trim() ||
