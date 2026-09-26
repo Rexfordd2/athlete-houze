@@ -35,16 +35,21 @@ export async function installVercelProtectionBypass(
 
 function patchApiRequests(request: APIRequestContext): void {
   for (const method of API_METHODS) {
-    const original = request[method].bind(request);
-    (request as unknown as Record<string, (...args: unknown[]) => unknown>)[method] =
-      (url: unknown, options?: { headers?: Record<string, string> }) => {
-        if (typeof url !== "string") return original(url as never, options as never);
-        const extra = vercelProtectionBypassHeaders(url, process.env);
-        if (!extra) return original(url, options);
-        return original(url, {
-          ...options,
-          headers: { ...options?.headers, ...extra },
-        });
-      };
+    const original = request[method].bind(request) as (
+      ...args: unknown[]
+    ) => Promise<unknown>;
+    const wrapped = (...args: unknown[]): Promise<unknown> => {
+      const url = args[0];
+      if (typeof url !== "string") return original(...args);
+      const options = (args[1] ?? {}) as { headers?: Record<string, string> };
+      const extra = vercelProtectionBypassHeaders(url, process.env);
+      if (!extra) return original(url, options);
+      return original(url, {
+        ...options,
+        headers: { ...options.headers, ...extra },
+      });
+    };
+    (request as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>)[method] =
+      wrapped;
   }
 }
