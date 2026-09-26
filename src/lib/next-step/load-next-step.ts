@@ -4,6 +4,11 @@ import { db } from "@/db/client";
 import { findLatestSessionIdForAthlete } from "@/lib/auth/authenticated-session-owner";
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
 import { readOpenAutopilotActions, readRecentCompletedAutopilotActions } from "@/lib/autopilot/read-actions";
+import { primaryEligibleHandoff, type EcosystemHandoffPlan } from "@/lib/ecosystem-handoff";
+import {
+  emptyEcosystemHandoffPlan,
+  loadEcosystemHandoffPlan,
+} from "@/lib/ecosystem-handoff/load-handoffs";
 import { deriveLifecycle, familyNextAction } from "@/lib/launch-fulfillment/lifecycle";
 import { getProofSprintCaseForAthlete } from "@/lib/launch-fulfillment/store";
 import {
@@ -53,6 +58,12 @@ export interface LoadedNextStep {
    * rather than each re-deriving it from the queue.
    */
   stepAction: AutopilotActionRow | null;
+  /**
+   * Outbound ecosystem tasks for this athlete, with the reason each omitted
+   * provider produced no card. Surfaces read this rather than rebuilding it, so
+   * the emphasized handoff and any supporting cards come from one plan.
+   */
+  handoffPlan: EcosystemHandoffPlan;
 }
 
 export async function loadNextStep(input: {
@@ -99,7 +110,7 @@ export async function loadNextStep(input: {
   }
 
   let queueUnavailable = false;
-  const [sprintCase, autopilotActions, recentlyCompleted, provenance] = await Promise.all([
+  const [sprintCase, autopilotActions, recentlyCompleted, provenance, handoffPlan] = await Promise.all([
     getProofSprintCaseForAthlete(input.athleteId).catch(() => null),
     readOpenAutopilotActions(input.athleteId).catch(() => {
       queueUnavailable = true;
@@ -112,6 +123,14 @@ export async function loadNextStep(input: {
       athleteId: input.athleteId,
       generatedAt: input.planGeneratedAt ?? null,
     }).catch(() => ({ kind: "unrecorded" as const })),
+    /*
+     * An unreadable connectivity state yields no cards rather than cards with an
+     * assumed status. Guessing Connected is the one failure mode this contract
+     * exists to prevent, and a failure here must not take Home down with it.
+     */
+    loadEcosystemHandoffPlan(db, input.athleteId).catch(() =>
+      emptyEcosystemHandoffPlan(),
+    ),
   ]);
 
   const sprint = sprintCase
@@ -138,6 +157,7 @@ export async function loadNextStep(input: {
     sprint,
     autopilotActions,
     todayPlanFinished: recentlyCompleted.length > 0 && !hasExecutable,
+    externalTask: primaryEligibleHandoff(handoffPlan),
     provenance,
     loadError: sessionUnavailable
       ? "Your recruiting board could not be loaded. Your saved work is unchanged."
@@ -158,5 +178,6 @@ export async function loadNextStep(input: {
     stepAction: stepActionId
       ? (autopilotActions.find((action) => action.id === stepActionId) ?? null)
       : null,
+    handoffPlan,
   };
 }

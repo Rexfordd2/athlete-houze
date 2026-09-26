@@ -1,9 +1,14 @@
 import Link from "next/link";
 import { AutopilotActionButtons } from "@/components/dashboard/AutopilotActionButtons";
+import { EcosystemHandoffCard } from "@/components/ecosystem-handoff/EcosystemHandoffCard";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
 import type { AwaitingOthers, NextStep } from "@/lib/next-step/types";
-import { NEXT_STEP_KIND_LABELS, nextStepKind } from "@/lib/next-step/types";
+import {
+  NEXT_STEP_KIND_LABELS,
+  nextStepKind,
+  stepLeavesAthleteHouze,
+} from "@/lib/next-step/types";
 
 /**
  * The one emphasized next step, rendered identically on Home and Autopilot.
@@ -36,6 +41,7 @@ export function NextStepCard({
     ? new Date(step.dueAt).toLocaleDateString()
     : null;
   const kind = nextStepKind(step);
+  const leavesHouze = stepLeavesAthleteHouze(step);
   const doneWhen =
     action?.expectedOutcome?.trim() ||
     (step.blocking
@@ -59,20 +65,29 @@ export function NextStepCard({
         <p className="font-hud text-[10px] uppercase tracking-[0.18em] text-electric">
           {NEXT_STEP_KIND_LABELS[kind]}
         </p>
-        <h2 className="font-display text-xl text-white sm:text-2xl">
-          {step.title}
-        </h2>
-        <p className="max-w-2xl text-sm leading-relaxed text-white/85">
-          {step.reason}
-        </p>
-        {action?.whyItMatters ? (
-          <p className="max-w-2xl text-sm leading-relaxed text-white/70">
-            Why this matters: {action.whyItMatters}
-          </p>
-        ) : null}
-        <p className="text-xs text-muted">
-          Done when: {doneWhen}
-        </p>
+        {/*
+          An outbound task's own card carries the product, task, reason, and
+          done-when. Repeating them here would state the same thing twice and
+          risk the two copies drifting apart.
+        */}
+        {leavesHouze ? null : (
+          <>
+            <h2 className="font-display text-xl text-white sm:text-2xl">
+              {step.title}
+            </h2>
+            <p className="max-w-2xl text-sm leading-relaxed text-white/85">
+              {step.reason}
+            </p>
+            {action?.whyItMatters ? (
+              <p className="max-w-2xl text-sm leading-relaxed text-white/70">
+                Why this matters: {action.whyItMatters}
+              </p>
+            ) : null}
+            <p className="text-xs text-muted">
+              Done when: {doneWhen}
+            </p>
+          </>
+        )}
         <p className="text-xs text-muted">
           {[
             dueLabel ? `Due ${dueLabel}` : null,
@@ -84,15 +99,28 @@ export function NextStepCard({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Link
-          href={step.href}
-          prefetch={false}
-          className="inline-flex min-h-11 items-center rounded-sm border border-gold/50 bg-gold/20 px-5 py-2.5 font-hud text-xs uppercase tracking-wider text-gold transition hover:bg-gold/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-        >
-          {step.ctaLabel}
-        </Link>
-      </div>
+      {/*
+        The five answers reach the athlete before the control that takes them
+        away. The card owns its own launch and self-report controls, so this
+        branch renders no Houze link beside it — a second button would suggest
+        the step can also be finished in here, which it cannot.
+      */}
+      {leavesHouze ? (
+        <EcosystemHandoffCard
+          handoff={step.handoff!}
+          canSelfReport={canWrite}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href={step.href}
+            prefetch={false}
+            className="inline-flex min-h-11 items-center rounded-sm border border-gold/50 bg-gold/20 px-5 py-2.5 font-hud text-xs uppercase tracking-wider text-gold transition hover:bg-gold/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+          >
+            {step.ctaLabel}
+          </Link>
+        </div>
+      )}
 
       {/*
         A saved Autopilot action can be finished here rather than only opened.

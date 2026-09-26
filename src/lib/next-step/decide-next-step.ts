@@ -1,6 +1,10 @@
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
 import { autopilotPriorityRank } from "@/lib/autopilot/action-priority";
-import type { RecruitingPrimaryAction } from "@/lib/recruiting-board/decide-recruiting-next-action";
+import type { EcosystemHandoff } from "@/lib/ecosystem-handoff/types";
+import type {
+  RecruitingPrimaryAction,
+  RecruitingPrimaryActionKey,
+} from "@/lib/recruiting-board/decide-recruiting-next-action";
 import type {
   AwaitingOthers,
   NextStep,
@@ -45,6 +49,23 @@ function sprintOwesTheFamily(lifecycle: string): boolean {
  */
 const AWAITING_REVIEW_STATUSES = new Set(["submitted", "needs_review"]);
 
+/**
+ * The only recruiting states in which an outbound task may become *the* step.
+ *
+ * `continue_outreach_wave` is the steady state: core verification and first
+ * outreach are already underway and the weekly plan is the standing suggestion
+ * rather than a gap. That is the one moment where "go get your GameSpeed
+ * baseline" is genuinely the most useful thing to say.
+ *
+ * Every other key names real recruiting work — a proof gap, an unpersonalized
+ * draft, a due follow-up — and an external product must not step in front of it.
+ * Deliberately an allowlist, not a `blocking === false` check: most non-blocking
+ * recruiting actions are still recruiting work.
+ */
+const EXTERNAL_TASK_ELIGIBLE_RECRUITING_KEYS = new Set<RecruitingPrimaryActionKey>([
+  "continue_outreach_wave",
+]);
+
 export interface DecideNextStepInput {
   /** Result of the existing recruiting decision. Always present. */
   recruitingAction: RecruitingPrimaryAction;
@@ -62,6 +83,12 @@ export interface DecideNextStepInput {
   autopilotActions: readonly AutopilotActionRow[];
   /** True when today's saved Autopilot work exists and is already finished. */
   todayPlanFinished?: boolean;
+  /**
+   * The one outbound task eligible to be emphasized, already built and gated by
+   * `@/lib/ecosystem-handoff`. Null whenever no external product task is both
+   * relevant and describable, which is the default.
+   */
+  externalTask?: EcosystemHandoff | null;
   provenance: RecommendationProvenance;
   loadError: string | null;
 }
@@ -194,6 +221,42 @@ export function decideNextStep(input: DecideNextStepInput): NextStepModel {
     };
   }
 
+  /*
+   * 5. A task that is completed in another ecosystem product.
+   *
+   * Reached only when nothing inside Athlete Houze is waiting on the athlete and
+   * recruiting is in its steady state. The handoff itself carries the five
+   * answers the athlete needs before leaving, so no copy is invented here.
+   */
+  if (
+    input.externalTask &&
+    EXTERNAL_TASK_ELIGIBLE_RECRUITING_KEYS.has(input.recruitingAction.actionKey)
+  ) {
+    const handoff = input.externalTask;
+    return {
+      ...base,
+      step: {
+        id: `ecosystem:${handoff.id}`,
+        tier: "external_task",
+        title: handoff.taskLabel,
+        reason: handoff.reason,
+        /*
+         * An internal route, not the external URL. The athlete reads the
+         * handoff on a Houze surface and leaves from the card's own control, so
+         * `href` never becomes an unexplained jump out of the app.
+         */
+        href: "/dashboard",
+        ctaLabel: "Open task",
+        estimatedEffort: handoff.estimatedTime,
+        blocking: false,
+        dueAt: null,
+        autopilotActionId: null,
+        handoff,
+      },
+    };
+  }
+
+  // 6. Today's saved work is finished.
   if (input.todayPlanFinished) {
     return {
       ...base,
@@ -214,7 +277,7 @@ export function decideNextStep(input: DecideNextStepInput): NextStepModel {
   }
 
   /*
-   * 5. Optional recruiting suggestion.
+   * 7. Optional recruiting suggestion.
    *
    * Reached when Autopilot has nothing executable, which is exactly the case
    * an empty generated-plan history produces. An empty plan history therefore

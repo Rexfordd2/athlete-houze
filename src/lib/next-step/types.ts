@@ -9,6 +9,8 @@
  * Client-safe: types only, no database or server imports.
  */
 
+import type { EcosystemHandoff } from "@/lib/ecosystem-handoff/types";
+
 /**
  * Precedence tiers, highest first. Ordering is explicit because the previous
  * behaviour depended on incidental ordering — the action_priority enum is
@@ -24,6 +26,14 @@ export const NEXT_STEP_TIERS = [
   "sprint_obligation",
   /** Saved, actionable, due work the athlete can execute now. */
   "autopilot_due",
+  /**
+   * A task that is genuinely completed in another ecosystem product.
+   *
+   * Below every Houze-internal tier on purpose. Athlete Houze is the ecosystem
+   * home, so an outbound task never outranks the athlete's own saved or blocking
+   * work — it only surfaces once nothing inside Houze is waiting on them.
+   */
+  "external_task",
   /** Today's saved Autopilot work is finished. */
   "planned_complete",
   /** Useful but non-blocking recruiting suggestion. */
@@ -54,6 +64,14 @@ export interface NextStep {
    * instead of only a link.
    */
   autopilotActionId: string | null;
+  /**
+   * Set only when this step is completed in another ecosystem product.
+   *
+   * Carries the External Task Handoff Contract, so the surface can answer why,
+   * what, done-when, whether it syncs, and how to return *before* the athlete
+   * leaves. Optional so every existing internal step is unchanged.
+   */
+  handoff?: EcosystemHandoff | null;
 }
 
 /**
@@ -110,4 +128,15 @@ export function nextStepKind(step: NextStep): NextStepKind {
   if (step.tier === "recruiting_blocking" || step.blocking) return "review_required";
   if (step.tier === "planned_complete") return "waiting";
   return "ready_to_act";
+}
+
+/**
+ * True when finishing this step requires leaving Athlete Houze.
+ *
+ * Read by surfaces that must show the handoff explanation instead of a plain
+ * link, so the check lives here rather than being re-derived from the tier at
+ * each call site.
+ */
+export function stepLeavesAthleteHouze(step: NextStep): boolean {
+  return step.tier === "external_task" && Boolean(step.handoff);
 }
