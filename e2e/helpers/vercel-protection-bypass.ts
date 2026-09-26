@@ -13,24 +13,55 @@ const API_METHODS = ["get", "post", "put", "patch", "delete", "head", "fetch"] a
 export async function installVercelProtectionBypass(
   context: BrowserContext,
 ): Promise<void> {
-  if (!process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim()) return;
-  if (!process.env.PLAYWRIGHT_BASE_URL?.trim()) return;
+  const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim();
+  const base = process.env.PLAYWRIGHT_BASE_URL?.trim();
+  if (!secret || !base) return;
 
-  await context.route("**/*", async (route) => {
-    const extra = vercelProtectionBypassHeaders(route.request().url(), process.env);
-    if (!extra) {
-      await route.fallback();
-      return;
-    }
-    await route.continue({
-      headers: {
-        ...route.request().headers(),
-        ...extra,
-      },
-    });
+  const target = new URL(base);
+  const response = await fetch(target.origin, {
+    headers: {
+      "x-vercel-protection-bypass": secret,
+      "x-vercel-set-bypass-cookie": "true",
+    },
+    redirect: "manual",
   });
+  const setCookies = typeof response.headers.getSetCookie === "function"
+    ? response.headers.getSetCookie()
+    : [];
+  const cookies = setCookies
+    .map((header) => parseBypassCookie(header, target.hostname))
+    .filter((cookie): cookie is NonNullable<typeof cookie> => cookie !== null);
+  if (cookies.length > 0) await context.addCookies(cookies);
 
+  // API calls from this context do not always resend that cookie on the first
+  // request. Add the headers only when the URL is the preview origin.
   patchApiRequests(context.request);
+}
+
+function parseBypassCookie(header: string, fallbackDomain: string) {
+  const [pair, ...attributes] = header.split(";").map((part) => part.trim());
+  const splitAt = pair.indexOf("=");
+  if (splitAt <= 0) return null;
+  const name = pair.slice(0, splitAt);
+  const value = pair.slice(splitAt + 1);
+  let path = "/";
+  let domain = fallbackDomain;
+  let httpOnly = false;
+  let secure = true;
+  let sameSite: "Lax" | "Strict" | "None" = "Lax";
+  for (const attribute of attributes) {
+    const [rawKey, rawValue] = attribute.split("=");
+    const key = rawKey.toLowerCase();
+    if (key === "path" && rawValue) path = rawValue;
+    if (key === "domain" && rawValue) domain = rawValue.replace(/^\./, "");
+    if (key === "httponly") httpOnly = true;
+    if (key === "secure") secure = true;
+    if (key === "samesite" && rawValue) {
+      const site = rawValue.toLowerCase();
+      sameSite = site === "strict" ? "Strict" : site === "none" ? "None" : "Lax";
+    }
+  }
+  return { name, value, domain, path, httpOnly, secure, sameSite };
 }
 
 function patchApiRequests(request: APIRequestContext): void {

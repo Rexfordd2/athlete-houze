@@ -42,8 +42,7 @@ export async function createFreshAuthenticatedContextForExistingUser(
   const page = await context.newPage();
 
   // Token must be registered before any Clerk or application navigation.
-  // The preview bypass is registered after it and falls through for every
-  // non-preview origin, so Clerk's route still owns Clerk requests.
+  // The preview bypass is a host-scoped cookie, not a header on Clerk requests.
   await setupClerkTestingToken({ context });
   await setupClerkTestingToken({ page });
   await installVercelProtectionBypass(context);
