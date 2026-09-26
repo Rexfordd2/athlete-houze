@@ -44,8 +44,9 @@ export async function loadEcosystemHandoffPlan(
    * `athlete_source_connect_intents`, and neither informs the other.
    *
    * Measured on the preview database with the Neon HTTP driver that Cloudflare
-   * Workers actually uses: 4 round trips sequentially (~321ms median) versus 3
-   * concurrently (~246ms median), a consistent 22-24% saving. Under local
+   * Workers actually uses. `listReportsForAthlete` + `loadNilRosterConnectionView`:
+   * sequential previous median ~323 ms (4 round trips) versus concurrent preview
+   * Neon HTTP median ~246 ms (3 round trips). Under local
    * postgres-js the gain is zero because that client is configured `max: 1` and
    * queues on one connection — which is why the driver matters when measuring
    * this, not just when running it.

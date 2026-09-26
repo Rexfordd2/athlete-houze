@@ -4,6 +4,10 @@
  * Canonical file: `e2e/.env.clerk.testing.local` (gitignored).
  * Legacy alias: repo-root `.env.clerk.testing.local`, read only when the
  * canonical file is absent. Values are never logged.
+ *
+ * This loader does not decide whether the target is safe. Playwright config
+ * and `gateAuthenticatedAcceptance` call `enforceAuthenticatedE2ePreviewSafety`
+ * immediately after it, before any authenticated browser write.
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";

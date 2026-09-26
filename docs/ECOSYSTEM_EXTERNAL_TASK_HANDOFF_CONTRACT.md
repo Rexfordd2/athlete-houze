@@ -221,3 +221,14 @@ controls) and as a real measurement in
 `e2e/helpers/measure-layout.ts`. The e2e spec needs Clerk credentials and a
 reachable deployment; without them it reports honestly through
 `gateAuthenticatedAcceptance` rather than reporting a pass.
+
+## Technical debt
+
+Reuse already-loaded Intelligence connectivity when resolving ecosystem handoffs.
+
+`assembleAthleteIntelligence` already loads `listReportsForAthlete` and
+`loadNilRosterConnectionView`. `loadEcosystemHandoffPlan` reads that same pair
+again. Sharing the already-loaded connectivity inside one request would remove
+the duplicate read. This is an optimization, not a current correctness defect:
+the handoff loader still fails closed, keeps the same connectivity semantics,
+isolates athletes by id, and does not cache private athlete data across requests.

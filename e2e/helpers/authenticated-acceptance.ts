@@ -16,6 +16,7 @@
  * `playwright.config.ts` reads. See `clerk-testing-env.ts`.
  */
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { enforceAuthenticatedE2ePreviewSafety } from "../../src/lib/deployment/authenticated-e2e-safety";
 import { createFreshAuthenticatedContextForExistingUser } from "./fresh-authenticated-context";
 import {
   clerkTestingEnvPathForDocs,
@@ -106,6 +107,9 @@ export const FIXTURE_IDENTITY = {
 
 export function loadTestingEnv(): void {
   loadClerkTestingEnv();
+  // Refuse production before a spec can sign in or write. Unsafe targets throw
+  // even when the run is not marked required; a skip must not become a write.
+  enforceAuthenticatedE2ePreviewSafety(process.env);
 }
 
 function present(name: string): boolean {

@@ -4,6 +4,7 @@
  */
 import { clerk, setupClerkTestingToken } from "@clerk/testing/playwright";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
+import { enforceAuthenticatedE2ePreviewSafety } from "../../src/lib/deployment/authenticated-e2e-safety";
 
 const PREVIEW_BASE =
   process.env.PLAYWRIGHT_BASE_URL?.trim() ||
@@ -31,6 +32,7 @@ export async function createFreshAuthenticatedContextForExistingUser(
   browser: Browser,
   emailAddress: string,
 ): Promise<FreshAuthenticatedContext> {
+  enforceAuthenticatedE2ePreviewSafety(process.env);
   const context = await browser.newContext({
     baseURL: PREVIEW_BASE,
   });
