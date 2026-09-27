@@ -6,7 +6,7 @@
  * to end against a preview deployment and its own database, with a synthetic
  * Clerk identity. Nothing here is real recruiting evidence.
  */
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   athleteEmail,
   expectNoLoadOrDenial,
@@ -22,6 +22,76 @@ import {
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+type ResearchSave = { listKind?: string; institutionPublicKey?: string };
+
+async function shortlistKeys(page: Page): Promise<Set<string>> {
+  const response = await page.request.get("/api/college-universe/research-saves", {
+    headers: { Accept: "application/json" },
+  });
+  expect(response.status(), "research-saves GET").toBe(200);
+  const body = (await response.json()) as { saves?: ResearchSave[] };
+  return new Set(
+    (body.saves ?? [])
+      .filter((row) => row.listKind === "shortlist" && row.institutionPublicKey)
+      .map((row) => row.institutionPublicKey as string),
+  );
+}
+
+/**
+ * Pick a verified-active program that the saved shortlist does not already
+ * contain, then add that row. `.first()` on "Add to shortlist" is unsafe:
+ * saved schools render that label until hydration finishes.
+ */
+async function addUnsavedVerifiedProgram(page: Page): Promise<string> {
+  const alreadySaved = await shortlistKeys(page);
+  const directory = page.locator('[data-college-directory="ready"]');
+
+  for (let pageIndex = 0; pageIndex < 8; pageIndex += 1) {
+    await expect(directory, "college directory finished loading").toBeVisible({
+      timeout: 60_000,
+    });
+    const keys = await page
+      .locator(
+        '[data-football-status="verified_active"][data-institution-public-key]',
+      )
+      .evaluateAll((rows) =>
+        rows
+          .map((row) => row.getAttribute("data-institution-public-key"))
+          .filter((key): key is string => Boolean(key)),
+      );
+    const publicKey = keys.find((key) => !alreadySaved.has(key));
+    if (publicKey) {
+      const row = page.locator(
+        `[data-institution-public-key="${publicKey.replace(/"/g, "")}"]`,
+      );
+      const add = row.getByRole("button", { name: "Add to shortlist", exact: true });
+      await expect(add, `add ${publicKey} rather than a hydrated save`).toBeVisible();
+      await add.click();
+      await expect(
+        page.getByText(/added to your football shortlist/i).first(),
+      ).toBeVisible({ timeout: 30_000 });
+
+      const after = await shortlistKeys(page);
+      expect(
+        after.has(publicKey),
+        "POST persistence must include the program that was clicked",
+      ).toBe(true);
+      return publicKey;
+    }
+
+    const next = page.getByRole("button", { name: "Next", exact: true });
+    await expect(next, "another directory page may hold an unsaved program").toBeEnabled();
+    const pageLabel = page.getByText(/^Page \d+ of \d+$/);
+    const before = (await pageLabel.textContent()) ?? "";
+    await next.click();
+    await expect(pageLabel).not.toHaveText(before, { timeout: 60_000 });
+  }
+
+  throw new Error(
+    "No verified-active program was displayed outside the existing shortlist.",
+  );
+}
 
 test.describe("athlete Home to Board to FitMap and back", () => {
   test("the emphasized next step is one card with a control, and the board survives the round trip", async ({
@@ -130,35 +200,12 @@ test.describe("athlete Home to Board to FitMap and back", () => {
 
       // --- Add a program to the football shortlist, then compare it --------
       await page.goto(
-        `/dashboard/recruiting-fitmap/colleges?session=${encodeURIComponent(sessionId)}`,
+        `/dashboard/recruiting-fitmap/colleges?session=${encodeURIComponent(sessionId)}&footballStatus=verified_active`,
         { waitUntil: "domcontentloaded" },
       );
       await expectNoLoadOrDenial(page, "FitMap colleges");
       await assertFitMapIntroLayout(page, "FitMap colleges default viewport");
-      const addShortlist = page.getByRole("button", {
-        name: /add to shortlist/i,
-      }).first();
-      await expect(
-        addShortlist,
-        "browse offers a real shortlist save",
-      ).toBeVisible({ timeout: 60_000 });
-      await addShortlist.click();
-      await expect(
-        page.getByText(/added to your football shortlist/i).first(),
-      ).toBeVisible({ timeout: 30_000 });
-
-      // Prove the save round-trip at the API before trusting the shortlist UI.
-      const saves = await page.request.get("/api/college-universe/research-saves", {
-        headers: { Accept: "application/json" },
-      });
-      expect(saves.status(), "research-saves GET after shortlist POST").toBe(200);
-      const savedBody = (await saves.json()) as {
-        saves?: Array<{ listKind?: string; institutionPublicKey?: string }>;
-      };
-      expect(
-        (savedBody.saves ?? []).some((row) => row.listKind === "shortlist"),
-        "POST persistence must leave a shortlist row for GET",
-      ).toBe(true);
+      await addUnsavedVerifiedProgram(page);
 
       await page.goto(
         `/dashboard/recruiting-fitmap/shortlist?session=${encodeURIComponent(sessionId)}`,

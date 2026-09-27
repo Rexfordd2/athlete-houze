@@ -32,9 +32,13 @@ test.describe("Athlete Graph saves and Passport facts", () => {
       await expectNoLoadOrDenial(first.page, "Athlete Graph profile");
 
       // --- Save a self-reported measurement --------------------------------
-      await expect(
-        first.page.getByLabel("Measurement", { exact: true }),
-      ).toHaveValue("height_in");
+      // The control's accessible name is Field. `name="measurement"` is the
+      // form field, not the label an athlete or this test should look up.
+      const measurement = first.page.getByLabel("Field", { exact: true });
+      await expect(measurement).toHaveValue("height_in");
+      await expect(measurement.locator("option:checked")).toHaveText(
+        "Measurements and testing — Height",
+      );
       const valueField = first.page.getByLabel("Value", { exact: true });
       await valueField.fill(athlete.heightIn);
       await expect(valueField).toHaveValue(athlete.heightIn);
