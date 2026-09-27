@@ -27,6 +27,7 @@ import { EXPECTED_ATHLETE_CHANGED_MESSAGE } from "@/lib/auth/expected-athlete";
 import {
   acceptSupportInvitation,
   createSupportInvitationRecord,
+  selectAthleteForAcceptedInvitation,
   selectInvitedAthlete,
 } from "@/lib/support-team/invitations";
 import { deriveYouthStatus } from "@/lib/support-team/youth-status";
@@ -290,6 +291,49 @@ export async function acceptSupportInviteAction(input: { token: string }) {
       success: false as const,
       reason: "error" as const,
       error: redactProductionError(err, "Could not accept invitation"),
+    };
+  }
+}
+
+/**
+ * Select the invited athlete when the invitation is already fully accepted.
+ *
+ * The token is resolved server-side and the relationship is confirmed before
+ * the active athlete changes. This does not re-run invitation acceptance.
+ */
+export async function selectInvitedAthleteFromInviteAction(input: { token: string }) {
+  try {
+    const store = getOwnershipStore();
+    const user = await requireCurrentInternalUser(store);
+    const outcome = await selectAthleteForAcceptedInvitation(db, store, {
+      rawToken: input.token,
+      userId: user.id,
+    });
+    if (!outcome.ok) {
+      return {
+        success: false as const,
+        reason: outcome.reason,
+        error:
+          outcome.reason === "recovery_required"
+            ? "Your access is not finished yet. Continue to complete the remaining step."
+            : INVITE_FAILURE_COPY[outcome.reason] ?? "Invitation is not usable.",
+      };
+    }
+    revalidatePath(BOARD_PATH);
+    revalidatePath("/dashboard");
+    return { success: true as const, athleteId: outcome.athleteId };
+  } catch (err) {
+    if (err instanceof AuthenticationRequiredError) {
+      return {
+        success: false as const,
+        reason: "signed_out" as const,
+        error: "Sign in with the account that received this invite, then accept.",
+      };
+    }
+    return {
+      success: false as const,
+      reason: "error" as const,
+      error: redactProductionError(err, "Could not switch athletes"),
     };
   }
 }
