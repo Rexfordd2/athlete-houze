@@ -150,9 +150,20 @@ export async function createSupportInvitationRecord(
   };
 }
 
+/**
+ * What the signed-in claimant should do with an invitation.
+ *
+ * A different account never receives these statuses. They see `already_used`.
+ */
+export type ClaimedInvitationStatus =
+  | "open"
+  | "recovery_required"
+  | "athlete_selection_required"
+  | "complete";
+
 export type InvitationPreview =
   | {
-      status: "open" | "resumable";
+      status: ClaimedInvitationStatus;
       athleteDisplayName: string;
       role: StakeholderRole;
       roleLabel: string;
@@ -164,14 +175,18 @@ export type InvitationPreview =
  * Read-only look at a token so the invite page can explain itself.
  *
  * An anonymous visitor, or a signed-in viewer who is not the claimant, sees
- * only the terminal "already used" state. The claimant themselves sees a
- * resumable continuation — no extra identity or relationship state is
- * disclosed to anyone else.
+ * only the terminal "already used" state. Relationship and completion are
+ * never disclosed to anyone else. The claimant sees one of four states:
+ * still open, genuine partial recovery, athlete selection only, or complete.
  */
 export async function previewSupportInvitation(
   db: DbExecutor,
   rawToken: string,
-  options: { now?: Date; viewerUserId?: string | null } = {},
+  options: {
+    now?: Date;
+    viewerUserId?: string | null;
+    store?: OwnershipStore | null;
+  } = {},
 ): Promise<InvitationPreview> {
   const now = options.now ?? new Date();
   const resolved = await resolveInvitationByTokenHash(
@@ -182,28 +197,20 @@ export async function previewSupportInvitation(
 
   switch (resolved.outcome) {
     case "pending":
-      return {
-        status: "open",
-        athleteDisplayName: resolved.athleteDisplayName,
-        role: resolved.invitation.role,
-        roleLabel: stakeholderRoleLabel(resolved.invitation.role),
-        expiresAt: resolved.invitation.expiresAt.toISOString(),
-      };
+      return namedPreview("open", resolved.athleteDisplayName, resolved.invitation);
     case "already_accepted": {
-      if (isResumableClaimant(options.viewerUserId, resolved.invitation.acceptedUserId)) {
-        const athleteDisplayName = await findAthleteDisplayName(
-          db,
-          resolved.invitation.athleteId,
-        );
-        return {
-          status: "resumable",
-          athleteDisplayName,
-          role: resolved.invitation.role,
-          roleLabel: stakeholderRoleLabel(resolved.invitation.role),
-          expiresAt: resolved.invitation.expiresAt.toISOString(),
-        };
+      if (!isResumableClaimant(options.viewerUserId, resolved.invitation.acceptedUserId)) {
+        return { status: "already_used" };
       }
-      return { status: "already_used" };
+      const athleteDisplayName = await findAthleteDisplayName(
+        db,
+        resolved.invitation.athleteId,
+      );
+      const status = await classifyClaimedInvitation(db, options.store ?? null, {
+        invitation: resolved.invitation,
+        userId: options.viewerUserId!,
+      });
+      return namedPreview(status, athleteDisplayName, resolved.invitation);
     }
     case "expired":
       return { status: "expired" };
@@ -214,6 +221,141 @@ export async function previewSupportInvitation(
     default:
       return { status: "not_found" };
   }
+}
+
+function namedPreview(
+  status: ClaimedInvitationStatus,
+  athleteDisplayName: string,
+  invitation: { role: StakeholderRole; expiresAt: Date },
+): InvitationPreview {
+  return {
+    status,
+    athleteDisplayName,
+    role: invitation.role,
+    roleLabel: stakeholderRoleLabel(invitation.role),
+    expiresAt: invitation.expiresAt.toISOString(),
+  };
+}
+
+/**
+ * Distinguish a finished acceptance from a partial write and from a workspace
+ * that is still showing a different athlete.
+ *
+ * Missing store context stays on recovery: the page must not claim completion
+ * without reading the relationship and the active athlete.
+ */
+export async function classifyClaimedInvitation(
+  db: DbExecutor,
+  store: OwnershipStore | null,
+  input: {
+    invitation: {
+      athleteId: string;
+      stakeholderLinkId: string;
+      role: StakeholderRole;
+    };
+    userId: string;
+  },
+): Promise<Exclude<ClaimedInvitationStatus, "open">> {
+  if (!store) return "recovery_required";
+
+  const [inviteLink, activeLink, relationship, user] = await Promise.all([
+    findStakeholderLinkForAthlete(db, {
+      linkId: input.invitation.stakeholderLinkId,
+      athleteId: input.invitation.athleteId,
+    }),
+    findActiveStakeholderLinkForUser(db, {
+      athleteId: input.invitation.athleteId,
+      userId: input.userId,
+    }),
+    store.findActiveRelationship(input.userId, input.invitation.athleteId),
+    store.findUserById(input.userId),
+  ]);
+
+  const linkReady =
+    (activeLink?.status === "active" && activeLink.role === input.invitation.role) ||
+    (inviteLink?.status === "active" && inviteLink.userId === input.userId);
+  if (!linkReady || relationship?.status !== "active") return "recovery_required";
+  if (user?.activeAthleteId !== input.invitation.athleteId) {
+    return "athlete_selection_required";
+  }
+  return "complete";
+}
+
+/**
+ * A finished invitation is a navigation, not another acceptance.
+ *
+ * This reads the same classification as the page and performs no claim,
+ * link, relationship, or audit write.
+ */
+export async function reopenCompletedSupportInvitation(
+  db: DbExecutor,
+  store: OwnershipStore,
+  input: { rawToken: string; userId: string; now?: Date },
+): Promise<
+  | { ok: true; destination: "/dashboard/support-team"; mutated: false }
+  | { ok: false; reason: "not_complete" }
+> {
+  const preview = await previewSupportInvitation(db, input.rawToken, {
+    now: input.now,
+    viewerUserId: input.userId,
+    store,
+  });
+  if (preview.status !== "complete") return { ok: false, reason: "not_complete" };
+  return {
+    ok: true,
+    destination: "/dashboard/support-team",
+    mutated: false,
+  };
+}
+
+/**
+ * Switch the workspace to the invited athlete when access already exists.
+ *
+ * The athlete id comes from the token. The relationship is confirmed before
+ * selection. This does not claim the invitation, activate a link, insert a
+ * relationship, or write `invite_accepted`.
+ */
+export async function selectAthleteForAcceptedInvitation(
+  db: DbExecutor,
+  store: OwnershipStore,
+  input: { rawToken: string; userId: string; now?: Date },
+): Promise<
+  | { ok: true; athleteId: string }
+  | {
+      ok: false;
+      reason:
+        | "not_found"
+        | "expired"
+        | "revoked"
+        | "already_used"
+        | "superseded"
+        | "recovery_required";
+    }
+> {
+  const resolved = await resolveInvitationByTokenHash(
+    db,
+    hashInviteToken(input.rawToken),
+    input.now ?? new Date(),
+  );
+  if (resolved.outcome === "not_found") return { ok: false, reason: "not_found" };
+  if (resolved.outcome === "pending") return { ok: false, reason: "recovery_required" };
+  if (resolved.outcome !== "already_accepted") {
+    return { ok: false, reason: resolved.outcome };
+  }
+  if (resolved.invitation.acceptedUserId !== input.userId) {
+    return { ok: false, reason: "already_used" };
+  }
+
+  const relationship = await store.findActiveRelationship(
+    input.userId,
+    resolved.invitation.athleteId,
+  );
+  if (!relationship || relationship.status !== "active") {
+    return { ok: false, reason: "recovery_required" };
+  }
+
+  await selectInvitedAthlete(store, input.userId, resolved.invitation.athleteId);
+  return { ok: true, athleteId: resolved.invitation.athleteId };
 }
 
 /** True only when the signed-in viewer is the account that claimed the token. */
@@ -367,6 +509,32 @@ export async function acceptSupportInvitation(
   });
   const canReuseActive =
     Boolean(alreadyActive) && alreadyActive!.role === invitation.role;
+  const accessLinkId = canReuseActive
+    ? alreadyActive!.id
+    : link?.status === "active" && link.userId === input.userId
+      ? link.id
+      : null;
+
+  /*
+   * A finished acceptance is not a partial recovery. Re-entering the write
+   * path would claim nothing new and still append another invite_accepted
+   * audit, which is what made a completed reopen look like a failure and
+   * spend another full database round trip.
+   */
+  if (resuming && existing && accessLinkId) {
+    const activeAthleteId = (await store.findUserById(input.userId))?.activeAthleteId;
+    if (activeAthleteId === invitation.athleteId) {
+      return {
+        ok: true,
+        athleteId: invitation.athleteId,
+        linkId: accessLinkId,
+        role: invitation.role,
+        relationshipType,
+        existingRelationshipType: existing.relationshipType,
+        resumed: true,
+      };
+    }
+  }
 
   if ((!link || link.status === "revoked") && !canReuseActive) {
     return { ok: false, reason: "revoked" };

@@ -19,7 +19,6 @@ import {
   gateAuthenticatedAcceptance,
   offeredToolNames,
   parentEmail,
-  resumeSupportInviteIfOffered,
   signInWithAthleteRecord,
 } from "../helpers/authenticated-acceptance";
 
@@ -47,8 +46,13 @@ test.describe("parent invitation with another athlete already active", () => {
 
       const invitePath = await createSupportInvite(athlete.page, "guardian");
 
-      // --- Acceptance resolves the athlete the token was issued for --------
+      // --- A. Fresh acceptance ---------------------------------------------
+      const acceptStarted = Date.now();
       await acceptSupportInvite(parent.page, invitePath);
+      test.info().annotations.push({
+        type: "fresh-acceptance-ms",
+        description: String(Date.now() - acceptStarted),
+      });
       expect(
         await activeAthleteName(parent.page),
         "acceptance carries the invited athlete into the active context",
@@ -60,9 +64,87 @@ test.describe("parent invitation with another athlete already active", () => {
         );
       }
 
-      // A reload as the same user must be able to finish from the UI.
-      // "Already used" is not successful recovery.
-      await resumeSupportInviteIfOffered(parent.page, invitePath);
+      // --- B. Reopen a completed invite without another acceptance --------
+      const reopenStarted = Date.now();
+      let acceptancePosts = 0;
+      const countAcceptancePost = (request: {
+        method: () => string;
+        url: () => string;
+        headers: () => Record<string, string>;
+      }) => {
+        if (request.method() !== "POST" || !request.headers()["next-action"]) return;
+        const path = new URL(request.url()).pathname;
+        if (path.startsWith("/invite/")) acceptancePosts += 1;
+      };
+      parent.page.on("request", countAcceptancePost);
+      await parent.page.goto(invitePath, { waitUntil: "domcontentloaded" });
+      await expect(parent.page.locator("[data-invite-hydrated='true']")).toBeVisible();
+      await expect(
+        parent.page.getByRole("heading", { level: 1 }),
+      ).toContainText(/already on .+ support team/i);
+      await expect(
+        parent.page.getByText(/previous attempt did not finish/i),
+      ).toHaveCount(0);
+      await parent.page.getByRole("link", { name: "Open support team" }).click();
+      await parent.page.waitForURL(/\/dashboard\/support-team/, {
+        waitUntil: "domcontentloaded",
+      });
+      parent.page.off("request", countAcceptancePost);
+      expect(acceptancePosts, "a completed reopen does not accept again").toBe(0);
+      test.info().annotations.push({
+        type: "completed-reopen-ms",
+        description: String(Date.now() - reopenStarted),
+      });
+      expect(await activeAthleteName(parent.page)).toBe(athleteName);
+
+      // --- C. Selection-only recovery after switching athletes ------------
+      await parent.page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      const selector = parent.page.locator("#active-athlete-select").first();
+      await expect(selector).toBeVisible();
+      const options = selector.locator("option");
+      const optionCount = await options.count();
+      let ownAthleteId = "";
+      for (let index = 0; index < optionCount; index += 1) {
+        const option = options.nth(index);
+        const text = (await option.innerText()).trim();
+        const value = await option.getAttribute("value");
+        if (
+          text.startsWith(FIXTURE_IDENTITY.parent.displayName) &&
+          value &&
+          value !== parentActiveId
+        ) {
+          ownAthleteId = value;
+          break;
+        }
+      }
+      expect(ownAthleteId, "the parent can select their own athlete").toBeTruthy();
+      await Promise.all([
+        parent.page.waitForEvent("load"),
+        selector.selectOption(ownAthleteId!),
+      ]);
+      await expect(parent.page.locator("#active-athlete-select").first()).toHaveAttribute(
+        "data-active-athlete",
+        FIXTURE_IDENTITY.parent.displayName,
+      );
+      const selectionStarted = Date.now();
+      await parent.page.goto(invitePath, { waitUntil: "domcontentloaded" });
+      await expect(parent.page.locator("[data-invite-hydrated='true']")).toBeVisible();
+      await expect(
+        parent.page.getByRole("heading", { level: 1 }),
+      ).toContainText(/switch to .+ support team/i);
+      await expect(
+        parent.page.getByText(/previous attempt did not finish/i),
+      ).toHaveCount(0);
+      await parent.page
+        .getByRole("button", { name: "Open this athlete's support team" })
+        .click();
+      await parent.page.waitForURL(/\/dashboard\/support-team/, {
+        waitUntil: "domcontentloaded",
+      });
+      test.info().annotations.push({
+        type: "selection-recovery-ms",
+        description: String(Date.now() - selectionStarted),
+      });
       expect(await activeAthleteName(parent.page)).toBe(athleteName);
 
       // --- The board opens on work, not on a roster -----------------------
