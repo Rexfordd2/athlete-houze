@@ -10,6 +10,27 @@ import { pathToFileURL } from "node:url";
 const DEFAULT_ATTEMPTS = 24;
 const DEFAULT_PAUSE_MS = 5_000;
 
+/**
+ * @typedef {{
+ *   ok: boolean,
+ *   status: number,
+ *   statusText?: string,
+ *   text: () => Promise<string>,
+ * }} ReleaseProbeResponse
+ */
+
+/**
+ * @param {{
+ *   base: string,
+ *   expectedSha?: string,
+ *   fetchImpl?: (url: string, init?: { headers?: Record<string, string>, redirect?: string }) => Promise<ReleaseProbeResponse>,
+ *   pause?: (ms: number) => Promise<void>,
+ *   attempts?: number,
+ *   pauseMs?: number,
+ *   now?: () => number,
+ *   log?: (line: string) => void,
+ * }} options
+ */
 export async function waitForReleasedHealth({
   base,
   expectedSha,
