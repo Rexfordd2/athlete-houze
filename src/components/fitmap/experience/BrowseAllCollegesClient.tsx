@@ -526,7 +526,12 @@ export function BrowseAllCollegesClient() {
             </button>
           </GlassPanel>
         ) : (
-          <section className="space-y-3" aria-labelledby="fitmap-results-heading" aria-busy={loading}>
+          <section
+            className="space-y-3"
+            aria-labelledby="fitmap-results-heading"
+            aria-busy={loading}
+            data-college-directory="ready"
+          >
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="font-hud text-xs uppercase tracking-[0.18em] text-gold">
@@ -563,6 +568,8 @@ export function BrowseAllCollegesClient() {
                 return (
                   <li
                     key={row.programPublicKey ?? row.publicKey}
+                    data-institution-public-key={row.publicKey}
+                    data-football-status={row.footballStatus}
                     className="group flex min-h-[13rem] flex-col rounded-lg border border-white/10 bg-white/[0.035] p-4 transition hover:border-white/20 hover:bg-white/[0.055]"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">

@@ -20,6 +20,10 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import type { NextFetchEvent, NextRequest } from "next/server";
+import {
+  isEcosystemHandoffAcceptancePath,
+  previewAcceptanceSurfaceEnabled,
+} from "@/lib/ecosystem-handoff/preview-acceptance-route";
 import { applyPrivateNoStoreHeaders } from "@/lib/http/private-no-store";
 import { WORKSPACE_PATH_HEADER } from "@/lib/navigation/workspace-path-header";
 
@@ -50,6 +54,7 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/dashboard/campus-access(.*)",
   "/dashboard/proof-sprint(.*)",
   "/dashboard/parent-summary(.*)",
+  "/dashboard/acceptance/ecosystem-handoff(.*)",
   // Session-scoped board APIs only — do not match static siblings like
   // /claim-save, /build, /resume (those use UUID session segments).
   "/api/recruiting-board/:sessionId/build-status(.*)",
@@ -330,6 +335,15 @@ function attachPrivateNoStoreIfNeeded(
 export default function middleware(request: NextRequest, event: NextFetchEvent) {
   const redirect = wwwApexRedirect(request);
   if (redirect) return withBetaRobotsTag(request, redirect);
+
+  // The handoff acceptance page exists only on the preview deployment.
+  // Production, including a signed-in session, gets 404 before Clerk protect.
+  if (
+    isEcosystemHandoffAcceptancePath(request.nextUrl.pathname) &&
+    !previewAcceptanceSurfaceEnabled()
+  ) {
+    return new NextResponse(null, { status: 404 });
+  }
 
   if (!isClerkConfigured()) {
     return legacyMiddleware(request);
