@@ -455,6 +455,7 @@ export async function acceptSupportInvite(
     accept,
     "the invite page offers Accept or Continue — not a dead already-used screen",
   ).toBeVisible();
+  await expect(page.locator("[data-invite-hydrated='true']")).toBeVisible();
   await accept.click();
   // Pending disables the control while the server action runs.
   await expect(accept).toBeDisabled({ timeout: 5_000 }).catch(() => undefined);

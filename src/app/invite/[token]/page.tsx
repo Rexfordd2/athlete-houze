@@ -28,9 +28,11 @@ interface InvitePageProps {
  * invitee. Only the athlete's display name and the offered role are shown,
  * which is what the token already implies.
  *
- * A signed-in claimant who already accepted sees a resumable continuation.
+ * A signed-in claimant sees whether the invite is still open, needs a partial
+ * recovery, only needs the invited athlete selected, or is already complete.
  * That lookup is read-only: an anonymous visitor is never written into the
- * users table just to preview a link.
+ * users table just to preview a link, and another account is not told whether
+ * access was finished.
  */
 export default async function InviteAcceptPage({ params }: InvitePageProps) {
   const { token } = await params;
@@ -38,7 +40,10 @@ export default async function InviteAcceptPage({ params }: InvitePageProps) {
 
   let preview: InvitationPreview;
   try {
-    preview = await previewSupportInvitation(db, token, { viewerUserId });
+    preview = await previewSupportInvitation(db, token, {
+      viewerUserId,
+      store: viewerUserId ? getOwnershipStore() : null,
+    });
   } catch {
     preview = { status: "not_found" };
   }

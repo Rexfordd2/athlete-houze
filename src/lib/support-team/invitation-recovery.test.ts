@@ -7,6 +7,8 @@ import {
   acceptSupportInvitation,
   isResumableClaimant,
   previewSupportInvitation,
+  reopenCompletedSupportInvitation,
+  selectAthleteForAcceptedInvitation,
   selectInvitedAthlete,
 } from "./invitations";
 
@@ -89,7 +91,7 @@ describe("invitation preview recovery", () => {
     expect(isResumableClaimant(USER_A, null)).toBe(false);
   });
 
-  it("shows a resumable continuation to the claimant and already_used to everyone else", async () => {
+  it("shows recovery to the claimant when access is unfinished, and already_used to everyone else", async () => {
     resolveInvitationByTokenHash.mockResolvedValue({
       outcome: "already_accepted",
       invitation: invitation({
@@ -98,13 +100,16 @@ describe("invitation preview recovery", () => {
       }),
     });
     findAthleteDisplayName.mockResolvedValue("Preview Athlete Reed");
+    findStakeholderLinkForAthlete.mockResolvedValue(null);
+    findActiveStakeholderLinkForUser.mockResolvedValue(null);
 
     const forClaimant = await previewSupportInvitation({} as never, "token", {
       now: NOW,
       viewerUserId: USER_A,
+      store: createMemoryOwnershipStore(),
     });
     expect(forClaimant).toMatchObject({
-      status: "resumable",
+      status: "recovery_required",
       athleteDisplayName: "Preview Athlete Reed",
       roleLabel: "Parent / guardian",
     });
@@ -135,6 +140,181 @@ describe("invitation preview recovery", () => {
       });
       expect(preview.status).toBe(outcome === "not_found" ? "not_found" : outcome);
     }
+  });
+});
+
+describe("claimed invitation states", () => {
+  let store: OwnershipStore;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    store = createMemoryOwnershipStore();
+    findAthleteDisplayName.mockResolvedValue("Preview Athlete Reed");
+    findStakeholderLinkForAthlete.mockResolvedValue(null);
+    findActiveStakeholderLinkForUser.mockResolvedValue(null);
+    insertSupportAuditEvent.mockResolvedValue(undefined);
+    activateStakeholderLink.mockResolvedValue(null);
+    claimInvitationForUser.mockResolvedValue(null);
+  });
+
+  async function seedUser(activeAthleteId?: string) {
+    const user = await store.insertUser({
+      clerkSubject: "clerk_parent",
+      email: "parent@example.test",
+      fullName: "Preview Parent",
+    });
+    if (activeAthleteId) await store.setActiveAthleteId(user.id, activeAthleteId);
+    return user.id;
+  }
+
+  function acceptedBy(userId: string) {
+    resolveInvitationByTokenHash.mockResolvedValue({
+      outcome: "already_accepted",
+      invitation: invitation({ status: "accepted", acceptedUserId: userId }),
+    });
+  }
+
+  async function grantAccess(userId: string) {
+    await store.insertRelationship({
+      athleteId: ATHLETE_ID,
+      userId,
+      relationshipType: "guardian",
+      permissionScope: defaultScopeForRelationship("guardian"),
+      status: "active",
+      createdByUserId: "owner-1",
+      acceptedAt: NOW,
+    });
+    findActiveStakeholderLinkForUser.mockResolvedValue(
+      link({ status: "active", userId, role: "guardian" }),
+    );
+  }
+
+  it("maps a pending invite to open", async () => {
+    resolveInvitationByTokenHash.mockResolvedValue({
+      outcome: "pending",
+      invitation: invitation(),
+      link: link(),
+      athleteDisplayName: "Preview Athlete Reed",
+    });
+    const preview = await previewSupportInvitation({} as never, "token", {
+      viewerUserId: USER_A,
+      store,
+    });
+    expect(preview.status).toBe("open");
+  });
+
+  it("maps an incomplete claim to recovery_required", async () => {
+    const userId = await seedUser();
+    acceptedBy(userId);
+    const preview = await previewSupportInvitation({} as never, "token", {
+      viewerUserId: userId,
+      store,
+    });
+    expect(preview.status).toBe("recovery_required");
+  });
+
+  it("maps active access on the wrong athlete to athlete_selection_required", async () => {
+    const userId = await seedUser("other-athlete");
+    await grantAccess(userId);
+    acceptedBy(userId);
+    const preview = await previewSupportInvitation({} as never, "token", {
+      viewerUserId: userId,
+      store,
+    });
+    expect(preview.status).toBe("athlete_selection_required");
+  });
+
+  it("maps complete access on the invited athlete to complete", async () => {
+    const userId = await seedUser(ATHLETE_ID);
+    await grantAccess(userId);
+    acceptedBy(userId);
+    const preview = await previewSupportInvitation({} as never, "token", {
+      viewerUserId: userId,
+      store,
+    });
+    expect(preview.status).toBe("complete");
+  });
+
+  it("hides completion from a different claimant", async () => {
+    const userId = await seedUser(ATHLETE_ID);
+    await grantAccess(userId);
+    acceptedBy(userId);
+    const preview = await previewSupportInvitation({} as never, "token", {
+      viewerUserId: USER_B,
+      store,
+    });
+    expect(preview).toEqual({ status: "already_used" });
+    expect(findActiveStakeholderLinkForUser).not.toHaveBeenCalled();
+    expect(findAthleteDisplayName).not.toHaveBeenCalled();
+  });
+
+  it("does not write acceptance records when a completed invite is reopened", async () => {
+    const userId = await seedUser(ATHLETE_ID);
+    await grantAccess(userId);
+    acceptedBy(userId);
+
+    const reopened = await reopenCompletedSupportInvitation({} as never, store, {
+      rawToken: "token",
+      userId,
+      now: NOW,
+    });
+    expect(reopened).toEqual({
+      ok: true,
+      destination: "/dashboard/support-team",
+      mutated: false,
+    });
+    expect(claimInvitationForUser).not.toHaveBeenCalled();
+    expect(activateStakeholderLink).not.toHaveBeenCalled();
+    expect(insertSupportAuditEvent).not.toHaveBeenCalled();
+
+    const engine = await acceptSupportInvitation({} as never, store, {
+      rawToken: "token",
+      userId,
+      userLabel: "Preview Parent",
+      now: NOW,
+    });
+    expect(engine.ok).toBe(true);
+    expect(insertSupportAuditEvent).not.toHaveBeenCalled();
+    expect(claimInvitationForUser).not.toHaveBeenCalled();
+  });
+
+  it("verifies the relationship before selection-only recovery", async () => {
+    const userId = await seedUser("other-athlete");
+    acceptedBy(userId);
+    const order: string[] = [];
+    const find = store.findActiveRelationship.bind(store);
+    store.findActiveRelationship = async (nextUserId, athleteId) => {
+      order.push("relationship");
+      return find(nextUserId, athleteId);
+    };
+    const setActive = store.setActiveAthleteId.bind(store);
+    store.setActiveAthleteId = async (nextUserId, athleteId) => {
+      order.push("select");
+      return setActive(nextUserId, athleteId);
+    };
+
+    const refused = await selectAthleteForAcceptedInvitation({} as never, store, {
+      rawToken: "token",
+      userId,
+      now: NOW,
+    });
+    expect(refused).toEqual({ ok: false, reason: "recovery_required" });
+    expect(order).toEqual(["relationship"]);
+    expect(insertSupportAuditEvent).not.toHaveBeenCalled();
+
+    await grantAccess(userId);
+    const selected = await selectAthleteForAcceptedInvitation({} as never, store, {
+      rawToken: "token",
+      userId,
+      now: NOW,
+    });
+    expect(selected).toEqual({ ok: true, athleteId: ATHLETE_ID });
+    expect(order[0]).toBe("relationship");
+    expect(order).toContain("select");
+    expect(order.indexOf("select")).toBeGreaterThan(order.indexOf("relationship"));
+    expect(claimInvitationForUser).not.toHaveBeenCalled();
+    expect(insertSupportAuditEvent).not.toHaveBeenCalled();
+    expect((await store.findUserById(userId))?.activeAthleteId).toBe(ATHLETE_ID);
   });
 });
 
