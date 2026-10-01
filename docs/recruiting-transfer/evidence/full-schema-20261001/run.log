@@ -1,0 +1,24 @@
+(node:5) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS All NIL application migrations applied unchanged
+PASS Hardening migration replays idempotently
+PASS Complete pinned Houze SQL chain reconstructed with explicit transactional 0003 default adaptation
+PASS Actual NIL Vite application route ready
+PASS Sender -> Vite receiver -> SQL commit -> bound Houze acknowledgement
+PASS Identical HTTP retry leaves one receipt and unchanged current row
+PASS Lost acknowledgement retry records two attempts and one NIL receipt
+PASS Event/idempotency conflicts rejected in sender and receiver, including other account
+PASS Higher revision applies while keeping stable NIL record identity
+PASS Stale delivery stores newer NIL summary without overwrite
+PASS Equal revision matches accepted; changed content rejected
+PASS Outbox snapshot replay preserves newer NIL row
+PASS Missing, mismatched, revoked mapping denied before acknowledgement
+PASS Original body signature, unknown fields and request size enforced
+PASS Concurrent HTTP replay through serialized embedded SQL yields one receipt
+PASS Historical unbound rows stay inaccessible and are never automatically assigned
+PASS Actual Houze application saves private FitMap decision and delivers projected recruiting event
+PASS Actual decision and outbox transaction rolls back together when enqueue fails
+PASS Actual Graph SQL loader shows validated owner summary and hides coach audience
+PASS Actual pairing consumes code once and disconnects its stored identity
+PASS Actual disconnect fence blocks delayed first-time pairing before any identity exists
+PASS Database grants deny untrusted writes and cross-account RLS reads

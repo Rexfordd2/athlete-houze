@@ -42,6 +42,21 @@ Native PostgreSQL/Supabase checks remain a separate release gate. The fallback e
 
 ## Additional prepared verification
 
+### Complete Houze schema compatibility rehearsal
+
+Add `--houze-full-rehearsal` to the existing `run.mjs` command to build a fresh
+fixed-name embedded Houze database from all 43 pinned SQL files. The runner
+reproduces the historical 0003 default-cast failure, tests invalid-value rollback,
+and applies an explicit transactional default drop/restore adapter around the
+unchanged 0003 SQL. It then runs the same recruiting proof against that schema.
+
+The evidence labels this mode and records every migration hash plus the adapter.
+No migration journal is fabricated. This option refuses native database mode;
+it is not a production migrator or proof of a deployed database upgrade. The
+default command retains the earlier explicit prerequisite subset. See
+`docs/recruiting-transfer/MIGRATION_REHEARSAL.md` for standalone execution and
+the current acceptance boundaries.
+
 `workspace-sql.mjs <nil-root> <evidence-dir>` checks account-owned target CRUD, retained legacy targets, explicit imports, outreach draft optimistic revisions, account switches and RLS using the same migration chain.
 
 `provider-fixture.mjs` exports `createProviderFixture(nilRoot)` for browser verification. Its synthetic authentication endpoint maps local test bearer tokens to test accounts. All supported REST/RPC operations execute real SQL under the appropriate PostgreSQL role and JWT-subject fixture. It is not the real Supabase Auth or PostgREST implementation. The returned `snapshot()` provides database evidence without mocking CRUD responses.

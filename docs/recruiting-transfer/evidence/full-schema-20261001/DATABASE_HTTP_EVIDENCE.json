@@ -1,0 +1,673 @@
+{
+  "runtime": "v22.23.3",
+  "startedAt": "2026-10-01T20:55:44.688Z",
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "All NIL application migrations applied unchanged",
+      "status": "PASS",
+      "count": 14
+    },
+    {
+      "name": "Hardening migration replays idempotently",
+      "status": "PASS"
+    },
+    {
+      "name": "Complete pinned Houze SQL chain reconstructed with explicit transactional 0003 default adaptation",
+      "status": "PASS",
+      "migrationCount": 43,
+      "drizzleJournalWritten": false
+    },
+    {
+      "name": "Actual NIL Vite application route ready",
+      "status": "PASS"
+    },
+    {
+      "name": "Sender -> Vite receiver -> SQL commit -> bound Houze acknowledgement",
+      "status": "PASS"
+    },
+    {
+      "name": "Identical HTTP retry leaves one receipt and unchanged current row",
+      "status": "PASS"
+    },
+    {
+      "name": "Lost acknowledgement retry records two attempts and one NIL receipt",
+      "status": "PASS"
+    },
+    {
+      "name": "Event/idempotency conflicts rejected in sender and receiver, including other account",
+      "status": "PASS"
+    },
+    {
+      "name": "Higher revision applies while keeping stable NIL record identity",
+      "status": "PASS"
+    },
+    {
+      "name": "Stale delivery stores newer NIL summary without overwrite",
+      "status": "PASS"
+    },
+    {
+      "name": "Equal revision matches accepted; changed content rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "Outbox snapshot replay preserves newer NIL row",
+      "status": "PASS",
+      "scope": "Outbox row restore, not whole database backup restore"
+    },
+    {
+      "name": "Missing, mismatched, revoked mapping denied before acknowledgement",
+      "status": "PASS"
+    },
+    {
+      "name": "Original body signature, unknown fields and request size enforced",
+      "status": "PASS"
+    },
+    {
+      "name": "Concurrent HTTP replay through serialized embedded SQL yields one receipt",
+      "status": "PASS",
+      "nativeConcurrencyProven": false
+    },
+    {
+      "name": "Historical unbound rows stay inaccessible and are never automatically assigned",
+      "status": "PASS"
+    },
+    {
+      "name": "Actual Houze application saves private FitMap decision and delivers projected recruiting event",
+      "status": "PASS"
+    },
+    {
+      "name": "Actual decision and outbox transaction rolls back together when enqueue fails",
+      "status": "PASS"
+    },
+    {
+      "name": "Actual Graph SQL loader shows validated owner summary and hides coach audience",
+      "status": "PASS"
+    },
+    {
+      "name": "Actual pairing consumes code once and disconnects its stored identity",
+      "status": "PASS"
+    },
+    {
+      "name": "Actual disconnect fence blocks delayed first-time pairing before any identity exists",
+      "status": "PASS"
+    },
+    {
+      "name": "Database grants deny untrusted writes and cross-account RLS reads",
+      "status": "PASS",
+      "ownRows": 6,
+      "otherRows": 0
+    }
+  ],
+  "limitations": [
+    "PGlite is PostgreSQL WASM, single connection; native multi-session concurrency NOT PROVEN.",
+    "Socket login authentication is not supported; actual PostgreSQL role is set explicitly before HTTP calls.",
+    "Supabase auth.users/auth.uid and roles are platform fixtures; hosted auth and actual Clerk linkage NOT RUN.",
+    "This is an application HTTP route and SQL round trip, not the full browser football journey.",
+    "Houze uses the complete pinned SQL chain with an explicit 0003 default adapter in a disposable database; unadapted history, native execution and production migration remain unverified."
+  ],
+  "migrations": [
+    "20241231_bootstrap_core_tables_for_clean_reset.sql",
+    "20250101_add_anon_support.sql",
+    "20251227_add_notes_source_to_org_contacts.sql",
+    "20260128_update_waitlist_schema.sql",
+    "20260201_add_user_id_to_user_data.sql",
+    "20260202_app_user_scoping.sql",
+    "20260203_create_athlete_profiles_table.sql",
+    "20260205_create_search_cache.sql",
+    "20260223_canonical_businesses_user_businesses.sql",
+    "20260723_nil_roster_workflow_cloud_persistence.sql",
+    "20260724_reconcile_nil_roster_production_schema.sql",
+    "20260930_athlete_houze_recruiting_events.sql",
+    "20261001181454_recruiting_receiver_account_binding.sql",
+    "20261001184021_recruiting_owned_workspace.sql"
+  ],
+  "sourceHashes": {
+    "houze/src/lib/recruiting-transfer/application.ts": "95b60d6de690524757ccfe7ed8e556c9609fc4dfe7d598c3df8d3885e0d2e524",
+    "houze/src/lib/recruiting-transfer/pairing.ts": "95ea428c45f8683e37d32e666d8e11f965749be537d7366964b487745abf8e6a",
+    "houze/src/lib/recruiting-transfer/load-graph-projection.ts": "2c9877c73e3d26e01fca1d7062eff10c10ab6a707b0397ea74f9e486bb6d5701",
+    "houze/src/lib/recruiting-transfer/contract.ts": "4ec6f65f0e3b1ff69fe0fe8fe7452f01d85ab5119b86afbc48cca348b40139f3",
+    "houze/src/lib/recruiting-transfer/deliver.ts": "54bf630e52e3f7a54d7bc824413107fc9ebbcdf7ea33ff1049591a04101edfb0",
+    "houze/src/lib/recruiting-transfer/houze-outbox.ts": "1316c184d1c8f14e8f840e5a136b7552350f379a1ea99d49ba013a4939b0fbf1",
+    "houze/src/db/migrations/0039_recruiting_transfer_outbox.sql": "ceadc2b1516d0bef81fd6ebcbecb015514358dffe6451c0feacd0eb94d66d76a",
+    "houze/src/db/migrations/0040_recruiting_transfer_bound_ack.sql": "4d41b5da46145b81c3f4c268ff281c9204d29758adfe4d0472b9a566082d2acd",
+    "houze/src/db/migrations/0041_recruiting_pairing_fences.sql": "f6957ac76b69d2bc7a75abd09a6e3a01bdc2c384b69513d5b26cf3efc32ab50b",
+    "nil/api/_lib/athleteHouzeRecruitingReceiver.ts": "441fa082c45b067cceb05fc0b619854cef3c743a82db94557fac968aa5329c13",
+    "nil/api/integrations/athlete-houze/recruiting-events.ts": "5a48b9ff16c6c31d32c75c54c6eea242a752863f3a057dd0d7662c8eba0f715c",
+    "nil/vite.config.js": "8c6bc7d09886da603df47199489ccbc0e12e146a9cca662071295af87249a318",
+    "nil/vite.config.ts": "a74706fadb20c94428dccb61472e5334f31492093c75eeb7ba20a079c4591155",
+    "nil/supabase/migrations/20241231_bootstrap_core_tables_for_clean_reset.sql": "921b6cd4ef5331ac8b5151e2535a94ba5c124eeec157b5ba5861ebdabace0ba7",
+    "nil/supabase/migrations/20250101_add_anon_support.sql": "9d970cdac36a26bbc643990ef357d6541b972a7f16d6fe400681d690be60c919",
+    "nil/supabase/migrations/20251227_add_notes_source_to_org_contacts.sql": "d707d1dda3fb14e770721bd4b83ae38f5fe1297f7e770f60c23a44dfa3cb3472",
+    "nil/supabase/migrations/20260128_update_waitlist_schema.sql": "a8d944fd684f881562f504804495284426cb35572bc4910bd03895a99d881513",
+    "nil/supabase/migrations/20260201_add_user_id_to_user_data.sql": "f47f48d285916ad36d982b48b3d1aba53186be46381757da96686b93de0d9e60",
+    "nil/supabase/migrations/20260202_app_user_scoping.sql": "2e9f3c549e18800ca1af10cd3f3308acb00c4964ebc55bb9dafd5b54d943a460",
+    "nil/supabase/migrations/20260203_create_athlete_profiles_table.sql": "827ebe93e862722b52990317e4f3bf068092b27642e4315248c5342102730a21",
+    "nil/supabase/migrations/20260205_create_search_cache.sql": "43459b898fa88c5dc80961741265cc9a06272291370ea5d4e03831d1382e98aa",
+    "nil/supabase/migrations/20260223_canonical_businesses_user_businesses.sql": "6bf4c76f7ce759f41caf459237963cc6fd5381fd6576c2115a8111eaaa3b6887",
+    "nil/supabase/migrations/20260723_nil_roster_workflow_cloud_persistence.sql": "729f6b0cd8e18a0875f504d88b6b29ad621a6b133c5297976a9cd72694870fcb",
+    "nil/supabase/migrations/20260724_reconcile_nil_roster_production_schema.sql": "725fdb3714480910eb846b747b8b60d0f4c07399f0bb95f734377aa469768da4",
+    "nil/supabase/migrations/20260930_athlete_houze_recruiting_events.sql": "06729c2fd6722cdda5e5ad71c931031a566d1a5ecf40b965c79b1bf469e944b3",
+    "nil/supabase/migrations/20261001181454_recruiting_receiver_account_binding.sql": "d5b8bc93a6ccd4ed99d003b2774b83b237bbfa23ac793ad04e4c1efd8bb150a7",
+    "nil/supabase/migrations/20261001184021_recruiting_owned_workspace.sql": "984eb19deb5916537a563ccb199904d838152f6e7f802066e23053a07e3ae821",
+    "houze/src/db/migrations/0000_init.sql": "b35bdfb8518b45db6cdd313646939f07a024ebbed79724da126c7b9a6740edae",
+    "houze/src/db/migrations/0001_human_review.sql": "9c34096e1fcc4aa9af48d0315a9df0b324abdd836f077ca8637b0efea72f9f63",
+    "houze/src/db/migrations/0002_sprint3_actions_and_agent_provider.sql": "15890b5f4c7621feb0165e81c96780ae8b5cfe82abf46ef96d596dccf0ae48f4",
+    "houze/src/db/migrations/0003_sprint4_hardening.sql": "5c70bc09d6e9d17eb6fe8d34bbe0bfd467d4a3036ed1f3d8ad2c7145214c9a1f",
+    "houze/src/db/migrations/0004_fix_action_conflict_index.sql": "1c39932e8c096910eb953cec9d1e92df58c1f66ffe75e985023ef17f84d3f697",
+    "houze/src/db/migrations/0005_sprint4b_orchestration.sql": "cae095c3f311216710fce9a5924f81cdf0d83246e3fab226ef39fe1946bdef03",
+    "houze/src/db/migrations/0006_sprint4b1_orchestration_indexes.sql": "4bf29eef19a546f0c42f26117bff5e90bb258a91bec7e8d7b09df85de255704d",
+    "houze/src/db/migrations/0007_sprint5_athlete_passport.sql": "acc63fd36f9d273262a4a5b07cfad1b353181ac2516d26dca568d6372bc7c7bb",
+    "houze/src/db/migrations/0008_sprint6_pilot_proof.sql": "d9a43fd71cce6465fcda695cb3f143726ec2e5645d4b45d15456942acef9432c",
+    "houze/src/db/migrations/0009_sprint6_1_registration_key.sql": "ec9f87d76c268655c4c7cfb913d2e258bef5d3e5e06e9d969141a3e67ca18e42",
+    "houze/src/db/migrations/0010_sprint7_gtm_partner_pipeline.sql": "616949dd722b06e004a87824f63d32b1e3df1de5823704ab8f64974721573c71",
+    "houze/src/db/migrations/0011_sprint8_demo_readiness.sql": "2925d2722937ee46af86d358b3fd1b820b6122f76f75b0e58ee89493ae9b0a0c",
+    "houze/src/db/migrations/0012_sprint8_1_demo_readiness_hardening.sql": "c7c502b2b559fc8a759d54538b9c65e839102d80a634cb1b543338d6de126937",
+    "houze/src/db/migrations/0013_recruiting_board_sessions.sql": "bcf02df68066a32d37dd5ebaaa5ef3006fb8c48b887311e1295c34d1f60d431e",
+    "houze/src/db/migrations/0014_recruiting_board_external_engine.sql": "ba858416b99b7496e0b5cde81791e623e24d0a176e298b024a12f111b1d39a9d",
+    "houze/src/db/migrations/0015_athlete_graph_progressive.sql": "50dba98b304aa32d623e5c3c2d0df78e70c25f114ef07cf7c4d8cf09ef94afe9",
+    "houze/src/db/migrations/0016_support_team_collaboration.sql": "744e4c5ed1637683634b230a2c1a826a953c4c349c5d0f5d28b071dbbd488521",
+    "houze/src/db/migrations/0017_privacy_consent_and_dsar.sql": "a912426653d3dd7f6076f9517c15e6da503c6c893c2b929fad09a4eacd47a48f",
+    "houze/src/db/migrations/0018_authenticated_athlete_ownership.sql": "c9f210ee6de016bb3f916c33e23e2e575be53e271cd8c09fbea7f2f8e7e0d7c2",
+    "houze/src/db/migrations/0019_recruiting_message_studio.sql": "9f6d5a3dca86af0e144c39cb965b76c1a9dda281d524dcc269fdda8f4f35ab24",
+    "houze/src/db/migrations/0020_intelligence_spine.sql": "4d256d8e72db4d3f0c16521397f36646772287b8806ce24bff4bcc358bbb7866",
+    "houze/src/db/migrations/0021_recruiting_fitmap.sql": "c4316e8c98305a7f7765112dabcf881951da10bde5c5931df8ff5253a875de1a",
+    "houze/src/db/migrations/0022_recruiting_fitmap_foundation.sql": "7f065eb804dc9cacc444b4c35ecfcb5062e3ffdb15067d52523925844ed33742",
+    "houze/src/db/migrations/0023_recruiting_fitmap_research.sql": "fb91bab72ba31c6fb45811e6d912fe8a902a8c62fcfd4e40bb11421d448212fe",
+    "houze/src/db/migrations/0024_recruiting_fitmap_family.sql": "f25bcc0e7920f1fb5b066b408e3324711de9baf1cf7c7139b1eae23769102b93",
+    "houze/src/db/migrations/0025_college_universe.sql": "260dc706a4cc5bfdec0df6ddd2c5f6a59d70886c5a3021750d476ee3047a2900",
+    "houze/src/db/migrations/0026_college_universe_coverage.sql": "e6d3bf5805bbe66b7511f8aab83f94183cf63532b0b57b7f670d0b092388b40b",
+    "houze/src/db/migrations/0027_fitmap_workflow_correction.sql": "37d1adc34a8cf8e41a603d7b2955d848e31ca4e5b5baccb932ef13b27afc4d90",
+    "houze/src/db/migrations/0028_college_football_program_identity.sql": "af624d479cd691ba91e817ca28691727405f11bc3fe34ef49952c400de5be39c",
+    "houze/src/db/migrations/0029_college_football_program_sources.sql": "931bfaebb2737c3ae6fdee75ac88b328643219c6129bab8ad269d69a6b76774d",
+    "houze/src/db/migrations/0030_authenticated_profile_legal_consent.sql": "f984d9e7247cb9e96200fc661f5439d8514f0a8ff0db95b7a097dd3b20c745fc",
+    "houze/src/db/migrations/0031_canonical_athlete_setup.sql": "4e26adbd3b15130ced18118a0caef601b316b2fa27a15e2432ce8ed9a4fe4f57",
+    "houze/src/db/migrations/0032_authenticated_athlete_link_backfill.sql": "2e3d0ce36ac6429970a93fa35e3636185eeba1ab5d3ccfea547220ab1ce435d1",
+    "houze/src/db/migrations/0033_athlete_source_connections.sql": "a491db58e2d2700922defc1da118979da0d000a5073d57ede8aa27608958bd64",
+    "houze/src/db/migrations/0034_football_identity_profile.sql": "f950dfd139f4fb374fd555fa650c72a26fe51989699c62a3fa8f1c90b0a0ab82",
+    "houze/src/db/migrations/0035_program_football_observations.sql": "74bcb575fad68c1299b561bcca90e2424029aeac2419c6918adf20f068811420",
+    "houze/src/db/migrations/0036_position_opportunity_and_momentum.sql": "8b068ae3ac0b2cdf888d638337eb7f5d34010d6306140ee3c6535f17c8c62f9b",
+    "houze/src/db/migrations/0037_message_studio_draft_triggers.sql": "f390a258fd5396c5023968f8fde0d34965022d2d806fcf48004c38e70a70dda5",
+    "houze/src/db/migrations/0038_unified_operating_system.sql": "3cdaa2b1e5ae94ac1863a625eb0f13f081e99c09f37a0d6302448d3558f6022e",
+    "houze/src/db/migrations/0042_recruiting_revocation_receipts.sql": "d0294776e61e4567b738d35b073f5dfa5fe6ac9c70c9f3065f4c80da5ff92e29",
+    "houze/scripts/dev-migration-rehearsal/rehearse.mjs": "6610679f984939e02e73f3b5e57e5a6124ce01bf697da50ff1f2b0ecdac29009",
+    "houze/scripts/dev-migration-rehearsal/migration-hashes.json": "46cb9362446976f7afe0875ddd06fbd763709cfb4cb59a5772bd1f8fc95904da",
+    "houze/src/db/migrations/meta/_journal.json": "eae55541d45d6e81df9aa9a6575b778ce25bdddf535e8114943fcf655ebb7c09"
+  },
+  "engine": {
+    "version": "PostgreSQL 18.3 (PGlite 0.5.8) on wasm32-unknown-emscripten, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5), 32-bit",
+    "current_database": "nil_roster_transfer_dev"
+  },
+  "houzeSchemaMode": "complete_pinned_chain_with_explicit_0003_default_adapter",
+  "houzeRehearsal": {
+    "createdAt": "2026-10-01T20:55:48.108Z",
+    "engine": "PGlite (embedded PostgreSQL; no native/server authentication)",
+    "source": {
+      "journalSha256": "eae55541d45d6e81df9aa9a6575b778ce25bdddf535e8114943fcf655ebb7c09",
+      "migrations": [
+        {
+          "idx": 0,
+          "file": "0000_init.sql",
+          "sha256": "b35bdfb8518b45db6cdd313646939f07a024ebbed79724da126c7b9a6740edae"
+        },
+        {
+          "idx": 1,
+          "file": "0001_human_review.sql",
+          "sha256": "9c34096e1fcc4aa9af48d0315a9df0b324abdd836f077ca8637b0efea72f9f63"
+        },
+        {
+          "idx": 2,
+          "file": "0002_sprint3_actions_and_agent_provider.sql",
+          "sha256": "15890b5f4c7621feb0165e81c96780ae8b5cfe82abf46ef96d596dccf0ae48f4"
+        },
+        {
+          "idx": 3,
+          "file": "0003_sprint4_hardening.sql",
+          "sha256": "5c70bc09d6e9d17eb6fe8d34bbe0bfd467d4a3036ed1f3d8ad2c7145214c9a1f"
+        },
+        {
+          "idx": 4,
+          "file": "0004_fix_action_conflict_index.sql",
+          "sha256": "1c39932e8c096910eb953cec9d1e92df58c1f66ffe75e985023ef17f84d3f697"
+        },
+        {
+          "idx": 5,
+          "file": "0005_sprint4b_orchestration.sql",
+          "sha256": "cae095c3f311216710fce9a5924f81cdf0d83246e3fab226ef39fe1946bdef03"
+        },
+        {
+          "idx": 6,
+          "file": "0006_sprint4b1_orchestration_indexes.sql",
+          "sha256": "4bf29eef19a546f0c42f26117bff5e90bb258a91bec7e8d7b09df85de255704d"
+        },
+        {
+          "idx": 7,
+          "file": "0007_sprint5_athlete_passport.sql",
+          "sha256": "acc63fd36f9d273262a4a5b07cfad1b353181ac2516d26dca568d6372bc7c7bb"
+        },
+        {
+          "idx": 8,
+          "file": "0008_sprint6_pilot_proof.sql",
+          "sha256": "d9a43fd71cce6465fcda695cb3f143726ec2e5645d4b45d15456942acef9432c"
+        },
+        {
+          "idx": 9,
+          "file": "0009_sprint6_1_registration_key.sql",
+          "sha256": "ec9f87d76c268655c4c7cfb913d2e258bef5d3e5e06e9d969141a3e67ca18e42"
+        },
+        {
+          "idx": 10,
+          "file": "0010_sprint7_gtm_partner_pipeline.sql",
+          "sha256": "616949dd722b06e004a87824f63d32b1e3df1de5823704ab8f64974721573c71"
+        },
+        {
+          "idx": 11,
+          "file": "0011_sprint8_demo_readiness.sql",
+          "sha256": "2925d2722937ee46af86d358b3fd1b820b6122f76f75b0e58ee89493ae9b0a0c"
+        },
+        {
+          "idx": 12,
+          "file": "0012_sprint8_1_demo_readiness_hardening.sql",
+          "sha256": "c7c502b2b559fc8a759d54538b9c65e839102d80a634cb1b543338d6de126937"
+        },
+        {
+          "idx": 13,
+          "file": "0013_recruiting_board_sessions.sql",
+          "sha256": "bcf02df68066a32d37dd5ebaaa5ef3006fb8c48b887311e1295c34d1f60d431e"
+        },
+        {
+          "idx": 14,
+          "file": "0014_recruiting_board_external_engine.sql",
+          "sha256": "ba858416b99b7496e0b5cde81791e623e24d0a176e298b024a12f111b1d39a9d"
+        },
+        {
+          "idx": 15,
+          "file": "0015_athlete_graph_progressive.sql",
+          "sha256": "50dba98b304aa32d623e5c3c2d0df78e70c25f114ef07cf7c4d8cf09ef94afe9"
+        },
+        {
+          "idx": 16,
+          "file": "0016_support_team_collaboration.sql",
+          "sha256": "744e4c5ed1637683634b230a2c1a826a953c4c349c5d0f5d28b071dbbd488521"
+        },
+        {
+          "idx": 17,
+          "file": "0017_privacy_consent_and_dsar.sql",
+          "sha256": "a912426653d3dd7f6076f9517c15e6da503c6c893c2b929fad09a4eacd47a48f"
+        },
+        {
+          "idx": 18,
+          "file": "0018_authenticated_athlete_ownership.sql",
+          "sha256": "c9f210ee6de016bb3f916c33e23e2e575be53e271cd8c09fbea7f2f8e7e0d7c2"
+        },
+        {
+          "idx": 19,
+          "file": "0019_recruiting_message_studio.sql",
+          "sha256": "9f6d5a3dca86af0e144c39cb965b76c1a9dda281d524dcc269fdda8f4f35ab24"
+        },
+        {
+          "idx": 20,
+          "file": "0020_intelligence_spine.sql",
+          "sha256": "4d256d8e72db4d3f0c16521397f36646772287b8806ce24bff4bcc358bbb7866"
+        },
+        {
+          "idx": 21,
+          "file": "0021_recruiting_fitmap.sql",
+          "sha256": "c4316e8c98305a7f7765112dabcf881951da10bde5c5931df8ff5253a875de1a"
+        },
+        {
+          "idx": 22,
+          "file": "0022_recruiting_fitmap_foundation.sql",
+          "sha256": "7f065eb804dc9cacc444b4c35ecfcb5062e3ffdb15067d52523925844ed33742"
+        },
+        {
+          "idx": 23,
+          "file": "0023_recruiting_fitmap_research.sql",
+          "sha256": "fb91bab72ba31c6fb45811e6d912fe8a902a8c62fcfd4e40bb11421d448212fe"
+        },
+        {
+          "idx": 24,
+          "file": "0024_recruiting_fitmap_family.sql",
+          "sha256": "f25bcc0e7920f1fb5b066b408e3324711de9baf1cf7c7139b1eae23769102b93"
+        },
+        {
+          "idx": 25,
+          "file": "0025_college_universe.sql",
+          "sha256": "260dc706a4cc5bfdec0df6ddd2c5f6a59d70886c5a3021750d476ee3047a2900"
+        },
+        {
+          "idx": 26,
+          "file": "0026_college_universe_coverage.sql",
+          "sha256": "e6d3bf5805bbe66b7511f8aab83f94183cf63532b0b57b7f670d0b092388b40b"
+        },
+        {
+          "idx": 27,
+          "file": "0027_fitmap_workflow_correction.sql",
+          "sha256": "37d1adc34a8cf8e41a603d7b2955d848e31ca4e5b5baccb932ef13b27afc4d90"
+        },
+        {
+          "idx": 28,
+          "file": "0028_college_football_program_identity.sql",
+          "sha256": "af624d479cd691ba91e817ca28691727405f11bc3fe34ef49952c400de5be39c"
+        },
+        {
+          "idx": 29,
+          "file": "0029_college_football_program_sources.sql",
+          "sha256": "931bfaebb2737c3ae6fdee75ac88b328643219c6129bab8ad269d69a6b76774d"
+        },
+        {
+          "idx": 30,
+          "file": "0030_authenticated_profile_legal_consent.sql",
+          "sha256": "f984d9e7247cb9e96200fc661f5439d8514f0a8ff0db95b7a097dd3b20c745fc"
+        },
+        {
+          "idx": 31,
+          "file": "0031_canonical_athlete_setup.sql",
+          "sha256": "4e26adbd3b15130ced18118a0caef601b316b2fa27a15e2432ce8ed9a4fe4f57"
+        },
+        {
+          "idx": 32,
+          "file": "0032_authenticated_athlete_link_backfill.sql",
+          "sha256": "2e3d0ce36ac6429970a93fa35e3636185eeba1ab5d3ccfea547220ab1ce435d1"
+        },
+        {
+          "idx": 33,
+          "file": "0033_athlete_source_connections.sql",
+          "sha256": "a491db58e2d2700922defc1da118979da0d000a5073d57ede8aa27608958bd64"
+        },
+        {
+          "idx": 34,
+          "file": "0034_football_identity_profile.sql",
+          "sha256": "f950dfd139f4fb374fd555fa650c72a26fe51989699c62a3fa8f1c90b0a0ab82"
+        },
+        {
+          "idx": 35,
+          "file": "0035_program_football_observations.sql",
+          "sha256": "74bcb575fad68c1299b561bcca90e2424029aeac2419c6918adf20f068811420"
+        },
+        {
+          "idx": 36,
+          "file": "0036_position_opportunity_and_momentum.sql",
+          "sha256": "8b068ae3ac0b2cdf888d638337eb7f5d34010d6306140ee3c6535f17c8c62f9b"
+        },
+        {
+          "idx": 37,
+          "file": "0037_message_studio_draft_triggers.sql",
+          "sha256": "f390a258fd5396c5023968f8fde0d34965022d2d806fcf48004c38e70a70dda5"
+        },
+        {
+          "idx": 38,
+          "file": "0038_unified_operating_system.sql",
+          "sha256": "3cdaa2b1e5ae94ac1863a625eb0f13f081e99c09f37a0d6302448d3558f6022e"
+        },
+        {
+          "idx": 39,
+          "file": "0039_recruiting_transfer_outbox.sql",
+          "sha256": "ceadc2b1516d0bef81fd6ebcbecb015514358dffe6451c0feacd0eb94d66d76a"
+        },
+        {
+          "idx": 40,
+          "file": "0040_recruiting_transfer_bound_ack.sql",
+          "sha256": "4d41b5da46145b81c3f4c268ff281c9204d29758adfe4d0472b9a566082d2acd"
+        },
+        {
+          "idx": 41,
+          "file": "0041_recruiting_pairing_fences.sql",
+          "sha256": "f6957ac76b69d2bc7a75abd09a6e3a01bdc2c384b69513d5b26cf3efc32ab50b"
+        },
+        {
+          "idx": 42,
+          "file": "0042_recruiting_revocation_receipts.sql",
+          "sha256": "d0294776e61e4567b738d35b073f5dfa5fe6ac9c70c9f3065f4c80da5ff92e29"
+        }
+      ]
+    },
+    "checks": [
+      "production/preview/staging and inherited connection configuration refused",
+      "unmodified 0003 fails on text-to-enum default; transaction restores pre-migration schema",
+      "invalid autopilot_actions.category aborts without value conversion or partial DDL/default changes",
+      "invalid autopilot_actions.status aborts without value conversion or partial DDL/default changes",
+      "invalid autopilot_actions.priority aborts without value conversion or partial DDL/default changes",
+      "invalid autopilot_actions.approval_status aborts without value conversion or partial DDL/default changes",
+      "invalid agent_runs.approval_status aborts without value conversion or partial DDL/default changes",
+      "invalid autopilot_plans.approval_status aborts without value conversion or partial DDL/default changes",
+      "existing valid values preserved; five exact enum defaults restored; inserts into all three tables receive expected defaults",
+      "entire pinned migration chain executed without a fabricated Drizzle history"
+    ],
+    "migrations": [
+      "0000_init.sql",
+      "0001_human_review.sql",
+      "0002_sprint3_actions_and_agent_provider.sql",
+      "0003_sprint4_hardening.sql",
+      "0004_fix_action_conflict_index.sql",
+      "0005_sprint4b_orchestration.sql",
+      "0006_sprint4b1_orchestration_indexes.sql",
+      "0007_sprint5_athlete_passport.sql",
+      "0008_sprint6_pilot_proof.sql",
+      "0009_sprint6_1_registration_key.sql",
+      "0010_sprint7_gtm_partner_pipeline.sql",
+      "0011_sprint8_demo_readiness.sql",
+      "0012_sprint8_1_demo_readiness_hardening.sql",
+      "0013_recruiting_board_sessions.sql",
+      "0014_recruiting_board_external_engine.sql",
+      "0015_athlete_graph_progressive.sql",
+      "0016_support_team_collaboration.sql",
+      "0017_privacy_consent_and_dsar.sql",
+      "0018_authenticated_athlete_ownership.sql",
+      "0019_recruiting_message_studio.sql",
+      "0020_intelligence_spine.sql",
+      "0021_recruiting_fitmap.sql",
+      "0022_recruiting_fitmap_foundation.sql",
+      "0023_recruiting_fitmap_research.sql",
+      "0024_recruiting_fitmap_family.sql",
+      "0025_college_universe.sql",
+      "0026_college_universe_coverage.sql",
+      "0027_fitmap_workflow_correction.sql",
+      "0028_college_football_program_identity.sql",
+      "0029_college_football_program_sources.sql",
+      "0030_authenticated_profile_legal_consent.sql",
+      "0031_canonical_athlete_setup.sql",
+      "0032_authenticated_athlete_link_backfill.sql",
+      "0033_athlete_source_connections.sql",
+      "0034_football_identity_profile.sql",
+      "0035_program_football_observations.sql",
+      "0036_position_opportunity_and_momentum.sql",
+      "0037_message_studio_draft_triggers.sql",
+      "0038_unified_operating_system.sql",
+      "0039_recruiting_transfer_outbox.sql",
+      "0040_recruiting_transfer_bound_ack.sql",
+      "0041_recruiting_pairing_fences.sql",
+      "0042_recruiting_revocation_receipts.sql"
+    ],
+    "adaptations": [
+      {
+        "migration": "0003_sprint4_hardening.sql",
+        "kind": "transactional default drop/restore",
+        "columns": [
+          [
+            "autopilot_actions",
+            "status",
+            "todo",
+            "action_status"
+          ],
+          [
+            "autopilot_actions",
+            "priority",
+            "medium",
+            "action_priority"
+          ],
+          [
+            "autopilot_actions",
+            "approval_status",
+            "draft",
+            "approval_status"
+          ],
+          [
+            "agent_runs",
+            "approval_status",
+            "draft",
+            "approval_status"
+          ],
+          [
+            "autopilot_plans",
+            "approval_status",
+            "draft",
+            "approval_status"
+          ]
+        ]
+      }
+    ],
+    "productionMigrationApplied": false,
+    "drizzleJournalWritten": false,
+    "nativePostgresVerified": false,
+    "hostedProviderAuthVerified": false,
+    "version": "PostgreSQL 18.3 (PGlite 0.5.8) on wasm32-unknown-emscripten, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5), 32-bit",
+    "database": "athlete_houze_transfer_dev",
+    "schemaTables": [
+      "access_grants",
+      "access_plan_entitlements",
+      "access_plans",
+      "agent_runs",
+      "alumni_funds",
+      "alumni_impact_credits",
+      "anonymous_athlete_claims",
+      "app_report_audit_events",
+      "app_reports",
+      "approvals",
+      "assessment_event_registrations",
+      "assessment_events",
+      "athlete_assessment_reports",
+      "athlete_domain_assessment_links",
+      "athlete_domain_barriers",
+      "athlete_domain_goals",
+      "athlete_domain_trends",
+      "athlete_engagement_evidence",
+      "athlete_external_identities",
+      "athlete_graph_action_bindings",
+      "athlete_graph_attribute_definitions",
+      "athlete_graph_audit_events",
+      "athlete_graph_evidence",
+      "athlete_graph_snapshots",
+      "athlete_observations",
+      "athlete_passports",
+      "athlete_profile_enrichment_requests",
+      "athlete_profiles",
+      "athlete_signals",
+      "athlete_source_connect_intents",
+      "athlete_stakeholder_invitations",
+      "athlete_stakeholder_links",
+      "athlete_support_check_in_requests",
+      "athlete_support_check_ins",
+      "athlete_user_relationships",
+      "athletes",
+      "autopilot_actions",
+      "autopilot_plans",
+      "billing_subscription_states",
+      "brand_profiles",
+      "campaign_deliverables",
+      "campaigns",
+      "campus_athlete_authorizations",
+      "campus_memberships",
+      "campus_organizations",
+      "coach_outreach",
+      "college_universe_aliases",
+      "college_universe_athletic_program_sources",
+      "college_universe_athletic_programs",
+      "college_universe_campuses",
+      "college_universe_coverage_manifests",
+      "college_universe_import_jobs",
+      "college_universe_import_snapshots",
+      "college_universe_institutions",
+      "college_universe_memberships",
+      "college_universe_program_seasons",
+      "college_universe_reconciliation_exceptions",
+      "college_universe_research_saves",
+      "college_universe_source_facts",
+      "college_universe_source_totals",
+      "college_universe_verification_requests",
+      "consent_records",
+      "content_assets",
+      "customer_discovery_interviews",
+      "data_subject_requests",
+      "demo_feedback_notes",
+      "demo_readiness_checks",
+      "demo_sessions",
+      "demo_walkthrough_steps",
+      "founding_athlete_packages",
+      "gamespeed_scores",
+      "gtm_contacts",
+      "gtm_proof_metrics",
+      "guardians",
+      "intelligence_briefs",
+      "intelligence_snapshots",
+      "movement_metrics",
+      "notification_drafts",
+      "opportunity_scores",
+      "orchestration_runs",
+      "outreach_drafts",
+      "ownership_audit_events",
+      "partner_pipeline_records",
+      "passport_proof_cards",
+      "passport_share_links",
+      "payments_or_rewards",
+      "performance_assessments",
+      "pilot_cohort_athletes",
+      "pilot_cohorts",
+      "pilot_commitments",
+      "pilot_proof_metrics",
+      "positions",
+      "recovery_logs",
+      "recruiting_board_coach_notes",
+      "recruiting_board_drafts",
+      "recruiting_board_proof_gaps",
+      "recruiting_board_sessions",
+      "recruiting_board_targets",
+      "recruiting_board_verification_events",
+      "recruiting_board_weekly_tasks",
+      "recruiting_fitmap_decisions",
+      "recruiting_fitmap_evaluation_snapshots",
+      "recruiting_fitmap_family_workspaces",
+      "recruiting_fitmap_preference_sets",
+      "recruiting_fitmap_program_profiles",
+      "recruiting_fitmap_program_seasons",
+      "recruiting_fitmap_research_facts",
+      "recruiting_fitmap_research_sources",
+      "recruiting_fitmap_shortlist_entries",
+      "recruiting_fitmap_staff_change_events",
+      "recruiting_fitmap_staff_tenures",
+      "recruiting_fitmap_system_evidence",
+      "recruiting_fitmap_verification_queue",
+      "recruiting_football_identity_profiles",
+      "recruiting_football_identity_ratings",
+      "recruiting_message_ai_audits",
+      "recruiting_message_draft_triggers",
+      "recruiting_message_versions",
+      "recruiting_messages",
+      "recruiting_momentum_events",
+      "recruiting_pairing_fences",
+      "recruiting_position_opportunity_evidence",
+      "recruiting_program_football_observations",
+      "recruiting_targets",
+      "recruiting_transfer_outbox",
+      "recruiting_transfer_snapshots",
+      "review_events",
+      "schools",
+      "social_metrics",
+      "social_posts",
+      "sponsor_categories",
+      "sponsor_readiness_records",
+      "sports",
+      "teams",
+      "training_sessions",
+      "users",
+      "weekly_autopilot_reviews",
+      "weekly_reports"
+    ],
+    "boundAckColumn": {
+      "data_type": "jsonb"
+    },
+    "completed": true,
+    "runnerSha256": "6610679f984939e02e73f3b5e57e5a6124ce01bf697da50ff1f2b0ecdac29009"
+  },
+  "completedAt": "2026-10-01T20:55:50.620Z"
+}

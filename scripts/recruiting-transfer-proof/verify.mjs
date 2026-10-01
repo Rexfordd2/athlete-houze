@@ -13,7 +13,17 @@ const args=process.argv.slice(2),houze=path.resolve(args[args.indexOf('--houze-r
 const out=path.resolve(args.includes('--out')?args[args.indexOf('--out')+1]:'evidence');await mkdir(out,{recursive:true});
 const evidence    ={runtime:process.version,startedAt:new Date().toISOString(),status:'RUNNING',checks:[],limitations:['PGlite is PostgreSQL WASM, single connection; native multi-session concurrency NOT PROVEN.','Socket login authentication is not supported; actual PostgreSQL role is set explicitly before HTTP calls.','Supabase auth.users/auth.uid and roles are platform fixtures; hosted auth and actual Clerk linkage NOT RUN.','Houze uses a minimal athletes prerequisite fixture plus unchanged 0039, not the full Houze migration history.','This is an application HTTP route and SQL round trip, not the full browser football journey.'],migrations:[]};
 const pass=(name       ,details    ={})=>{evidence.checks.push({name,status:'PASS',...details});console.log(`PASS ${name}`)};
-const db=await createNamedDb('nil_roster_transfer_dev'),hdb=await createNamedDb('athlete_houze_transfer_dev');
+const fullRehearsal=args.includes('--houze-full-rehearsal');
+if(fullRehearsal && process.env.RECRUITING_NATIVE_ADMIN_URL) throw new Error('Full compatibility rehearsal is embedded-only; native full-chain execution is not implemented');
+const db=await createNamedDb('nil_roster_transfer_dev');
+let hdb,houzeRehearsal;
+try {
+ if(fullRehearsal){
+  const {createRehearsedDatabase}=await import(pathToFileURL(path.join(houze,'scripts/dev-migration-rehearsal/rehearse.mjs')).href);
+  houzeRehearsal=await createRehearsedDatabase();hdb=houzeRehearsal.db;
+ } else hdb=await createNamedDb('athlete_houze_transfer_dev');
+} catch(error){await db.close();throw error}
+
 let server    ,houzeServer    ,child    ,serverLog='';
 const fixture={athlete:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',athlete2:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2',account:'11111111-1111-4111-8111-111111111111',account2:'22222222-2222-4222-8222-222222222222',external:'local-ledger-owner-a',external2:'local-ledger-owner-b'};
 const secret=randomBytes(32).toString('hex');
@@ -30,10 +40,20 @@ try{
  await db.query('INSERT INTO auth.users(id) VALUES($1),($2)',[fixture.account,fixture.account2]);
  await db.query('INSERT INTO athlete_houze_recruiting_links(houze_athlete_id,user_id,external_athlete_id) VALUES($1,$2,$3),($4,$5,$6)',[fixture.athlete,fixture.account,fixture.external,fixture.athlete2,fixture.account2,fixture.external2]);
  evidence.houzeMigrationSubset=['0000_init.sql','0013_recruiting_board_sessions.sql','0020_intelligence_spine.sql','0021_recruiting_fitmap.sql','0033_athlete_source_connections.sql','0039_recruiting_transfer_outbox.sql','0040_recruiting_transfer_bound_ack.sql','0041_recruiting_pairing_fences.sql','0042_recruiting_revocation_receipts.sql'];
- for(const file of evidence.houzeMigrationSubset){const raw=await readFile(path.join(houze,'src/db/migrations',file),'utf8');await hdb.exec(raw);evidence.sourceHashes[`houze/src/db/migrations/${file}`]=createHash('sha256').update(raw).digest('hex')}
+ if(fullRehearsal){
+  delete evidence.houzeMigrationSubset;
+  evidence.houzeSchemaMode='complete_pinned_chain_with_explicit_0003_default_adapter';
+  evidence.houzeRehearsal=houzeRehearsal.evidence;
+  for(const entry of houzeRehearsal.evidence.source.migrations)evidence.sourceHashes[`houze/src/db/migrations/${entry.file}`]=entry.sha256;
+  for(const file of ['scripts/dev-migration-rehearsal/rehearse.mjs','scripts/dev-migration-rehearsal/migration-hashes.json','src/db/migrations/meta/_journal.json'])evidence.sourceHashes[`houze/${file}`]=createHash('sha256').update(await readFile(path.join(houze,file))).digest('hex');
+  pass('Complete pinned Houze SQL chain reconstructed with explicit transactional 0003 default adaptation',{migrationCount:houzeRehearsal.evidence.migrations.length,drizzleJournalWritten:false});
+ } else {
+  evidence.houzeSchemaMode='explicit_prerequisite_subset';
+  for(const file of evidence.houzeMigrationSubset){const raw=await readFile(path.join(houze,'src/db/migrations',file),'utf8');await hdb.exec(raw);evidence.sourceHashes[`houze/src/db/migrations/${file}`]=createHash('sha256').update(raw).digest('hex')}
+ }
  await hdb.query('INSERT INTO users(id,email,full_name) VALUES($1,$2,$3),($4,$5,$6)',[fixture.account,'local-a@example.invalid','Synthetic A',fixture.account2,'local-b@example.invalid','Synthetic B']);
  await hdb.query('INSERT INTO athletes(id,user_id,grad_year,display_name) VALUES($1,$2,2027,$3),($4,$5,2027,$6)',[fixture.athlete,fixture.account,'Synthetic A',fixture.athlete2,fixture.account2,'Synthetic B']);
- evidence.limitations=evidence.limitations.filter((x       )=>!x.startsWith('Houze uses'));evidence.limitations.push('Houze uses an explicit unchanged migration subset; full fresh-history replay failed at historical 0003 action_status default cast and remains unproven.');
+ evidence.limitations=evidence.limitations.filter((x       )=>!x.startsWith('Houze uses'));evidence.limitations.push(fullRehearsal?'Houze uses the complete pinned SQL chain with an explicit 0003 default adapter in a disposable database; unadapted history, native execution and production migration remain unverified.':'Houze uses an explicit unchanged migration subset; full fresh-history replay failed at historical 0003 action_status default cast and remains unproven.');
  const queryable={unsafe:async(q       ,p      =[])=> (await hdb.query(q,p.map(x=>x&&typeof x==='object'?JSON.stringify(x):x))).rows};
  const {enqueueRecruitingChange,loadOutboxEvent,saveRecruitingSnapshot,restoreSnapshotToPending}=await import(pathToFileURL(path.join(houze,'src/lib/recruiting-transfer/houze-outbox.ts')).href);
  const {deliverOutboxEvent}=await import(pathToFileURL(path.join(houze,'src/lib/recruiting-transfer/deliver.ts')).href);
@@ -112,6 +132,18 @@ try{
  await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[fixture.account]);await db.exec('SET ROLE authenticated');const owned=(await db.query('SELECT user_id FROM athlete_houze_recruiting_current')).rows;assert(owned.length>0);assert(owned.every((r    )=>r.user_id===fixture.account));const forbidden=(await db.query('SELECT user_id FROM athlete_houze_recruiting_current WHERE user_id=$1',[fixture.account2])).rows;assert.equal(forbidden.length,0);await db.exec('RESET ROLE');pass('Database grants deny untrusted writes and cross-account RLS reads',{ownRows:owned.length,otherRows:forbidden.length});
  evidence.status='PASS';evidence.completedAt=new Date().toISOString();
 }catch(e    ){evidence.status='FAIL';evidence.error=e.stack;console.error(e.stack);process.exitCode=1}
-finally{if(child){child.kill('SIGTERM');await new Promise      (resolve=>{if(child.exitCode!==null)return resolve();child.once('exit',()=>resolve());setTimeout(()=>{child.kill('SIGKILL');resolve()},2000)})}if(houzeServer)await houzeServer.stop();if(server){await server.stop();await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve));}await db.close();await hdb.close();await writeFile(path.join(out,'DATABASE_HTTP_EVIDENCE.json'),JSON.stringify(evidence,null,2));await writeFile(path.join(out,'nil-vite.log'),serverLog);}
+finally {
+ const cleanupFailures=[];
+ const cleanup=async(resource,close)=>{try{await close()}catch(error){cleanupFailures.push({resource,errorType:error?.name??'Error'})}};
+ await cleanup('nil_http_process',async()=>{if(child){child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)return resolve();child.once('exit',()=>resolve());setTimeout(()=>{child.kill('SIGKILL');resolve()},2000)})}});
+ await cleanup('houze_socket',async()=>{if(houzeServer)await houzeServer.stop()});
+ await cleanup('nil_socket',async()=>{if(server){await server.stop();await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve))}});
+ // Each database closes even if another server/database cleanup failed.
+ await cleanup('nil_database',()=>db.close());
+ await cleanup('houze_database',()=>hdb.close());
+ if(cleanupFailures.length){evidence.status='FAIL';evidence.cleanupFailures=cleanupFailures;process.exitCode=1}
+ await writeFile(path.join(out,'DATABASE_HTTP_EVIDENCE.json'),JSON.stringify(evidence,null,2));
+ await writeFile(path.join(out,'nil-vite.log'),serverLog);
+}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
