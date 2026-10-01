@@ -12,7 +12,7 @@
     "predb:migrate": "tsx scripts/db-migrate-guard.ts",
     "db:migrate": "drizzle-kit migrate",
     "dev:migrate:0039": "tsx scripts/dev-apply-migration-0039.ts",
-    "prove:recruiting-transfer": "tsx scripts/prove-recruiting-transfer-roundtrip.ts",
+    "prove:recruiting-transfer": "node --import tsx scripts/prove-recruiting-transfer-roundtrip.ts",
     "prod:migrate:0038": "tsx scripts/prod-backup-and-migrate-0038.ts",
     "prod:migrate:0038:check": "tsx scripts/prod-backup-and-migrate-0038.ts --check-only",
     "prod:migrate:0038:apply": "tsx scripts/prod-backup-and-migrate-0038.ts --apply",

@@ -6,7 +6,7 @@ import {
   assertDevelopmentTransferTarget,
   parseRecruitingTransferEvent,
   signRecruitingTransferBody,
-  type RecruitingTransferAck,
+  parseRecruitingTransferAck,
 } from "./contract";
 import {
   listPendingEventIds,
@@ -24,22 +24,12 @@ export type DeliverResult = {
   error: string | null;
 };
 
-function isAck(value: unknown): value is RecruitingTransferAck {
-  if (!value || typeof value !== "object") return false;
-  const ack = value as Partial<RecruitingTransferAck>;
-  return (
-    ack.acknowledged === true &&
-    typeof ack.nilRecordId === "string" &&
-    typeof ack.appliedRevision === "number" &&
-    Boolean(ack.authorizedSummary)
-  );
-}
-
 export async function deliverOutboxEvent(
   sql: Queryable,
   input: {
     eventId: string;
     targetUrl: string;
+    expectedNilAccountId: string;
     secret: string;
     fetchImpl?: typeof fetch;
     dropAck?: boolean;
@@ -61,6 +51,10 @@ export async function deliverOutboxEvent(
       error: parsed.error,
     };
   }
+  if (parsed.event.eventId !== input.eventId) {
+    await markDeliveryError(sql, input.eventId, "pending event identity mismatch");
+    return { eventId: input.eventId, delivered: false, duplicate: null, attemptCount: pending.attempt_count, error: "pending event identity mismatch" };
+  }
   const body = JSON.stringify(parsed.event);
   const timestampSeconds = Math.floor((input.nowMs ?? Date.now()) / 1000);
   const signed = signRecruitingTransferBody(body, timestampSeconds, input.secret);
@@ -76,6 +70,7 @@ export async function deliverOutboxEvent(
       method: "POST",
       headers,
       body,
+      redirect: "error",
     });
     const text = await response.text();
     if (!response.ok) {
@@ -101,7 +96,8 @@ export async function deliverOutboxEvent(
         error: "acknowledgement was not JSON",
       };
     }
-    if (!isAck(ack)) {
+    const validated = parseRecruitingTransferAck(ack, parsed.event, input.expectedNilAccountId);
+    if (!validated.ok) {
       await markDeliveryError(sql, input.eventId, "acknowledgement missing");
       return {
         eventId: input.eventId,
@@ -111,14 +107,15 @@ export async function deliverOutboxEvent(
         error: "acknowledgement missing",
       };
     }
+    const boundAck = validated.ack;
     await markDelivered(sql, input.eventId, {
-      nilRecordId: ack.nilRecordId,
-      authorizedSummary: ack.authorizedSummary,
+      nilRecordId: boundAck.nilRecordId,
+      authorizedSummary: boundAck.authorizedSummary,
     });
     return {
       eventId: input.eventId,
       delivered: true,
-      duplicate: ack.duplicate,
+      duplicate: boundAck.duplicate,
       attemptCount: pending.attempt_count,
       error: null,
     };
@@ -135,10 +132,12 @@ export async function deliverOutboxEvent(
   }
 }
 
+/** Single-account development replay: other-account ACKs stay pending. */
 export async function replayPendingEvents(
   sql: Queryable,
   input: {
     targetUrl: string;
+    expectedNilAccountId: string;
     secret: string;
     fetchImpl?: typeof fetch;
   },
@@ -150,6 +149,7 @@ export async function replayPendingEvents(
       await deliverOutboxEvent(sql, {
         eventId,
         targetUrl: input.targetUrl,
+        expectedNilAccountId: input.expectedNilAccountId,
         secret: input.secret,
         fetchImpl: input.fetchImpl,
       }),

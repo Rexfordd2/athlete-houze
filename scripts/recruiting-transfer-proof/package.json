@@ -1,0 +1,20 @@
+{
+  "name": "recovery-integration",
+  "version": "1.0.0",
+  "description": "Disposable local PostgreSQL WASM and real NIL HTTP recruiting transfer verification",
+  "main": "index.js",
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@electric-sql/pglite": "0.5.8",
+    "@electric-sql/pglite-socket": "0.2.11",
+    "postgres": "3.4.7",
+    "tsx": "4.20.6"
+  },
+  "private": true
+}

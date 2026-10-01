@@ -1,7 +1,7 @@
 /**
  * Durable Houze outbox. Delivery status is the outbox row, not an in-memory flag.
  */
-import type { RecruitingTransferEvent } from "./contract";
+import { parseRecruitingTransferEvent, type RecruitingTransferEvent } from "./contract";
 import type { Queryable } from "./nil-receiver";
 
 export type OutboxRow = {
@@ -19,11 +19,14 @@ export async function enqueueRecruitingChange(
   sql: Queryable,
   event: RecruitingTransferEvent,
 ): Promise<OutboxRow> {
+  const parsed = parseRecruitingTransferEvent(event);
+  if (!parsed.ok) throw new Error(parsed.error);
+  event = parsed.event;
   const inserted = await sql.unsafe<OutboxRow>(
     `INSERT INTO recruiting_transfer_outbox (
        event_id, idempotency_key, athlete_id, change_key, source_revision, payload, status
      ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'pending')
-     ON CONFLICT (event_id) DO NOTHING
+     ON CONFLICT DO NOTHING
      RETURNING id, event_id, status, attempt_count, payload, nil_record_id, authorized_summary, last_error`,
     [
       event.eventId,
@@ -35,9 +38,16 @@ export async function enqueueRecruitingChange(
     ],
   );
   if (inserted[0]) return inserted[0];
-  const existing = await loadOutboxEvent(sql, event.eventId);
-  if (!existing) throw new Error("outbox conflict did not resolve");
-  return existing;
+  const collisions = await sql.unsafe<OutboxRow & { payload_matches: boolean }>(
+    `SELECT id, event_id, status, attempt_count, payload, nil_record_id, authorized_summary, last_error,
+            payload = $3::jsonb AS payload_matches
+     FROM recruiting_transfer_outbox WHERE event_id = $1 OR idempotency_key = $2`,
+    [event.eventId, event.idempotencyKey, event],
+  );
+  if (collisions.length !== 1 || !collisions[0].payload_matches) {
+    throw new Error("outbox event or idempotency key conflicts with stored payload");
+  }
+  return collisions[0];
 }
 
 export async function saveRecruitingSnapshot(
@@ -75,22 +85,10 @@ export async function restoreSnapshotToPending(
   const snap = snaps[0];
   if (!snap) throw new Error("snapshot not found");
   const event = snap.outbox_payload;
-  const inserted = await sql.unsafe<{ id: string }>(
-    `INSERT INTO recruiting_transfer_outbox (
-       event_id, idempotency_key, athlete_id, change_key, source_revision, payload, status, attempt_count
-     ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'pending', 0)
-     ON CONFLICT (event_id) DO NOTHING
-     RETURNING id`,
-    [
-      event.eventId,
-      event.idempotencyKey,
-      snap.athlete_id,
-      event.changeKey,
-      snap.source_revision,
-      event,
-    ],
-  );
-  return { eventId: event.eventId, restored: Boolean(inserted[0]) };
+  if (event.houzeAthleteId !== snap.athlete_id || event.sourceRevision !== snap.source_revision) throw new Error("snapshot identity mismatch");
+  const existing = await loadOutboxEvent(sql, event.eventId);
+  await enqueueRecruitingChange(sql, event);
+  return { eventId: event.eventId, restored: !existing };
 }
 
 export async function loadOutboxEvent(
