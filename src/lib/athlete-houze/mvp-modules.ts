@@ -1,0 +1,117 @@
+import type { MvpModule } from "./types";
+
+export const MVP_MODULES: MvpModule[] = [
+  {
+    id: "opportunity-profile",
+    name: "Athlete Opportunity Profile",
+    routePath: "/dashboard/profile",
+    phase: "mvp",
+    description: "Structured identity, brand, and fit signals (DB-backed when configured).",
+  },
+  {
+    id: "passport",
+    name: "Athlete Passport",
+    routePath: "/dashboard/passport",
+    phase: "mvp",
+    description: "Readiness, proof cards, and share-safe documentation mock.",
+  },
+  {
+    id: "athlete-graph",
+    name: "Athlete Graph",
+    routePath: "/dashboard",
+    phase: "mvp",
+    description: "Connected context layer — full graph when DATABASE_URL is set.",
+  },
+  {
+    id: "momentum",
+    name: "Momentum Scores",
+    routePath: "/dashboard",
+    phase: "mvp",
+    description: "Documented activity signals, not outcome predictions.",
+  },
+  {
+    id: "autopilot",
+    name: "Autopilot Plan",
+    routePath: "/dashboard",
+    phase: "mvp",
+    description: "Today's missions and draft-only agent recommendations.",
+  },
+  {
+    id: "share-proof",
+    name: "Parent / coach / sponsor proof",
+    routePath: "/passport/share/[token]",
+    phase: "near-term",
+    description: "Audience-specific share views when passport is published.",
+  },
+  {
+    id: "demand-crm",
+    name: "Demand Validation CRM",
+    routePath: "/founder/demand-crm",
+    phase: "near-term",
+    description: "Founder/internal only — opt-in contact sheets and proof metric placeholders.",
+  },
+  {
+    id: "recruiter-map",
+    name: "Football Recruiting Board",
+    routePath: "/dashboard/recruiting-board",
+    phase: "mvp",
+    description:
+      "Weekly targets, verified contacts, and draft-only outreach. Legacy bookmarks redirect here.",
+  },
+  {
+    id: "fitmap",
+    name: "Recruiting FitMap",
+    routePath: "/dashboard/recruiting-fitmap",
+    phase: "mvp",
+    description:
+      "Derived college-fit shortlist and comparison from the current board. Planning aid only.",
+  },
+  {
+    id: "multi-sport",
+    name: "Multi-Sport Config",
+    phase: "near-term",
+    description: "Sport expansion framework for the recruiting board.",
+  },
+  {
+    id: "demo-hub",
+    name: "Public Demo Hub",
+    routePath: "/demo",
+    phase: "mvp",
+    description: "Founder-led read-only demo entry.",
+  },
+  {
+    id: "investor-package",
+    name: "Investor Presentation",
+    routePath: "/investors",
+    phase: "mvp",
+    description: "Evidence-controlled narrative without invented traction.",
+  },
+  {
+    id: "pilot-proof",
+    name: "Pilot Proof Dashboard",
+    routePath: "/dashboard/pilot-proof",
+    phase: "mvp",
+    description: "Assessment → sponsor readiness funnel (DB when configured).",
+  },
+  {
+    id: "gtm-proof",
+    name: "GTM Proof Dashboard",
+    routePath: "/dashboard/gtm-proof",
+    phase: "mvp",
+    description: "Discovery and pipeline (DB when configured).",
+  },
+  {
+    id: "deployment",
+    name: "Deployment Readiness",
+    routePath: "/dashboard/deployment",
+    phase: "mvp",
+    description: "Operator diagnostics.",
+  },
+  {
+    id: "ecosystem-mockup",
+    name: "Ecosystem Vision Mockup",
+    routePath: "/ecosystem-demo",
+    phase: "mvp",
+    description: "Static future-state walkthrough.",
+  },
+];

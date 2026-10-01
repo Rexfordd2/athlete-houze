@@ -1,0 +1,3 @@
+session_code,session_date,age_band,participant_type,journey_completed,duration_band,before_confidence_score,after_confidence_score,next_actions_understood,highest_value_surface,primary_confusion_category,requested_capability_category,continuation_interest,paid_service_interest,technical_issue_category,privacy_concern_category,facilitator_notes_code,follow_up_status
+DEMO-ONLY-FAP-0001,2026-08-01,13_17,guardian_and_athlete,yes,45_60,2,4,yes,connected_journey,board,saved_profile,4,3,none,none,DEMO-CLARITY,pending
+DEMO-ONLY-FAP-0002,2026-08-02,18_plus,adult_athlete,partial,30_45,3,3,partial,portfolio,privacy,human_guidance,3,2,navigation,session_retention,DEMO-PRIVACY,no_response

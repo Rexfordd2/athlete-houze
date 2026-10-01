@@ -1,0 +1,93 @@
+{
+  "houze": {
+    "host": "127.0.0.1",
+    "database": "athlete_houze_transfer_dev",
+    "classification": "local"
+  },
+  "nil": {
+    "host": "127.0.0.1",
+    "database": "nil_roster_transfer_dev",
+    "classification": "local"
+  },
+  "route": "/api/integrations/athlete-houze/recruiting-events",
+  "receiverProcess": {
+    "startupCommand": "node node_modules/vite/bin/vite.js --host 127.0.0.1 --port <port> --strictPort",
+    "workingDirectory": "/tmp/nil-roster-candidate",
+    "routeSource": "api/integrations/athlete-houze/recruiting-events.ts",
+    "databaseAdapter": "postgres.js invoking commit_athlete_houze_recruiting_event",
+    "sourceCommit": "d9961edbd191d2a3f642cd4380b448b87e75c802",
+    "applicationHandler": true,
+    "separateProofHandler": false
+  },
+  "migration0039": {
+    "ok": true,
+    "journalUsedAsProof": false,
+    "tables": [
+      "recruiting_transfer_outbox",
+      "recruiting_transfer_snapshots"
+    ],
+    "writeProbeRolledBack": true,
+    "journalTagsSeen": 0
+  },
+  "nilSchema": {
+    "tables": [
+      "athlete_houze_recruiting_current",
+      "athlete_houze_recruiting_inbox"
+    ],
+    "writeProbeRolledBack": true
+  },
+  "roundTrip": {
+    "houzeStatus": "delivered",
+    "attemptCount": 1,
+    "nilRevision": 1,
+    "nilRecordId": "c29841ed-22dd-4cfb-ab8d-7d691b08edda",
+    "summariesMatch": true,
+    "inboxCount": 1
+  },
+  "lostAcknowledgement": {
+    "attempts": 2,
+    "houzeStatus": "delivered",
+    "duplicateOnRetry": true,
+    "inboxCount": 1,
+    "nilRecordIdUnchanged": true,
+    "nilUpdatedAtUnchanged": true,
+    "nilRevision": 4
+  },
+  "rollback": {
+    "before": {
+      "source_revision": 9,
+      "nil_record_id": "aacc6fcd-d576-4f82-83f6-6ab08da658a6",
+      "event_id": "nil-newer-0009",
+      "authorized_summary": {
+        "kind": "shortlist_decision",
+        "decision": "interested",
+        "headline": "Shortlist decision recorded for Newer Program",
+        "changeKey": "shortlist:rollback",
+        "programKey": "shortlist:rollback",
+        "nilRecordId": "aacc6fcd-d576-4f82-83f6-6ab08da658a6",
+        "programName": "Newer Program",
+        "sourceRevision": 9
+      },
+      "updated_at": "2026-10-01 00:51:00.114063+00"
+    },
+    "after": {
+      "source_revision": 9,
+      "nil_record_id": "aacc6fcd-d576-4f82-83f6-6ab08da658a6",
+      "event_id": "nil-newer-0009",
+      "authorized_summary": {
+        "kind": "shortlist_decision",
+        "decision": "interested",
+        "headline": "Shortlist decision recorded for Newer Program",
+        "changeKey": "shortlist:rollback",
+        "programKey": "shortlist:rollback",
+        "nilRecordId": "aacc6fcd-d576-4f82-83f6-6ab08da658a6",
+        "programName": "Newer Program",
+        "sourceRevision": 9
+      },
+      "updated_at": "2026-10-01 00:51:00.114063+00"
+    },
+    "newerIntact": true,
+    "olderInboxCount": 1,
+    "houzeLearnedNewerRevision": 9
+  }
+}

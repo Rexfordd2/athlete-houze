@@ -1,0 +1,402 @@
+import "server-only";
+
+import { DEMO_ATHLETE_ID } from "@/lib/constants";
+import { defaultScopeForRelationship } from "./permission-scopes";
+import { redactOwnershipAuditMetadata } from "./ownership-memory-store";
+import type {
+  OwnershipStore,
+  PolicyAcknowledgementRecord,
+} from "./ownership-types";
+import {
+  AccountDisabledError,
+  OwnershipAuthorizationError,
+  assertNotDemoAthleteOwnership,
+  requireCurrentInternalUser,
+} from "./internal-user";
+import { AuthenticationRequiredError } from "./identity";
+import { isPlaceholderPolicyVersion } from "@/lib/privacy/legal-documents";
+import {
+  evaluateCanonicalSetupSafeguards,
+  type PrimarySport,
+  type RelationshipIntent,
+  type SetupClassification,
+} from "./canonical-setup-schema";
+
+export type CreateOwnedAthleteProfileInput = {
+  displayName?: string;
+  gradYear?: number;
+  relationshipIntent?: RelationshipIntent;
+  primarySport?: PrimarySport | string;
+  footballPosition?: string | null;
+  position?: string | null;
+  state?: string | null;
+  classification?: SetupClassification;
+  guardianAcknowledged?: boolean;
+  legalAcknowledged?: boolean;
+  privacyVersion: string;
+  termsVersion: string;
+  /** When true, skip intake field writes and only record policy versions. */
+  consentUpdateOnly?: boolean;
+};
+
+export type AcceptedPolicyVersion = {
+  documentType: "privacy" | "terms";
+  version: string;
+  acceptedAt: string;
+};
+
+export type CreateOwnedAthleteProfileResult = {
+  athleteId: string;
+  relationshipId: string;
+  userId: string;
+  alreadyOwned: boolean;
+  activeAthleteId: string;
+  acceptedPolicies: AcceptedPolicyVersion[];
+};
+
+export function normalizeDisplayName(raw: string): string {
+  return raw.trim().slice(0, 120);
+}
+
+function normalizeGradYear(raw: number): number {
+  const year = Math.trunc(raw);
+  const current = new Date().getUTCFullYear();
+  if (!Number.isFinite(year) || year < current - 1 || year > current + 10) {
+    return current + 1;
+  }
+  return year;
+}
+
+function toAcceptedPolicies(
+  rows: PolicyAcknowledgementRecord[],
+): AcceptedPolicyVersion[] {
+  return rows.map((row) => ({
+    documentType: row.documentType,
+    version: row.version,
+    acceptedAt: row.acceptedAt.toISOString(),
+  }));
+}
+
+async function bindOwnedAthleteContext(
+  tx: OwnershipStore,
+  input: {
+    userId: string;
+    athleteId: string;
+    relationshipId: string;
+    alreadyOwned: boolean;
+    displayName?: string;
+    gradYear?: number;
+    classification?: SetupClassification;
+    primarySport?: string;
+    positionCode?: string | null;
+    homeState?: string | null;
+    privacyVersion: string;
+    termsVersion: string;
+    consentUpdateOnly?: boolean;
+    recordAcknowledgements?: boolean;
+  },
+): Promise<CreateOwnedAthleteProfileResult> {
+  if (!input.consentUpdateOnly) {
+    await tx.updateAthlete(input.athleteId, {
+      ...(input.displayName !== undefined ? { displayName: input.displayName } : {}),
+      ...(input.gradYear !== undefined ? { gradYear: input.gradYear } : {}),
+      ...(input.classification !== undefined
+        ? { classification: input.classification }
+        : {}),
+      ...(input.primarySport !== undefined
+        ? { primarySport: input.primarySport }
+        : {}),
+      ...(input.positionCode !== undefined
+        ? { positionCode: input.positionCode }
+        : {}),
+      ...(input.homeState !== undefined ? { homeState: input.homeState } : {}),
+    });
+  }
+  await tx.ensureAthleteProfile(input.athleteId);
+  await tx.setActiveAthleteId(input.userId, input.athleteId);
+
+  const privacyVersion = input.privacyVersion.trim();
+  const termsVersion = input.termsVersion.trim();
+  const recordAcknowledgements = input.recordAcknowledgements !== false;
+
+  let acknowledgements: PolicyAcknowledgementRecord[] = [];
+  if (recordAcknowledgements) {
+    if (
+      isPlaceholderPolicyVersion(privacyVersion) ||
+      isPlaceholderPolicyVersion(termsVersion)
+    ) {
+      throw new OwnershipAuthorizationError(
+        "Placeholder Privacy or Terms versions cannot be recorded as approved.",
+      );
+    }
+    if (privacyVersion && termsVersion) {
+      acknowledgements = await tx.insertPolicyAcknowledgements({
+        userId: input.userId,
+        athleteId: input.athleteId,
+        source: "participant_setup",
+        privacyVersion,
+        termsVersion,
+        acceptedAt: new Date(),
+      });
+    }
+  }
+
+  return {
+    athleteId: input.athleteId,
+    relationshipId: input.relationshipId,
+    userId: input.userId,
+    alreadyOwned: input.alreadyOwned,
+    activeAthleteId: input.athleteId,
+    acceptedPolicies: toAcceptedPolicies(acknowledgements),
+  };
+}
+
+/**
+ * The canonical `athletes` patch for a set of Setup fields.
+ *
+ * Exported so post-setup identity editing normalizes exactly the same way
+ * Setup does — same sport/position coupling, same grad-year clamp, same
+ * uppercase state code — instead of growing a second interpretation of the
+ * same fields.
+ */
+export function canonicalAthleteIdentityPatch(
+  input: CreateOwnedAthleteProfileInput,
+  displayName: string,
+) {
+  return profilePatchFromInput(input, displayName);
+}
+
+function profilePatchFromInput(
+  input: CreateOwnedAthleteProfileInput,
+  displayName: string,
+) {
+  const primarySport = input.primarySport === "other" ? "other" : "football";
+  const positionCode =
+    primarySport === "football"
+      ? (input.position ?? input.footballPosition)?.trim().toUpperCase() || null
+      : null;
+  return {
+    displayName,
+    gradYear: normalizeGradYear(input.gradYear ?? new Date().getUTCFullYear() + 1),
+    classification: input.classification ?? "adult",
+    primarySport,
+    positionCode,
+    homeState: input.state?.trim().toUpperCase() || null,
+  };
+}
+
+function findLinkedRelationship(
+  existing: Awaited<ReturnType<OwnershipStore["listActiveRelationshipsForUser"]>>,
+  activeAthleteId?: string | null,
+) {
+  if (activeAthleteId) {
+    const active = existing.find(
+      (r) =>
+        r.athleteId === activeAthleteId &&
+        (r.relationshipType === "athlete_self" ||
+          r.relationshipType === "guardian"),
+    );
+    if (active) return active;
+  }
+  return (
+    existing.find((r) => r.relationshipType === "athlete_self") ??
+    existing.find((r) => r.relationshipType === "guardian") ??
+    null
+  );
+}
+
+/**
+ * Idempotent canonical Setup persistence.
+ * Never creates guardian as athlete_self. Never uses DEMO_ATHLETE_ID.
+ * Consent-only updates do not rewrite intake fields.
+ */
+export async function persistCanonicalAthleteSetup(
+  store: OwnershipStore,
+  input: CreateOwnedAthleteProfileInput,
+): Promise<CreateOwnedAthleteProfileResult> {
+  const legalAcknowledged = Boolean(input.legalAcknowledged);
+
+  if (input.consentUpdateOnly && !legalAcknowledged) {
+    throw new OwnershipAuthorizationError(
+      "Privacy and Terms acknowledgement is required.",
+    );
+  }
+
+  if (!input.consentUpdateOnly) {
+    if (!input.relationshipIntent || !input.classification) {
+      throw new OwnershipAuthorizationError(
+        "Check your profile details and try again.",
+      );
+    }
+    const safeguards = evaluateCanonicalSetupSafeguards({
+      relationshipIntent: input.relationshipIntent,
+      classification: input.classification,
+      guardianAcknowledged: input.guardianAcknowledged,
+    });
+    if (!safeguards.ok) {
+      throw new OwnershipAuthorizationError(safeguards.reason);
+    }
+  }
+
+  const relationshipType =
+    input.relationshipIntent === "parent_or_guardian"
+      ? "guardian"
+      : "athlete_self";
+  const permissionScope = defaultScopeForRelationship(relationshipType);
+
+  const run = store.runInTransaction
+    ? store.runInTransaction.bind(store)
+    : async <T>(fn: (tx: OwnershipStore) => Promise<T>) => fn(store);
+
+  return run(async (tx) => {
+    const user = await requireCurrentInternalUser(tx);
+    const existing = await tx.listActiveRelationshipsForUser(user.id);
+    const linked = findLinkedRelationship(existing, user.activeAthleteId);
+
+    if (linked) {
+      assertNotDemoAthleteOwnership(linked.athleteId);
+      if (linked.athleteId === DEMO_ATHLETE_ID) {
+        throw new OwnershipAuthorizationError();
+      }
+      if (input.consentUpdateOnly) {
+        return bindOwnedAthleteContext(tx, {
+          userId: user.id,
+          athleteId: linked.athleteId,
+          relationshipId: linked.id,
+          alreadyOwned: true,
+          consentUpdateOnly: true,
+          recordAcknowledgements: true,
+          privacyVersion: input.privacyVersion,
+          termsVersion: input.termsVersion,
+        });
+      }
+      const athlete = await tx.findAthleteById(linked.athleteId);
+      const displayName =
+        normalizeDisplayName(input.displayName ?? "") ||
+        athlete?.displayName ||
+        user.fullName?.trim() ||
+        "Athlete";
+      const patch = profilePatchFromInput(input, displayName);
+      return bindOwnedAthleteContext(tx, {
+        userId: user.id,
+        athleteId: linked.athleteId,
+        relationshipId: linked.id,
+        alreadyOwned: true,
+        recordAcknowledgements: legalAcknowledged,
+        privacyVersion: input.privacyVersion,
+        termsVersion: input.termsVersion,
+        ...patch,
+      });
+    }
+
+    if (input.consentUpdateOnly) {
+      throw new OwnershipAuthorizationError(
+        "Accept updated Privacy and Terms after your athlete profile exists.",
+      );
+    }
+
+    if (!legalAcknowledged) {
+      throw new OwnershipAuthorizationError(
+        "Privacy and Terms acknowledgement is required.",
+      );
+    }
+
+    const displayName =
+      normalizeDisplayName(input.displayName ?? "") ||
+      user.fullName?.trim() ||
+      "Athlete";
+    const patch = profilePatchFromInput(input, displayName);
+
+    const athlete = await tx.insertAthlete({
+      userId: user.id,
+      ...patch,
+    });
+    assertNotDemoAthleteOwnership(athlete.id);
+    if (athlete.id === DEMO_ATHLETE_ID) {
+      throw new OwnershipAuthorizationError();
+    }
+
+    let relationship;
+    try {
+      relationship = await tx.insertRelationship({
+        athleteId: athlete.id,
+        userId: user.id,
+        relationshipType,
+        permissionScope,
+        status: "active",
+        createdByUserId: user.id,
+        acceptedAt: new Date(),
+      });
+    } catch (err) {
+      const raced = findLinkedRelationship(
+        await tx.listActiveRelationshipsForUser(user.id),
+        user.activeAthleteId,
+      );
+      if (raced) {
+        assertNotDemoAthleteOwnership(raced.athleteId);
+        return bindOwnedAthleteContext(tx, {
+          userId: user.id,
+          athleteId: raced.athleteId,
+          relationshipId: raced.id,
+          alreadyOwned: true,
+          recordAcknowledgements: legalAcknowledged,
+          privacyVersion: input.privacyVersion,
+          termsVersion: input.termsVersion,
+          ...patch,
+        });
+      }
+      throw err;
+    }
+
+    await tx.insertAudit({
+      action: "athlete_ownership_created",
+      actorUserId: user.id,
+      athleteId: athlete.id,
+      entityType: "athlete_user_relationship",
+      entityId: relationship.id,
+      summary: `${relationshipType} ownership created via setup`,
+      metadata: redactOwnershipAuditMetadata({
+        relationshipType,
+        source: "participant_setup",
+      }),
+    });
+    await tx.insertAudit({
+      action: "relationship_granted",
+      actorUserId: user.id,
+      athleteId: athlete.id,
+      entityType: "athlete_user_relationship",
+      entityId: relationship.id,
+      summary: `${relationshipType} granted via setup`,
+      metadata: redactOwnershipAuditMetadata({
+        relationshipType,
+        source: "participant_setup",
+      }),
+    });
+
+    return bindOwnedAthleteContext(tx, {
+      userId: user.id,
+      athleteId: athlete.id,
+      relationshipId: relationship.id,
+      alreadyOwned: false,
+      recordAcknowledgements: true,
+      privacyVersion: input.privacyVersion,
+      termsVersion: input.termsVersion,
+      ...patch,
+    });
+  });
+}
+
+/** @deprecated Use persistCanonicalAthleteSetup — same persistence endpoint. */
+export async function createOwnedAthleteProfile(
+  store: OwnershipStore,
+  input: CreateOwnedAthleteProfileInput,
+): Promise<CreateOwnedAthleteProfileResult> {
+  return persistCanonicalAthleteSetup(store, input);
+}
+
+export function isSetupAuthError(err: unknown): boolean {
+  return (
+    err instanceof AuthenticationRequiredError ||
+    err instanceof AccountDisabledError
+  );
+}

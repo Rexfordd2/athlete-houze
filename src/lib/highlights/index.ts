@@ -1,0 +1,48 @@
+export {
+  ALL_SOURCES,
+  EMPTY_HIGHLIGHT_FILTERS,
+  HIGHLIGHT_CATALOG_REVISED_ON,
+  HIGHLIGHT_CATALOG_VERSION,
+  HIGHLIGHT_LIBRARY_PATH,
+  buildHighlightFacets,
+  curatedHighlightCatalog,
+  filterHighlights,
+  findPublishedHighlight,
+  highlightCatalogIssues,
+  highlightFiltersAreActive,
+  highlightLibraryHref,
+  highlightLocationLabel,
+  highlightSourceRef,
+  listPublishedHighlights,
+  resolveHighlightFilters,
+  type HighlightFacets,
+  type HighlightFilterState,
+  type HighlightSourceOption,
+} from "./catalog";
+
+export {
+  formatHighlightDuration,
+  highlightFeatureLabel,
+  validateCuratedCatalog,
+  validateCuratedHighlight,
+  type CuratedHighlight,
+  type CuratedHighlightCatalog,
+  type HighlightEditorialStatus,
+  type HighlightEmbedMode,
+  type HighlightIdentityConfidence,
+  type HighlightOrigin,
+  type HighlightRanking,
+} from "./schema";
+
+export {
+  HIGHLIGHT_PROVIDER_LABELS,
+  HUDL_PERMITTED_HOSTS,
+  X_PERMITTED_HOSTS,
+  highlightAccountUrl,
+  parseHighlightSourceUrl,
+  requireHighlightSourceUrl,
+  type HighlightProvider,
+  type HighlightSourceRef,
+  type ParsedHighlightSource,
+  type SourceUrlRejection,
+} from "./source-url";

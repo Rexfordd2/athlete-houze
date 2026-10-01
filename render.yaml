@@ -1,0 +1,52 @@
+# Athlete Houze — Render Blueprint (preview recruiting engine only)
+# Official schema: https://render.com/schema/render.yaml.json
+#
+# Creates a single always-on Docker web service with a persistent disk.
+# Does NOT create production app, DNS, or database resources.
+#
+# ONE INSTANCE ONLY: persistent disk prevents multi-instance scaling.
+# Do not raise numInstances above 1.
+
+services:
+  - type: web
+    name: athlete-houze-recruiting-engine-preview
+    runtime: docker
+    plan: starter
+    region: oregon
+    branch: feat/mvp-static-shell
+    repo: https://github.com/Rexfordd2/athlete-houze
+    numInstances: 1
+    dockerfilePath: ./services/recruiting-engine/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - services/recruiting-engine/**
+        - tools/football-contact-engine/**
+        - src/lib/recruiting-board/**
+        - src/lib/athlete-houze/**
+        - src/test/stubs/**
+        - package.json
+        - package-lock.json
+        - tsconfig.json
+        - render.yaml
+    disk:
+      name: recruiting-engine-preview-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: RECRUITING_ENGINE_DATA_DIR
+        value: /var/data/recruiting-engine
+      - key: RECRUITING_ENGINE_WORK_ROOT
+        value: /var/data/recruiting-engine/work
+      - key: RECRUITING_ENGINE_HOST
+        value: "0.0.0.0"
+      - key: RECRUITING_ENGINE_PYTHON
+        value: /opt/engine-venv/bin/python
+      - key: FOOTBALL_CONTACT_ENGINE_ROOT
+        value: /app/tools/football-contact-engine
+      - key: RECRUITING_ENGINE_SERVICE_TOKEN
+        sync: false

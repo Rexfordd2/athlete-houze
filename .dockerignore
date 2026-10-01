@@ -1,0 +1,54 @@
+# Used when building from the Athlete Houze repo root:
+#   docker build -f services/recruiting-engine/Dockerfile .
+
+.git
+.gitignore
+.cursor
+.claude
+.vscode
+**/.DS_Store
+
+# Secrets / local env
+.env
+.env.*
+!**/.env.example
+
+# Node / Next build artifacts
+**/node_modules
+**/.next
+**/.open-next
+**/dist
+**/coverage
+**/.turbo
+**/*.tsbuildinfo
+
+# Local session / work dirs (recreated in the container)
+.data
+services/recruiting-engine/.work
+services/recruiting-engine/.work-test
+services/recruiting-engine/node_modules
+
+# Python caches and engine noise
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.mypy_cache
+tools/football-contact-engine/.pytest_cache
+tools/football-contact-engine/outputs/**/*.zip
+tools/football-contact-engine/outputs/engine.log
+tools/football-contact-engine/outputs/**/*.bak
+tools/football-contact-engine/outputs/backups
+
+# Unrelated app surfaces (not needed to run the engine service)
+public
+agent-transcripts
+
+# Service unit tests are not required in the runtime image
+services/recruiting-engine/tests
+services/recruiting-engine/**/*.test.ts
+src/**/*.test.ts
+src/**/*.test.tsx
+
+# Cloudflare / deploy tooling
+.wrangler
+.open-next

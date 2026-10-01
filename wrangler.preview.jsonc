@@ -1,0 +1,43 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "athlete-houze-football-beta-preview",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-06-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "minify": true,
+  "routes": [
+    {
+      "pattern": "beta.athletehouze.com",
+      "custom_domain": true
+    }
+  ],
+  "vars": {
+    "APP_ENV": "preview",
+    "PRODUCTION_DATABASE_HOST_FINGERPRINT": "ep-rough-shadow-adoal8x9-pooler.c-2.us-east-1.aws.neon.tech",
+    "CLOUDFLARE_WORKERS": "1",
+    "ENABLE_DEMO_MUTATIONS": "false",
+    "ENABLE_DEMO_RESET": "false",
+    "ENABLE_OPERATOR_UI": "false",
+    "ENABLE_PARSE_EXISTING": "false",
+    "ENABLE_RECRUITING_BOARD_DEV_SEED": "false",
+    "ENABLE_RECRUITING_BOARD_INTERNAL_DIAGNOSTICS": "false",
+    "ENABLE_DEV_HEALTH": "false",
+    "ENABLE_COACH_REVIEW": "false",
+    "RECRUITING_BOARD_SESSION_STORE": "db",
+    "RECRUITING_ENGINE_MODE": "external",
+    "AI_PROVIDER": "workers_ai",
+    "STRICT_AI_PROVIDER": "true",
+    "WORKERS_AI_PRIMARY_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "WORKERS_AI_FAST_MODEL": "@cf/meta/llama-3.1-8b-instruct-fast",
+    "WORKERS_AI_REASONING_MODEL": "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b"
+  },
+  "ai": {
+    "binding": "AI",
+    "remote": true
+  },
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  }
+}
