@@ -1,3 +1,5 @@
+import { recruitingTransferApplicationEnabled } from "@/lib/recruiting-transfer/application";
+import { disconnectDevelopmentNilRosterAthlete } from "@/lib/recruiting-transfer/pairing";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/client";
@@ -23,7 +25,11 @@ export async function POST(request: Request) {
 
   try {
     await requireApiAthleteWrite(body.athleteId, "consent");
-    await disconnectNilRosterConnection(db, body.athleteId);
+    if (recruitingTransferApplicationEnabled()) {
+      await disconnectDevelopmentNilRosterAthlete(body.athleteId);
+    } else {
+      await disconnectNilRosterConnection(db, body.athleteId);
+    }
     return NextResponse.json({
       athleteId: body.athleteId,
       status: "disconnected",

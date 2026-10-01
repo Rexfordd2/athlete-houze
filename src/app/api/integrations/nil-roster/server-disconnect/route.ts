@@ -1,3 +1,5 @@
+import { recruitingTransferApplicationEnabled } from "@/lib/recruiting-transfer/application";
+import { disconnectDevelopmentNilRosterAccount } from "@/lib/recruiting-transfer/pairing";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
@@ -53,6 +55,11 @@ export async function POST(request: Request) {
     parsed = bodySchema.parse(JSON.parse(rawBody));
   } catch {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+
+  if (recruitingTransferApplicationEnabled()) {
+    await disconnectDevelopmentNilRosterAccount(parsed.externalAthleteId);
+    return NextResponse.json({ status: "disconnected" });
   }
 
   const [mapping] = await db

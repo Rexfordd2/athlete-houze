@@ -1,3 +1,5 @@
+import { recruitingTransferApplicationEnabled } from "@/lib/recruiting-transfer/application";
+import { completeDevelopmentNilRosterConnect } from "@/lib/recruiting-transfer/pairing";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/client";
@@ -57,11 +59,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const result = await completeNilRosterConnect(db, {
+  const input = {
     connectCode: parsed.connectCode,
     externalAthleteId: parsed.externalAthleteId,
     backfillConsented: parsed.backfillConsented,
-  });
+  };
+  const result = recruitingTransferApplicationEnabled()
+    ? await completeDevelopmentNilRosterConnect(input)
+    : await completeNilRosterConnect(db, input);
   if (!result.ok) {
     const status =
       result.errorCode === "IDENTITY_CONFLICT"

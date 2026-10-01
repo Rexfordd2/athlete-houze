@@ -1,7 +1,7 @@
 /**
  * Durable Houze outbox. Delivery status is the outbox row, not an in-memory flag.
  */
-import { parseRecruitingTransferEvent, type RecruitingTransferEvent } from "./contract";
+import { parseRecruitingTransferEvent, type RecruitingTransferEvent, type BoundRecruitingTransferAck } from "./contract";
 import type { Queryable } from "./nil-receiver";
 
 export type OutboxRow = {
@@ -123,19 +123,20 @@ export async function markDeliveryAttempt(
 export async function markDelivered(
   sql: Queryable,
   eventId: string,
-  ack: { nilRecordId: string; authorizedSummary: unknown },
+  ack: BoundRecruitingTransferAck,
 ): Promise<void> {
   const rows = await sql.unsafe<{ id: string }>(
     `UPDATE recruiting_transfer_outbox
      SET status = 'delivered',
          nil_record_id = $2,
          authorized_summary = $3::jsonb,
+         bound_ack = $4::jsonb,
          acknowledged_at = now(),
          updated_at = now(),
          last_error = NULL
      WHERE event_id = $1 AND status = 'pending'
      RETURNING id`,
-    [eventId, ack.nilRecordId, ack.authorizedSummary],
+    [eventId, ack.nilRecordId, ack.authorizedSummary, ack],
   );
   if (!rows[0]) throw new Error("could not mark outbox delivered");
 }

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { desc, eq } from "drizzle-orm";
-import { getDb } from "@/db/client";
+import { getDb, type DbExecutor } from "@/db/client";
 import { recruitingFitmapDecisions } from "@/db/schema/fitmap";
 import { withSchemaReadiness } from "@/lib/db/schema-readiness";
 import {
@@ -35,11 +35,11 @@ function rowToRecord(
   };
 }
 
-export function createDrizzleFitMapDecisionStore(): FitMapDecisionStore {
+export function createDrizzleFitMapDecisionStore(executor?: DbExecutor): FitMapDecisionStore {
   return {
     async listBySession(sessionId: string): Promise<FitMapDecisionRecord[]> {
       return withSchemaReadiness(async () => {
-        const db = getDb();
+        const db = executor ?? getDb();
         const rows = await db
           .select()
           .from(recruitingFitmapDecisions)
@@ -51,7 +51,7 @@ export function createDrizzleFitMapDecisionStore(): FitMapDecisionStore {
 
     async upsert(input: UpsertFitMapDecisionInput): Promise<FitMapDecisionRecord> {
       return withSchemaReadiness(async () => {
-        const db = getDb();
+        const db = executor ?? getDb();
         const now = new Date();
         const [row] = await db
           .insert(recruitingFitmapDecisions)

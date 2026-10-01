@@ -211,10 +211,12 @@ function ProfileTab({
 }
 
 function SourcesTab({
+  recruitingSummaries = [],
   integrations,
   domains,
   lastUpdatedAt,
 }: {
+  recruitingSummaries?: GraphSourcesTab["recruitingSummaries"];
   integrations: GraphSourcesTab["integrations"];
   domains: GraphSourcesTab["domains"];
   lastUpdatedAt: string | null;
@@ -222,6 +224,7 @@ function SourcesTab({
   return (
     <div className="space-y-8">
       <Panel title="Connected sources" headingId="graph-sources">
+        <Link href="/dashboard/intelligence#nil-roster-connection-heading" className="text-sm text-gold underline">Manage your NIL Roster connection</Link>
         <p className="text-sm text-muted">
           {lastUpdatedAt
             ? `Newest linked record ${formatDate(lastUpdatedAt)}.`
@@ -257,6 +260,12 @@ function SourcesTab({
         </ul>
       </Panel>
 
+      {recruitingSummaries.length > 0 ? <Panel title="Recruiting progress from NIL Roster" headingId="graph-recruiting">
+        <ul className="space-y-3">{recruitingSummaries.map((summary) => <li key={summary.changeKey} className="rounded-sm border border-white/10 p-4">
+          <p className="text-sm text-white">{summary.programName}</p>
+          <p className="mt-1 text-sm text-muted">Your saved shortlist decision: {summary.decision}.</p>
+        </li>)}</ul>
+      </Panel> : null}
       <Panel title="Athlete domains" headingId="graph-domains">
         <ul className="grid gap-3 sm:grid-cols-2">
           {domains.map((node) => (
@@ -509,7 +518,8 @@ export type AthleteGraphTabContent =
   | { tab: "profile"; identity: GraphIdentity; canEdit: boolean }
   | {
       tab: "sources";
-      integrations: GraphSourcesTab["integrations"];
+      recruitingSummaries?: GraphSourcesTab["recruitingSummaries"];
+  integrations: GraphSourcesTab["integrations"];
       domains: GraphSourcesTab["domains"];
       lastUpdatedAt: string | null;
     }
@@ -574,6 +584,7 @@ export function AthleteGraphWorkspace({
         <SourcesTab
           integrations={content.integrations}
           domains={content.domains}
+          recruitingSummaries={content.recruitingSummaries}
           lastUpdatedAt={content.lastUpdatedAt}
         />
       ) : content.tab === "progress" ? (

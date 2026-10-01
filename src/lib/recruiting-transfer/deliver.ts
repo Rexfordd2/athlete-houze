@@ -108,10 +108,7 @@ export async function deliverOutboxEvent(
       };
     }
     const boundAck = validated.ack;
-    await markDelivered(sql, input.eventId, {
-      nilRecordId: boundAck.nilRecordId,
-      authorizedSummary: boundAck.authorizedSummary,
-    });
+    await markDelivered(sql, input.eventId, boundAck);
     return {
       eventId: input.eventId,
       delivered: true,

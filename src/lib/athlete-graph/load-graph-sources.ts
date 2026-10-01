@@ -1,4 +1,7 @@
 import "server-only";
+import { loadRecruitingGraphSummaries } from "@/lib/recruiting-transfer/load-graph-projection";
+import type { AuthorizedRecruitingSummary } from "@/lib/recruiting-transfer/contract";
+import type { GraphAudience } from "./visibility";
 
 import type { DbExecutor } from "@/db/client";
 import {
@@ -15,6 +18,7 @@ import {
 import type { GraphNodeState } from "@/lib/intelligence-spine/graph";
 
 export type GraphSourcesTab = {
+  recruitingSummaries?: AuthorizedRecruitingSummary[];
   integrations: IntegrationInventoryItem[];
   domains: Array<{
     id: string;
@@ -33,6 +37,7 @@ export type GraphSourcesTab = {
 export async function loadGraphSourcesTab(
   db: DbExecutor,
   athleteId: string,
+  audience?: GraphAudience,
 ): Promise<GraphSourcesTab> {
   const reports = await listReportsForAthlete(db, athleteId);
   const sync = buildSyncStatus(reports);
@@ -61,6 +66,7 @@ export async function loadGraphSourcesTab(
   });
   const graph = buildAthleteGraphFromReports(reports);
   return {
+    recruitingSummaries: await loadRecruitingGraphSummaries(db, athleteId, audience),
     integrations: buildIntegrationInventory({ connectivity }),
     domains: graph.nodes.map((node) => ({
       id: node.id,

@@ -61,7 +61,7 @@ export default async function AthleteGraphPage({
     } else if (tab === "sources") {
       const [profile, sources] = await Promise.all([
         withDbTimeout(loadGraphProfileTab(db, access.athleteId), 6_000, "Athlete Graph"),
-        withDbTimeout(loadGraphSourcesTab(db, access.athleteId), 6_000, "Athlete Graph"),
+        withDbTimeout(loadGraphSourcesTab(db, access.athleteId, graphAccess.audience), 6_000, "Athlete Graph"),
       ]);
       identity = profile;
       content = { tab: "sources", ...sources };

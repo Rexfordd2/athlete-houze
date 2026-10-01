@@ -1,0 +1,19 @@
+
+ RUN  v3.2.6 /workspace/scratch/ccb1d68de051/recovery-repos/athlete-houze-complete
+
+ ✓ src/lib/recruiting-transfer/graph-projection.test.ts (3 tests) 6ms
+ ✓ src/lib/recruiting-transfer/contract.test.ts (3 tests) 6ms
+ ✓ src/lib/recruiting-transfer/sender-regression.test.ts (14 tests) 15ms
+ ✓ src/lib/college-universe/college-universe-surface.test.ts (5 tests) 16ms
+ ✓ src/app/api/recruiting-board/[sessionId]/fitmap/transfer.test.ts (3 tests) 21ms
+ ✓ src/lib/recruiting-transfer/parity.test.ts (1 test) 2ms
+ ✓ src/lib/recruiting-transfer/drizzle-queryable.test.ts (2 tests) 6ms
+ ✓ src/app/api/integrations/nil-roster/server-link-status/route.test.ts (3 tests) 18ms
+ ✓ src/lib/recruiting-transfer/application-config.test.ts (2 tests) 5ms
+ ✓ src/lib/recruiting-transfer/pairing.test.ts (6 tests) 3ms
+
+ Test Files  10 passed (10)
+      Tests  42 passed (42)
+   Start at  15:00:41
+   Duration  1.50s (transform 1.18s, setup 514ms, collect 4.68s, tests 99ms, environment 2ms, prepare 749ms)
+

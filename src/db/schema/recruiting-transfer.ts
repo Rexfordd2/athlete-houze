@@ -28,6 +28,7 @@ export const recruitingTransferOutbox = pgTable(
     lastError: text("last_error"),
     nilRecordId: text("nil_record_id"),
     authorizedSummary: jsonb("authorized_summary"),
+    boundAck: jsonb("bound_ack"),
     acknowledgedAt: timestamp("acknowledged_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -56,3 +57,11 @@ export const recruitingTransferSnapshots = pgTable(
     index("recruiting_transfer_snapshots_athlete_idx").on(t.athleteId, t.createdAt),
   ],
 );
+
+/** A revoke may arrive before pairing has created an external identity. */
+export const recruitingPairingFences = pgTable("recruiting_pairing_fences", {
+  externalAccountId: uuid("external_account_id").primaryKey(),
+  outboundRevocationId: uuid("outbound_revocation_id"),
+  outboundConfirmedAt: timestamp("outbound_confirmed_at", { withTimezone: true }),
+  disconnectedAt: timestamp("disconnected_at", { withTimezone: true }).defaultNow().notNull(),
+});

@@ -24,7 +24,7 @@ describe("college universe surface contracts", () => {
     expect(sql).not.toContain("DROP TABLE");
     expect(getMigrationJournalTags()).toContain("0025_college_universe");
     expect(getMigrationJournalTags()).toContain("0033_athlete_source_connections");
-    expect(getExpectedMigrationHead()).toBe("0039_recruiting_transfer_outbox");
+    expect(getExpectedMigrationHead()).toBe("0042_recruiting_revocation_receipts");
     expect(getMigrationJournalTags()).toContain("0038_unified_operating_system");
     expect(getMigrationJournalTags()).toContain("0039_recruiting_transfer_outbox");
     const transferSql = read("src/db/migrations/0039_recruiting_transfer_outbox.sql");

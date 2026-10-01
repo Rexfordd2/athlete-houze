@@ -1,3 +1,4 @@
+import { recruitingTransferApplicationEnabled, saveFitMapDecisionAndTransfer } from "@/lib/recruiting-transfer/application";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
@@ -35,7 +36,7 @@ const bodySchema = z.object({
   targetId: z.string().min(1),
   decision: z.string().min(1),
   explanation: z.string().optional(),
-});
+}).strict();
 
 function invalidSessionResponse(): NextResponse {
   return NextResponse.json(
@@ -130,6 +131,11 @@ export async function PATCH(request: Request, context: RouteContext) {
     const session = await getRecruitingSessionStore().getSession(sessionId);
     if (!session) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+
+    if (recruitingTransferApplicationEnabled()) {
+      const result = await saveFitMapDecisionAndTransfer({ access, session, targetId: body.targetId, decision: body.decision, explanation: body.explanation });
+      return NextResponse.json({ ...result, disclaimer: FITMAP_DECISION_DISCLAIMER });
     }
 
     const decision = await upsertFitMapDecisionForBoard({

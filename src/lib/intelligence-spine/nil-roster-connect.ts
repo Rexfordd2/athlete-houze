@@ -18,7 +18,7 @@ export const NIL_ROSTER_CONNECT_LINKED_BY = "nil_roster_connect" as const;
 const CONNECT_CODE_TTL_MS = 15 * 60 * 1000;
 const CONNECT_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-function hashConnectCode(code: string): string {
+export function hashConnectCode(code: string): string {
   return createHash("sha256")
     .update(`nil-roster-connect:${code.trim().toUpperCase()}`)
     .digest("hex");
