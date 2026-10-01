@@ -4,6 +4,8 @@ This harness exercises the recovered Houze sender against NIL Roster's actual Vi
 
 ## Run
 
+Use Node.js 22 (verified with 22.23.3). One Node 24.19.0 run terminated inside V8 WebAssembly JIT cleanup; a retry passed, but Node 22 is the verified runtime for this package. No test timeout or application guard was relaxed.
+
 Install this harness's locked dependencies and NIL Roster's application dependencies:
 
 ```sh
@@ -21,6 +23,7 @@ Use recovered development repositories with their paired repairs. The two root a
 - Actual sender outbox SQL, signed HTTP delivery, NIL Vite route, private SQL function, committed receiver acknowledgement and Houze summary persistence.
 - Identical retries, lost acknowledgement recovery, conflicting event/idempotency keys, cross-account collisions, stale/equal/higher revisions and stable NIL record identity.
 - Outbox-row snapshot replay preserving a newer NIL row.
+- Actual Houze application decision/outbox atomic transaction, private explanation projection, persisted Graph owner-summary loader and pairing/disconnect functions. Authentication access objects in these application-service tests are synthetic, not live Clerk sessions.
 - Bound account mapping, missing/revoked/mismatched mapping rejection and existing unbound rows staying unassigned.
 - Signed raw bytes, unknown fields, payload limits, database grants and authenticated owner-only RLS.
 - Every NIL application SQL migration runs unchanged, with a repeat application of the new hardening migration.
@@ -33,6 +36,16 @@ The socket adapter does not authenticate its connection username. The harness ex
 
 Supabase's platform objects (`auth.users`, `auth.uid()` and the `anon`, `authenticated`, `service_role` roles) are synthetic fixtures. Application tables come from the unmodified NIL migrations. These executions are not a Supabase CLI migration-journal rehearsal or hosted authentication test.
 
-Houze uses a minimal `athletes(id)` prerequisite and its unchanged migration 0039. Its entire historical migration chain is not exercised. The rollback assertion restores an outbox row, not a whole database backup. The football browser journey, real Clerk-to-Supabase account binding, preview/production deployment and outbound messages are outside this harness.
+Houze uses unchanged migration files 0000, 0013, 0020, 0021, 0033 and 0039–0042 as an explicitly selected prerequisite fixture. An attempted full fresh-history replay stopped at historical migration 0003: the `status` default cannot be cast automatically to `action_status`. No historical migration was changed, and full migration-history compatibility remains a separate release gate. The rollback assertion restores an outbox row, not a whole database backup. The football browser journey, real Clerk-to-Supabase account binding, preview/production deployment and outbound messages are outside this harness.
 
 Native PostgreSQL/Supabase checks remain a separate release gate. The fallback exists because this execution environment maps only UID 0 and cannot launch native PostgreSQL under its required non-root user.
+
+## Additional prepared verification
+
+`workspace-sql.mjs <nil-root> <evidence-dir>` checks account-owned target CRUD, retained legacy targets, explicit imports, outreach draft optimistic revisions, account switches and RLS using the same migration chain.
+
+`provider-fixture.mjs` exports `createProviderFixture(nilRoot)` for browser verification. Its synthetic authentication endpoint maps local test bearer tokens to test accounts. All supported REST/RPC operations execute real SQL under the appropriate PostgreSQL role and JWT-subject fixture. It is not the real Supabase Auth or PostgREST implementation. The returned `snapshot()` provides database evidence without mocking CRUD responses.
+
+`native-postgres-ci.yml` is a prepared manual GitHub Actions workflow. It is not executed by this package. Place it in `.github/workflows/` only after review. It requires exact reviewed Houze and NIL commits available on GitHub and a read-only cross-repository token stored as `RECRUITING_REHEARSAL_REPOSITORY_TOKEN`. Its matrix jobs receive separate fresh PostgreSQL service containers. No existing hosted database is used.
+
+For an independently provisioned fresh local native PostgreSQL instance, set `RECRUITING_NATIVE_ADMIN_URL` to its loopback `postgres` administrator database URL and set `RECRUITING_NATIVE_ASSERTION=disposable_empty_instance`, then run the same proof commands. The runner refuses hosted targets, unexpected database names and existing proof databases. It creates the named development databases and enables a generated restricted receiver login solely within that disposable instance. Independent receiver connections verify native concurrent commits. Native execution is an outstanding check until actual evidence records that mode.

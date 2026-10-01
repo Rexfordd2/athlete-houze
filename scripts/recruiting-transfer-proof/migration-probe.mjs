@@ -2,6 +2,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {mkdtemp,readFile,readdir,writeFile} from 'node:fs/promises';
 import os from 'node:os';import path from 'node:path';
 export async function createNamedDb(name) {
+ if(process.env.RECRUITING_NATIVE_ADMIN_URL){const {createNativeDb}=await import('./native-db.mjs');return createNativeDb(name)}
  const dir=await mkdtemp(path.join(os.tmpdir(),'recruiting-db-'));
  let db=await PGlite.create({dataDir:dir});
  await db.exec(`CREATE DATABASE ${name}`);await db.close();

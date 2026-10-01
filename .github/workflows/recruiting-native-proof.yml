@@ -1,0 +1,86 @@
+name: Recruiting native PostgreSQL rehearsal
+
+# Prepared locally only. No push, workflow dispatch or hosted database creation performed.
+on:
+  workflow_dispatch:
+    inputs:
+      houze_sha:
+        description: Exact reviewed 40-character Athlete Houze commit available on GitHub
+        required: true
+        type: string
+      nil_roster_sha:
+        description: Exact reviewed 40-character NIL Roster commit available on GitHub
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  native-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [transfer, workspace]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      RECRUITING_NATIVE_ADMIN_URL: postgresql://postgres:synthetic-ci-only@127.0.0.1:5432/postgres
+      RECRUITING_NATIVE_ASSERTION: disposable_empty_instance
+      HOUZE_REHEARSAL_SHA: ${{ inputs.houze_sha }}
+      NIL_REHEARSAL_SHA: ${{ inputs.nil_roster_sha }}
+    steps:
+      - name: Validate paired candidate reference and repository access
+        env:
+          REHEARSAL_TOKEN: ${{ secrets.RECRUITING_REHEARSAL_REPOSITORY_TOKEN }}
+        run: |
+          [[ "$HOUZE_REHEARSAL_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'Provide an exact Houze commit SHA'; exit 1; }
+          [[ "$NIL_REHEARSAL_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'Provide an exact NIL commit SHA'; exit 1; }
+          test -n "$REHEARSAL_TOKEN" || { echo 'Read-only NIL repository access token required'; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          path: houze
+          ref: ${{ inputs.houze_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Rexfordd2/nil-biz-matcher
+          ref: ${{ inputs.nil_roster_sha }}
+          token: ${{ secrets.RECRUITING_REHEARSAL_REPOSITORY_TOKEN }}
+          path: nil-roster
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install locked proof and NIL application dependencies
+        run: |
+          npm ci --prefix houze
+          npm ci --prefix houze/scripts/recruiting-transfer-proof
+          npm ci --prefix nil-roster
+      - name: Transfer HTTP and native concurrency proof
+        if: matrix.scenario == 'transfer'
+        run: node houze/scripts/recruiting-transfer-proof/run.mjs --houze-root houze --nil-root nil-roster --out evidence
+      - name: Workspace CRUD and RLS proof
+        if: matrix.scenario == 'workspace'
+        run: node houze/scripts/recruiting-transfer-proof/workspace-sql.mjs nil-roster evidence
+      - name: Preserve verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recruiting-native-${{ matrix.scenario }}
+          path: evidence/
+          if-no-files-found: warn

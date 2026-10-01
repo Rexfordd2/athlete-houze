@@ -5,5 +5,5 @@ const args=process.argv.slice(2), houze=args[args.indexOf('--houze-root')+1],nil
 if(!args.includes('--houze-root')||!args.includes('--nil-root'))throw new Error('Provide --houze-root <recovered Houze repository> --nil-root <recovered NIL repository>');
 const tmp=await mkdtemp(path.join(os.tmpdir(),'recruiting-tsconfig-')),config=path.join(tmp,'tsconfig.json');
 await writeFile(config,JSON.stringify({compilerOptions:{target:'ES2022',module:'ESNext',moduleResolution:'bundler',baseUrl:path.resolve(houze),paths:{'@/*':['src/*']}}}));
-const child=spawn(process.execPath,['--import',path.join(here,'node_modules/tsx/dist/loader.mjs'),path.join(here,'verify.mjs'),...args],{stdio:'inherit',env:{PATH:process.env.PATH,HOME:process.env.HOME,TMPDIR:os.tmpdir(),NODE_ENV:'development',TSX_TSCONFIG_PATH:config}});
+const child=spawn(process.execPath,['--conditions=react-server','--import',path.join(here,'node_modules/tsx/dist/loader.mjs'),path.join(here,'verify.mjs'),...args],{stdio:'inherit',env:{PATH:process.env.PATH,HOME:process.env.HOME,TMPDIR:os.tmpdir(),NODE_ENV:'development',TSX_TSCONFIG_PATH:config,...(process.env.RECRUITING_NATIVE_ADMIN_URL?{RECRUITING_NATIVE_ADMIN_URL:process.env.RECRUITING_NATIVE_ADMIN_URL,RECRUITING_NATIVE_ASSERTION:process.env.RECRUITING_NATIVE_ASSERTION}:{})}});
 child.on('exit',code=>process.exitCode=code??1);

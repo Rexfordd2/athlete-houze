@@ -1,0 +1,4 @@
+PASS 0000_init.sql
+PASS 0001_human_review.sql
+PASS 0002_sprint3_actions_and_agent_provider.sql
+FAIL 0003_sprint4_hardening.sql default for column "status" cannot be cast automatically to type action_status

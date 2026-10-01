@@ -1,0 +1,33 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm.
+
+> athlete-houze@0.1.0 prove:recruiting-transfer
+> node --import tsx scripts/prove-recruiting-transfer-roundtrip.ts --nil-root /workspace/scratch/ccb1d68de051/recovery-repos/nil-recovered-validation --out /workspace/scratch/ccb1d68de051/recovery-integration/evidence-packaged
+
+PASS All NIL application migrations applied unchanged
+PASS Hardening migration replays idempotently
+PASS Actual NIL Vite application route ready
+PASS Sender -> Vite receiver -> SQL commit -> bound Houze acknowledgement
+PASS Identical HTTP retry leaves one receipt and unchanged current row
+
+
+#
+# Fatal error in , line 0
+# Check failed: jit_page_->allocations_.erase(addr) == 1.
+#
+#
+#
+#FailureMessage Object: 0x7ffd96524400
+----- Native stack trace -----
+
+ 1: 0x9cc081  [/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node]
+ 2: 0x2778d13 V8_Fatal(char const*, ...) [/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node]
+ 3: 0xd4e4d4 v8::internal::ThreadIsolation::JitPageReference::UnregisterAllocation(unsigned long) [/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node]
+ 4: 0xd4e69c v8::internal::ThreadIsolation::UnregisterWasmAllocation(unsigned long, unsigned long) [/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node]
+ 5: 0x18b0ce3  [/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node]
+ 6: 0x18eb73f  [/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node]
+ 7: 0x18d061e  [/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node]
+ 8: 0x18d07d1  [/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node]
+ 9: 0x18a862f  [/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node]
+10: 0x18ab42c  [/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node]
+11: 0x174055f  [/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node]
+12: 0x7f65e3e76d09 

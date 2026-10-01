@@ -1,0 +1,18 @@
+(node:5) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS Authenticated target create/update stores one owned record
+PASS Explicit import skips existing target without overwrite
+PASS Existing organization target retained by import
+PASS Draft revision increments and stale tab save is rejected
+PASS Second account sees no first-account targets or drafts and owns separate records
+PASS Cross-account direct update and forged-owner insert blocked by RLS
+PASS Expected-account binding prevents a mid-request account switch from writing under the new account
+PASS Owner deletion works without affecting legacy or other-account rows
+PASS Anonymous and service_role cannot call account-owned save RPCs
+PASS Missing authenticated account identity fails closed
+PASS RPC payload cannot supply ownership or unknown top-level fields
+PASS Disconnected pairing stays revoked and delayed old-generation bind is rejected
+PASS Fresh pairing generation reactivates same owner and rejects another account
+PASS Reverse revocation retries are bound and stale signed requests cannot revoke a later pairing
+PASS Authenticated account cannot forge, alter or delete server-owned pairing state
+PASS Only restricted linker role can execute pairing mutation functions
