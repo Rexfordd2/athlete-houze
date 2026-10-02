@@ -1,5 +1,75 @@
 # Recruiting transfer release candidate
 
+## Real authentication gate — 2026-10-02
+
+Release decision: **not ready.** Clerk development sign-in completed. Authenticated athlete resolution, Supabase Auth, pairing, and the rest of the browser journey did not.
+
+The native proof was not repeated. Evidence in `docs/recruiting-transfer/evidence/native-20261002/` stays as recorded on `1896f0da4347ddc5b820085bba0e434de7469354`. Proof commit `68505187da2cd653065ba717fe86087255f6eaa1` and report commit `f239b3360443b4e92e723452f715338dfccf5592` are unchanged ancestors.
+
+### Source under test
+
+| Repository | Branch | SHA executed |
+| --- | --- | --- |
+| Athlete Houze | `recovery/migration-rehearsal-20261001` | `1896f0da4347ddc5b820085bba0e434de7469354` |
+| NIL Roster | `recovery/nil-workflow-candidate` | `e6ca6ebf0c781a1653101bd049813c138be85f8d` |
+
+Node `v22.11.0`. No production database, live Clerk key, or hosted Supabase project was loaded. Desktop `.env.local` remains `clerk-live` plus `neon-remote` and was not used. The rehearsal Houze `.env.local` received only `pk_test` / `sk_test` values and `APP_ENV=local`. It is gitignored.
+
+### Whether the applications can use the disposable native database
+
+They cannot complete this journey on that database.
+
+Houze route handlers use `postgres.js` through `src/db/client.ts` on Node, and the transfer path opens its own `postgres.js` client only for loopback database `athlete_houze_transfer_dev` with no query string. That driver path already committed an application decision during the native proof. The proof helper's jsonb text-OID workaround is not required for the receiver, which binds with `postgres` `sql.json()`.
+
+The browser journey still cannot use the proof database. Migration `0018_authenticated_athlete_ownership.sql` adds `users.clerk_subject` and `account_status`, and it is outside the native subset. Clerk resolution in `getOrCreateAuthenticatedUser` reads those columns. The full historical chain still stops at `0003` unless the PGlite rehearsal adapter runs, and that adapter does not accept a native URL.
+
+NIL sign-in uses `@supabase/supabase-js` against GoTrue. Board and draft saves use PostgREST (`user_data` and `save_recruiting_outreach_draft`). The proof's synthetic `auth.users` fixture and PostgREST stand-in are not those clients. Pairing in `localRecruitingLinkDependencies` additionally requires a loopback Supabase URL and a separate URL whose database name is `nil_roster_transfer_dev` and whose user is `nil_recruiting_linker`. A supported local Supabase stack keeps Auth and PostgREST on database `postgres`, so it cannot satisfy that name check. Hosted Supabase is also named `postgres`, which is why the migration refuses every other name.
+
+### Commands
+
+```text
+npx next dev -p 3000
+npx vite --host 127.0.0.1 --port 5173 --strictPort
+supabase start --yes
+```
+
+The first `supabase start` reported that the project was already running while `supabase_db_Monster_Collective` was exited. `supabase stop --no-backup` succeeded. A second start used temporary loopback ports `54421`–`54429` so it would not bind the already running Vanta stack on `54321`–`54327`. Those `config.toml` edits were reverted and are not part of the source under test.
+
+The second start applied migrations through `20260930_athlete_houze_recruiting_events.sql`, then failed and stopped its containers:
+
+```text
+Applying migration 20261001181454_recruiting_receiver_account_binding.sql...
+ERROR: local development database required (SQLSTATE P0001)
+```
+
+The statement is `IF current_database() <> 'nil_roster_transfer_dev'`. The CLI database name is `postgres`.
+
+`npm run dev -- --port 3000` failed earlier because Next treated `3000` as a project directory. The working command is `npx next dev -p 3000`.
+
+### Browser results
+
+| Step | Result | Evidence |
+| --- | --- | --- |
+| Houze Clerk sign-in | PASS | `http://localhost:3000/sign-up` rendered the Clerk development form. A synthetic `+clerk_test` account completed verification with the Clerk test code. `http://localhost:3000/dashboard` showed **Sign out**. |
+| Houze authenticated athlete resolution | FAIL | Server log: `[internal-user] stage=lookup sqlstate=none` and `user_provisioning_failed`. Page copy: "This page could not load." `DATABASE_URL` was unset. The Desktop Neon URL was not loaded. |
+| NIL Supabase Auth sign-in | FAIL | `supabase start --yes` exit 1, `SQLSTATE P0001`. `http://127.0.0.1:5173/auth/login` showed the email-only development fallback and no password field. That fallback was not submitted. |
+| Consented pairing | NOT RUN | Houze has no athlete row. NIL link dependencies stay null unless the named loopback database and loopback GoTrue are both configured. |
+| Recruiting decision | NOT RUN | Blocked by athlete resolution. |
+| NIL Board | NOT RUN | Blocked by Supabase Auth. |
+| Saved outreach draft | NOT RUN | Blocked by Supabase Auth. |
+| Refresh | NOT RUN | No saved draft. |
+| Private Houze Graph summary | NOT RUN | Blocked by athlete resolution. |
+| Second synthetic account isolation | NOT RUN | Blocked by athlete resolution and Supabase Auth. |
+| Disconnect and reconnect | NOT RUN | No pairing was created. |
+
+No recruiting email was sent and no profile was published. The verification step used Clerk's `+clerk_test` code path. Resend was not clicked.
+
+### Blocker
+
+The blocker is incompatible application code, plus missing loopback database configuration. It is not a required human sign-in: Houze development sign-in already completed.
+
+Smallest unblock, without loading live keys or the Neon URL and without accepting database name `postgres` in the receiver migration: run GoTrue and PostgREST on one loopback database literally named `nil_roster_transfer_dev`, with the restricted linker and receiver roles, and set Houze `DATABASE_URL` to loopback `athlete_houze_transfer_dev` only after that database contains migration `0018` and the transfer tables. The Supabase CLI's default database name cannot satisfy the current migration guard.
+
 ## Native PostgreSQL gate — 2026-10-02
 
 Release decision: **not ready for production.** Disposable native PostgreSQL login, role separation, and concurrent commits passed. Real Clerk/Supabase pairing was not run. The Houze proof used the explicit prerequisite migration subset. It is not full migration-chain verification, and it is not the earlier embedded PGlite result.
@@ -62,9 +132,9 @@ An earlier attempt on a reused cluster failed with `role "anon" already exists` 
 
 ### Identity gate
 
-Not run. The rehearsal checkouts have no `.env.local`. Example files contain placeholders, including `test@example.com` in the NIL example. The Desktop Athlete Houze `.env.local` classifies `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` as a live Clerk prefix and `DATABASE_URL` as `neon-remote`. That file was not loaded. Mocked authentication is not a pass.
+The browser attempt is recorded in "Real authentication gate — 2026-10-02" above. Houze Clerk development sign-in passed. Athlete resolution and NIL Supabase Auth failed. The rehearsal checkout previously had no `.env.local`. Example files contain placeholders, including `test@example.com` in the NIL example. The Desktop Athlete Houze `.env.local` classifies `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` as a live Clerk prefix and `DATABASE_URL` as `neon-remote`. That file was not loaded. The email-only NIL development login was not used as a pass.
 
-Concrete next change: add a gitignored development env that points only at a verified non-production Clerk test instance (`pk_test` / `sk_test`) and a verified non-production Supabase project with synthetic users. Keep the existing development and preview guards. Then run sign-in, consented pairing, a saved recruiting decision, the NIL Board, a saved draft, refresh, and the private Houze Graph summary. Use a second account for isolation, then disconnect, retry, and reconnect. Do not send recruiting email or publish a profile.
+Concrete next change: keep the database-name guard, and run GoTrue plus PostgREST on loopback database `nil_roster_transfer_dev` with the restricted linker and receiver roles. Point Houze `DATABASE_URL` at loopback `athlete_houze_transfer_dev` only after migration `0018` and the transfer tables exist. Do not load the Desktop live Clerk key or Neon URL. Then rerun pairing, the recruiting decision, the NIL Board, the draft, refresh, the private Graph summary, a second account, and disconnect/reconnect.
 
 ### Release proposal
 
