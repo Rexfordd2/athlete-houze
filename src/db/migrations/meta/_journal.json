@@ -274,6 +274,13 @@
       "when": 1784000000038,
       "tag": "0038_unified_operating_system",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1784000000039,
+      "tag": "0039_operating_jobs",
+      "breakpoints": true
     }
   ]
 }
