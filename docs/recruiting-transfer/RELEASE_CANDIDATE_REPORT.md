@@ -8,7 +8,7 @@ Release decision: **not ready for production.** Disposable native PostgreSQL log
 
 | Repository | Path | Branch | HEAD | Working tree at the proof |
 | --- | --- | --- | --- | --- |
-| Athlete Houze | `C:\Users\13109\Downloads\Recruiting-Release-Rehearsal-2026-10-01\recruiting-release-rehearsal\athlete-houze` | `recovery/migration-rehearsal-20261001` | `68505187da2cd653065ba717fe86087255f6eaa1` | The proof ran on this harness before this report section was added. Parent: `e2ea6e3a16372b188579a2988cdbfee67f630c27`. |
+| Athlete Houze | `C:\Users\13109\Downloads\Recruiting-Release-Rehearsal-2026-10-01\recruiting-release-rehearsal\athlete-houze` | `recovery/migration-rehearsal-20261001` | Harness `68505187da2cd653065ba717fe86087255f6eaa1`. Prior report `f239b3360443b4e92e723452f715338dfccf5592`. | The PostgreSQL 16 proof ran on the harness commit. Parent of that commit: `e2ea6e3a16372b188579a2988cdbfee67f630c27`. |
 | NIL Roster | `C:\Users\13109\Downloads\Recruiting-Release-Rehearsal-2026-10-01\recruiting-release-rehearsal\nil-roster` | `recovery/nil-workflow-candidate` | `e6ca6ebf0c781a1653101bd049813c138be85f8d` | Clean. No NIL application files changed. |
 
 Preservation branches on the Desktop checkouts were not reset. Desktop `cursor/recruiting-transfer-candidate` at `85ce43e` was not the source under test. Two earlier Windows launcher failures, from before database checks began, stay separate from this run. This run used Node `v22.11.0` and a file URL for the TypeScript ESM loader.
@@ -42,6 +42,14 @@ Passed there: NIL Vite route, signed delivery and acknowledgement, identical ret
 Workspace SQL, exit 0, 17 passed, 0 failed. Evidence: `docs/recruiting-transfer/evidence/native-postgres-20261002/WORKSPACE_SQL_EVIDENCE.json`.
 
 Passed there: owned target and draft revisions, second-account isolation, RLS, account-switch rejection, disconnect and reconnect ordering, revocation replay, and separate linker/receiver logins. Incorrect linker credentials were rejected. Each role lacked the other function.
+
+The same two commands were repeated on a separate disposable PostgreSQL 18.3 cluster. `initdb` created it in a temporary directory with scram-sha-256 authentication, loopback port 54329, and only the `postgres` database. It did not use the installed service data directory. Node `v22.11.0`. `--houze-full-rehearsal` was not passed.
+
+Transfer proof exit 0, 24 passed. Engine `PostgreSQL 18.3 on x86_64-windows`. Mode `explicit_prerequisite_subset`. `nativeConcurrency` PASS. Evidence: `docs/recruiting-transfer/evidence/native-20261002/DATABASE_HTTP_EVIDENCE.json`.
+
+Workspace SQL exit 0, 17 passed, 14 unchanged NIL migration files. Evidence: `docs/recruiting-transfer/evidence/native-20261002/WORKSPACE_SQL_EVIDENCE.json`.
+
+On that Windows cluster, the first launch reached the acknowledgement comparison and failed because jsonb parameters were stored as JSON strings. Vite shutdown then raised `kill EPERM`. A later launch on the same cluster, after the databases were dropped and the roles remained, failed before checks with `role "anon" already exists`. The recorded PostgreSQL 18 results are from a new cluster after those two failures. The workspace checks matched the PostgreSQL 16 list, including incorrect linker credentials and separate linker and receiver permissions.
 
 Not run:
 

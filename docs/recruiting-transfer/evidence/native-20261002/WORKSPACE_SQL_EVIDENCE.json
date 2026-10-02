@@ -1,0 +1,113 @@
+{
+  "runtime": "v22.11.0",
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "Authenticated target create/update stores one owned record",
+      "status": "PASS"
+    },
+    {
+      "name": "Explicit import skips existing target without overwrite",
+      "status": "PASS"
+    },
+    {
+      "name": "Existing organization target retained by import",
+      "status": "PASS"
+    },
+    {
+      "name": "Draft revision increments and stale tab save is rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "Second account sees no first-account targets or drafts and owns separate records",
+      "status": "PASS"
+    },
+    {
+      "name": "Cross-account direct update and forged-owner insert blocked by RLS",
+      "status": "PASS"
+    },
+    {
+      "name": "Expected-account binding prevents a mid-request account switch from writing under the new account",
+      "status": "PASS"
+    },
+    {
+      "name": "Owner deletion works without affecting legacy or other-account rows",
+      "status": "PASS"
+    },
+    {
+      "name": "Anonymous and service_role cannot call account-owned save RPCs",
+      "status": "PASS"
+    },
+    {
+      "name": "Missing authenticated account identity fails closed",
+      "status": "PASS"
+    },
+    {
+      "name": "RPC payload cannot supply ownership or unknown top-level fields",
+      "status": "PASS"
+    },
+    {
+      "name": "Disconnected pairing stays revoked and delayed old-generation bind is rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "Fresh pairing generation reactivates same owner and rejects another account",
+      "status": "PASS"
+    },
+    {
+      "name": "Reverse revocation retries are bound and stale signed requests cannot revoke a later pairing",
+      "status": "PASS"
+    },
+    {
+      "name": "Authenticated account cannot forge, alter or delete server-owned pairing state",
+      "status": "PASS"
+    },
+    {
+      "name": "Only restricted linker role can execute pairing mutation functions",
+      "status": "PASS"
+    },
+    {
+      "name": "Native linker and receiver logins succeed, incorrect credentials fail, and each role lacks the other function",
+      "status": "PASS"
+    }
+  ],
+  "limitations": [
+    "auth.users/auth.uid/roles are synthetic Supabase platform fixtures; real login/account session services not run."
+  ],
+  "sourceHashes": {
+    "20241231_bootstrap_core_tables_for_clean_reset.sql": "921b6cd4ef5331ac8b5151e2535a94ba5c124eeec157b5ba5861ebdabace0ba7",
+    "20250101_add_anon_support.sql": "9d970cdac36a26bbc643990ef357d6541b972a7f16d6fe400681d690be60c919",
+    "20251227_add_notes_source_to_org_contacts.sql": "d707d1dda3fb14e770721bd4b83ae38f5fe1297f7e770f60c23a44dfa3cb3472",
+    "20260128_update_waitlist_schema.sql": "a8d944fd684f881562f504804495284426cb35572bc4910bd03895a99d881513",
+    "20260201_add_user_id_to_user_data.sql": "f47f48d285916ad36d982b48b3d1aba53186be46381757da96686b93de0d9e60",
+    "20260202_app_user_scoping.sql": "2e9f3c549e18800ca1af10cd3f3308acb00c4964ebc55bb9dafd5b54d943a460",
+    "20260203_create_athlete_profiles_table.sql": "827ebe93e862722b52990317e4f3bf068092b27642e4315248c5342102730a21",
+    "20260205_create_search_cache.sql": "43459b898fa88c5dc80961741265cc9a06272291370ea5d4e03831d1382e98aa",
+    "20260223_canonical_businesses_user_businesses.sql": "6bf4c76f7ce759f41caf459237963cc6fd5381fd6576c2115a8111eaaa3b6887",
+    "20260723_nil_roster_workflow_cloud_persistence.sql": "729f6b0cd8e18a0875f504d88b6b29ad621a6b133c5297976a9cd72694870fcb",
+    "20260724_reconcile_nil_roster_production_schema.sql": "725fdb3714480910eb846b747b8b60d0f4c07399f0bb95f734377aa469768da4",
+    "20260930_athlete_houze_recruiting_events.sql": "06729c2fd6722cdda5e5ad71c931031a566d1a5ecf40b965c79b1bf469e944b3",
+    "20261001181454_recruiting_receiver_account_binding.sql": "d5b8bc93a6ccd4ed99d003b2774b83b237bbfa23ac793ad04e4c1efd8bb150a7",
+    "20261001184021_recruiting_owned_workspace.sql": "984eb19deb5916537a563ccb199904d838152f6e7f802066e23053a07e3ae821"
+  },
+  "migrations": [
+    "20241231_bootstrap_core_tables_for_clean_reset.sql",
+    "20250101_add_anon_support.sql",
+    "20251227_add_notes_source_to_org_contacts.sql",
+    "20260128_update_waitlist_schema.sql",
+    "20260201_add_user_id_to_user_data.sql",
+    "20260202_app_user_scoping.sql",
+    "20260203_create_athlete_profiles_table.sql",
+    "20260205_create_search_cache.sql",
+    "20260223_canonical_businesses_user_businesses.sql",
+    "20260723_nil_roster_workflow_cloud_persistence.sql",
+    "20260724_reconcile_nil_roster_production_schema.sql",
+    "20260930_athlete_houze_recruiting_events.sql",
+    "20261001181454_recruiting_receiver_account_binding.sql",
+    "20261001184021_recruiting_owned_workspace.sql"
+  ],
+  "engine": {
+    "version": "PostgreSQL 18.3 on x86_64-windows, compiled by msvc-19.44.35225, 64-bit",
+    "current_database": "nil_roster_transfer_dev"
+  }
+}

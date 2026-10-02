@@ -1,0 +1,186 @@
+{
+  "runtime": "v22.11.0",
+  "startedAt": "2026-10-02T07:51:10.953Z",
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "All NIL application migrations applied unchanged",
+      "status": "PASS",
+      "count": 14
+    },
+    {
+      "name": "Hardening migration replays idempotently",
+      "status": "PASS"
+    },
+    {
+      "name": "Actual NIL Vite application route ready",
+      "status": "PASS"
+    },
+    {
+      "name": "Sender -> Vite receiver -> SQL commit -> bound Houze acknowledgement",
+      "status": "PASS"
+    },
+    {
+      "name": "Identical HTTP retry leaves one receipt and unchanged current row",
+      "status": "PASS"
+    },
+    {
+      "name": "Lost acknowledgement retry records two attempts and one NIL receipt",
+      "status": "PASS"
+    },
+    {
+      "name": "Event/idempotency conflicts rejected in sender and receiver, including other account",
+      "status": "PASS"
+    },
+    {
+      "name": "Higher revision applies while keeping stable NIL record identity",
+      "status": "PASS"
+    },
+    {
+      "name": "Stale delivery stores newer NIL summary without overwrite",
+      "status": "PASS"
+    },
+    {
+      "name": "Equal revision matches accepted; changed content rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "Outbox snapshot replay preserves newer NIL row",
+      "status": "PASS",
+      "scope": "Outbox row restore, not whole database backup restore"
+    },
+    {
+      "name": "Missing, mismatched, revoked mapping denied before acknowledgement",
+      "status": "PASS"
+    },
+    {
+      "name": "Original body signature, unknown fields and request size enforced",
+      "status": "PASS"
+    },
+    {
+      "name": "Concurrent HTTP replay through serialized embedded SQL yields one receipt",
+      "status": "PASS",
+      "nativeConcurrencyProven": false
+    },
+    {
+      "name": "Historical unbound rows stay inaccessible and are never automatically assigned",
+      "status": "PASS"
+    },
+    {
+      "name": "Incorrect receiver password is rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "Incorrect receiver database credentials are rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "Native independent receiver login connections commit identical events once",
+      "status": "PASS",
+      "backendPids": [
+        24908,
+        18128
+      ]
+    },
+    {
+      "name": "Actual Houze application saves private FitMap decision and delivers projected recruiting event",
+      "status": "PASS"
+    },
+    {
+      "name": "Actual decision and outbox transaction rolls back together when enqueue fails",
+      "status": "PASS"
+    },
+    {
+      "name": "Actual Graph SQL loader shows validated owner summary and hides coach audience",
+      "status": "PASS"
+    },
+    {
+      "name": "Actual pairing consumes code once and disconnects its stored identity",
+      "status": "PASS"
+    },
+    {
+      "name": "Actual disconnect fence blocks delayed first-time pairing before any identity exists",
+      "status": "PASS"
+    },
+    {
+      "name": "Database grants deny untrusted writes and cross-account RLS reads",
+      "status": "PASS",
+      "ownRows": 7,
+      "otherRows": 0
+    }
+  ],
+  "limitations": [
+    "Supabase auth.users/auth.uid and roles are platform fixtures; hosted auth and actual Clerk linkage NOT RUN.",
+    "This is an application HTTP route and SQL round trip, not the full browser football journey.",
+    "Houze uses an explicit unchanged migration subset; full fresh-history replay failed at historical 0003 action_status default cast and remains unproven."
+  ],
+  "migrations": [
+    "20241231_bootstrap_core_tables_for_clean_reset.sql",
+    "20250101_add_anon_support.sql",
+    "20251227_add_notes_source_to_org_contacts.sql",
+    "20260128_update_waitlist_schema.sql",
+    "20260201_add_user_id_to_user_data.sql",
+    "20260202_app_user_scoping.sql",
+    "20260203_create_athlete_profiles_table.sql",
+    "20260205_create_search_cache.sql",
+    "20260223_canonical_businesses_user_businesses.sql",
+    "20260723_nil_roster_workflow_cloud_persistence.sql",
+    "20260724_reconcile_nil_roster_production_schema.sql",
+    "20260930_athlete_houze_recruiting_events.sql",
+    "20261001181454_recruiting_receiver_account_binding.sql",
+    "20261001184021_recruiting_owned_workspace.sql"
+  ],
+  "sourceHashes": {
+    "houze/src/lib/recruiting-transfer/application.ts": "95b60d6de690524757ccfe7ed8e556c9609fc4dfe7d598c3df8d3885e0d2e524",
+    "houze/src/lib/recruiting-transfer/pairing.ts": "95ea428c45f8683e37d32e666d8e11f965749be537d7366964b487745abf8e6a",
+    "houze/src/lib/recruiting-transfer/load-graph-projection.ts": "2c9877c73e3d26e01fca1d7062eff10c10ab6a707b0397ea74f9e486bb6d5701",
+    "houze/src/lib/recruiting-transfer/contract.ts": "4ec6f65f0e3b1ff69fe0fe8fe7452f01d85ab5119b86afbc48cca348b40139f3",
+    "houze/src/lib/recruiting-transfer/deliver.ts": "54bf630e52e3f7a54d7bc824413107fc9ebbcdf7ea33ff1049591a04101edfb0",
+    "houze/src/lib/recruiting-transfer/houze-outbox.ts": "1316c184d1c8f14e8f840e5a136b7552350f379a1ea99d49ba013a4939b0fbf1",
+    "houze/src/db/migrations/0039_recruiting_transfer_outbox.sql": "ceadc2b1516d0bef81fd6ebcbecb015514358dffe6451c0feacd0eb94d66d76a",
+    "houze/src/db/migrations/0040_recruiting_transfer_bound_ack.sql": "4d41b5da46145b81c3f4c268ff281c9204d29758adfe4d0472b9a566082d2acd",
+    "houze/src/db/migrations/0041_recruiting_pairing_fences.sql": "f6957ac76b69d2bc7a75abd09a6e3a01bdc2c384b69513d5b26cf3efc32ab50b",
+    "nil/api/_lib/athleteHouzeRecruitingReceiver.ts": "441fa082c45b067cceb05fc0b619854cef3c743a82db94557fac968aa5329c13",
+    "nil/api/integrations/athlete-houze/recruiting-events.ts": "5a48b9ff16c6c31d32c75c54c6eea242a752863f3a057dd0d7662c8eba0f715c",
+    "nil/vite.config.js": "8c6bc7d09886da603df47199489ccbc0e12e146a9cca662071295af87249a318",
+    "nil/vite.config.ts": "a74706fadb20c94428dccb61472e5334f31492093c75eeb7ba20a079c4591155",
+    "nil/supabase/migrations/20241231_bootstrap_core_tables_for_clean_reset.sql": "921b6cd4ef5331ac8b5151e2535a94ba5c124eeec157b5ba5861ebdabace0ba7",
+    "nil/supabase/migrations/20250101_add_anon_support.sql": "9d970cdac36a26bbc643990ef357d6541b972a7f16d6fe400681d690be60c919",
+    "nil/supabase/migrations/20251227_add_notes_source_to_org_contacts.sql": "d707d1dda3fb14e770721bd4b83ae38f5fe1297f7e770f60c23a44dfa3cb3472",
+    "nil/supabase/migrations/20260128_update_waitlist_schema.sql": "a8d944fd684f881562f504804495284426cb35572bc4910bd03895a99d881513",
+    "nil/supabase/migrations/20260201_add_user_id_to_user_data.sql": "f47f48d285916ad36d982b48b3d1aba53186be46381757da96686b93de0d9e60",
+    "nil/supabase/migrations/20260202_app_user_scoping.sql": "2e9f3c549e18800ca1af10cd3f3308acb00c4964ebc55bb9dafd5b54d943a460",
+    "nil/supabase/migrations/20260203_create_athlete_profiles_table.sql": "827ebe93e862722b52990317e4f3bf068092b27642e4315248c5342102730a21",
+    "nil/supabase/migrations/20260205_create_search_cache.sql": "43459b898fa88c5dc80961741265cc9a06272291370ea5d4e03831d1382e98aa",
+    "nil/supabase/migrations/20260223_canonical_businesses_user_businesses.sql": "6bf4c76f7ce759f41caf459237963cc6fd5381fd6576c2115a8111eaaa3b6887",
+    "nil/supabase/migrations/20260723_nil_roster_workflow_cloud_persistence.sql": "729f6b0cd8e18a0875f504d88b6b29ad621a6b133c5297976a9cd72694870fcb",
+    "nil/supabase/migrations/20260724_reconcile_nil_roster_production_schema.sql": "725fdb3714480910eb846b747b8b60d0f4c07399f0bb95f734377aa469768da4",
+    "nil/supabase/migrations/20260930_athlete_houze_recruiting_events.sql": "06729c2fd6722cdda5e5ad71c931031a566d1a5ecf40b965c79b1bf469e944b3",
+    "nil/supabase/migrations/20261001181454_recruiting_receiver_account_binding.sql": "d5b8bc93a6ccd4ed99d003b2774b83b237bbfa23ac793ad04e4c1efd8bb150a7",
+    "nil/supabase/migrations/20261001184021_recruiting_owned_workspace.sql": "984eb19deb5916537a563ccb199904d838152f6e7f802066e23053a07e3ae821",
+    "houze/src/db/migrations/0000_init.sql": "b35bdfb8518b45db6cdd313646939f07a024ebbed79724da126c7b9a6740edae",
+    "houze/src/db/migrations/0013_recruiting_board_sessions.sql": "bcf02df68066a32d37dd5ebaaa5ef3006fb8c48b887311e1295c34d1f60d431e",
+    "houze/src/db/migrations/0020_intelligence_spine.sql": "4d256d8e72db4d3f0c16521397f36646772287b8806ce24bff4bcc358bbb7866",
+    "houze/src/db/migrations/0021_recruiting_fitmap.sql": "c4316e8c98305a7f7765112dabcf881951da10bde5c5931df8ff5253a875de1a",
+    "houze/src/db/migrations/0033_athlete_source_connections.sql": "a491db58e2d2700922defc1da118979da0d000a5073d57ede8aa27608958bd64",
+    "houze/src/db/migrations/0042_recruiting_revocation_receipts.sql": "d0294776e61e4567b738d35b073f5dfa5fe6ac9c70c9f3065f4c80da5ff92e29"
+  },
+  "engine": {
+    "version": "PostgreSQL 18.3 on x86_64-windows, compiled by msvc-19.44.35225, 64-bit",
+    "current_database": "nil_roster_transfer_dev"
+  },
+  "houzeMigrationSubset": [
+    "0000_init.sql",
+    "0013_recruiting_board_sessions.sql",
+    "0020_intelligence_spine.sql",
+    "0021_recruiting_fitmap.sql",
+    "0033_athlete_source_connections.sql",
+    "0039_recruiting_transfer_outbox.sql",
+    "0040_recruiting_transfer_bound_ack.sql",
+    "0041_recruiting_pairing_fences.sql",
+    "0042_recruiting_revocation_receipts.sql"
+  ],
+  "houzeSchemaMode": "explicit_prerequisite_subset",
+  "nativeConcurrency": "PASS",
+  "completedAt": "2026-10-02T07:52:25.792Z"
+}
