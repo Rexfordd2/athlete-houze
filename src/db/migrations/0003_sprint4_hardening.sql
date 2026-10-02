@@ -51,21 +51,42 @@ ALTER TABLE "autopilot_actions" ADD COLUMN IF NOT EXISTS "reviewed_by" text;
 ALTER TABLE "autopilot_actions"
   ALTER COLUMN "category" TYPE "action_category" USING "category"::"action_category";
 --> statement-breakpoint
+-- Text defaults cannot be cast automatically when the column type becomes an enum.
+ALTER TABLE "autopilot_actions" ALTER COLUMN "status" DROP DEFAULT;
+--> statement-breakpoint
 ALTER TABLE "autopilot_actions"
   ALTER COLUMN "status" TYPE "action_status" USING "status"::"action_status";
+--> statement-breakpoint
+ALTER TABLE "autopilot_actions" ALTER COLUMN "status" SET DEFAULT 'todo';
+--> statement-breakpoint
+ALTER TABLE "autopilot_actions" ALTER COLUMN "priority" DROP DEFAULT;
 --> statement-breakpoint
 ALTER TABLE "autopilot_actions"
   ALTER COLUMN "priority" TYPE "action_priority" USING "priority"::"action_priority";
 --> statement-breakpoint
+ALTER TABLE "autopilot_actions" ALTER COLUMN "priority" SET DEFAULT 'medium';
+--> statement-breakpoint
+ALTER TABLE "autopilot_actions" ALTER COLUMN "approval_status" DROP DEFAULT;
+--> statement-breakpoint
 ALTER TABLE "autopilot_actions"
   ALTER COLUMN "approval_status" TYPE "approval_status" USING "approval_status"::"approval_status";
 --> statement-breakpoint
+ALTER TABLE "autopilot_actions" ALTER COLUMN "approval_status" SET DEFAULT 'draft';
+--> statement-breakpoint
 
+ALTER TABLE "agent_runs" ALTER COLUMN "approval_status" DROP DEFAULT;
+--> statement-breakpoint
 ALTER TABLE "agent_runs"
   ALTER COLUMN "approval_status" TYPE "approval_status" USING "approval_status"::"approval_status";
 --> statement-breakpoint
+ALTER TABLE "agent_runs" ALTER COLUMN "approval_status" SET DEFAULT 'draft';
+--> statement-breakpoint
+ALTER TABLE "autopilot_plans" ALTER COLUMN "approval_status" DROP DEFAULT;
+--> statement-breakpoint
 ALTER TABLE "autopilot_plans"
   ALTER COLUMN "approval_status" TYPE "approval_status" USING "approval_status"::"approval_status";
+--> statement-breakpoint
+ALTER TABLE "autopilot_plans" ALTER COLUMN "approval_status" SET DEFAULT 'draft';
 --> statement-breakpoint
 
 CREATE UNIQUE INDEX IF NOT EXISTS "autopilot_actions_plan_action_key_unique"
