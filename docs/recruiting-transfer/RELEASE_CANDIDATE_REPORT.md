@@ -1,5 +1,67 @@
 # Recruiting transfer release candidate
 
+## Native PostgreSQL gate — 2026-10-02
+
+Release decision: **not ready for production.** Disposable native PostgreSQL login, role separation, and concurrent commits passed. Real Clerk/Supabase pairing was not run. The Houze proof used the explicit prerequisite migration subset. It is not full migration-chain verification, and it is not the earlier embedded PGlite result.
+
+### Source pair
+
+| Repository | Path | Branch | HEAD | Working tree at the proof |
+| --- | --- | --- | --- | --- |
+| Athlete Houze | `C:\Users\13109\Downloads\Recruiting-Release-Rehearsal-2026-10-01\recruiting-release-rehearsal\athlete-houze` | `recovery/migration-rehearsal-20261001` | `68505187da2cd653065ba717fe86087255f6eaa1` | The proof ran on this harness before this report section was added. Parent: `e2ea6e3a16372b188579a2988cdbfee67f630c27`. |
+| NIL Roster | `C:\Users\13109\Downloads\Recruiting-Release-Rehearsal-2026-10-01\recruiting-release-rehearsal\nil-roster` | `recovery/nil-workflow-candidate` | `e6ca6ebf0c781a1653101bd049813c138be85f8d` | Clean. No NIL application files changed. |
+
+Preservation branches on the Desktop checkouts were not reset. Desktop `cursor/recruiting-transfer-candidate` at `85ce43e` was not the source under test. Two earlier Windows launcher failures, from before database checks began, stay separate from this run. This run used Node `v22.11.0` and a file URL for the TypeScript ESM loader.
+
+### Commands and runtime
+
+Two fresh Docker containers, image `postgres:16`, engine `PostgreSQL 16.14 (Debian 16.14-1.pgdg13+1)`. Each container started with only the `postgres` database. No production data was copied. Ports were loopback `55432` (transfer) and `55433` (workspace). `RECRUITING_NATIVE_ASSERTION=disposable_empty_instance`. The admin URL named the loopback `postgres` database and user `postgres`.
+
+```text
+node scripts/recruiting-transfer-proof/run.mjs --houze-root . --nil-root ..\nil-roster --out docs/recruiting-transfer/evidence/native-postgres-20261002
+node scripts/recruiting-transfer-proof/workspace-sql.mjs ..\nil-roster docs/recruiting-transfer/evidence/native-postgres-20261002
+```
+
+`--houze-full-rehearsal` was not passed. The embedded-only guard remains in place and was not bypassed.
+
+### Migration scope
+
+| Database | What executed | Adapter |
+| --- | --- | --- |
+| `nil_roster_transfer_dev` | All 14 files in `nil-roster/supabase/migrations`, unchanged, then one idempotent replay of `20261001184021_recruiting_owned_workspace.sql` on the transfer run | None. Synthetic `auth.users`, `auth.uid()`, and the `anon` / `authenticated` / `service_role` roles are harness fixtures. |
+| `athlete_houze_transfer_dev` | Prerequisite subset only: `0000_init.sql`, `0013_recruiting_board_sessions.sql`, `0020_intelligence_spine.sql`, `0021_recruiting_fitmap.sql`, `0033_athlete_source_connections.sql`, `0039_recruiting_transfer_outbox.sql`, `0040_recruiting_transfer_bound_ack.sql`, `0041_recruiting_pairing_fences.sql`, `0042_recruiting_revocation_receipts.sql` | None. Historical files were not edited. The 0003 default adapter was not used. |
+
+Evidence mode is `explicit_prerequisite_subset`. `nativeConcurrency` is `PASS`.
+
+### Checks
+
+Transfer HTTP/SQL, exit 0, 24 passed, 0 failed. Started `2026-10-02T07:46:53.153Z`, completed `2026-10-02T07:48:45.304Z`. Evidence: `docs/recruiting-transfer/evidence/native-postgres-20261002/DATABASE_HTTP_EVIDENCE.json`.
+
+Passed there: NIL Vite route, signed delivery and acknowledgement, identical retry, lost acknowledgement, event and idempotency conflicts, stale and equal revisions, outbox snapshot replay, mapping denial, restricted receiver login, incorrect receiver password, independent backend connections committing one row, Houze decision and outbox commit, joint rollback, Graph owner summary, one-use pairing, disconnect fence, and grant/RLS denial.
+
+Workspace SQL, exit 0, 17 passed, 0 failed. Evidence: `docs/recruiting-transfer/evidence/native-postgres-20261002/WORKSPACE_SQL_EVIDENCE.json`.
+
+Passed there: owned target and draft revisions, second-account isolation, RLS, account-switch rejection, disconnect and reconnect ordering, revocation replay, and separate linker/receiver logins. Incorrect linker credentials were rejected. Each role lacked the other function.
+
+Not run:
+
+- Houze migrations `0001`–`0012`, `0014`–`0019`, `0022`–`0032`, and `0034`–`0038` on native PostgreSQL.
+- The embedded 43-file rehearsal and its 0003 adapter, on this native gate.
+- Real Clerk sign-in, real Supabase Auth, and the browser journey.
+- Production, preview, or hosted databases. Nothing was pushed, merged, or deployed.
+
+An earlier attempt on a reused cluster failed with `role "anon" already exists` after the proof databases were dropped. Roles are cluster-wide. The recorded run used new containers. A jsonb parameter fix was required first: postgres.js was storing JSON strings as jsonb strings, and binding every string as text then rejected uuid columns. The recorded evidence is from after that fix.
+
+### Identity gate
+
+Not run. The rehearsal checkouts have no `.env.local`. Example files contain placeholders, including `test@example.com` in the NIL example. The Desktop Athlete Houze `.env.local` classifies `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` as a live Clerk prefix and `DATABASE_URL` as `neon-remote`. That file was not loaded. Mocked authentication is not a pass.
+
+Concrete next change: add a gitignored development env that points only at a verified non-production Clerk test instance (`pk_test` / `sk_test`) and a verified non-production Supabase project with synthetic users. Keep the existing development and preview guards. Then run sign-in, consented pairing, a saved recruiting decision, the NIL Board, a saved draft, refresh, and the private Houze Graph summary. Use a second account for isolation, then disconnect, retry, and reconnect. Do not send recruiting email or publish a profile.
+
+### Release proposal
+
+No production change is proposed. The next implementation step is a native full Houze migration rehearsal that keeps historical SQL unchanged and stays outside the embedded-only flag, followed by the non-production identity journey above.
+
 ## Source handoff
 
 This section is the state inspected for independent review. The sections below it keep the earlier proof narrative. Where they say the development HTTP server in Athlete Houze was the receiver, that describes the proof recorded in commit `c64d1652a12dbd8d240f3002e6d0088259a55c7f`, not the rerun below.
