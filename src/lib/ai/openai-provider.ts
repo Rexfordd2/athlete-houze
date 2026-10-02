@@ -20,6 +20,19 @@ function getMaxRetries(): number {
   return Number.isFinite(raw) && raw >= 0 ? Math.min(3, Math.floor(raw)) : DEFAULT_MAX_RETRIES;
 }
 
+function getMaxOutputTokens(): number {
+  const raw = Number(process.env.OPENAI_MAX_OUTPUT_TOKENS ?? 800);
+  return Number.isFinite(raw) && raw > 0 ? Math.min(4000, Math.floor(raw)) : 800;
+}
+
+export function redactProviderErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message
+    .replace(/\bsk-[A-Za-z0-9_\-]{6,}\b/g, "[redacted]")
+    .replace(/\bBearer\s+[A-Za-z0-9._\-]+/g, "Bearer [redacted]")
+    .slice(0, 500);
+}
+
 function extractOutputText(response: OpenAI.Responses.Response): string {
   if (typeof response.output_text === "string" && response.output_text.trim()) {
     return response.output_text;
@@ -46,10 +59,12 @@ export function createOpenAIProvider(apiKey: string): AIProvider {
   const timeout = getTimeoutMs();
   const maxRetries = getMaxRetries();
 
+  const baseURL = process.env.OPENAI_BASE_URL?.trim();
   const client = new OpenAI({
     apiKey,
     timeout,
     maxRetries,
+    ...(baseURL ? { baseURL } : {}),
   });
 
   return {
@@ -71,27 +86,35 @@ export function createOpenAIProvider(apiKey: string): AIProvider {
       const jsonSchema = zodToOpenAiJsonSchema(params.schema);
 
       const started = Date.now();
-      const response = await client.responses.create({
-        model: modelName,
-        store: false,
-        temperature: 0.4,
-        input: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: params.prompt },
-        ],
-        text: {
-          format: {
-            type: "json_schema",
-            name: "athlete_houze_structured",
-            strict: true,
-            schema: jsonSchema,
+      let response: OpenAI.Responses.Response;
+      try {
+        response = await client.responses.create({
+          model: modelName,
+          store: false,
+          temperature: 0.4,
+          max_output_tokens: getMaxOutputTokens(),
+          input: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: params.prompt },
+          ],
+          text: {
+            format: {
+              type: "json_schema",
+              name: "athlete_houze_structured",
+              strict: true,
+              schema: jsonSchema,
+            },
           },
-        },
-      });
+        });
+      } catch (error) {
+        throw new Error(redactProviderErrorMessage(error));
+      }
 
       if (response.error) {
         throw new Error(
-          `OpenAI Responses error: ${response.error.message ?? "unknown error"}`,
+          redactProviderErrorMessage(
+            `OpenAI Responses error: ${response.error.message ?? "unknown error"}`,
+          ),
         );
       }
 
@@ -119,6 +142,14 @@ export function createOpenAIProvider(apiKey: string): AIProvider {
             latencyMs: Date.now() - started,
           }
         : { latencyMs: Date.now() - started };
+
+      const tokenCap = Number(process.env.OPENAI_MAX_TOTAL_TOKENS ?? 4000);
+      if (
+        Number.isFinite(tokenCap) &&
+        (usage.totalTokens ?? 0) > tokenCap
+      ) {
+        throw new Error("OpenAI token budget exceeded");
+      }
 
       return {
         output: parsed,
