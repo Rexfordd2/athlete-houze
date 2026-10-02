@@ -11,5 +11,9 @@ export async function createNativeDb(name){
  try{const existing=await admin`SELECT 1 FROM pg_database WHERE datname=${name}`;if(existing.length)throw new Error(`Refusing existing database ${name}`);await admin.unsafe(`CREATE DATABASE "${name}"`)}finally{await admin.end()}
  const named=new URL(url);named.pathname='/'+name;const sql=postgres(named.toString(),{max:1,prepare:false,connect_timeout:5,onnotice:()=>{}});
  const receiverPassword=randomBytes(24).toString('hex'),receiver=new URL(named);receiver.username='nil_recruiting_receiver';receiver.password=receiverPassword;
- return {native:true,receiverUrl:receiver.toString(),receiverPassword,async query(query,parameters=[]){const result=await sql.unsafe(query,parameters);return {rows:Array.from(result),affectedRows:result.count,command:result.command}},async exec(query){return await sql.unsafe(query)},async close(){await sql.end()},nativeSql:sql};
+ // postgres.js describes `$n::jsonb` as jsonb and then JSON.stringifies the bound value.
+ // A JSON string would become a jsonb string. Text OID 25 keeps that SQL cast in charge.
+ // Other strings stay untyped so PostgreSQL can cast them to uuid and similar types.
+ const bind=(query,parameters)=>parameters.map((value,index)=>typeof value==='string'&&new RegExp('\\$'+(index+1)+'(?!\\d)\\s*::\\s*jsonb\\b').test(query)?sql.types(value,25):value);
+ return {native:true,receiverUrl:receiver.toString(),receiverPassword,async query(query,parameters=[]){const result=await sql.unsafe(query,bind(query,parameters));return {rows:Array.from(result),affectedRows:result.count,command:result.command}},async exec(query){return await sql.unsafe(query)},async close(){await sql.end()},nativeSql:sql};
 }

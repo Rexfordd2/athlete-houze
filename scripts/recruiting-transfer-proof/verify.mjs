@@ -49,12 +49,12 @@ try{
   pass('Complete pinned Houze SQL chain reconstructed with explicit transactional 0003 default adaptation',{migrationCount:houzeRehearsal.evidence.migrations.length,drizzleJournalWritten:false});
  } else {
   evidence.houzeSchemaMode='explicit_prerequisite_subset';
-  for(const file of evidence.houzeMigrationSubset){const raw=await readFile(path.join(houze,'src/db/migrations',file),'utf8');await hdb.exec(raw);evidence.sourceHashes[`houze/src/db/migrations/${file}`]=createHash('sha256').update(raw).digest('hex')}
+  for(const file of evidence.houzeMigrationSubset){const raw=await readFile(path.join(houze,'src/db/migrations',file),'utf8');try{await hdb.exec(raw)}catch(error){throw new Error(`${file}: ${error.message}`,{cause:error})};evidence.sourceHashes[`houze/src/db/migrations/${file}`]=createHash('sha256').update(raw).digest('hex')}
  }
  await hdb.query('INSERT INTO users(id,email,full_name) VALUES($1,$2,$3),($4,$5,$6)',[fixture.account,'local-a@example.invalid','Synthetic A',fixture.account2,'local-b@example.invalid','Synthetic B']);
  await hdb.query('INSERT INTO athletes(id,user_id,grad_year,display_name) VALUES($1,$2,2027,$3),($4,$5,2027,$6)',[fixture.athlete,fixture.account,'Synthetic A',fixture.athlete2,fixture.account2,'Synthetic B']);
  evidence.limitations=evidence.limitations.filter((x       )=>!x.startsWith('Houze uses'));evidence.limitations.push(fullRehearsal?'Houze uses the complete pinned SQL chain with an explicit 0003 default adapter in a disposable database; unadapted history, native execution and production migration remain unverified.':'Houze uses an explicit unchanged migration subset; full fresh-history replay failed at historical 0003 action_status default cast and remains unproven.');
- const queryable={unsafe:async(q       ,p      =[])=> (await hdb.query(q,p.map(x=>x&&typeof x==='object'?JSON.stringify(x):x))).rows};
+ const queryable={unsafe:async(q       ,p      =[])=> (await hdb.query(q,hdb.native?p:p.map(x=>x&&typeof x==='object'?JSON.stringify(x):x))).rows};
  const {enqueueRecruitingChange,loadOutboxEvent,saveRecruitingSnapshot,restoreSnapshotToPending}=await import(pathToFileURL(path.join(houze,'src/lib/recruiting-transfer/houze-outbox.ts')).href);
  const {deliverOutboxEvent}=await import(pathToFileURL(path.join(houze,'src/lib/recruiting-transfer/deliver.ts')).href);
  const freePort=()=>new Promise        ((resolve,reject)=>{const s=createServer();s.on('error',reject);s.listen(0,'127.0.0.1',()=>{const a=s.address()       ;s.close(()=>resolve(a.port))})});
@@ -64,7 +64,7 @@ try{
  assert.equal((await db.query('select current_user')).rows[0].current_user,'nil_recruiting_receiver');
  if(!db.native){server=new PGLiteSocketServer({db,host:'127.0.0.1',port:dbPort,maxConnections:2});await server.start()}
  const targetUrl=`http://127.0.0.1:${httpPort}/api/integrations/athlete-houze/recruiting-events`;
- child=spawn(process.execPath,[path.join(nil,'node_modules/vite/bin/vite.js'),'--host','127.0.0.1','--port',String(httpPort),'--strictPort'],{cwd:nil,env:{PATH:process.env.PATH,HOME:process.env.HOME,NODE_ENV:'development',NIL_ROSTER_RECRUITING_RECEIVER_MODE:'development',NIL_ROSTER_TRANSFER_DEV_URL:db.native?db.receiverUrl:`postgresql://nil_recruiting_receiver:local-only@127.0.0.1:${dbPort}/nil_roster_transfer_dev`,NIL_ROSTER_RECRUITING_HMAC_SECRET:secret},stdio:['ignore','pipe','pipe']});
+ child=spawn(process.execPath,[path.join(nil,'node_modules/vite/bin/vite.js'),'--host','127.0.0.1','--port',String(httpPort),'--strictPort'],{cwd:nil,env:{PATH:process.env.PATH,HOME:process.env.HOME,SystemRoot:process.env.SystemRoot,TEMP:process.env.TEMP,TMP:process.env.TMP,PATHEXT:process.env.PATHEXT,USERPROFILE:process.env.USERPROFILE,NODE_ENV:'development',NIL_ROSTER_RECRUITING_RECEIVER_MODE:'development',NIL_ROSTER_TRANSFER_DEV_URL:db.native?db.receiverUrl:`postgresql://nil_recruiting_receiver:local-only@127.0.0.1:${dbPort}/nil_roster_transfer_dev`,NIL_ROSTER_RECRUITING_HMAC_SECRET:secret},stdio:['ignore','pipe','pipe']});
  child.stdout.on('data',(b    )=>serverLog+=b.toString());child.stderr.on('data',(b    )=>serverLog+=b.toString());
  let ready=false;for(let i=0;i<120;i++){if(child.exitCode!==null)throw new Error('Vite exited: '+serverLog);try{const r=await fetch(targetUrl);if(r.status===405&&r.headers.get('x-ah-receiver')==='nil-roster-application'){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,250))}assert(ready,'NIL Vite route ready');pass('Actual NIL Vite application route ready');
  const deliver=(id       ,opts    ={})=>deliverOutboxEvent(queryable,{eventId:id,targetUrl,expectedNilAccountId:fixture.account,secret,...opts});
@@ -88,8 +88,16 @@ try{
  });
  assert.equal((await post(unbound)).status,409);assert.equal((await post({...unbound,eventId:'unbound-new-event-01',idempotencyKey:'unbound-new-event-01:idem'})).body.error,'mapping_mismatch');assert.equal((await current(unbound.changeKey)).user_id,null);pass('Historical unbound rows stay inaccessible and are never automatically assigned');
  if(db.native){
-  const {default:postgres}=await import('postgres');const one=postgres(db.receiverUrl,{max:1,prepare:false}),two=postgres(db.receiverUrl,{max:1,prepare:false});
+  const {default:postgres}=await import('postgres');
+  const badUrl=new URL(db.receiverUrl);badUrl.password='incorrect-credential';
+  const bad=postgres(badUrl.toString(),{max:1,prepare:false,connect_timeout:5});
+  try{await assert.rejects(()=>bad`SELECT 1`,error=>/authentication failed|28P01/i.test(`${error&&error.code||''} ${error&&error.message||error}`));pass('Incorrect receiver password is rejected');}
+  finally{await bad.end({timeout:1}).catch(()=>{})}
+  const one=postgres(db.receiverUrl,{max:1,prepare:false}),two=postgres(db.receiverUrl,{max:1,prepare:false});
   try{const pids=await Promise.all([one`SELECT pg_backend_pid() pid,current_user`,two`SELECT pg_backend_pid() pid,current_user`]);assert.notEqual(pids[0][0].pid,pids[1][0].pid);assert(pids.every(p=>p[0].current_user==='nil_recruiting_receiver'));
+   const bad=new URL(db.receiverUrl);bad.password='incorrect-credential';const denied=postgres(bad.toString(),{max:1,prepare:false,connect_timeout:5});
+   try{await assert.rejects(()=>denied`SELECT 1`,(error)=>error?.code==='28P01');pass('Incorrect receiver database credentials are rejected');}
+   finally{await denied.end({timeout:1}).catch(()=>{})}
    const e=event('native-concurrent-01',1,'program:native-concurrent');const commits=await Promise.all([one`SELECT recruiting_private.commit_athlete_houze_recruiting_event(${one.json(e)}) ack`,two`SELECT recruiting_private.commit_athlete_houze_recruiting_event(${two.json(e)}) ack`]);assert.equal(await count(e.eventId),1);assert(commits.every(r=>r[0].ack.acknowledged===true));assert.equal(commits.filter(r=>r[0].ack.duplicate).length,1);evidence.nativeConcurrency='PASS';pass('Native independent receiver login connections commit identical events once',{backendPids:pids.map(p=>p[0].pid)});
   }finally{await one.end();await two.end()}
  }
@@ -131,11 +139,11 @@ try{
  }
  await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[fixture.account]);await db.exec('SET ROLE authenticated');const owned=(await db.query('SELECT user_id FROM athlete_houze_recruiting_current')).rows;assert(owned.length>0);assert(owned.every((r    )=>r.user_id===fixture.account));const forbidden=(await db.query('SELECT user_id FROM athlete_houze_recruiting_current WHERE user_id=$1',[fixture.account2])).rows;assert.equal(forbidden.length,0);await db.exec('RESET ROLE');pass('Database grants deny untrusted writes and cross-account RLS reads',{ownRows:owned.length,otherRows:forbidden.length});
  evidence.status='PASS';evidence.completedAt=new Date().toISOString();
-}catch(e    ){evidence.status='FAIL';evidence.error=e.stack;console.error(e.stack);process.exitCode=1}
+}catch(e    ){evidence.status='FAIL';evidence.error=e.stack;evidence.postgres={code:e.code??null,schema:e.schema??null,table:e.table??null,column:e.column??null,routine:e.routine??null,where:e.where??null,detail:e.detail??null,hint:e.hint??null,position:e.position??null};console.error(e.stack);if(e.table||e.where||e.detail)console.error(JSON.stringify(evidence.postgres));process.exitCode=1}
 finally {
  const cleanupFailures=[];
  const cleanup=async(resource,close)=>{try{await close()}catch(error){cleanupFailures.push({resource,errorType:error?.name??'Error'})}};
- await cleanup('nil_http_process',async()=>{if(child){child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)return resolve();child.once('exit',()=>resolve());setTimeout(()=>{child.kill('SIGKILL');resolve()},2000)})}});
+ await cleanup('nil_http_process',async()=>{if(!child||child.exitCode!==null)return;child.on('error',()=>{});const stopped=new Promise(resolve=>child.once('exit',()=>resolve()));try{child.kill()}catch{}await Promise.race([stopped,new Promise(resolve=>setTimeout(resolve,2000))]);if(child.exitCode===null){try{child.kill()}catch{}}});
  await cleanup('houze_socket',async()=>{if(houzeServer)await houzeServer.stop()});
  await cleanup('nil_socket',async()=>{if(server){await server.stop();await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve))}});
  // Each database closes even if another server/database cleanup failed.

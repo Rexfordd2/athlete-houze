@@ -47,6 +47,26 @@ try{
  const reconnected=await state(a,'pending_connect');await bind(a,reconnected.generation);await assert.rejects(()=>revoke(revocationId,requestAt),/revocation_superseded/);await assert.rejects(()=>revoke('dddddddd-dddd-4ddd-8ddd-ddddddddddd1',requestAt),/revocation_superseded/);assert.equal((await state(a)).status,'linked');pass('Reverse revocation retries are bound and stale signed requests cannot revoke a later pairing');
  await owner(a);await assert.rejects(()=>db.query('INSERT INTO user_data(user_id,data_type,payload) VALUES($1,$2,$3::jsonb)',[a,'recruiting_account_link_state',JSON.stringify({status:'linked'})]),/row-level security/);assert.equal((await db.query("UPDATE user_data SET payload='{}'::jsonb WHERE data_type='recruiting_account_link_state'")).affectedRows,0);assert.equal((await db.query("DELETE FROM user_data WHERE data_type='recruiting_account_link_state'")).affectedRows,0);pass('Authenticated account cannot forge, alter or delete server-owned pairing state');
  for(const role of ['anon','authenticated','service_role','nil_recruiting_receiver']){await owner(a,role);await assert.rejects(()=>state(a,'pending_connect'),/permission denied/);await assert.rejects(()=>bind(a,fresh.generation),/permission denied/)}pass('Only restricted linker role can execute pairing mutation functions');
+ if(db.native){
+  const {randomBytes}=await import('node:crypto');const {default:postgres}=await import('postgres');
+  const linkerPassword=randomBytes(24).toString('hex'),receiverPassword=randomBytes(24).toString('hex');
+  await db.exec('RESET ROLE');
+  await db.exec(`ALTER ROLE nil_recruiting_linker LOGIN PASSWORD '${linkerPassword}'`);
+  await db.exec(`ALTER ROLE nil_recruiting_receiver LOGIN PASSWORD '${receiverPassword}'`);
+  const base=new URL(process.env.RECRUITING_NATIVE_ADMIN_URL);
+  const linkUrl=new URL(base);linkUrl.username='nil_recruiting_linker';linkUrl.password=linkerPassword;linkUrl.pathname='/nil_roster_transfer_dev';
+  const recvUrl=new URL(base);recvUrl.username='nil_recruiting_receiver';recvUrl.password=receiverPassword;recvUrl.pathname='/nil_roster_transfer_dev';
+  const linker=postgres(linkUrl.toString(),{max:1,prepare:false,connect_timeout:5}),receiver=postgres(recvUrl.toString(),{max:1,prepare:false,connect_timeout:5});
+  try{
+   assert.equal((await linker`SELECT current_user AS role`)[0].role,'nil_recruiting_linker');
+   assert.equal((await receiver`SELECT current_user AS role`)[0].role,'nil_recruiting_receiver');
+   const bad=new URL(linkUrl);bad.password='incorrect-credential';const denied=postgres(bad.toString(),{max:1,prepare:false,connect_timeout:5});
+   try{await assert.rejects(()=>denied`SELECT 1`,(error)=>error?.code==='28P01');}finally{await denied.end({timeout:1}).catch(()=>{})}
+   await assert.rejects(()=>linker`SELECT recruiting_private.commit_athlete_houze_recruiting_event('{}'::jsonb)`,/permission denied/);
+   await assert.rejects(()=>receiver`SELECT recruiting_private.recruiting_link_state(${a}::uuid,'pending_connect'::text,NULL::uuid)`,/permission denied/);
+   pass('Native linker and receiver logins succeed, incorrect credentials fail, and each role lacks the other function');
+  }finally{await linker.end();await receiver.end()}
+ }
  evidence.status='PASS';
 }catch(e){evidence.status='FAIL';evidence.error=e.stack;console.error(e.stack);process.exitCode=1}
 finally{await db.close();await writeFile(path.join(out,'WORKSPACE_SQL_EVIDENCE.json'),JSON.stringify(evidence,null,2))}
