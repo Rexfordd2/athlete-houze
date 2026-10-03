@@ -5,8 +5,9 @@ import type { DbClient } from "@/db/client";
 import { operatingPlanHash, operatingPlanSchema } from "./planning";
 import { operatingJobsEnabled } from "./policy";
 import { redactErrorMessage, redactSecrets } from "./redact";
+import { SOURCE_ENVIRONMENTS } from "@/lib/intelligence-spine/contract";
 import { INTERNAL_SAFE_TASK_TYPES } from "./types";
-import type { OperatingPlan, OperatingToolAdapter } from "./types";
+import type { OperatingPlan, OperatingSourceEnvironment, OperatingToolAdapter } from "./types";
 
 /**
  * Fenced tool dispatch.
@@ -99,6 +100,7 @@ export type PreparedOperatingDispatch = {
   proposalVersion: number;
   executionIdempotencyKey: string;
   consentId: string;
+  sourceEnvironment: OperatingSourceEnvironment;
 };
 
 const WORKER_ID = /^[A-Za-z0-9._:-]{1,128}$/;
@@ -132,7 +134,18 @@ function prepareWorkerId(value: string): string {
   return trimmed;
 }
 
-function prepareSourceSystem(adapter: OperatingToolAdapter): string {
+/** Spine allowlist only. The tool payload cannot choose this value. */
+export function operatingSourceEnvironment(value: unknown): OperatingSourceEnvironment | null {
+  if (typeof value !== "string") return null;
+  return (SOURCE_ENVIRONMENTS as readonly string[]).includes(value)
+    ? (value as OperatingSourceEnvironment)
+    : null;
+}
+
+function prepareAdapter(adapter: OperatingToolAdapter): {
+  sourceSystem: string;
+  sourceEnvironment: OperatingSourceEnvironment;
+} {
   if (!adapter || typeof adapter.invoke !== "function" || typeof adapter.sourceSystem !== "string") {
     throw new OperatingDispatchError("Tool adapter is not valid", "dispatch_failed");
   }
@@ -142,7 +155,16 @@ function prepareSourceSystem(adapter: OperatingToolAdapter): string {
   ) {
     throw new OperatingDispatchError("Tool adapter is not valid", "dispatch_failed");
   }
-  return adapter.sourceSystem;
+  const sourceEnvironment = operatingSourceEnvironment(adapter.sourceEnvironment);
+  if (!sourceEnvironment) {
+    throw new OperatingDispatchError("Tool adapter is not valid", "dispatch_failed");
+  }
+  return { sourceSystem: adapter.sourceSystem, sourceEnvironment };
+}
+
+/** Same plan-hash expression dispatch already uses. Evidence intake must not redefine it. */
+export function operatingRecomputedPlanHashSql(alias: "j" | "job"): SQL {
+  return recomputedHashSql(alias);
 }
 
 export function operatingExecutionIdempotencyCanonical(input: ExecutionIdempotencyInput): string {
@@ -528,6 +550,7 @@ function rethrowDispatchFailure(error: unknown): never {
 function readStart(
   row: Record<string, unknown>,
   workerId: string,
+  sourceEnvironment: OperatingSourceEnvironment,
 ): PreparedOperatingDispatch {
   const jobId = asText(row.job_id);
   const athleteId = asText(row.athlete_id);
@@ -576,6 +599,7 @@ function readStart(
     proposalVersion,
     executionIdempotencyKey,
     consentId,
+    sourceEnvironment,
   };
 }
 
@@ -583,6 +607,7 @@ function readRecorded(
   row: Record<string, unknown>,
   workerId: string,
   attempt: number,
+  sourceEnvironment: OperatingSourceEnvironment,
 ): OperatingDispatchOutcome {
   const execution = asObject(row.execution);
   const jobId = asText(row.job_id);
@@ -614,7 +639,8 @@ function readRecorded(
     storedKey !== executionKey ||
     storedWorker !== workerId ||
     attemptStarted !== attempt ||
-    execution.status !== "waiting_external"
+    execution.status !== "waiting_external" ||
+    execution.sourceEnvironment !== sourceEnvironment
   ) {
     throw new OperatingDispatchError("Tool dispatch conflicts with the stored execution", "dispatch_conflict");
   }
@@ -651,11 +677,16 @@ export async function prepareOperatingToolDispatch(
     athleteId: string;
     workerId: string;
     attempt: number;
+    sourceEnvironment: OperatingSourceEnvironment;
   },
   options: DispatchOptions = {},
 ): Promise<{ kind: "start"; dispatch: PreparedOperatingDispatch } | { kind: "recorded"; outcome: OperatingDispatchOutcome }> {
   assertEnabled(options);
   const workerId = prepareWorkerId(input.workerId);
+  const sourceEnvironment = operatingSourceEnvironment(input.sourceEnvironment);
+  if (!sourceEnvironment) {
+    throw new OperatingDispatchError("Tool adapter is not valid", "dispatch_failed");
+  }
   if (!Number.isInteger(input.attempt) || input.attempt < 1) {
     throw new OperatingDispatchError("Execution lease is not active", "lease_lost");
   }
@@ -735,6 +766,9 @@ export async function prepareOperatingToolDispatch(
           classified.*,
           CASE
             WHEN classified.state = 'waiting_external'
+              AND classified.execution->>'sourceEnvironment' IS DISTINCT FROM ${sourceEnvironment}::text
+            THEN 'dispatch_conflict'
+            WHEN classified.state = 'waiting_external'
               AND classified.execution->>'status' = 'waiting_external'
               AND classified.execution->>'idempotencyKey' = classified.execution_key
               AND classified.execution->>'workerId' = ${workerId}::text
@@ -742,6 +776,7 @@ export async function prepareOperatingToolDispatch(
               AND classified.attempt_count = ${input.attempt}::int
               AND classified.execution->>'planHash' IS NOT DISTINCT FROM classified.authorization_plan_hash
               AND classified.execution->>'proposalVersion' IS NOT DISTINCT FROM classified.proposal_version::text
+              AND classified.execution->>'sourceEnvironment' = ${sourceEnvironment}::text
               AND classified.execution->>'toolStatus' IN ('waiting', 'completed')
             THEN 'already_recorded'
             WHEN classified.state IS DISTINCT FROM 'running'
@@ -781,6 +816,7 @@ export async function prepareOperatingToolDispatch(
               'proposalVersion', jobs.proposal_version,
               'attemptStarted', jobs.attempt_count,
               'workerId', ${workerId}::text,
+              'sourceEnvironment', ${sourceEnvironment}::text,
               'startedAt', to_jsonb(now())
             ),
             true
@@ -857,7 +893,7 @@ export async function prepareOperatingToolDispatch(
   }
   const action = asText(row.action);
   if (action === "already_recorded") {
-    return { kind: "recorded", outcome: readRecorded(row, workerId, input.attempt) };
+    return { kind: "recorded", outcome: readRecorded(row, workerId, input.attempt, sourceEnvironment) };
   }
   if (action === "dispatch_in_progress") {
     throw new OperatingDispatchError("Tool dispatch is already in progress", "dispatch_in_progress");
@@ -882,7 +918,7 @@ export async function prepareOperatingToolDispatch(
   }
   let dispatch: PreparedOperatingDispatch;
   try {
-    dispatch = readStart(row, workerId);
+    dispatch = readStart(row, workerId, sourceEnvironment);
   } catch (error) {
     rethrowDispatchFailure(error);
   }
@@ -938,6 +974,7 @@ async function recordDispatchFailure(
               'proposalVersion', ${dispatch.proposalVersion}::int,
               'attemptStarted', ${dispatch.attempt}::int,
               'workerId', ${dispatch.workerId}::text,
+              'sourceEnvironment', ${dispatch.sourceEnvironment}::text,
               'errorCode', ${errorCode}::text,
               'errorMessage', ${message}::text,
               'failedAt', to_jsonb(now())
@@ -971,6 +1008,7 @@ function executionReference(
     'toolStatus', ${result.status}::text,
     'idempotencyKey', ${dispatch.executionIdempotencyKey}::text,
     'sourceSystem', ${result.sourceSystem}::text,
+    'sourceEnvironment', ${dispatch.sourceEnvironment}::text,
     'eventType', ${result.eventType}::text,
     'eventId', ${result.eventId}::text,
     'occurredAt', ${result.occurredAt}::text,
@@ -1282,7 +1320,7 @@ export async function invokeLeasedOperatingTool(
 ): Promise<OperatingDispatchOutcome> {
   assertEnabled(options);
   const workerId = prepareWorkerId(input.workerId);
-  const sourceSystem = prepareSourceSystem(adapter);
+  const adapterConfig = prepareAdapter(adapter);
   const prepared = await prepareOperatingToolDispatch(
     db,
     {
@@ -1290,6 +1328,7 @@ export async function invokeLeasedOperatingTool(
       athleteId: input.athleteId,
       workerId,
       attempt: input.attempt,
+      sourceEnvironment: adapterConfig.sourceEnvironment,
     },
     options,
   );
@@ -1320,7 +1359,7 @@ export async function invokeLeasedOperatingTool(
 
   const validated = validateOperatingToolResult(raw, {
     executionIdempotencyKey: dispatch.executionIdempotencyKey,
-    sourceSystem,
+    sourceSystem: adapterConfig.sourceSystem,
   });
   if (!validated) {
     await recordDispatchFailure(

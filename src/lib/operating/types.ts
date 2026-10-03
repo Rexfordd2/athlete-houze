@@ -1,3 +1,5 @@
+import { SOURCE_ENVIRONMENTS } from "@/lib/intelligence-spine/contract";
+
 export const OPERATING_JOB_STATES = [
   "queued",
   "planning",
@@ -106,10 +108,19 @@ export type OperatingToolInput = {
 export type OperatingTool = (input: OperatingToolInput) => Promise<ExternalToolResult>;
 
 /**
+ * Trusted adapter configuration. This is not part of the tool payload.
+ * Values are the Intelligence Spine environment allowlist.
+ */
+export type OperatingSourceEnvironment = (typeof SOURCE_ENVIRONMENTS)[number];
+
+/**
  * Injected adapter. The declared sourceSystem is authoritative.
  * A returned result must name the same sourceSystem.
+ * sourceEnvironment is trusted adapter configuration, not payload authority.
+ * Credentials stay in the adapter closure and are not adapter metadata.
  */
 export type OperatingToolAdapter = {
   sourceSystem: string;
+  sourceEnvironment: OperatingSourceEnvironment;
   invoke: OperatingTool;
 };

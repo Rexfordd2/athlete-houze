@@ -66,6 +66,7 @@ function fakeAdapter(status: "waiting" | "completed" = "waiting") {
   const seen: OperatingToolInput[] = [];
   const adapter: OperatingToolAdapter = {
     sourceSystem,
+    sourceEnvironment: "local",
     async invoke(input) {
       calls += 1;
       seen.push(input);
@@ -310,6 +311,7 @@ describe.skipIf(!databaseUrl)("operating tool dispatch on disposable postgres", 
     const seen: OperatingToolInput[] = [];
     const adapter: OperatingToolAdapter = {
       sourceSystem,
+      sourceEnvironment: "local",
       async invoke(input) {
         calls += 1;
         seen.push(input);
@@ -362,6 +364,7 @@ describe.skipIf(!databaseUrl)("operating tool dispatch on disposable postgres", 
       expect(stored?.attemptCount).toBe(1);
       expect(stored?.evidenceIds).toEqual([]);
       expect(execution?.status).toBe("waiting_external");
+      expect(execution?.sourceEnvironment).toBe("local");
       expect(execution?.idempotencyKey).toBe(seen[0]?.executionIdempotencyKey);
       expect(JSON.stringify(execution)).not.toContain(plan.summary);
       expect(planHashOf(stored?.resultRef)).toBe(prepared.expectedPlanHash);
@@ -557,6 +560,7 @@ describe.skipIf(!databaseUrl)("operating tool dispatch on disposable postgres", 
     let calls = 0;
     const adapter: OperatingToolAdapter = {
       sourceSystem,
+      sourceEnvironment: "local",
       async invoke(input) {
         calls += 1;
         await new Promise((resolve) => setTimeout(resolve, 40));
@@ -739,6 +743,7 @@ describe.skipIf(!databaseUrl)("operating tool dispatch on disposable postgres", 
       idempotencyKey: outcome.executionIdempotencyKey,
       integrityHash: validated ? operatingToolResultIntegrityHash(validated) : "",
     });
+    expect(executionOf(stored?.resultRef)?.sourceEnvironment).toBe("local");
     expect(await downstream(prepared.athlete.id, prepared.jobId)).toEqual({
       deliveries: 0,
       signals: 0,
@@ -759,6 +764,7 @@ describe.skipIf(!databaseUrl)("operating tool dispatch on disposable postgres", 
     const lease = await claim(prepared.jobId);
     const adapter: OperatingToolAdapter = {
       sourceSystem,
+      sourceEnvironment: "local",
       async invoke(input) {
         const secretResult: ExternalToolResult = {
           status: "completed",
@@ -859,6 +865,7 @@ describe.skipIf(!databaseUrl)("operating tool dispatch on disposable postgres", 
     let calls = 0;
     const adapter: OperatingToolAdapter = {
       sourceSystem,
+      sourceEnvironment: "local",
       async invoke() {
         calls += 1;
         throw new Error("Bearer abcdefghijklmnop failed");
@@ -896,6 +903,7 @@ describe.skipIf(!databaseUrl)("operating tool dispatch on disposable postgres", 
     let calls = 0;
     const adapter: OperatingToolAdapter = {
       sourceSystem,
+      sourceEnvironment: "local",
       async invoke() {
         calls += 1;
         return {
@@ -980,6 +988,7 @@ describe.skipIf(!databaseUrl)("operating tool dispatch on disposable postgres", 
     let consentCalls = 0;
     const consentAdapter: OperatingToolAdapter = {
       sourceSystem,
+      sourceEnvironment: "local",
       async invoke(input) {
         consentCalls += 1;
         await db
@@ -1012,6 +1021,7 @@ describe.skipIf(!databaseUrl)("operating tool dispatch on disposable postgres", 
     let stolenCalls = 0;
     const stolenAdapter: OperatingToolAdapter = {
       sourceSystem,
+      sourceEnvironment: "local",
       async invoke(input) {
         stolenCalls += 1;
         await db
