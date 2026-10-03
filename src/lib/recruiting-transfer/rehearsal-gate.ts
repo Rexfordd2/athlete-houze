@@ -1,15 +1,15 @@
-import { isHostedRuntime, isLoopbackPostgresHost } from "@/db/loopback-connect-timeout";
+import {
+  isLoopbackPostgresHost,
+  isPermittedLocalDevelopmentRuntime,
+} from "@/db/loopback-connect-timeout";
 
-const LOCAL_APP_ENVS = new Set(["local", "development", "test"]);
 export const EXPECTED_TRANSFER_DATABASE = "athlete_houze_transfer_dev";
 
 type RuntimeEnv = Record<string, string | undefined>;
 
 /** Positive local classification. Preview, production, and unknown values are refused. */
 export function localDevelopmentRuntime(env: RuntimeEnv): boolean {
-  if (isHostedRuntime(env)) return false;
-  const appEnv = env.APP_ENV?.trim();
-  return Boolean(appEnv && LOCAL_APP_ENVS.has(appEnv));
+  return isPermittedLocalDevelopmentRuntime(env);
 }
 
 /** Loopback host plus the disposable database name. The name alone is not enough. */

@@ -36,6 +36,31 @@ describe("postgresConnectTimeoutSeconds", () => {
     expect(postgresConnectTimeoutSeconds("not a url", localEnv)).toBe(5);
   });
 
+  it("treats a positive development runtime on loopback as local", () => {
+    const development = { APP_ENV: "development", NODE_ENV: "development" };
+    expect(postgresConnectTimeoutSeconds(loopbackUrl, development)).toBe(20);
+    expect(
+      postgresConnectTimeoutSeconds("postgres://app:super-secret-password@localhost/app", development),
+    ).toBe(20);
+    expect(
+      postgresConnectTimeoutSeconds(
+        "postgres://app:super-secret-password@[::1]:55440/app",
+        { APP_ENV: "test", NODE_ENV: "test" },
+      ),
+    ).toBe(20);
+  });
+
+  it("fails closed for a missing, empty, or unknown runtime", () => {
+    expect(postgresConnectTimeoutSeconds(loopbackUrl, {})).toBe(5);
+    expect(postgresConnectTimeoutSeconds(loopbackUrl, { APP_ENV: "" })).toBe(5);
+    expect(
+      postgresConnectTimeoutSeconds(loopbackUrl, {
+        APP_ENV: "staging",
+        NODE_ENV: "development",
+      }),
+    ).toBe(5);
+  });
+
   it("does not let production or preview inherit the loopback timeout", () => {
     expect(
       postgresConnectTimeoutSeconds(loopbackUrl, { APP_ENV: "production", NODE_ENV: "production" }),
@@ -138,6 +163,20 @@ describe("databaseOperationDeadlineMs", () => {
     expect(postgresConnectTimeoutSeconds(hostedDev, localEnv)).toBe(5);
     expect(databaseOperationDeadlineMs(hostedDev, 6_000, localEnv)).toBe(6_000);
     expect(databaseOperationDeadlineMs(hostedDev, 8_000, localEnv)).toBe(8_000);
+  });
+
+  it("keeps the caller deadline when the runtime is not positively local", () => {
+    expect(databaseOperationDeadlineMs(loopbackUrl, 6_000, {})).toBe(6_000);
+    expect(databaseOperationDeadlineMs(loopbackUrl, 8_000, { APP_ENV: "" })).toBe(8_000);
+    expect(
+      databaseOperationDeadlineMs(loopbackUrl, 6_000, {
+        APP_ENV: "staging",
+        NODE_ENV: "development",
+      }),
+    ).toBe(6_000);
+    const development = { APP_ENV: "development", NODE_ENV: "development" };
+    expect(databaseOperationDeadlineMs(loopbackUrl, 6_000, development)).toBe(extended);
+    expect(databaseOperationDeadlineMs(loopbackUrl, 8_000, development)).toBe(extended);
   });
 
   it("fails safe for a malformed or missing connection string", () => {
