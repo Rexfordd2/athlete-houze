@@ -29,6 +29,11 @@ describe("recruiting transfer rehearsal gate", () => {
         local(secretUrl("127.0.0.1", "athlete_houze_transfer_dev"), { APP_ENV: "local" }),
       ),
     ).toBe(true);
+    expect(
+      recruitingTransferRehearsalAllowed(
+        local(secretUrl("127.0.0.1", "athlete_houze_transfer_dev"), { APP_ENV: "test" }),
+      ),
+    ).toBe(true);
   });
 
   it("fails closed for every unsafe runtime or database identity", () => {
@@ -49,6 +54,14 @@ describe("recruiting transfer rehearsal gate", () => {
       local(secretUrl("db.example.invalid", "nil_roster_transfer_dev")),
       local(secretUrl("ep-example.neon.tech", "athlete_houze_transfer_dev")),
       local(expected, { AH_RECRUITING_TRANSFER_MODE: "off" }),
+      local(`${expected}?sslmode=require`),
+      local(`${expected}#fragment`),
+      local(expected, { APP_ENV: "staging" }),
+      {
+        APP_ENV: "development",
+        NODE_ENV: "development",
+        DATABASE_URL: expected,
+      },
     ];
     for (const env of denied) {
       expect(recruitingTransferRehearsalAllowed(env)).toBe(false);
