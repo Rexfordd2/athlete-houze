@@ -10,24 +10,26 @@ import { createDrizzleFitMapDecisionStore } from "@/lib/fitmap/store-drizzle";
 import { upsertFitMapDecisionForBoard } from "@/lib/fitmap/persist-decision";
 import { findBoardTargetForFitMap, type FitMapDecisionKind } from "@/lib/fitmap/decisions";
 import { assertDevelopmentTransferTarget, type RecruitingTransferEvent, type ShortlistDecision } from "./contract";
+import { disposableLoopbackDatabase, localDevelopmentRuntime, recruitingTransferRehearsalAllowed } from "./rehearsal-gate";
 import { asDrizzleQueryable } from "./drizzle-queryable";
 import { enqueueRecruitingChange } from "./houze-outbox";
 import { deliverOutboxEvent } from "./deliver";
 
 export function recruitingTransferApplicationEnabled(): boolean {
-  return process.env.AH_RECRUITING_TRANSFER_MODE === "development";
+  return recruitingTransferRehearsalAllowed(process.env);
 }
 
 /** Opt-in local application path only; hosted databases and preview stay refused. */
 export function recruitingTransferApplicationConfig() {
-  if (!recruitingTransferApplicationEnabled()) throw new Error("Recruiting transfer is disabled");
-  const targetUrl = process.env.NIL_ROSTER_RECRUITING_TRANSFER_URL ?? "";
-  assertDevelopmentTransferTarget(targetUrl);
+  if (process.env.AH_RECRUITING_TRANSFER_MODE !== "development" || !localDevelopmentRuntime(process.env)) {
+    throw new Error("Recruiting transfer is disabled");
+  }
   const raw = process.env.DATABASE_URL ?? "";
-  const url = new URL(raw);
-  if (!["postgres:", "postgresql:"].includes(url.protocol) || !["127.0.0.1", "localhost"].includes(url.hostname) || decodeURIComponent(url.pathname) !== "/athlete_houze_transfer_dev" || url.search || url.hash) {
+  if (!disposableLoopbackDatabase(raw)) {
     throw new Error("Recruiting transfer application requires its named local database");
   }
+  const targetUrl = process.env.NIL_ROSTER_RECRUITING_TRANSFER_URL ?? "";
+  assertDevelopmentTransferTarget(targetUrl);
   const secret = process.env.APP_REPORT_HMAC_SECRET_NIL_ROSTER;
   if (!secret) throw new Error("Recruiting transfer secret is missing");
   return { databaseUrl: raw, targetUrl, secret };

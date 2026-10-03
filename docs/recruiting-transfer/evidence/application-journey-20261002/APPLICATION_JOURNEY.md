@@ -2,6 +2,8 @@
 
 This report is separate from `docs/recruiting-transfer/evidence/native-20261002/`. The native proof was not rerun.
 
+Follow-up, without replacing this record: `docs/recruiting-transfer/evidence/preview-safety-20261002/PREVIEW_SAFETY.md`.
+
 ## Source
 
 | Repository | Branch | Starting SHA | Ending SHA |
