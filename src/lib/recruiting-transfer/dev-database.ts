@@ -4,6 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import postgres from "postgres";
+import { postgresConnectTimeoutSeconds } from "@/db/loopback-connect-timeout";
 import {
   MIGRATION_0039_TAG,
   MIGRATION_0039_TABLES,
@@ -250,7 +251,7 @@ export function openDevSql(url: string): postgres.Sql {
   return postgres(url, {
     max: 1,
     prepare: false,
-    connect_timeout: 5,
+    connect_timeout: postgresConnectTimeoutSeconds(url),
     onnotice: () => {},
   });
 }

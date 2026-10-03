@@ -292,6 +292,16 @@ const clerkEdgeMiddleware = clerkMiddleware(async (auth, request) => {
     // rewrites to 404; APIs keep that not-found behavior.
     if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
       const returnPath = `${pathname}${request.nextUrl.search}`;
+      // Clerk's protect() redirects Next server-action POSTs to the HTML sign-in
+      // page when several localhost Clerk cookies are present, which discards
+      // the action response. The action still requires the signed-in user.
+      const isServerAction = request.headers.has("next-action");
+      const hasSessionCookie = /(?:^|;\s*)__session(?:=|_)/.test(
+        request.headers.get("cookie") ?? "",
+      );
+      if (isServerAction && hasSessionCookie) {
+        return nextWithBetaRobots(request);
+      }
       await auth.protect({
         unauthenticatedUrl: new URL(
           `${DASHBOARD_UNAUTHENTICATED_ENTRY}?redirect=${encodeURIComponent(returnPath)}`,

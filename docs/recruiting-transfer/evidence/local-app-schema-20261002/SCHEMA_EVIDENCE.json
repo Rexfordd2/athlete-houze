@@ -1,0 +1,15 @@
+{
+  "createdAt": "2026-10-02T18:02:31.193Z",
+  "appliedThisRun": true,
+  "engine": "PostgreSQL 16.14 (Debian 16.14-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+  "database": "athlete_houze_transfer_dev",
+  "hostClass": "loopback",
+  "port": 55440,
+  "container": "houze-transfer-app-db",
+  "clerkSubjectColumn": true,
+  "transferOutbox": true,
+  "drizzleJournalWritten": false,
+  "publicTableCount": 138,
+  "procedure": "reviewed full-schema reconstruction with the 0003 default adapter",
+  "nativeProofRepeated": false
+}

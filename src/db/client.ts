@@ -3,6 +3,7 @@ import { drizzle as drizzleNeonHttp } from "drizzle-orm/neon-http";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { isCloudflareWorkersRuntime } from "@/lib/recruiting-board/recruiting-engine-mode";
+import { postgresConnectTimeoutSeconds } from "./loopback-connect-timeout";
 import * as schema from "./schema";
 
 type DbInstance = ReturnType<typeof drizzle<typeof schema>>;
@@ -59,7 +60,7 @@ function createDb(): DbInstance {
 
   const client = postgres(connectionString, {
     prepare: false,
-    connect_timeout: 5,
+    connect_timeout: postgresConnectTimeoutSeconds(connectionString),
     idle_timeout: 20,
     max: 1,
   });

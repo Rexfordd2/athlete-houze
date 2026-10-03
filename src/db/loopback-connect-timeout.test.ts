@@ -1,0 +1,75 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { postgresConnectTimeoutSeconds } from "./loopback-connect-timeout";
+
+const localEnv = { APP_ENV: "local", NODE_ENV: "development" };
+const loopbackUrl = "postgres://app:super-secret-password@127.0.0.1:55440/athlete_houze_transfer_dev";
+
+describe("postgresConnectTimeoutSeconds", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("gives loopback development ports enough time to accept a connection", () => {
+    expect(postgresConnectTimeoutSeconds(loopbackUrl, localEnv)).toBe(20);
+    expect(
+      postgresConnectTimeoutSeconds("postgres://app:super-secret-password@localhost/app", localEnv),
+    ).toBe(20);
+    expect(
+      postgresConnectTimeoutSeconds(
+        "postgres://app:super-secret-password@[::1]:55440/app",
+        localEnv,
+      ),
+    ).toBe(20);
+  });
+
+  it("keeps the short timeout for hosted databases even when the name contains dev", () => {
+    expect(
+      postgresConnectTimeoutSeconds(
+        "postgres://app:super-secret-password@ep-example.neon.tech/athlete_houze_transfer_dev",
+        localEnv,
+      ),
+    ).toBe(5);
+    expect(postgresConnectTimeoutSeconds("not a url", localEnv)).toBe(5);
+  });
+
+  it("does not let production or preview inherit the loopback timeout", () => {
+    expect(
+      postgresConnectTimeoutSeconds(loopbackUrl, { APP_ENV: "production", NODE_ENV: "production" }),
+    ).toBe(5);
+    expect(
+      postgresConnectTimeoutSeconds(loopbackUrl, { APP_ENV: "preview", NODE_ENV: "development" }),
+    ).toBe(5);
+    expect(
+      postgresConnectTimeoutSeconds(loopbackUrl, {
+        APP_ENV: "preview_readonly",
+        NODE_ENV: "development",
+      }),
+    ).toBe(5);
+    expect(
+      postgresConnectTimeoutSeconds(loopbackUrl, {
+        APP_ENV: "local",
+        NODE_ENV: "production",
+      }),
+    ).toBe(5);
+    expect(
+      postgresConnectTimeoutSeconds(loopbackUrl, {
+        APP_ENV: "local",
+        NODE_ENV: "development",
+        VERCEL_ENV: "preview",
+      }),
+    ).toBe(5);
+  });
+
+  it("does not log credentials while classifying the target", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const selected = postgresConnectTimeoutSeconds(loopbackUrl, localEnv);
+    const output = [log, info, error]
+      .flatMap((spy) => spy.mock.calls.flat().map((value) => String(value)))
+      .join(" ");
+    expect(selected).toBe(20);
+    expect(output).not.toContain("super-secret-password");
+    expect(output).not.toContain(loopbackUrl);
+  });
+});

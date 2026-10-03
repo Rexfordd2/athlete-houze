@@ -33,7 +33,7 @@ export function assertDevelopmentEnvironment(env = process.env) {
   }
 }
 
-async function readPinnedMigrations() {
+export async function readPinnedMigrations() {
   const manifest = JSON.parse(await readFile(path.join(here, 'migration-hashes.json'), 'utf8'));
   const journalBytes = await readFile(path.join(migrationDir, 'meta/_journal.json'));
   assert.equal(hash(journalBytes), manifest.journalSha256,
@@ -64,7 +64,7 @@ async function defaults(db) {
 
 // Only reachable with this module's fresh embedded database. Historical SQL is
 // executed byte-for-byte; adaptation is separate and transactionally reversible.
-async function apply0003WithDefaultAdapter(db, migration) {
+export async function apply0003WithDefaultAdapter(db, migration) {
   assert.equal(migration.file, '0003_sprint4_hardening.sql');
   await db.transaction(async (tx) => {
     const before = await defaults(tx);
@@ -78,6 +78,34 @@ async function apply0003WithDefaultAdapter(db, migration) {
       await tx.exec(`ALTER TABLE "${table}" ALTER COLUMN "${column}" SET DEFAULT '${value}'::"${enumType}"`);
     }
   });
+}
+
+/** Pinned chain, including 0018, with the reviewed 0003 default adapter. No journal row. */
+export async function applyReviewedDevelopmentSchema(db) {
+  const { manifest, files } = await readPinnedMigrations();
+  const applied = [];
+  for (const migration of files.slice(0, 3)) {
+    await db.transaction((tx) => tx.exec(migration.sql));
+    applied.push(migration.file);
+  }
+  await assert.rejects(() => db.transaction((tx) => tx.exec(files[3].sql)),
+    (error) => error.code === '42804' && /default.*status.*cast/i.test(error.message));
+  await apply0003WithDefaultAdapter(db, files[3]);
+  applied.push(files[3].file);
+  for (const migration of files.slice(4)) {
+    try { await db.transaction((tx) => tx.exec(migration.sql)); }
+    catch (error) { throw new Error(`Unchanged migration ${migration.file} failed: ${error.message}`, { cause: error }); }
+    applied.push(migration.file);
+  }
+  if ((await db.query("SELECT to_regclass('drizzle.__drizzle_migrations') AS name")).rows[0].name) {
+    throw new Error('Refusing a fabricated Drizzle migration history');
+  }
+  return {
+    manifestSha256: hash(JSON.stringify(manifest.migrations.map(({ file, sha256 }) => ({ file, sha256 })))),
+    applied,
+    adaptation: '0003 transactional default drop/restore',
+    drizzleJournalWritten: false,
+  };
 }
 
 const athleteId = '11111111-1111-4111-8111-111111111111';

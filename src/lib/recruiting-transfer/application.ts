@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
+import { postgresConnectTimeoutSeconds } from "@/db/loopback-connect-timeout";
 import * as schema from "@/db/schema";
 import type { AuthorizedBoardSession } from "@/lib/auth/authorize-board-session";
 import type { RecruitingBoardSession } from "@/lib/recruiting-board/types";
@@ -47,7 +48,7 @@ export async function saveFitMapDecisionAndTransfer(input: {
   if (input.access.via === "claim") throw new Error("Sign in before linking recruiting work");
   const target = findBoardTargetForFitMap(input.session, input.targetId);
   if (!target) throw new Error("Target is not on the owned board");
-  const client = postgres(config.databaseUrl, { max: 1, prepare: false, connect_timeout: 5 });
+  const client = postgres(config.databaseUrl, { max: 1, prepare: false, connect_timeout: postgresConnectTimeoutSeconds(config.databaseUrl) });
   const database = drizzle(client, { schema });
   try {
     const queued = await database.transaction(async (tx) => {

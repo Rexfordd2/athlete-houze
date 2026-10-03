@@ -228,6 +228,7 @@ describe("Clerk middleware coverage for public football flow", () => {
     expect(clerkCallbackBody).toContain('pathname.startsWith("/dashboard/")');
     expect(clerkCallbackBody).toContain("unauthenticatedUrl");
     expect(clerkCallbackBody).toContain("await auth.protect()");
+    expect(clerkCallbackBody).toContain('request.headers.has("next-action")');
     expect(clerkCallbackBody).not.toMatch(/\bawait auth\(\)/);
   });
 

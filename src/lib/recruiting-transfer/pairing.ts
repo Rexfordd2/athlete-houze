@@ -1,5 +1,6 @@
 import "server-only";
 import postgres from "postgres";
+import { postgresConnectTimeoutSeconds } from "@/db/loopback-connect-timeout";
 import { randomUUID } from "node:crypto";
 import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "@/db/schema";
@@ -14,7 +15,7 @@ export async function completeDevelopmentNilRosterConnect(input: {
   connectCode: string; externalAthleteId: string; backfillConsented: boolean;
 }) {
   const config = recruitingTransferApplicationConfig();
-  const client = postgres(config.databaseUrl, { max: 1, prepare: false, connect_timeout: 5 });
+  const client = postgres(config.databaseUrl, { max: 1, prepare: false, connect_timeout: postgresConnectTimeoutSeconds(config.databaseUrl) });
   const database = drizzle(client, { schema });
   try {
     return await database.transaction(async (tx) => {
@@ -52,7 +53,7 @@ export async function completeDevelopmentNilRosterConnect(input: {
 /** Idempotent revocation fences both current and delayed first-time pairings. */
 export async function disconnectDevelopmentNilRosterAccount(externalAthleteId: string, expectedAthleteId?: string, revocationId?: string) {
   const config = recruitingTransferApplicationConfig();
-  const client = postgres(config.databaseUrl, { max: 1, prepare: false, connect_timeout: 5 });
+  const client = postgres(config.databaseUrl, { max: 1, prepare: false, connect_timeout: postgresConnectTimeoutSeconds(config.databaseUrl) });
   const database = drizzle(client, { schema });
   try {
     await database.transaction(async (tx) => {
@@ -92,7 +93,7 @@ export function isBoundRevocationAcknowledgement(value: unknown, expected: {
 /** The authenticated Houze owner revokes NIL first; only a bound ACK confirms it. */
 export async function disconnectDevelopmentNilRosterAthlete(athleteId: string) {
   const config = recruitingTransferApplicationConfig();
-  const client = postgres(config.databaseUrl, { max: 1, prepare: false, connect_timeout: 5 });
+  const client = postgres(config.databaseUrl, { max: 1, prepare: false, connect_timeout: postgresConnectTimeoutSeconds(config.databaseUrl) });
   const database = drizzle(client, { schema });
   try {
     const rows = await database.transaction(async (tx) => {
