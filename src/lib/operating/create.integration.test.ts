@@ -333,6 +333,8 @@ describe.skipIf(!databaseUrl)("createOperatingJob on disposable postgres", () =>
     expect(second.id).toBe(first.id);
     expect(second.correlationId).toBe(first.correlationId);
     expect(second.correlationId).toBe(request.correlationId);
+    expect(second.createdAt).toEqual(first.createdAt);
+    expect(second.inputRef).toEqual(first.inputRef);
     expect(bundle.jobs).toHaveLength(1);
     expect(bundle.events).toHaveLength(1);
   });
@@ -979,5 +981,155 @@ describe.skipIf(!databaseUrl)("createOperatingJob on disposable postgres", () =>
     expect(bundle.jobs).toHaveLength(1);
     expect(bundle.jobs[0]?.id).toBe(job.id);
     expect(bundle.events).toHaveLength(1);
+  });
+
+  it("rejects an exact replay after the operating consent is revoked", async () => {
+    const { user, athlete, consent } = await seedAthlete("replay-revoked-consent");
+    const idempotencyKey = `replay-consent-${randomUUID()}`;
+    const request = {
+      athleteId: athlete.id,
+      userId: user.id,
+      objective: "Replay after consent revoke",
+      taskType: "baseline_measurement",
+      idempotencyKey,
+      consentId: consent.id,
+      input: { note: "stable" },
+    };
+    const created = await createOperatingJob(db, request, enabled);
+    await db
+      .update(operatingConsents)
+      .set({ status: "revoked", revokedAt: new Date() })
+      .where(eq(operatingConsents.id, consent.id));
+    const replay = await createOperatingJob(db, request, enabled).then(
+      () => ({ returned: true as const, code: "" }),
+      (caught: unknown) => ({
+        returned: false as const,
+        code: caught instanceof OperatingCreateError ? caught.code : "other",
+      }),
+    );
+    expect(replay).toEqual({ returned: false, code: "consent_inactive" });
+    const bundle = await jobBundle(idempotencyKey);
+    expect(bundle.jobs).toHaveLength(1);
+    expect(bundle.jobs[0]?.id).toBe(created.id);
+    expect(bundle.jobs[0]?.createdAt).toEqual(created.createdAt);
+    expect(bundle.jobs[0]?.correlationId).toBe(created.correlationId);
+    expect(bundle.events).toHaveLength(1);
+  });
+
+  it("rejects an exact replay after the athlete relationship is revoked", async () => {
+    const { user, athlete, consent } = await seedAthlete("replay-revoked-relationship");
+    const idempotencyKey = `replay-rel-${randomUUID()}`;
+    const request = {
+      athleteId: athlete.id,
+      userId: user.id,
+      objective: "Replay after relationship revoke",
+      taskType: "baseline_measurement",
+      idempotencyKey,
+      consentId: consent.id,
+      input: { note: "stable" },
+    };
+    const created = await createOperatingJob(db, request, enabled);
+    await db
+      .update(athleteUserRelationships)
+      .set({ status: "revoked", revokedAt: new Date() })
+      .where(
+        and(
+          eq(athleteUserRelationships.athleteId, athlete.id),
+          eq(athleteUserRelationships.userId, user.id),
+        ),
+      );
+    const replay = await createOperatingJob(db, request, enabled).then(
+      () => ({ returned: true as const, code: "" }),
+      (caught: unknown) => ({
+        returned: false as const,
+        code: caught instanceof OperatingCreateError ? caught.code : "other",
+      }),
+    );
+    expect(replay).toEqual({ returned: false, code: "unauthorized_athlete" });
+    const bundle = await jobBundle(idempotencyKey);
+    expect(bundle.jobs).toHaveLength(1);
+    expect(bundle.jobs[0]?.id).toBe(created.id);
+    expect(bundle.jobs[0]?.createdAt).toEqual(created.createdAt);
+    expect(bundle.events).toHaveLength(1);
+  });
+
+  it("does not return an existing job to a caller without an active relationship", async () => {
+    const owner = await seedAthlete("replay-owner");
+    const stranger = await seedUser("replay-stranger");
+    const idempotencyKey = `replay-stranger-${randomUUID()}`;
+    const created = await createOperatingJob(
+      db,
+      {
+        athleteId: owner.athlete.id,
+        userId: owner.user.id,
+        objective: "Private objective",
+        taskType: "baseline_measurement",
+        idempotencyKey,
+        consentId: owner.consent.id,
+        input: { note: "private" },
+      },
+      enabled,
+    );
+    const error = await createOperatingJob(
+      db,
+      {
+        athleteId: owner.athlete.id,
+        userId: stranger.id,
+        objective: "Private objective",
+        taskType: "baseline_measurement",
+        idempotencyKey,
+        consentId: owner.consent.id,
+        input: { note: "private" },
+      },
+      enabled,
+    ).then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+    expect(error).toBeInstanceOf(OperatingCreateError);
+    expect(error).toMatchObject({ code: "unauthorized_athlete" });
+    if (error instanceof Error) {
+      expect(error.message).not.toContain(created.id);
+      expect(error.message).not.toContain(idempotencyKey);
+      expect(error.message).not.toContain("private");
+    }
+    const bundle = await jobBundle(idempotencyKey);
+    expect(bundle.jobs).toHaveLength(1);
+    expect(bundle.events).toHaveLength(1);
+  });
+
+  it("resolves concurrent exact duplicates to one job and one event", async () => {
+    const { user, athlete, consent } = await seedAthlete("concurrent-duplicate");
+    const idempotencyKey = `concurrent-${randomUUID()}`;
+    const correlationId = randomUUID();
+    const request = {
+      athleteId: athlete.id,
+      userId: user.id,
+      objective: "Concurrent duplicate",
+      taskType: "baseline_measurement",
+      idempotencyKey,
+      consentId: consent.id,
+      correlationId,
+      input: { note: "same" },
+    };
+    const leftClient = postgres(databaseUrl, { max: 1 });
+    const rightClient = postgres(databaseUrl, { max: 1 });
+    const left = drizzle(leftClient, { schema });
+    const right = drizzle(rightClient, { schema });
+    try {
+      const [first, second] = await Promise.all([
+        createOperatingJob(left, request, enabled),
+        createOperatingJob(right, request, enabled),
+      ]);
+      expect(first.id).toBe(second.id);
+      expect(first.correlationId).toBe(correlationId);
+      expect(second.correlationId).toBe(correlationId);
+      const bundle = await jobBundle(idempotencyKey);
+      expect(bundle.jobs).toHaveLength(1);
+      expect(bundle.events).toHaveLength(1);
+    } finally {
+      await leftClient.end();
+      await rightClient.end();
+    }
   });
 });

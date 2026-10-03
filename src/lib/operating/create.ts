@@ -8,12 +8,13 @@ import { redactSecrets } from "./redact";
 /**
  * Creates one queued operating job and its initial lifecycle event.
  *
- * A new job is authorized inside the same PostgreSQL statement that inserts
- * the job and its queued event. The statement requires an active
- * athlete_user_relationships row for the user and athlete, and locks the
- * matching active operating_consents row for that statement. Neon HTTP runs
- * one statement as one transaction, so this does not use a transaction
- * callback. The consent lock lasts only for that statement.
+ * Every call, including an exact idempotent replay, is authorized inside the
+ * same PostgreSQL statement that inserts a new job and its queued event.
+ * The statement requires a current active athlete_user_relationships row and
+ * locks the matching active operating_consents row. A conflicting insert
+ * does nothing and returns the stored job only after those checks pass.
+ * Neon HTTP runs one statement as one transaction, so this does not use a
+ * transaction callback. The consent lock lasts only for that statement.
  */
 export class OperatingCreateError extends Error {
   readonly code:
@@ -158,17 +159,6 @@ export async function createOperatingJob(
   }
 
   const safeInput = redactSecrets(input.input ?? {}) as Record<string, unknown>;
-  const existing = await loadJob(db, input.athleteId, input.idempotencyKey);
-  if (existing) {
-    if (!sameCreation(existing, input, safeInput)) {
-      throw new OperatingCreateError(
-        "Idempotency key was reused for a different request",
-        "idempotency_conflict",
-      );
-    }
-    return existing;
-  }
-
   const correlationId = input.correlationId ?? randomUUID();
   const policy = authorizationPolicyFor(input.taskType);
   const reviewState = taskRequiresHumanReview(input.taskType) ? "proposed" : "not_required";
