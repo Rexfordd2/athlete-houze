@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db, withDbTimeout } from "@/db/client";
+import { databaseOperationDeadlineMs } from "@/db/loopback-connect-timeout";
 import { AthleteSurfaceState } from "@/components/athlete-houze/AthleteSurfaceState";
 import { RetrySurfaceButton } from "@/components/athlete-houze/RetrySurfaceButton";
 import {
@@ -49,27 +50,29 @@ export default async function AthleteGraphPage({
   let identity: Awaited<ReturnType<typeof loadGraphProfileTab>> = null;
   let content: AthleteGraphTabContent | null = null;
   let loadFailed = false;
+  const profileDeadline = databaseOperationDeadlineMs(process.env.DATABASE_URL, 6_000);
+  const assemblyDeadline = databaseOperationDeadlineMs(process.env.DATABASE_URL, 8_000);
 
   try {
     if (tab === "evidence") {
       const [profile, evidence] = await Promise.all([
-        withDbTimeout(loadGraphProfileTab(db, access.athleteId), 6_000, "Athlete Graph"),
-        withDbTimeout(loadGraphEvidenceTab(db, graphAccess), 6_000, "Athlete Graph"),
+        withDbTimeout(loadGraphProfileTab(db, access.athleteId), profileDeadline, "Athlete Graph"),
+        withDbTimeout(loadGraphEvidenceTab(db, graphAccess), profileDeadline, "Athlete Graph"),
       ]);
       identity = profile;
       content = { tab: "evidence", ...evidence };
     } else if (tab === "sources") {
       const [profile, sources] = await Promise.all([
-        withDbTimeout(loadGraphProfileTab(db, access.athleteId), 6_000, "Athlete Graph"),
-        withDbTimeout(loadGraphSourcesTab(db, access.athleteId), 6_000, "Athlete Graph"),
+        withDbTimeout(loadGraphProfileTab(db, access.athleteId), profileDeadline, "Athlete Graph"),
+        withDbTimeout(loadGraphSourcesTab(db, access.athleteId), profileDeadline, "Athlete Graph"),
       ]);
       identity = profile;
       content = { tab: "sources", ...sources };
     } else if (tab === "progress") {
       const [profile, progress, graph] = await Promise.all([
-        withDbTimeout(loadGraphProfileTab(db, access.athleteId), 6_000, "Athlete Graph"),
-        withDbTimeout(loadGraphProgressTab(db, graphAccess), 6_000, "Athlete Graph"),
-        withDbTimeout(getAthleteGraph(db, access.athleteId), 8_000, "Athlete Graph")
+        withDbTimeout(loadGraphProfileTab(db, access.athleteId), profileDeadline, "Athlete Graph"),
+        withDbTimeout(loadGraphProgressTab(db, graphAccess), profileDeadline, "Athlete Graph"),
+        withDbTimeout(getAthleteGraph(db, access.athleteId), assemblyDeadline, "Athlete Graph")
           .then((value) => value)
           .catch(() => null),
       ]);
@@ -83,7 +86,7 @@ export default async function AthleteGraphPage({
     } else {
       identity = await withDbTimeout(
         loadGraphProfileTab(db, access.athleteId),
-        6_000,
+        profileDeadline,
         "Athlete Graph",
       );
       if (identity) {
