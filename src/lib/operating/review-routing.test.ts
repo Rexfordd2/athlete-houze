@@ -47,9 +47,11 @@ describe("operating review routing contract", () => {
     expect(source).toContain("'operating_job'");
     expect(source).toContain("'submitted'");
     expect(source).toContain("sha256");
-    expect(source).not.toContain("approved_proposal_hash");
-    expect(source).not.toContain("'approved'");
+    expect(source).toContain("IS DISTINCT FROM 'approved'");
+    expect(source).toContain("operatingReviewApprovalHash");
+    expect(source).toContain("stale_review");
     expect(source).not.toContain("'running'");
     expect(source).not.toContain("'completed'");
+    expect(source).not.toContain("'waiting_external'");
   });
 });

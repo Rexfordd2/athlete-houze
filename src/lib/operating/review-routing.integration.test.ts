@@ -18,6 +18,7 @@ import {
 import { authorizeOperatingJob } from "./authorization";
 import { createOperatingJob } from "./create";
 import { beginOperatingPlanning, operatingPlanHash, recordOperatingProposal } from "./planning";
+import { approveOperatingJob } from "./review-decision";
 import { OperatingRoutingError, routeAuthorizedOperatingJob } from "./review-routing";
 import { HUMAN_REVIEW_TASK_TYPES } from "./types";
 
@@ -646,5 +647,78 @@ describe.skipIf(!databaseUrl)("operating review routing on disposable postgres",
       await leftClient.end();
       await rightClient.end();
     }
+  });
+
+  it("returns an approved sensitive job without opening another review", async () => {
+    const seeded = await seedAthlete("route-approved");
+    const [reviewer] = await db
+      .insert(users)
+      .values({
+        email: `route-reviewer-${randomUUID()}@example.invalid`,
+        fullName: "Reviewer",
+        role: "admin",
+      })
+      .returning();
+    createdUserIds.push(reviewer.id);
+    await db.insert(athleteUserRelationships).values({
+      athleteId: seeded.athlete.id,
+      userId: reviewer.id,
+      relationshipType: "authorized_operator",
+      status: "active",
+      acceptedAt: new Date(),
+    });
+    const prepared = await authorizeJob(seeded, "outbound_communication");
+    await routeAuthorizedOperatingJob(
+      db,
+      { jobId: prepared.queued.id, athleteId: seeded.athlete.id },
+      enabled,
+    );
+    const approved = await approveOperatingJob(
+      db,
+      {
+        jobId: prepared.queued.id,
+        athleteId: seeded.athlete.id,
+        reviewerUserId: reviewer.id,
+        expectedPlanHash: prepared.expectedPlanHash,
+        expectedProposalVersion: 1,
+      },
+      enabled,
+    );
+    const routed = await routeAuthorizedOperatingJob(
+      db,
+      { jobId: prepared.queued.id, athleteId: seeded.athlete.id },
+      enabled,
+    );
+    const reviews = await reviewsFor(prepared.queued.id);
+    expect(approved.approvedProposalHash).toBeTruthy();
+    expect(routed.state).toBe("authorized");
+    expect(routed.reviewState).toBe("approved");
+    expect(routed.approvedProposalHash).toBe(approved.approvedProposalHash);
+    expect(routed.updatedAt).toEqual(approved.updatedAt);
+    expect(reviews.filter((review) => review.eventType === "submitted")).toHaveLength(1);
+    expect(reviews.filter((review) => review.eventType === "approved")).toHaveLength(1);
+    expect(
+      (await eventsFor(prepared.queued.id)).filter((event) => event.toState === "awaiting_review"),
+    ).toHaveLength(1);
+
+    await db
+      .update(operatingJobs)
+      .set({ approvedProposalHash: operatingPlanHash({ ...plan, summary: "Other approval" }) })
+      .where(eq(operatingJobs.id, prepared.queued.id));
+    const error = await routeAuthorizedOperatingJob(
+      db,
+      { jobId: prepared.queued.id, athleteId: seeded.athlete.id },
+      enabled,
+    ).then(
+      () => null,
+      (caught: unknown) => rejection(caught),
+    );
+    const stored = await storedJob(prepared.queued.id);
+    expect(error).toMatchObject({ code: "stale_review" });
+    expect(stored?.state).toBe("authorized");
+    expect(stored?.reviewState).toBe("approved");
+    expect((await reviewsFor(prepared.queued.id)).filter((review) => review.eventType === "submitted")).toHaveLength(
+      1,
+    );
   });
 });

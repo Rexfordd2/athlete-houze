@@ -3,17 +3,20 @@ import type { DbClient } from "@/db/client";
 import { operatingJobs } from "@/db/schema";
 import { authorizationPolicyFor, operatingJobsEnabled } from "./policy";
 import type { OperatingJobRow } from "./planning";
+import { operatingReviewApprovalHash } from "./review-decision";
 import { INTERNAL_SAFE_TASK_TYPES } from "./types";
 
 /**
  * Post-authorization routing. Sensitive tasks move to awaiting_review and
  * submit one review_events row. Internal-safe tasks stay authorized.
- * Access, consent, and the authorized plan hash are checked in the same
- * statement. Neon HTTP runs one statement as one transaction, so this does
- * not use a transaction callback.
+ * An already approved sensitive job stays authorized when its approval hash
+ * still matches the authorized plan. Access, consent, and the authorized plan
+ * hash are checked in the same statement. Neon HTTP runs one statement as one
+ * transaction, so this does not use a transaction callback.
  *
  * The recomputed hash matches operatingPlanHash: summary, steps,
- * proposedAction, nextAction.
+ * proposedAction, nextAction. The approval hash matches
+ * operatingReviewApprovalHash.
  */
 export class OperatingRoutingError extends Error {
   readonly code:
@@ -24,6 +27,7 @@ export class OperatingRoutingError extends Error {
     | "invalid_state"
     | "invalid_plan"
     | "stale_authorization"
+    | "stale_review"
     | "routing_failed";
 
   constructor(message: string, code: OperatingRoutingError["code"]) {
@@ -46,6 +50,10 @@ type RoutingGate = {
   integrityOk: boolean;
   internalSafe: boolean;
   priorState: string | null;
+  priorReviewState: string | null;
+  approvedProposalHash: string | null;
+  authorizationPlanHash: string | null;
+  proposalVersion: number | null;
 };
 
 /**
@@ -91,6 +99,24 @@ function asText(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
+function asInt(value: unknown): number | null {
+  if (typeof value === "number" && Number.isInteger(value)) return value;
+  if (typeof value === "string" && /^-?\d+$/.test(value)) return Number(value);
+  return null;
+}
+
+function approvalStillCleared(gate: RoutingGate): boolean {
+  if (!gate.integrityOk || !gate.authorizationPlanHash || !gate.approvedProposalHash) return false;
+  if (gate.proposalVersion == null || gate.proposalVersion < 1) return false;
+  return (
+    gate.approvedProposalHash ===
+    operatingReviewApprovalHash({
+      planHash: gate.authorizationPlanHash,
+      proposalVersion: gate.proposalVersion,
+    })
+  );
+}
+
 function readGate(result: unknown): RoutingGate {
   const [row] = statementRows(result);
   if (!row) {
@@ -112,6 +138,10 @@ function readGate(result: unknown): RoutingGate {
     integrityOk: asBool(row.integrity_ok),
     internalSafe: asBool(row.internal_safe),
     priorState: asText(row.prior_state),
+    priorReviewState: asText(row.prior_review_state),
+    approvedProposalHash: asText(row.approved_proposal_hash),
+    authorizationPlanHash: asText(row.authorization_plan_hash),
+    proposalVersion: asInt(row.proposal_version),
   };
 }
 
@@ -155,6 +185,7 @@ export async function routeAuthorizedOperatingJob(
           correlation_id,
           proposal_version,
           authorization_plan_hash,
+          approved_proposal_hash,
           result_ref
         FROM operating_jobs
         WHERE id = ${input.jobId}::uuid
@@ -264,6 +295,7 @@ export async function routeAuthorizedOperatingJob(
           AND d.integrity_ok
           AND NOT d.internal_safe
           AND d.state = 'authorized'
+          AND d.review_state IS DISTINCT FROM 'approved'
         RETURNING jobs.id, jobs.athlete_id, jobs.correlation_id
       ),
       inserted_operating_event AS (
@@ -329,7 +361,11 @@ export async function routeAuthorizedOperatingJob(
         (SELECT plan_valid FROM route_decision) AS plan_valid,
         (SELECT integrity_ok FROM route_decision) AS integrity_ok,
         (SELECT internal_safe FROM route_decision) AS internal_safe,
-        (SELECT state FROM target_job) AS prior_state
+        (SELECT state FROM target_job) AS prior_state,
+        (SELECT review_state FROM target_job) AS prior_review_state,
+        (SELECT approved_proposal_hash FROM target_job) AS approved_proposal_hash,
+        (SELECT authorization_plan_hash FROM target_job) AS authorization_plan_hash,
+        (SELECT proposal_version FROM target_job) AS proposal_version
     `);
     gate = readGate(result);
   } catch (error) {
@@ -347,6 +383,19 @@ export async function routeAuthorizedOperatingJob(
     throw new OperatingRoutingError("Consent is not active for this athlete", "consent_inactive");
   }
   if (gate.updatedCount > 0) {
+    const job = await loadJob(db, input.jobId, input.athleteId);
+    if (!job) {
+      throw new OperatingRoutingError("Operating job was not routed", "routing_failed");
+    }
+    return job;
+  }
+  if (gate.priorState === "authorized" && gate.priorReviewState === "approved") {
+    if (!approvalStillCleared(gate)) {
+      throw new OperatingRoutingError(
+        "Approved review does not match the authorized proposal",
+        "stale_review",
+      );
+    }
     const job = await loadJob(db, input.jobId, input.athleteId);
     if (!job) {
       throw new OperatingRoutingError("Operating job was not routed", "routing_failed");
