@@ -108,6 +108,45 @@ describe("databaseOperationDeadlineMs", () => {
     ).toBe(8_000);
   });
 
+  it("derives loopback deadlines from the selected connect allowance plus the query margin", () => {
+    const hostedDev =
+      "postgres://app:super-secret-password@ep-example.neon.tech/athlete_houze_dev";
+    const connectMs = postgresConnectTimeoutSeconds(loopbackUrl, localEnv) * 1000;
+    const hostedConnectMs = postgresConnectTimeoutSeconds(hostedDev, localEnv) * 1000;
+    expect(connectMs).toBeGreaterThan(hostedConnectMs);
+
+    const graphDeadline = databaseOperationDeadlineMs(loopbackUrl, 6_000, localEnv);
+    const intelligenceDeadline = databaseOperationDeadlineMs(loopbackUrl, 8_000, localEnv);
+    expect(graphDeadline).toBe(connectMs + LOOPBACK_QUERY_MARGIN_MS);
+    expect(intelligenceDeadline).toBe(connectMs + LOOPBACK_QUERY_MARGIN_MS);
+    expect(graphDeadline).toBeGreaterThan(connectMs);
+    expect(intelligenceDeadline).toBeGreaterThan(connectMs);
+  });
+
+  it("keeps preview, production, and hosted development on the caller deadline", () => {
+    const preview = { APP_ENV: "preview", NODE_ENV: "development" };
+    const production = { APP_ENV: "production", NODE_ENV: "production" };
+    const hostedDev =
+      "postgres://app:super-secret-password@ep-example.neon.tech/athlete_houze_dev";
+
+    expect(postgresConnectTimeoutSeconds(loopbackUrl, preview)).toBe(5);
+    expect(databaseOperationDeadlineMs(loopbackUrl, 6_000, preview)).toBe(6_000);
+    expect(databaseOperationDeadlineMs(loopbackUrl, 8_000, preview)).toBe(8_000);
+    expect(postgresConnectTimeoutSeconds(loopbackUrl, production)).toBe(5);
+    expect(databaseOperationDeadlineMs(loopbackUrl, 6_000, production)).toBe(6_000);
+    expect(databaseOperationDeadlineMs(loopbackUrl, 8_000, production)).toBe(8_000);
+    expect(postgresConnectTimeoutSeconds(hostedDev, localEnv)).toBe(5);
+    expect(databaseOperationDeadlineMs(hostedDev, 6_000, localEnv)).toBe(6_000);
+    expect(databaseOperationDeadlineMs(hostedDev, 8_000, localEnv)).toBe(8_000);
+  });
+
+  it("fails safe for a malformed or missing connection string", () => {
+    expect(postgresConnectTimeoutSeconds("not a url", localEnv)).toBe(5);
+    expect(databaseOperationDeadlineMs("not a url", 6_000, localEnv)).toBe(6_000);
+    expect(databaseOperationDeadlineMs(undefined, 8_000, localEnv)).toBe(8_000);
+    expect(databaseOperationDeadlineMs("not a url", 6_000, { APP_ENV: "preview" })).toBe(6_000);
+  });
+
   it("does not log credentials while choosing the deadline", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     let thrown = "";
