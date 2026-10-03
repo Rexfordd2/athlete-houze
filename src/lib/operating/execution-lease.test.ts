@@ -20,6 +20,9 @@ describe("operating execution leases", () => {
     expect(source).toContain("state = 'running'");
     expect(source).toContain("state = 'authorized'");
     expect(source).toContain("ORDER BY j.created_at ASC");
+    expect(source).toContain("heartbeat_at = now()");
+    expect(source).not.toMatch(/now\?:/);
+    expect(source).not.toContain("timestamptz");
     expect(source).not.toMatch(/\.transaction\s*\(/);
     expect(source).not.toMatch(/openai|AIProvider|fetch\s*\(|\btool\s*\(/i);
     expect(source).not.toContain("waiting_external");

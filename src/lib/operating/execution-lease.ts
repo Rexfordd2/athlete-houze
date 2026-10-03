@@ -11,6 +11,8 @@ import { INTERNAL_SAFE_TASK_TYPES } from "./types";
  * It does not call a tool, accept evidence, or complete the job.
  * Neon HTTP commits one statement atomically, so this does not use a
  * transaction callback.
+ * heartbeat_at and updated_at use database now(). A worker-supplied
+ * timestamp is not an input, so a renewal cannot move the lease backward.
  *
  * Plan hashes match operatingPlanHash. Approval hashes match
  * operatingReviewApprovalHash: {"planHash","proposalVersion"}.
@@ -305,12 +307,11 @@ function internalSafeList(): SQL {
 
 export async function claimNextExecutableOperatingJob(
   db: DbClient,
-  input: { workerId: string; now?: Date },
+  input: { workerId: string },
   options: LeaseOptions = {},
 ): Promise<OperatingExecutionLease | null> {
   assertEnabled(options);
   const workerId = prepareWorkerId(input.workerId);
-  const claimAt = input.now ? input.now.toISOString() : null;
   const internalSafeTypes = internalSafeList();
   try {
     const result = await db.execute(sql`
@@ -354,8 +355,8 @@ export async function claimNextExecutableOperatingJob(
           state = 'running',
           attempt_count = jobs.attempt_count + 1,
           locked_by = ${workerId}::text,
-          heartbeat_at = COALESCE(${claimAt}::timestamptz, now()),
-          updated_at = COALESCE(${claimAt}::timestamptz, now())
+          heartbeat_at = now(),
+          updated_at = now()
         FROM chosen
         WHERE jobs.id = chosen.id
           AND EXISTS (SELECT 1 FROM owner_access)
@@ -423,7 +424,6 @@ export async function renewOperatingJobLease(
     athleteId: string;
     workerId: string;
     attempt: number;
-    now?: Date;
   },
   options: LeaseOptions = {},
 ): Promise<OperatingExecutionLease> {
@@ -432,7 +432,6 @@ export async function renewOperatingJobLease(
   if (!Number.isInteger(input.attempt) || input.attempt < 1) {
     throw new OperatingLeaseError("Execution lease is not active", "lease_lost");
   }
-  const renewAt = input.now ? input.now.toISOString() : null;
   const internalSafeTypes = internalSafeList();
   try {
     const result = await db.execute(sql`
@@ -493,8 +492,8 @@ export async function renewOperatingJobLease(
       updated_job AS (
         UPDATE operating_jobs AS jobs
         SET
-          heartbeat_at = COALESCE(${renewAt}::timestamptz, now()),
-          updated_at = COALESCE(${renewAt}::timestamptz, now())
+          heartbeat_at = now(),
+          updated_at = now()
         FROM decision
         WHERE jobs.id = decision.id
           AND decision.renewable

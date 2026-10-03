@@ -81,9 +81,35 @@ export type ExternalToolResult = {
   units?: Record<string, string>;
 };
 
-export type OperatingTool = (input: {
+/**
+ * Input a leased dispatch passes to an adapter.
+ * Database credentials, operating consent rows, reviewer internals,
+ * raw inputRef, API keys, and authorization headers are intentionally
+ * absent. Adapter credentials stay in the adapter's server-side closure.
+ *
+ * Every real future OperatingTool adapter MUST honor
+ * executionIdempotencyKey as its external request idempotency key.
+ * If the external system cannot provide idempotent dispatch semantics,
+ * that adapter is not safe for autonomous execution and must fail closed
+ * until a safe adapter strategy exists.
+ */
+export type OperatingToolInput = {
   jobId: string;
   athleteId: string;
   taskType: string;
   proposal: OperatingPlan;
-}) => Promise<ExternalToolResult>;
+  correlationId: string;
+  attempt: number;
+  executionIdempotencyKey: string;
+};
+
+export type OperatingTool = (input: OperatingToolInput) => Promise<ExternalToolResult>;
+
+/**
+ * Injected adapter. The declared sourceSystem is authoritative.
+ * A returned result must name the same sourceSystem.
+ */
+export type OperatingToolAdapter = {
+  sourceSystem: string;
+  invoke: OperatingTool;
+};

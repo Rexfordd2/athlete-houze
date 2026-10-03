@@ -238,6 +238,13 @@ describe.skipIf(!databaseUrl)("operating execution leases on disposable postgres
     return claimNextExecutableOperatingJob(db, { workerId }, enabled);
   }
 
+  async function databaseNow(): Promise<Date> {
+    const rows = await sqlClient<{ now: Date }[]>`select now() as now`;
+    const value = rows[0]?.now;
+    if (!value) throw new Error("database clock was not readable");
+    return new Date(value);
+  }
+
   it("claims an authorized internal-safe job without a review record or a tool call", async () => {
     const prepared = await build("lease-baseline", "baseline_measurement", "routed");
     const lease = await claim();
@@ -505,8 +512,13 @@ describe.skipIf(!databaseUrl)("operating execution leases on disposable postgres
 
   it("renews a fenced lease without a lifecycle event and stops after revocation or tamper", async () => {
     const prepared = await build("lease-heartbeat", "baseline_measurement", "routed");
+    const beforeClaim = await databaseNow();
     const lease = await claim();
+    const afterClaim = await databaseNow();
     expect(lease).not.toBeNull();
+    expect(lease!.claimedAt.getTime()).toBeGreaterThanOrEqual(beforeClaim.getTime());
+    expect(lease!.claimedAt.getTime()).toBeLessThanOrEqual(afterClaim.getTime());
+    const beforeRenew = await databaseNow();
     const renewed = await renewOperatingJobLease(
       db,
       {
@@ -514,7 +526,6 @@ describe.skipIf(!databaseUrl)("operating execution leases on disposable postgres
         athleteId: lease!.athleteId,
         workerId,
         attempt: lease!.attempt,
-        now: new Date("2030-01-01T00:00:00.000Z"),
       },
       enabled,
     );
@@ -525,16 +536,20 @@ describe.skipIf(!databaseUrl)("operating execution leases on disposable postgres
         athleteId: lease!.athleteId,
         workerId,
         attempt: lease!.attempt,
-        now: new Date("2030-01-02T00:00:00.000Z"),
       },
       enabled,
     );
+    const afterRenew = await databaseNow();
     const stored = await storedJob(prepared.job.id);
     expect(renewed.attempt).toBe(1);
     expect(again.attempt).toBe(1);
     expect(stored?.attemptCount).toBe(1);
     expect(stored?.state).toBe("running");
     expect(stored?.heartbeatAt).toEqual(again.claimedAt);
+    expect(renewed.claimedAt.getTime()).toBeGreaterThanOrEqual(lease!.claimedAt.getTime());
+    expect(renewed.claimedAt.getTime()).toBeGreaterThanOrEqual(beforeRenew.getTime());
+    expect(again.claimedAt.getTime()).toBeGreaterThanOrEqual(renewed.claimedAt.getTime());
+    expect(again.claimedAt.getTime()).toBeLessThanOrEqual(afterRenew.getTime());
     expect((await eventsFor(prepared.job.id)).filter((event) => event.toState === "running")).toHaveLength(1);
 
     const wrongWorker = await renewOperatingJobLease(
@@ -570,7 +585,6 @@ describe.skipIf(!databaseUrl)("operating execution leases on disposable postgres
         athleteId: consentLease!.athleteId,
         workerId,
         attempt: consentLease!.attempt,
-        now: new Date("2031-01-01T00:00:00.000Z"),
       },
       enabled,
     ).then(
@@ -616,7 +630,6 @@ describe.skipIf(!databaseUrl)("operating execution leases on disposable postgres
         athleteId: tamperedLease!.athleteId,
         workerId,
         attempt: tamperedLease!.attempt,
-        now: new Date("2032-01-01T00:00:00.000Z"),
       },
       enabled,
     ).then(
@@ -627,6 +640,36 @@ describe.skipIf(!databaseUrl)("operating execution leases on disposable postgres
     expect(tamperError?.message).not.toContain(plan.summary);
     expect((await storedJob(tampered.job.id))?.heartbeatAt).toEqual(tamperedLease?.claimedAt);
     expect((await eventsFor(tampered.job.id)).filter((event) => event.toState === "running")).toHaveLength(1);
+  });
+
+  it("does not regress heartbeat_at when a caller supplies an earlier timestamp", async () => {
+    const prepared = await build("lease-clock", "baseline_measurement", "routed");
+    const lease = await claim();
+    expect(lease?.jobId).toBe(prepared.job.id);
+    const renewed = await renewOperatingJobLease(
+      db,
+      {
+        jobId: lease!.jobId,
+        athleteId: lease!.athleteId,
+        workerId,
+        attempt: lease!.attempt,
+      },
+      enabled,
+    );
+    const backdated = {
+      jobId: lease!.jobId,
+      athleteId: lease!.athleteId,
+      workerId,
+      attempt: lease!.attempt,
+      now: new Date("2000-01-01T00:00:00.000Z"),
+    };
+    const afterBackdate = await renewOperatingJobLease(db, backdated, enabled);
+    const stored = await storedJob(prepared.job.id);
+    expect(afterBackdate.claimedAt.getTime()).toBeGreaterThanOrEqual(renewed.claimedAt.getTime());
+    expect(stored?.heartbeatAt?.getTime()).toBeGreaterThanOrEqual(renewed.claimedAt.getTime());
+    expect(stored?.heartbeatAt?.toISOString()).not.toBe("2000-01-01T00:00:00.000Z");
+    expect(stored?.lockedBy).toBe(workerId);
+    expect(stored?.attemptCount).toBe(1);
   });
 
   it("rejects a disabled kill switch and a credential-shaped worker without claiming", async () => {
