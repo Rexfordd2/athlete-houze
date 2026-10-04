@@ -121,6 +121,24 @@ Clerk test sign-in used two synthetic preview users. Passwords, tokens, and full
 
 The repository verify workflow does not deploy production. Production deploy remains manual `workflow_dispatch` on `main` only. The local Windows bash failure in `launch-readiness.test.ts` did not fail this Ubuntu run.
 
+## Fresh confirmation after the preview publish
+
+Read-only checks after the local preview env file was restored. No second deploy was run.
+
+| Check | Result |
+| --- | --- |
+| Latest preview deployment | `6f858817-6699-4e8f-b800-c823c2919231`, created `2026-10-04T18:23:16.68015Z`, version `6ac59f61-612e-4ee5-892f-cde4e9f21aa7`, 100% traffic. No later preview deployment. |
+| Version bindings | `APP_ENV=preview`. `PREVIEW_DATABASE_ASSERTION=confirmed_non_production`. `AH_RECRUITING_TRANSFER_MODE` is absent. |
+| Beta homepage | HTTP 200 in about 5.3s. Static chunk HTTP 200. No production redirect. |
+| Beta health | HTTP 200 in about 1.0s. `appMode=preview`. releaseSha is the mainline candidate. |
+| workers.dev homepage and health | HTTP 200. Same preview SHA. No redirect to the production host. |
+| Sign-in page | HTTP 200 on the beta host. |
+| Production deployments | Latest remains `2e3600a1-ad52-40f3-b0d3-b178573049dd` / version `e8bb470e-8508-4d1e-a745-e7f096432f00` / releaseSha `be7e9a5`. |
+| www health | HTTP 301 to apex, then HTTP 200 with the production SHA. |
+| Pull request | #42 open, mergeable, merge state CLEAN, 9 files, +483/−12. Verify run `37224986132` succeeded. Branch protection API returned 403 on this private repo. |
+
+Hosted Clerk, Recruiting Board, isolation, Graph, and Intelligence results above were taken against this same version. The artifact did not change afterward.
+
 ## MAINLINE PREVIEW VALIDATION
 
 PASS
