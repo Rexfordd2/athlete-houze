@@ -116,8 +116,10 @@ Clerk test sign-in used two synthetic preview users. Passwords, tokens, and full
 | Head | `recovery/mainline-reconciliation-20261003` |
 | Head SHA | `5611aade755e79a9d34d1cff5dba4684cc1c638a` |
 | Merge status | NOT MERGED |
+| Verify workflow | Pass. Run `37224986132`, job `verify`, 6m25s. Typecheck, lint, test, and `npm run build` passed on Ubuntu. |
+| Vercel status | Pass. That status is not the Cloudflare production Worker. |
 
-The repository verify workflow runs typecheck, lint, test, and `npm run build` on pull requests. It does not deploy production. Production deploy remains manual `workflow_dispatch` on `main` only.
+The repository verify workflow does not deploy production. Production deploy remains manual `workflow_dispatch` on `main` only. The local Windows bash failure in `launch-readiness.test.ts` did not fail this Ubuntu run.
 
 ## MAINLINE PREVIEW VALIDATION
 
