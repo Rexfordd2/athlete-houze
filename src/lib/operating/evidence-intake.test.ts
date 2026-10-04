@@ -42,6 +42,7 @@ describe("operating evidence intake", () => {
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .replace(/\/\/.*$/gm, "");
     expect(source).toContain("'held'");
+    expect(source).toContain("'source_attested'");
     expect(source).toContain("operatingRecomputedPlanHashSql");
     expect(source).toContain("validateOperatingToolResult");
     expect(source).not.toContain("'verified'");

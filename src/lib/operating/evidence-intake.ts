@@ -26,6 +26,8 @@ import type { OperatingSourceEnvironment } from "./types";
  *
  * Identity mapping is not created or changed here.
  * The only receipt state written here is held.
+ * An exact replay of the same result returns the stored receipt status.
+ * A later source attestation does not make that replay a conflict.
  *
  * sourceEnvironment is the trusted value stored from adapter
  * configuration. The tool payload cannot choose it.
@@ -51,7 +53,7 @@ export type OperatingEvidenceRecord = {
   athleteId: string;
   receiptId: string;
   integrityHash: string;
-  verificationStatus: "held";
+  verificationStatus: "held" | "source_attested";
   sourceSystem: string;
   sourceEnvironment: OperatingSourceEnvironment;
   executionIdempotencyKey: string;
@@ -328,7 +330,7 @@ async function persistHeldResult(
             WHEN (SELECT integrity_hash FROM preexisting_receipt) IS DISTINCT FROM ${integrityHash}::text
               OR (SELECT job_id FROM preexisting_receipt) IS DISTINCT FROM (SELECT id FROM eligible)
               OR (SELECT athlete_id FROM preexisting_receipt) IS DISTINCT FROM (SELECT athlete_id FROM eligible)
-              OR (SELECT verification_status FROM preexisting_receipt) IS DISTINCT FROM 'held'
+              OR (SELECT verification_status FROM preexisting_receipt) NOT IN ('held', 'source_attested')
             THEN 'evidence_conflict'
             ELSE 'replay'
           END AS action,
@@ -371,7 +373,11 @@ async function persistHeldResult(
         decision.action,
         decision.receipt_id,
         (SELECT count(*)::int FROM updated_job) AS updated_count,
-        (SELECT result_ref->'execution'->>'sourceEnvironment' FROM eligible) AS source_environment
+        (SELECT result_ref->'execution'->>'sourceEnvironment' FROM eligible) AS source_environment,
+        CASE
+          WHEN (SELECT count(*) FROM inserted_receipt) = 1 THEN 'held'
+          ELSE (SELECT verification_status FROM preexisting_receipt)
+        END AS verification_status
       FROM decision
     `);
     const row = statementRows(recorded)[0];
@@ -384,11 +390,13 @@ async function persistHeldResult(
     }
     const receiptId = asText(row?.receipt_id);
     const sourceEnvironment = operatingSourceEnvironment(row?.source_environment);
+    const verificationStatus = row?.verification_status;
     if (
       (action !== "record" && action !== "replay") ||
       !receiptId ||
       sourceEnvironment !== stored.sourceEnvironment ||
-      (action === "record" && asInt(row?.updated_count) !== 1)
+      (verificationStatus !== "held" && verificationStatus !== "source_attested") ||
+      (action === "record" && (asInt(row?.updated_count) !== 1 || verificationStatus !== "held"))
     ) {
       throw new OperatingEvidenceError("Evidence result was not recorded", "evidence_failed");
     }
@@ -397,7 +405,7 @@ async function persistHeldResult(
       athleteId: stored.athleteId,
       receiptId,
       integrityHash,
-      verificationStatus: "held",
+      verificationStatus,
       sourceSystem: stored.sourceSystem,
       sourceEnvironment,
       executionIdempotencyKey: stored.executionIdempotencyKey,
