@@ -47,10 +47,16 @@ describe("operating evidence attestation contract", () => {
     expect(candidate.consent).toEqual({ sharingScope: "internal" });
     expect(JSON.stringify(candidate)).not.toContain("athleteConsent");
     expect(candidate.sourceEnvironment).toBe("staging");
+    expect(candidate.provenance).toMatchObject({
+      sourceReferences: [{ type: "gamespeed", id: "evt-round-1" }],
+    });
     if (validated.ok) {
       expect(validated.data.provenance.verificationStatus).toBe("source_attested");
       expect(validated.data.provenance.sourceRecordId).toBe("evt-round-1");
       expect(validated.data.provenance.correlationId).toBe(correlationId);
+      expect(validated.data.provenance.sourceReferences).toEqual([
+        { type: "gamespeed", id: "evt-round-1" },
+      ]);
     }
   });
 

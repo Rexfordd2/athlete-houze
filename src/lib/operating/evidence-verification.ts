@@ -457,7 +457,7 @@ export function candidateOperatingAppReport(input: {
       sourceRecordId: input.result.eventId,
       correlationId: input.correlationId,
       verificationStatus: "source_attested",
-      sourceReferences: [{ type: "source", id: input.result.eventId }],
+      sourceReferences: [{ type: input.result.sourceSystem, id: input.result.eventId }],
     },
     consent: { sharingScope: "internal" },
   };
