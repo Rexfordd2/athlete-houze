@@ -49,9 +49,18 @@ describe("production deploy workflow", () => {
     ).toBe(true);
     expect(workflow.stepNames).toContain("Guard production dispatch to main");
     expect(deploySource).toContain("Production dispatch is only allowed from main");
-    expect(deploySource).toContain("health.dbReachable !== true");
-    expect(deploySource).toContain("health.launchReady !== true");
-    expect(deploySource).toContain("authenticatedWorkflowReady");
+    expect(deploySource).toContain("node scripts/verify-production-release.mjs");
+    const smokeSource = readFileSync(
+      path.join(process.cwd(), "scripts/verify-production-release.mjs"),
+      "utf8",
+    );
+    expect(smokeSource).toContain("health.dbReachable !== true");
+    expect(smokeSource).toContain("health.launchReady !== true");
+    expect(smokeSource).toContain("authenticatedWorkflowReady");
+    expect(smokeSource).toContain("health?.releaseSha === expectedSha");
+    expect(smokeSource.indexOf("waitForReleasedHealth")).toBeLessThan(
+      smokeSource.indexOf("/opportunity-scan"),
+    );
     expect(deploySource).toMatch(/environment:\s*production/);
     expect(deploySource).toContain("Verify required deployment configuration");
   });
