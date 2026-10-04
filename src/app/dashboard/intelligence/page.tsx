@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db, withDbTimeout } from "@/db/client";
+import { databaseOperationDeadlineMs } from "@/db/loopback-connect-timeout";
 import { AthleteSurfaceState } from "@/components/athlete-houze/AthleteSurfaceState";
 import { RetrySurfaceButton } from "@/components/athlete-houze/RetrySurfaceButton";
 import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
@@ -43,7 +44,7 @@ async function safeAssemble(
         viewerRole,
         persist: false,
       }),
-      8_000,
+      databaseOperationDeadlineMs(process.env.DATABASE_URL, 8_000),
       "intelligence assemble",
     );
     return {
@@ -121,7 +122,7 @@ export default async function IntelligencePage({
         athleteId: access.athleteId,
         userId: access.user.id,
       }),
-      8_000,
+      databaseOperationDeadlineMs(process.env.DATABASE_URL, 8_000),
       "intelligence next step",
     ).catch(() => null),
     canWriteAutopilotForAthlete(access.athleteId),
