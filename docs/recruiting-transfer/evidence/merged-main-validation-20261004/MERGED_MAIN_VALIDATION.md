@@ -95,6 +95,22 @@ No migration was executed.
 
 NOT REQUIRED
 
+## Reconfirmation on 2026-10-07
+
+The merge commit was already on `origin/main` before this check. It was not merged again. Preview was not republished because the current deployment was still the merged-main release.
+
+| Check | Result |
+| --- | --- |
+| `origin/main` | `13e4a6569e53cae67586374dacc467384ed4d905` |
+| Candidate ancestry | `5611aade` is an ancestor. Trees remain `fb5eab57`. |
+| Preview deployment | Still `0d821b9a-9489-48ed-9940-442c583aa398`, version `53b104a6-adea-4525-b0f2-2257ee158193`, 100% traffic. No later preview deployment. |
+| Preview health | Beta and workers.dev HTTP 200, `appMode=preview`, releaseSha is the merged main SHA. A single beta probe reported the database unreachable, then three immediate retries on both hosts reported it reachable. |
+| Runtime bindings | `APP_ENV=preview`. Database assertion `confirmed_non_production`. Transfer mode absent. |
+| Account A | Signed in. Dashboard loaded. Best 25 for session prefix `53b7bbd1` still had 1 source-verified row and 24 needs-review rows. Graph identity was WR / TX, class 2027. Sources listed Recruiting Board. Intelligence brief was labeled deterministic at 2026-10-07 19:48 UTC-7. |
+| Account B | Signed in after Account A signed out. Account A's board returned Not found, with actions paused and no status controls. Graph identity was QB / CA. |
+| Account A retention | After signing back in, the same board still had 1 source-verified row and 24 needs-review rows. |
+| Production | Latest deployment remains `2e3600a1-ad52-40f3-b0d3-b178573049dd`, version `e8bb470e-8508-4d1e-a745-e7f096432f00`, releaseSha `be7e9a5`. Apex and www health stayed HTTP 200. |
+
 ## MERGED MAIN VALIDATION
 
 PASS
