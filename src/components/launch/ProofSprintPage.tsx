@@ -3,75 +3,66 @@ import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import {
   COMPLIMENTARY_TEAM_ACCESS,
+  CONSULTING,
+  FREE_ATHLETE_ACCESS,
   GUIDED_BETA_LABEL,
   OPPORTUNITY_SCAN,
   PRICE_TEST_GATE,
   PROOF_SPRINT,
+  PROOF_SPRINT_PREMIUM_TRIAL,
   PROHIBITED_PROMISES,
 } from "@/lib/launch";
 
 interface ProofSprintPageProps {
-  checkoutHref: string | null;
   reservationHref: string | null;
   complimentaryHref: string | null;
 }
 
 const DELIVERY_STEPS = [
-  ["01", "Complete intake and consent", COMPLIMENTARY_TEAM_ACCESS.clockTrigger],
-  ["02", "Human quality check", "A guided-beta operator reviews the FitMap, shortlist, proof gaps, and family-facing language. Drafts are not labeled manually checked until that approval."],
-  ["03", "Receive and review", "The family receives the sprint package and a 20-minute review within the delivery window. Scheduling is requested, never faked."],
+  ["01", "Review intake and consent", "Complete private intake and required guardian consent. The operator confirms capacity before accepting the case."],
+  ["02", "Human quality check", "A guided-beta operator reviews each FitMap, shortlist, proof gap, and family-facing deliverable. Drafts are not represented as verified."],
+  ["03", "Deliver and review", "The 72-hour delivery window begins on operator acceptance after required intake and consent. A 20-minute review is included."],
 ] as const;
 
 export function ProofSprintPage({
-  checkoutHref,
   reservationHref,
   complimentaryHref,
 }: ProofSprintPageProps) {
-  const primaryHref = complimentaryHref ?? reservationHref;
-  const primaryLabel = complimentaryHref
-    ? "Request a complimentary team case"
-    : "Request a founding slot";
-
   return (
     <ProductChrome>
       <div className="mx-auto max-w-6xl space-y-8 overflow-x-hidden px-4 py-28 sm:px-6">
         <header className="space-y-5">
           <div className="flex flex-wrap gap-2 font-hud text-[10px] uppercase tracking-[0.2em]">
-            <span className="rounded-sm border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-emerald-200">
-              {COMPLIMENTARY_TEAM_ACCESS.label}
-            </span>
-            <span className="rounded-sm border border-electric/40 bg-electric/10 px-3 py-1 text-electric">
-              Delivered within {PROOF_SPRINT.deliveryHours} hours after acceptance
+            <span className="rounded-sm border border-gold/40 bg-gold/10 px-3 py-1 text-gold">
+              {PROOF_SPRINT.priceLabel} · {GUIDED_BETA_LABEL}
             </span>
             <span className="rounded-sm border border-white/20 px-3 py-1 text-white/80">
-              {GUIDED_BETA_LABEL}
+              In-person transactions only
             </span>
           </div>
           <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">
-            Athlete Houze · First-team cohort
+            Athlete Houze · Guided athlete development
           </p>
           <h1 className="max-w-4xl font-display text-4xl leading-tight text-white md:text-6xl">
-            {PROOF_SPRINT.name}
+            You have already started the journey. We help you see what comes next.
           </h1>
           <p className="max-w-3xl text-base leading-relaxed text-muted md:text-lg">
-            A focused, partially manual sprint that turns recruiting information into checked proof,
-            a practical shortlist, and the next 14 days of action. It is not an automated recruiting
-            service and does not promise results. The founder’s current team and
-            participating parents use the complimentary access path. Payment does not block saving
-            or deliverables for that approved cohort.
+            The {PROOF_SPRINT.name} builds on the work your family has already done.
+            We review existing evidence, identify overlooked steps, and give you a practical
+            plan. This is a partially manual, human-checked service, not a recruiting guarantee.
           </p>
           <div className="flex flex-wrap gap-3">
-            {primaryHref ? (
+            {reservationHref ? (
               <a
-                href={primaryHref}
+                href={reservationHref}
                 className="inline-flex min-h-11 items-center rounded-lg bg-gradient-to-r from-gold to-gold-dark px-6 py-3 font-hud text-xs uppercase tracking-wider text-carbon transition hover:shadow-[0_0_24px_rgba(201,169,98,0.4)] focus-ring"
-                data-proof-sprint-checkout={checkoutHref ? "hosted" : "manual"}
+                data-proof-sprint-checkout="in-person"
               >
-                {primaryLabel}
+                Arrange an in-person Proof Sprint conversation
               </a>
             ) : (
               <span className="inline-flex min-h-11 items-center rounded-lg border border-orange-500/40 bg-orange-500/10 px-6 py-3 font-hud text-xs uppercase tracking-wider text-orange-100">
-                Reservations temporarily unavailable
+                In-person booking temporarily unavailable
               </span>
             )}
             <PrefetchSafeLink
@@ -82,17 +73,18 @@ export function ProofSprintPage({
             </PrefetchSafeLink>
           </div>
           <p className="max-w-3xl text-xs leading-relaxed text-white/65">
-            For athletes ages 13–17, a parent or legal guardian must initiate and participate.
-            The current sprint is unavailable for athletes under 13. Hosted checkout stays off for
-            this release. The {PROOF_SPRINT.priceLabel} commercial offer remains available later
-            and is not the first-team onboarding path.
+            Athlete Houze entry and public GameSpeed are free
+            {FREE_ATHLETE_ACCESS.purchaseRequired ? "." : " — no Proof Sprint purchase required."}
+            For ages 13–17, a parent or legal guardian must initiate and participate.
+            The current sprint is unavailable for children under 13. Payment is arranged
+            in person, not through an online checkout on this page.
           </p>
         </header>
 
         <GlassPanel className="space-y-5 p-6">
           <div>
-            <p className="font-hud text-[10px] uppercase tracking-[0.2em] text-gold">Included</p>
-            <h2 className="mt-2 font-display text-3xl text-white">One complete proof package</h2>
+            <p className="font-hud text-[10px] uppercase tracking-[0.2em] text-gold">Included in the $150 Proof Sprint</p>
+            <h2 className="mt-2 font-display text-3xl text-white">One complete athlete proof package</h2>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {PROOF_SPRINT.deliverables.map((item) => (
@@ -113,11 +105,30 @@ export function ProofSprintPage({
           ))}
         </div>
 
+        <GlassPanel className="space-y-4 p-6">
+          <h2 className="font-display text-2xl text-white">
+            {PROOF_SPRINT_PREMIUM_TRIAL.durationDays}-day premium companion access
+          </h2>
+          <p className="text-sm leading-relaxed text-muted">
+            The proposed Proof Sprint package includes premium Athlete Houze Intelligence and
+            trial access to Vanta and NIL Roster after those accounts and permissions are
+            independently verified. Cross-app trial provisioning is still being validated;
+            it is not yet available as a guaranteed live benefit. The trial clock must not
+            start until the verified access is activated, and there is no automatic renewal.
+            Free Athlete Houze entry and public GameSpeed remain available afterward.
+          </p>
+          <p className="text-sm leading-relaxed text-muted">
+            Additional individual consulting is {CONSULTING.priceLabel}, arranged separately.
+            The Proof Sprint already includes its own 20-minute review.
+          </p>
+        </GlassPanel>
+
         <GlassPanel className="space-y-4 border border-orange-500/30 bg-orange-500/5 p-6">
           <h2 className="font-display text-2xl text-white">Clear boundary: no outcome promises</h2>
           <p className="text-sm leading-relaxed text-muted">
-            Athlete Houze provides organization, research assistance, proof preparation, and a
-            reviewed action plan. The sprint does not promise or guarantee any of the following:
+            Athlete Houze provides organization, research assistance, proof preparation, and
+            a reviewed action plan. No scholarship, coach response, roster place, NIL deal,
+            improvement, or income outcome is guaranteed.
           </p>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {PROHIBITED_PROMISES.map((item) => (
@@ -129,20 +140,17 @@ export function ProofSprintPage({
         </GlassPanel>
 
         <GlassPanel className="space-y-4 p-6">
-          <h2 className="font-display text-2xl text-white">Future commercial offer</h2>
-          <p className="max-w-3xl text-sm leading-relaxed text-muted">
-            The later paid price remains {PROOF_SPRINT.priceLabel}. Athlete Houze will test $199
-            only after at least {PRICE_TEST_GATE.minimumPaidAthletes} paid athletes, a refund rate
-            below 7%, and 100% on-time delivery. That commercial path is preserved separately and
-            is not required for the approved first-team cohort.
+          <h2 className="font-display text-2xl text-white">Existing founding-team access</h2>
+          <p className="text-sm leading-relaxed text-muted">
+            The founder&apos;s approved first-team cohort retains {COMPLIMENTARY_TEAM_ACCESS.label.toLowerCase()} access;
+            saving a free Opportunity Scan does not make someone eligible for a complimentary
+            Proof Sprint. The separate in-person paid price is {PROOF_SPRINT.priceLabel}.
+            A future price test is considered only after {PRICE_TEST_GATE.minimumPaidAthletes} paid athletes
+            and the documented refund and on-time delivery gates.
           </p>
-          {checkoutHref ? (
-            <a href={checkoutHref} className="inline-flex min-h-11 items-center font-hud text-xs uppercase tracking-wider text-gold">
-              Open hosted checkout
-            </a>
-          ) : reservationHref && complimentaryHref ? (
-            <a href={reservationHref} className="inline-flex min-h-11 items-center font-hud text-xs uppercase tracking-wider text-white/70 hover:text-gold">
-              Request the future paid slot instead
+          {complimentaryHref ? (
+            <a href={complimentaryHref} className="inline-flex min-h-11 items-center font-hud text-xs uppercase tracking-wider text-white/70 hover:text-gold">
+              Existing approved team: request your complimentary case
             </a>
           ) : null}
         </GlassPanel>
