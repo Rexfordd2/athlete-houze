@@ -232,8 +232,10 @@ export async function recordProofSprintOfflinePayment(input: {
   return withSchemaReadiness(async () => {
     const db = getDb();
     const [existing] = await db.select().from(foundingAthletePackages)
-      .where(eq(foundingAthletePackages.athleteId, input.athleteId))
-      .orderBy(desc(foundingAthletePackages.createdAt))
+      .where(and(
+        eq(foundingAthletePackages.athleteId, input.athleteId),
+        eq(foundingAthletePackages.packageKey, PROOF_SPRINT.packageKey),
+      ))
       .limit(1);
     if (!existing || existing.packageKey !== PROOF_SPRINT.packageKey) {
       throw new Error("Paid Proof Sprint case not found.");
