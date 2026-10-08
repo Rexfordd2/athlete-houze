@@ -25,7 +25,7 @@ describe("paid operator Proof Sprint lifecycle", () => {
     });
     expect(done.operatorAcceptedAt).toBe("2026-10-08T14:00:00.000Z");
     expect(done.dueAt).toBe("2026-10-11T14:00:00.000Z");
-    expect(acceptCommercialCase(done)).toBe(done);
+    expect(acceptCommercialCase(done, {})).toBe(done);
     expect(acceptComplimentaryCase(approved)).toBe(approved);
   });
 
@@ -36,7 +36,7 @@ describe("paid operator Proof Sprint lifecycle", () => {
       intakeCompletedAt: "2026-10-08T13:00:00Z",
     });
     expect(canOperatorAccept(noConsent)).toBe(false);
-    expect(acceptCommercialCase(noConsent)).toBe(noConsent);
+    expect(acceptCommercialCase(noConsent, {})).toBe(noConsent);
     expect(computeClock({ state: noConsent }).dueAt).toBeNull();
   });
 
