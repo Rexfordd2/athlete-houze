@@ -3,6 +3,8 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { getOwnershipStore } from "@/lib/auth";
+import { PROOF_SPRINT } from "@/lib/launch";
+import { requireCommercialProofSprintEligibility } from "@/lib/launch-fulfillment/commercial-eligibility";
 import {
   requireAthleteWriteAccess,
   requireAuthenticatedOperator,
@@ -10,6 +12,7 @@ import {
 import { redactProductionError } from "@/lib/dev/mvp-guards";
 import {
   acceptComplimentaryCase,
+  acceptCommercialCase,
   approveDeliverable,
   markDelivered,
   recordReviewScheduled,
@@ -18,7 +21,9 @@ import {
   type DeliverableKey,
 } from "@/lib/launch-fulfillment/lifecycle";
 import {
+  createPendingCommercialProofSprintCase,
   getProofSprintCaseForAthlete,
+  recordProofSprintOfflinePayment,
   saveProofSprintCaseState,
 } from "@/lib/launch-fulfillment/store";
 
@@ -42,8 +47,8 @@ export async function acceptComplimentaryProofSprintCaseAction(packageAthleteId:
     const store = getOwnershipStore();
     const operator = await requireAuthenticatedOperator(store, await operatorTokens());
     const current = await getProofSprintCaseForAthlete(packageAthleteId);
-    if (!current) {
-      return { success: false as const, error: "Proof Sprint case not found." };
+    if (!current || current.paymentStatus !== "comped" || current.state.accessPath !== "complimentary_team") {
+      return { success: false as const, error: "No approved complimentary team case exists." };
     }
     const next = acceptComplimentaryCase(current.state, { acceptedAt: new Date() });
     if (next === current.state) {
@@ -62,6 +67,97 @@ export async function acceptComplimentaryProofSprintCaseAction(packageAthleteId:
       success: false as const,
       error: redactProductionError(err, "Could not accept this case."),
     };
+  }
+}
+
+/** Protected: only a signed-in operator can enroll a paid case. */
+export async function createCommercialProofSprintCaseAction(athleteId: string) {
+  try {
+    const operator = await requireAuthenticatedOperator(getOwnershipStore(), await operatorTokens());
+    await requireCommercialProofSprintEligibility(athleteId);
+    const current = await createPendingCommercialProofSprintCase({ athleteId });
+    if (!current) return { success: false as const, error: "Unable to create paid case." };
+    revalidateProofSprint();
+    return { success: true as const, packageId: current.packageId, operatorId: operator.id };
+  } catch (err) {
+    return { success: false as const, error: redactProductionError(err, "Could not create paid case.") };
+  }
+}
+
+/**
+ * The operator must independently verify settlement and retain the
+ * external receipt; typing a reference alone is NOT proof of payment.
+ */
+export async function recordCommercialProofSprintPaymentAction(input: {
+  athleteId: string;
+  method: "cash" | "card_present" | "bank_transfer";
+  reference: string;
+  confirmedSettled: boolean;
+}) {
+  try {
+    const operator = await requireAuthenticatedOperator(getOwnershipStore(), await operatorTokens());
+    if (input.confirmedSettled !== true) {
+      return { success: false as const, error: "Confirm the full $150 settled in-person payment first." };
+    }
+    await requireCommercialProofSprintEligibility(input.athleteId);
+    const current = await recordProofSprintOfflinePayment({
+      athleteId: input.athleteId,
+      amountCents: PROOF_SPRINT.priceCents,
+      method: input.method,
+      reference: input.reference,
+      recordedBy: operator.id,
+    });
+    revalidateProofSprint();
+    return { success: true as const, paymentStatus: current.paymentStatus };
+  } catch (err) {
+    return { success: false as const, error: redactProductionError(err, "Could not record in-person payment.") };
+  }
+}
+
+/**
+ * The paid 72-hour fulfillment clock starts only after settled offline
+ * payment, current consent, complete operator-reviewed intake, and an
+ * explicit acceptance. This does NOT activate Vanta or NIL Roster.
+ */
+export async function acceptCommercialProofSprintCaseAction(input: {
+  athleteId: string;
+  intakeReviewed: boolean;
+}) {
+  try {
+    const operator = await requireAuthenticatedOperator(getOwnershipStore(), await operatorTokens());
+    if (input.intakeReviewed !== true) {
+      return { success: false as const, error: "Review required intake before accepting." };
+    }
+    await requireCommercialProofSprintEligibility(input.athleteId);
+    const current = await getProofSprintCaseForAthlete(input.athleteId);
+    if (
+      !current ||
+      current.state.accessPath !== "commercial_reservation" ||
+      current.paymentStatus !== "paid_offline"
+    ) {
+      return { success: false as const, error: "A settled in-person payment is required." };
+    }
+    if (current.state.operatorAcceptedAt || current.state.deliveredAt) {
+      return { success: false as const, error: "This paid case was already accepted." };
+    }
+    const now = new Date();
+    const next = acceptCommercialCase({
+      ...current.state,
+      intakeCompletedAt: current.state.intakeCompletedAt ?? now.toISOString(),
+      consentCompletedAt: now.toISOString(),
+    }, { acceptedAt: now });
+    if (next === current.state || !next.dueAt) {
+      return { success: false as const, error: "Paid case could not be accepted." };
+    }
+    await saveProofSprintCaseState({
+      packageId: current.packageId,
+      state: next,
+      packageStatus: "active",
+    });
+    revalidateProofSprint();
+    return { success: true as const, dueAt: next.dueAt, acceptedBy: operator.id };
+  } catch (err) {
+    return { success: false as const, error: redactProductionError(err, "Could not accept paid case.") };
   }
 }
 
