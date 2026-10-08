@@ -15,8 +15,10 @@ export const OPPORTUNITY_SCAN = {
 
 export const PROOF_SPRINT = {
   name: "Founding Athlete Proof Sprint",
-  priceCents: 14_900,
-  priceLabel: "$149 one-time",
+  priceCents: 15_000,
+  priceLabel: "$150 one-time · in person",
+  premiumTrialDays: 60,
+  automaticRenewal: false,
   deliveryHours: 72,
   route: "/proof-sprint",
   packageKey: "founding-athlete-proof-sprint",
@@ -49,7 +51,7 @@ export const PROHIBITED_PROMISES = [
 ] as const;
 
 export const PRICE_TEST_GATE = {
-  currentPriceCents: 14_900,
+  currentPriceCents: 15_000,
   nextPriceCents: 19_900,
   minimumPaidAthletes: 25,
   refundRateMustBeBelow: 0.07,
@@ -58,3 +60,27 @@ export const PRICE_TEST_GATE = {
 
 export const GUIDED_BETA_LABEL = "Guided beta";
 
+
+/** Free access is permanent; extra consulting is purchased separately. */
+export const FREE_ATHLETE_ACCESS = {
+  athleteHouzeBasic: true,
+  gameSpeedPublic: true,
+  purchaseRequired: false,
+} as const;
+
+export const CONSULTING = {
+  priceCentsPerHour: 6_500,
+  priceLabel: "$65/hour",
+  paymentCollection: "in_person",
+  includedWithProofSprint: false,
+} as const;
+
+export const PROOF_SPRINT_PREMIUM_TRIAL = {
+  planCode: "proof_sprint_trial",
+  durationDays: PROOF_SPRINT.premiumTrialDays,
+  starts: "after independently verified cross-app activation",
+  partnerApps: ["vanta", "nil_roster"] as const,
+  premiumIntelligenceEntitlement: "intelligence.cross_source",
+  renewal: "none",
+  provisioned: false,
+} as const;

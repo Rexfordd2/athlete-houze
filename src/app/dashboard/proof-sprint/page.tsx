@@ -30,7 +30,7 @@ export default async function ProofSprintFamilyPage() {
       <AthleteSurfaceState
         kind="empty"
         title="No Proof Sprint case yet"
-        body="Save your Opportunity Scan after account and required consent. Approved first-team cases are complimentary — payment is not required."
+        body="Your free Opportunity Scan and account do not automatically create a paid Proof Sprint. Approved first-team cases remain complimentary; other families can request an in-person $150 Proof Sprint." 
       >
         <Link
           href="/opportunity-scan"
@@ -56,7 +56,7 @@ export default async function ProofSprintFamilyPage() {
         <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">Guided beta</p>
         <h1 className="font-display text-3xl text-white">{PROOF_SPRINT.name}</h1>
         <p className="text-sm text-muted">
-          {athlete?.displayName ?? "Athlete"} · {lifecycle.replaceAll("_", " ")} · complimentary team case
+          {athlete?.displayName ?? "Athlete"} · {lifecycle.replaceAll("_", " ")} · {stored.paymentStatus === "comped" ? "complimentary team case" : stored.paymentStatus === "paid_offline" ? "in-person payment recorded" : "payment pending"}
         </p>
       </header>
 

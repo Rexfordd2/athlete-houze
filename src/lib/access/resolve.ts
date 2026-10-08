@@ -28,8 +28,15 @@ export type ResolvedAccess = {
 
 export function grantIsEffective(grant: AccessGrant, now = new Date()): boolean {
   if (grant.status !== "active") return false;
-  if (grant.startsAt && Date.parse(grant.startsAt) > now.getTime()) return false;
-  if (grant.endsAt && Date.parse(grant.endsAt) < now.getTime()) return false;
+  // Invalid dates fail closed. An end timestamp is exclusive.
+  if (grant.startsAt) {
+    const start = Date.parse(grant.startsAt);
+    if (!Number.isFinite(start) || start > now.getTime()) return false;
+  }
+  if (grant.endsAt) {
+    const end = Date.parse(grant.endsAt);
+    if (!Number.isFinite(end) || end <= now.getTime()) return false;
+  }
   return true;
 }
 

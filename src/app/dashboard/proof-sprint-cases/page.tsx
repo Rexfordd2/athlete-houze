@@ -89,7 +89,7 @@ export default async function ProofSprintCasesPage() {
                     {athlete?.displayName ?? "Athlete"}
                   </p>
                   <p className="text-sm text-muted">
-                    {entry.lifecycle.replaceAll("_", " ")} · {entry.paymentStatus} · payment not required
+                    {entry.lifecycle.replaceAll("_", " ")} · {entry.paymentStatus} · {entry.paymentStatus === "comped" ? "complimentary case" : "in-person payment tracking"}
                   </p>
                 </div>
                 <dl className="grid gap-2 text-sm sm:grid-cols-2">
