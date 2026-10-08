@@ -26,7 +26,7 @@ describe("paid operator Proof Sprint lifecycle", () => {
     expect(done.operatorAcceptedAt).toBe("2026-10-08T14:00:00.000Z");
     expect(done.dueAt).toBe("2026-10-11T14:00:00.000Z");
     expect(acceptCommercialCase(done, {})).toBe(done);
-    expect(acceptComplimentaryCase(approved)).toBe(approved);
+    expect(acceptComplimentaryCase(approved, {})).toBe(approved);
   });
 
   it("does not start a paid deadline from payment alone", () => {
