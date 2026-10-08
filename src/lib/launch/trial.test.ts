@@ -50,12 +50,14 @@ describe("in-person Proof Sprint commercial contract", () => {
   it("starts a 60-day candidate grant only when every independent check passes", () => {
     expect(readyForProofSprintTrial(evidence)).toBe(true);
     const grant = buildCandidateProofSprintTrialGrant({
-      subjectUserId: "account-1",
+      subjectAthleteId: "athlete-1",
       activatedAt: "2026-10-08T20:00:00.000Z",
       evidence,
     });
     expect(grant).not.toBeNull();
     expect(grant?.planCode).toBe("proof_sprint_trial");
+    expect(grant?.subjectType).toBe("athlete");
+    expect(grant?.subjectId).toBe("athlete-1");
     expect(grant?.startsAt).toBe("2026-10-08T20:00:00.000Z");
     expect(grant?.endsAt).toBe("2026-12-07T20:00:00.000Z");
     const during = resolveEntitlements({
@@ -85,7 +87,7 @@ describe("in-person Proof Sprint commercial contract", () => {
     { label: "no operator review", change: { independentlyReviewedByOperator: false } },
   ])("fails closed for $label", ({ change }) => {
     expect(buildCandidateProofSprintTrialGrant({
-      subjectUserId: "account-1",
+      subjectAthleteId: "athlete-1",
       activatedAt: "2026-10-08T20:00:00Z",
       evidence: { ...evidence, ...change },
     })).toBeNull();
@@ -93,12 +95,12 @@ describe("in-person Proof Sprint commercial contract", () => {
 
   it("rejects missing identity and malformed activation times", () => {
     expect(buildCandidateProofSprintTrialGrant({
-      subjectUserId: " ",
+      subjectAthleteId: " ",
       activatedAt: "2026-10-08T20:00:00Z",
       evidence,
     })).toBeNull();
     expect(buildCandidateProofSprintTrialGrant({
-      subjectUserId: "account-1",
+      subjectAthleteId: "athlete-1",
       activatedAt: "not-a-date",
       evidence,
     })).toBeNull();

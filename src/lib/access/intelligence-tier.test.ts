@@ -34,10 +34,18 @@ describe("Athlete Intelligence tier isolation", () => {
   it("preserves approved existing complimentary cohort access", () => {
     expect(intelligenceTierForGrants({
       grants: [],
-      complimentaryCase: { paymentStatus: "comped", state: { accessPath: "complimentary_team" } },
+      complimentaryCase: { paymentStatus: "comped", state: { accessPath: "complimentary_team", operatorAcceptedAt: "2026-09-06T13:00:00Z" } },
       now: date,
     })).toBe("premium");
   });
+  it("does not grant premium access for unaccepted automatically created comped offers", () => {
+    expect(intelligenceTierForGrants({
+      grants: [],
+      complimentaryCase: { paymentStatus: "comped", state: { accessPath: "complimentary_team", operatorAcceptedAt: null } },
+      now: date,
+    })).toBe("basic");
+  });
+
   it("never grants to a comped commercial case, refunded case, or mere unpaid note", () => {
     for (const paymentStatus of ["refunded", "not_collected", "paid_offline"]) {
       expect(intelligenceTierForGrants({

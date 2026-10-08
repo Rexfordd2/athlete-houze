@@ -34,21 +34,22 @@ export function readyForProofSprintTrial(evidence: VerifiedTrialEvidence): boole
  * No DB mutations and no money movement. Dates are absolute 60 x 24h days.
  * The operator must verify the paid package, relationship and partner access
  * separately; no public or athlete-controlled endpoint may call this directly.
+ * Grants attach to one athlete, not the payer\u0027s account and unrelated siblings.
  */
 export function buildCandidateProofSprintTrialGrant(input: {
-  subjectUserId: string;
+  subjectAthleteId: string;
   activatedAt: string;
   evidence: VerifiedTrialEvidence;
 }): AccessGrant | null {
-  const subjectUserId = input.subjectUserId.trim();
+  const subjectAthleteId = input.subjectAthleteId.trim();
   const millis = Date.parse(input.activatedAt);
-  if (!subjectUserId || !Number.isFinite(millis)) return null;
+  if (!subjectAthleteId || !Number.isFinite(millis)) return null;
   if (!readyForProofSprintTrial(input.evidence)) return null;
   const expiry = millis + PROOF_SPRINT_PREMIUM_TRIAL.durationDays * 24 * 60 * 60 * 1000;
   if (!Number.isFinite(expiry)) return null;
   return {
-    subjectType: "user",
-    subjectId: subjectUserId,
+    subjectType: "athlete",
+    subjectId: subjectAthleteId,
     planCode: PROOF_SPRINT_PREMIUM_TRIAL.planCode,
     status: "active",
     source: "trial",

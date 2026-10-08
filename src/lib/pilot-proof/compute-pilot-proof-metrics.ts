@@ -50,10 +50,11 @@ export async function computePilotProofMetrics(
         ? []
         : await db.select().from(foundingAthletePackages);
 
-  const paidStatuses = ["deposit_recorded", "paid_offline", "comped"] as const;
-  const paidAthletesCount = packages.filter((p) =>
-    paidStatuses.includes(p.paymentStatus as (typeof paidStatuses)[number]),
-  ).length;
+  // Count unique athletes with an explicitly settled, non-comped payment.
+  // A deposit is money received but not a completed paid package.
+  const paidAthletesCount = new Set(
+    packages.filter((p) => p.paymentStatus === "paid_offline").map((p) => p.athleteId),
+  ).size;
 
   const interestedAthletesCount = packages.filter((p) =>
     ["offered", "interested", "reserved"].includes(p.status),

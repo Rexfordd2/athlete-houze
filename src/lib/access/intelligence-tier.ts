@@ -7,22 +7,23 @@ import {
 export type AthleteIntelligenceTier = "basic" | "premium";
 
 /**
- * Complimentary first-team cases are grandfathered for their already-shipped
+ * Only operator-accepted complimentary first-team cases are grandfathered for their already-shipped
  * Intelligence experience. Neither merely saving a free scan nor recording
  * a payment note creates an entitlement.
  */
 export function isGrandfatheredIntelligenceCase(
-  sprint: { paymentStatus: string; state: { accessPath: string } } | null,
+  sprint: { paymentStatus: string; state: { accessPath: string; operatorAcceptedAt?: string | null } } | null,
 ): boolean {
   return (
     sprint?.paymentStatus === "comped" &&
-    sprint.state.accessPath === "complimentary_team"
+    sprint.state.accessPath === "complimentary_team" &&
+    Boolean(sprint.state.operatorAcceptedAt)
   );
 }
 
 export function intelligenceTierForGrants(input: {
   grants: AccessGrant[];
-  complimentaryCase: { paymentStatus: string; state: { accessPath: string } } | null;
+  complimentaryCase: { paymentStatus: string; state: { accessPath: string; operatorAcceptedAt?: string | null } } | null;
   now?: Date;
 }): AthleteIntelligenceTier {
   const effective = resolveEntitlements({
