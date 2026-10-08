@@ -72,7 +72,9 @@ export default async function ProofSprintFamilyPage() {
               : "after operator acceptance"}
           </p>
         ) : (
-          <p className="text-sm text-white/85">{COMPLIMENTARY_TEAM_ACCESS.clockTrigger}</p>
+          <p className="text-sm text-white/85">{stored.state.accessPath === "commercial_reservation"
+            ? "The 72-hour clock begins after a verified in-person payment, reviewed intake, current consent, and operator acceptance."
+            : COMPLIMENTARY_TEAM_ACCESS.clockTrigger}</p>
         )}
       </GlassPanel>
 

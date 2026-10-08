@@ -282,7 +282,7 @@ export function familyNextAction(lifecycle: LaunchLifecycle): {
     case "awaiting_acceptance":
       return {
         title: "Waiting for operator acceptance",
-        reason: COMPLIMENTARY_TEAM_ACCESS.clockTrigger,
+        reason: "The 72-hour delivery clock begins after complete intake, current consent and operator acceptance. Paid cases also require verified in-person payment.",
         href: "/dashboard",
       };
     case "in_review":

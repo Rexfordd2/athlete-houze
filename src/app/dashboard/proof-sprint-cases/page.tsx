@@ -66,8 +66,8 @@ export default async function ProofSprintCasesPage() {
 
       {cases.length === 0 ? (
         <GlassPanel className="p-6 text-sm text-muted">
-          No Proof Sprint cases yet. Cases appear after an eligible scan is saved to an athlete
-          record.
+          No Proof Sprint cases yet. An authorized operator can open a paid case for an
+          eligible athlete above. Free scans do not automatically create paid or complimentary cases.
         </GlassPanel>
       ) : null}
 
