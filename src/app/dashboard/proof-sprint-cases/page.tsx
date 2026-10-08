@@ -173,7 +173,7 @@ export default async function ProofSprintCasesPage() {
                 {entry.state.accessPath === "commercial_reservation" && entry.paymentStatus === "not_collected" ? (
                   <OperatorRecordOfflinePaymentForm athleteId={entry.athleteId} />
                 ) : null}
-                {entry.lifecycle === "awaiting_acceptance" && entry.state.accessPath === "commercial_reservation" && entry.paymentStatus === "paid_offline" ? (
+                {(entry.lifecycle === "intake_incomplete" || entry.lifecycle === "awaiting_acceptance") && entry.state.accessPath === "commercial_reservation" && entry.paymentStatus === "paid_offline" ? (
                   <OperatorAcceptPaidCaseButton athleteId={entry.athleteId} />
                 ) : null}
                 {entry.lifecycle === "awaiting_acceptance" && entry.state.accessPath === "complimentary_team" && entry.paymentStatus === "comped" ? (
