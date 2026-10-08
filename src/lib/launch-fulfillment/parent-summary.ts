@@ -56,7 +56,9 @@ export function buildParentSummaryModel(input: {
       startedAt: input.state.clockStartedAt,
       dueAt: input.state.dueAt,
       trigger:
-        "The 72-hour clock starts when required intake and consent are complete and an operator accepts the complimentary team case into available capacity.",
+        input.state.accessPath === "complimentary_team"
+          ? "For approved complimentary cases, the 72-hour clock starts after complete intake, consent and operator acceptance."
+          : "For paid cases, the 72-hour clock starts after verified in-person payment, complete intake, current consent and operator acceptance.",
     },
     situation: fitmapChecked
       ? `${name} has a saved football Athlete Graph and a human-reviewed recruiting snapshot. This is guided beta work, not a scholarship, roster, coach-contact, NIL, performance, or income outcome.`
