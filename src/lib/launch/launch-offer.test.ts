@@ -22,7 +22,7 @@ describe("launch offer contract", () => {
     const page = read("src/components/launch/OpportunityScanPage.tsx");
     expect(page).toContain("Start the free scan");
     expect(page).toContain("session-based");
-    expect(page).toContain("payment is");
+    expect(page).toContain("Saving your free scan does not require a Proof Sprint");
     expect(page).not.toMatch(/eligible paid sprint/i);
     expect(page).not.toMatch(/<form[\s>]/i);
   });
