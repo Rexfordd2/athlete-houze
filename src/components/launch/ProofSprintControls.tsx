@@ -141,7 +141,7 @@ export function OperatorAcceptPaidCaseButton({ athleteId }: { athleteId: string 
           const result = await acceptCommercialProofSprintCaseAction({
             athleteId, intakeReviewed: reviewed,
           });
-          setStatus(result.success ? \`Paid case accepted; due \${result.dueAt}\` : result.error);
+          setStatus(result.success ? "Paid case accepted; due " + result.dueAt : result.error);
         })}
       >
         Accept paid case
