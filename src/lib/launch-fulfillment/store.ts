@@ -1,10 +1,10 @@
 import "server-only";
 
 import { and, desc, eq } from "drizzle-orm";
+import { PROOF_SPRINT } from "@/lib/launch/offer";
 import { getDb } from "@/db/client";
 import { foundingAthletePackages } from "@/db/schema";
 import { withSchemaReadiness } from "@/lib/db/schema-readiness";
-import { PROOF_SPRINT } from "@/lib/launch/offer";
 import {
   createInitialCaseState,
   deriveLifecycle,
@@ -143,6 +143,142 @@ export async function ensureComplimentaryProofSprintCase(input: {
     if (!row) return null;
     return toStored(row);
   }, "proofSprintCase.ensure");
+}
+
+/**
+ * Operator-only service. Free scans do not create packages automatically.
+ * Never rewrite a grandfathered complimentary case into a sale.
+ */
+export async function createPendingCommercialProofSprintCase(input: {
+  athleteId: string;
+}): Promise<StoredProofSprintCase | null> {
+  return withSchemaReadiness(async () => {
+    const db = getDb();
+    const [existing] = await db
+      .select()
+      .from(foundingAthletePackages)
+      .where(and(
+        eq(foundingAthletePackages.athleteId, input.athleteId),
+        eq(foundingAthletePackages.packageKey, PROOF_SPRINT.packageKey),
+      ))
+      .limit(1);
+    if (existing) {
+      const current = toStored(existing);
+      if (existing.paymentStatus === "comped" || current.state.accessPath !== "commercial_reservation") {
+        throw new Error("Existing complimentary case cannot be converted to a paid case.");
+      }
+      return current;
+    }
+
+    const state = createInitialCaseState({
+      athleteId: input.athleteId,
+      accessPath: "commercial_reservation",
+    });
+    const [inserted] = await db.insert(foundingAthletePackages)
+      .values({
+        athleteId: input.athleteId,
+        packageKey: PROOF_SPRINT.packageKey,
+        packageName: PROOF_SPRINT.name,
+        priceCents: PROOF_SPRINT.priceCents,
+        status: "offered",
+        paymentStatus: "not_collected",
+        deliverables: [...PROOF_SPRINT.deliverables],
+        metadata: { [METADATA_KEY]: state },
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (inserted) return toStored(inserted);
+    const [raced] = await db.select().from(foundingAthletePackages)
+      .where(and(
+        eq(foundingAthletePackages.athleteId, input.athleteId),
+        eq(foundingAthletePackages.packageKey, PROOF_SPRINT.packageKey),
+      )).limit(1);
+    if (!raced) return null;
+    const current = toStored(raced);
+    if (raced.paymentStatus === "comped" || current.state.accessPath !== "commercial_reservation") {
+      throw new Error("Existing complimentary case cannot be converted to a paid case.");
+    }
+    return current;
+  }, "proofSprintCase.createCommercial");
+}
+
+const OFFLINE_REFERENCE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{5,63}$/;
+
+export type ProofSprintOfflineMethod = "cash" | "card_present" | "bank_transfer";
+
+/**
+ * Records an external, in-person payment declared and verified by an
+ * authenticated operator. This does not perform settlement or confer app
+ * access; the external receipt must still reconcile with the ledger.
+ * Idempotent for the exact same reference on the same package.
+ */
+export async function recordProofSprintOfflinePayment(input: {
+  athleteId: string;
+  amountCents: number;
+  method: ProofSprintOfflineMethod;
+  reference: string;
+  recordedBy: string;
+}): Promise<StoredProofSprintCase> {
+  const reference = input.reference.trim();
+  if (!OFFLINE_REFERENCE_PATTERN.test(reference)) {
+    throw new Error("Receipt reference must be 6-64 non-sensitive letters, numbers, - or _.");
+  }
+  if (input.amountCents !== PROOF_SPRINT.priceCents) {
+    throw new Error("Receipt amount must exactly match the $150 Proof Sprint price.");
+  }
+  if (!["cash", "card_present", "bank_transfer"].includes(input.method)) {
+    throw new Error("Unsupported in-person payment method.");
+  }
+  return withSchemaReadiness(async () => {
+    const db = getDb();
+    const [existing] = await db.select().from(foundingAthletePackages)
+      .where(eq(foundingAthletePackages.athleteId, input.athleteId))
+      .orderBy(desc(foundingAthletePackages.createdAt))
+      .limit(1);
+    if (!existing || existing.packageKey !== PROOF_SPRINT.packageKey) {
+      throw new Error("Paid Proof Sprint case not found.");
+    }
+    const state = toStored(existing);
+    if (
+      state.state.accessPath !== "commercial_reservation" ||
+      existing.priceCents !== PROOF_SPRINT.priceCents ||
+      existing.status === "cancelled"
+    ) {
+      throw new Error("Case is not eligible for paid recording.");
+    }
+    const metadata = (existing.metadata ?? {}) as PackageMetadata;
+    const oldReceipt = metadata.offlineProofSprintReceipt as { reference?: string } | undefined;
+    if (existing.paymentStatus === "paid_offline") {
+      if (oldReceipt?.reference === reference) return state;
+      throw new Error("A different in-person payment is already recorded. Review manually.");
+    }
+    if (existing.paymentStatus !== "not_collected") {
+      throw new Error("This case does not accept a new payment record.");
+    }
+    const now = new Date();
+    const receipt = {
+      reference,
+      method: input.method,
+      amountCents: PROOF_SPRINT.priceCents,
+      recordedBy: input.recordedBy,
+      recordedAt: now.toISOString(),
+      source: "operator_attested_in_person",
+    };
+    const [updated] = await db.update(foundingAthletePackages)
+      .set({
+        paymentStatus: "paid_offline",
+        offlinePaymentNote: "In-person receipt reference stored in protected package metadata.",
+        metadata: { ...metadata, offlineProofSprintReceipt: receipt },
+        updatedAt: now,
+      })
+      .where(and(
+        eq(foundingAthletePackages.id, existing.id),
+        eq(foundingAthletePackages.paymentStatus, "not_collected"),
+      ))
+      .returning();
+    if (updated) return toStored(updated);
+    throw new Error("Payment was updated concurrently. Reload and reconcile manually.");
+  }, "proofSprintCase.offlinePayment");
 }
 
 export async function getProofSprintCaseForAthlete(
