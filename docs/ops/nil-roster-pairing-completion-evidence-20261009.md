@@ -10,7 +10,7 @@ Unified PR #10+#11+ledger-patch implementation is completed **locally** and sync
 | Item | Value |
 |------|--------|
 | Development branch (remote) | `feat/verified-nil-athlete-pairing-preview-20261009` @ `61a628dc467e7f10a1751ce5762bc0ffcaba8f11` |
-| Local completion branch | `cursor/nil-pairing-completion-f5f6` (PR10 cherry-picks + ledger-patch unify; unpushed) |
+| Local completion branch | `cursor/nil-pairing-completion-f5f6` @ `245984fe6ae61e0ff8b1f3cd66087f927a3823cf` (PR10 cherry-picks + ledger-patch unify; **unpushed**, 403) |
 | PR #10 | OPEN — revision identity; CI SUCCESS historically |
 | PR #11 | OPEN — preview pairing; latest CI SUCCESS |
 | Issue #9 | OPEN — shared-access / 60-day requirements |
