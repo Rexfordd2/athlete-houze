@@ -7,12 +7,12 @@ import {
 	eventIdentity,
 	isNilCanaryUser,
 	revisionForOpportunity,
-} from './athleteHouzeEnrollment'
+} from './athleteHouzeEnrollment.js'
 import {
 	ATHLETE_LEDGER_BETA_PROJECT_ID,
 	isAthleteLedgerBetaProject,
 	opportunitySourceRevision,
-} from './athleteHouzeReporter'
+} from './athleteHouzeReporter.js'
 
 describe('Athlete Houze production enrollment helpers', () => {
 	it('keeps canary users off the production enrollment path', () => {

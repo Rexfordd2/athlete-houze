@@ -7,7 +7,7 @@ import {
 	opportunitySourceRevision,
 	sendAthleteHouzeReport,
 	sourceEnvironment,
-} from '../../_lib/athleteHouzeReporter'
+} from '../../_lib/athleteHouzeReporter.js'
 import {
 	bearerToken,
 	canaryExternalAthleteId,
@@ -19,7 +19,7 @@ import {
 	loadActiveEnrollment,
 	loadOwnedOpportunity,
 	supabaseAnonCredentials,
-} from '../../_lib/athleteHouzeEnrollment'
+} from '../../_lib/athleteHouzeEnrollment.js'
 
 const CLIENT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/
 
