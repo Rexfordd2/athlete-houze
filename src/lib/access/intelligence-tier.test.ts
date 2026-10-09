@@ -4,8 +4,8 @@ import type { AccessGrant } from "@/lib/access";
 
 const date = new Date("2026-10-08T22:00:00Z");
 const at = (endsAt: string): AccessGrant => ({
-  subjectType: "user",
-  subjectId: "u1",
+  subjectType: "athlete",
+  subjectId: "athlete-A",
   planCode: "proof_sprint_trial",
   status: "active",
   source: "trial",
