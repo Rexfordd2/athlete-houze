@@ -91,7 +91,9 @@ describe("NIL Roster one-use pairing race safety", () => {
     });
     expect(mocks.upsertConsentedIdentity).toHaveBeenCalledTimes(1);
     expect(update).toHaveBeenCalledTimes(2);
-    expect(select).toHaveBeenCalled();
+    // Both attempts read the connect intent only. Without separate
+    // backfill consent, historical source reports are never selected.
+    expect(select).toHaveBeenCalledTimes(2);
   });
 
   it("denies at the exact exclusive expiry boundary", async () => {
