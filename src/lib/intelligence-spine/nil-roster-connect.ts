@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import {
   appReports,
@@ -136,12 +136,30 @@ export async function completeNilRosterConnect(
   if (!intent) {
     return { ok: false, errorCode: "CONNECT_CODE_INVALID" };
   }
-  if (intent.expiresAt.getTime() < now.getTime()) {
+  if (intent.expiresAt.getTime() <= now.getTime()) {
     return { ok: false, errorCode: "CONNECT_CODE_EXPIRED" };
   }
   if (intent.consumedAt) {
     return { ok: false, errorCode: "CONNECT_CODE_USED" };
   }
+
+  // Claim the one-use intent atomically BEFORE linking identity. Two
+  // concurrent callers must never redeem the same code for two accounts.
+  // This deliberately burns a code if later linking fails: the guardian
+  // can issue another code after review rather than risking replay.
+  const [claim] = await db
+    .update(athleteSourceConnectIntents)
+    .set({
+      consumedAt: now,
+      consumedByExternalId: input.externalAthleteId,
+    })
+    .where(and(
+      eq(athleteSourceConnectIntents.id, intent.id),
+      isNull(athleteSourceConnectIntents.consumedAt),
+      gt(athleteSourceConnectIntents.expiresAt, now),
+    ))
+    .returning({ id: athleteSourceConnectIntents.id });
+  if (!claim) return { ok: false, errorCode: "CONNECT_CODE_USED" };
 
   const linked = await upsertConsentedIdentity(db, {
     athleteId: intent.athleteId,
@@ -154,14 +172,6 @@ export async function completeNilRosterConnect(
   if (!linked.ok) {
     return { ok: false, errorCode: "IDENTITY_CONFLICT" };
   }
-
-  await db
-    .update(athleteSourceConnectIntents)
-    .set({
-      consumedAt: now,
-      consumedByExternalId: input.externalAthleteId,
-    })
-    .where(eq(athleteSourceConnectIntents.id, intent.id));
 
   const reattachedCount = await reattachUnresolvedNilRosterReports(db, {
     athleteId: intent.athleteId,
