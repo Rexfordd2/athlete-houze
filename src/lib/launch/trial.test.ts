@@ -119,4 +119,31 @@ describe("in-person Proof Sprint commercial contract", () => {
     expect(PROOF_SPRINT_PREMIUM_TRIAL.partnerApps).toEqual(["vanta", "nil_roster"]);
     expect(PROOF_SPRINT.automaticRenewal).toBe(false);
   });
+  it("rejects indefinite, malformed and user-wide Proof Sprint grants", () => {
+    const now = new Date("2026-10-09T00:00:00Z");
+    const trial: AccessGrant = {
+      subjectType: "athlete",
+      subjectId: "athlete-A",
+      planCode: "proof_sprint_trial",
+      status: "active",
+      source: "trial",
+      startsAt: "2026-10-08T20:00:00.000Z",
+      endsAt: "2026-12-07T20:00:00.000Z",
+    };
+    expect(grantIsEffective(trial, now)).toBe(true);
+    expect(grantIsEffective({ ...trial, endsAt: null }, now)).toBe(false);
+    expect(grantIsEffective({ ...trial, startsAt: null }, now)).toBe(false);
+    expect(grantIsEffective({ ...trial, endsAt: "not-a-date" }, now)).toBe(false);
+    expect(grantIsEffective({ ...trial, endsAt: "2027-12-07T20:00:00Z" }, now)).toBe(false);
+    expect(grantIsEffective({ ...trial, endsAt: "2026-12-06T20:00:00Z" }, now)).toBe(false);
+    expect(grantIsEffective({ ...trial, subjectType: "user" }, now)).toBe(false);
+    expect(grantIsEffective({ ...trial, source: "admin_override" }, now)).toBe(false);
+    expect(grantIsEffective({ ...trial, status: "revoked" }, now)).toBe(false);
+    const sibling = resolveEntitlements({
+      grants: [{ ...trial, subjectType: "user", subjectId: "guardian" }],
+      now,
+    });
+    expect(hasEntitlement(sibling, "intelligence.cross_source")).toBe(false);
+  });
+
 });
