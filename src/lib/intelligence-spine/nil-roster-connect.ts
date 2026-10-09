@@ -173,10 +173,14 @@ export async function completeNilRosterConnect(
     return { ok: false, errorCode: "IDENTITY_CONFLICT" };
   }
 
-  const reattachedCount = await reattachUnresolvedNilRosterReports(db, {
-    athleteId: intent.athleteId,
-    externalAthleteId: input.externalAthleteId,
-  });
+  // Historical NIL reports are private source data. Do not attach any
+  // pre-link events unless the athlete explicitly opted into backfill.
+  const reattachedCount = input.backfillConsented
+    ? await reattachUnresolvedNilRosterReports(db, {
+        athleteId: intent.athleteId,
+        externalAthleteId: input.externalAthleteId,
+      })
+    : 0;
 
   return {
     ok: true,
