@@ -283,6 +283,78 @@ export async function recordProofSprintOfflinePayment(input: {
   }, "proofSprintCase.offlinePayment");
 }
 
+/**
+ * Operator-attested refund. Marks the commercial package refunded and is
+ * idempotent for the same reference. Does not charge or credit a card —
+ * that settlement remains outside this system.
+ */
+export async function recordProofSprintRefund(input: {
+  athleteId: string;
+  reference: string;
+  recordedBy: string;
+  note?: string;
+}): Promise<StoredProofSprintCase> {
+  const reference = input.reference.trim();
+  if (!OFFLINE_REFERENCE_PATTERN.test(reference)) {
+    throw new Error("Refund reference must be 6-64 non-sensitive letters, numbers, - or _.");
+  }
+  return withSchemaReadiness(async () => {
+    const db = getDb();
+    const [existing] = await db
+      .select()
+      .from(foundingAthletePackages)
+      .where(
+        and(
+          eq(foundingAthletePackages.athleteId, input.athleteId),
+          eq(foundingAthletePackages.packageKey, PROOF_SPRINT.packageKey),
+        ),
+      )
+      .limit(1);
+    if (!existing || existing.packageKey !== PROOF_SPRINT.packageKey) {
+      throw new Error("Paid Proof Sprint case not found.");
+    }
+    const state = toStored(existing);
+    if (state.state.accessPath !== "commercial_reservation") {
+      throw new Error("Case is not a commercial reservation eligible for refund.");
+    }
+    const metadata = (existing.metadata ?? {}) as PackageMetadata;
+    const oldRefund = metadata.offlineProofSprintRefund as
+      | { reference?: string }
+      | undefined;
+    if (existing.paymentStatus === "refunded") {
+      if (oldRefund?.reference === reference) return state;
+      throw new Error("A different refund is already recorded. Review manually.");
+    }
+    if (existing.paymentStatus !== "paid_offline") {
+      throw new Error("Only paid_offline cases can be marked refunded.");
+    }
+    const now = new Date();
+    const refund = {
+      reference,
+      recordedBy: input.recordedBy,
+      recordedAt: now.toISOString(),
+      note: input.note?.trim() || null,
+      source: "operator_attested_refund",
+    };
+    const [updated] = await db
+      .update(foundingAthletePackages)
+      .set({
+        paymentStatus: "refunded",
+        metadata: { ...metadata, offlineProofSprintRefund: refund },
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(foundingAthletePackages.id, existing.id),
+          eq(foundingAthletePackages.paymentStatus, "paid_offline"),
+        ),
+      )
+      .returning();
+    if (updated) return toStored(updated);
+    throw new Error("Refund was updated concurrently. Reload and reconcile manually.");
+  }, "proofSprintCase.refund");
+}
+
 export async function getProofSprintCaseForAthlete(
   athleteId: string,
 ): Promise<StoredProofSprintCase | null> {

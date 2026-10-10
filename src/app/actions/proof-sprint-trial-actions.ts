@@ -10,6 +10,7 @@ import {
   revokeProofSprintTrial,
   syncTrialExpiryForAthlete,
 } from "@/lib/launch/trial-activation-store";
+import { recordProofSprintRefund } from "@/lib/launch-fulfillment/store";
 
 function revalidateTrialPaths() {
   revalidatePath("/dashboard");
@@ -102,6 +103,45 @@ export async function syncProofSprintTrialExpiryAction(athleteId: string) {
       ok: false as const,
       errorCode: "OPERATOR_AUTH",
       error: redactProductionError(err, "Could not sync trial expiry."),
+    };
+  }
+}
+
+/**
+ * Operator-attested refund. Marks the commercial package refunded and
+ * revokes any active or pending Proof Sprint trial for that athlete.
+ */
+export async function recordProofSprintRefundAction(input: {
+  athleteId: string;
+  reference: string;
+  note?: string;
+}) {
+  try {
+    const operator = await requireAuthenticatedOperator(
+      getOwnershipStore(),
+      await operatorTokens(),
+    );
+    const stored = await recordProofSprintRefund({
+      athleteId: input.athleteId,
+      reference: input.reference,
+      recordedBy: operator.id,
+      note: input.note,
+    });
+    const revoked = await revokeProofSprintTrial({
+      athleteId: input.athleteId,
+      reason: "refund",
+    });
+    revalidateTrialPaths();
+    return {
+      ok: true as const,
+      paymentStatus: stored.paymentStatus,
+      trial: revoked,
+    };
+  } catch (err) {
+    return {
+      ok: false as const,
+      errorCode: "REFUND_FAILED",
+      error: redactProductionError(err, "Could not record refund."),
     };
   }
 }
