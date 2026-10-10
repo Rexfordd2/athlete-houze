@@ -266,6 +266,15 @@ function bundleFixture() {
       canaryReportCount: 0,
       reason: "fixture",
     },
+    vantaConnection: {
+      sourceApp: "vanta",
+      status: "not_connected",
+      enrollmentKind: "none",
+      externalAthleteId: null,
+      consentedAt: null,
+      disconnectedAt: null,
+      reason: "fixture",
+    },
     graph: {
       nodes: [
         { id: "movement_performance", sourceApps: ["vanta"], evidenceEventIds: ["evt-perf"] },

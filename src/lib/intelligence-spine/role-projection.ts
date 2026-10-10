@@ -146,6 +146,17 @@ export function projectIntelligenceForRole(opts: {
             reason:
               "NIL Roster connection details are available only to the athlete, parent, or administrator.",
           },
+    vantaConnection:
+      viewerRole === "athlete" ||
+      viewerRole === "parent" ||
+      viewerRole === "administrator"
+        ? bundle.vantaConnection
+        : {
+            ...bundle.vantaConnection,
+            externalAthleteId: null,
+            reason:
+              "Vanta connection details are available only to the athlete, parent, or administrator.",
+          },
     ai: includeDiagnostics
       ? bundle.ai
       : { used: bundle.ai.used, fallbackReason: null, stale: bundle.ai.stale },

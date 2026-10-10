@@ -23,9 +23,9 @@ export async function GET(request: Request) {
   }
 
   try {
-    await requireApiAthleteRead(query.athleteId);
-    const view = await loadVantaConnectionView(db, query.athleteId);
-    return NextResponse.json(view);
+    await requireApiAthleteRead(query.athleteId, "journey");
+    const connection = await loadVantaConnectionView(db, query.athleteId);
+    return NextResponse.json({ athleteId: query.athleteId, connection });
   } catch (error) {
     return ownershipErrorResponse(error, request);
   }

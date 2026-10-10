@@ -24,7 +24,12 @@ Reconciled against Athlete Houze PR #43, Vanta PR #17, NIL Roster PRs #10/#11, a
 | Live $150 payment settlement | — | BLOCKED | Offline operator-attested only; no live charge authorized |
 | Preview cross-app pairing against real Houze preview | — | BLOCKED | Needs preview env secrets + non-prod Supabase assertion |
 | Production merge / deploy | — | BLOCKED | Explicit owner GO/NO-GO required |
-| Full repo lint/typecheck/build/preview suites (all three) | Partial | NOT RUN | Targeted suites run; full matrix continues after push |
+| Full unit test suites (AH / Vanta / NIL) | Local vitest | PASS | AH 2610, Vanta 1488, NIL 298 passed |
+| AH typecheck | `tsc --noEmit` | PASS | After Vanta receivers + UX wiring |
+| NIL typecheck (`verify:lint`) | `tsc --noEmit` | PASS | |
+| Vanta typecheck | `tsc --noEmit` | PASS | Pairing branch |
+| Full production builds / preview deploys | — | NOT RUN | Deferred; no merge/deploy without GO |
+| Family UX: Vanta connection card + Free Basic state copy | Intelligence Evidence tab | PASS | Pairing ≠ premium clarified; consulting $65/hr noted |
 
 ## Human-only blockers
 

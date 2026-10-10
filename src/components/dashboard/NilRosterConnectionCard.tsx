@@ -131,7 +131,8 @@ export function NilRosterConnectionCard({
       <p className="text-xs text-muted">
         Private deal amounts, contracts, and business contacts stay out of public
         Passports and college drafts. NIL activity is not athletic merit and is not
-        guaranteed earnings.
+        guaranteed earnings. Pairing alone does not activate the 60-day premium
+        Intelligence trial.
       </p>
       {code ? (
         <p className="text-sm text-white">
