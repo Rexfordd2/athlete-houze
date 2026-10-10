@@ -28,7 +28,10 @@ Reconciled against Athlete Houze PR #43, Vanta PR #17, NIL Roster PRs #10/#11, a
 | AH typecheck | `tsc --noEmit` | PASS | After Vanta receivers + UX wiring |
 | NIL typecheck (`verify:lint`) | `tsc --noEmit` | PASS | |
 | Vanta typecheck | `tsc --noEmit` | PASS | Pairing branch |
-| Full production builds / preview deploys | — | NOT RUN | Deferred; no merge/deploy without GO |
+| AH `npm run build` | Local | PASS | |
+| Vanta `npm run build` | Local | PASS | |
+| NIL `npm run build:public` | Local | PASS | Standard `build` fails closed without debug/public mode (expected) |
+| Preview deploys | — | NOT RUN | No merge/deploy without GO |
 | Family UX: Vanta connection card + Free Basic state copy | Intelligence Evidence tab | PASS | Pairing ≠ premium clarified; consulting $65/hr noted |
 
 ## Human-only blockers
