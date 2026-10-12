@@ -167,6 +167,11 @@ export function operatingRecomputedPlanHashSql(alias: "j" | "job"): SQL {
   return recomputedHashSql(alias);
 }
 
+/** Same normalized plan checks dispatch already uses. */
+export function operatingPlanValidSql(alias: "j" | "job"): SQL {
+  return planValidSql(alias);
+}
+
 export function operatingExecutionIdempotencyCanonical(input: ExecutionIdempotencyInput): string {
   return JSON.stringify({
     version: 1,

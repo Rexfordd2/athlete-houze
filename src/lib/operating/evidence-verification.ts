@@ -509,7 +509,7 @@ async function linkedIdentityCount(
   }
 }
 
-function authorizationOkSql(): SQL {
+export function authorizationOkSql(): SQL {
   const types = textList(INTERNAL_SAFE_TASK_TYPES);
   return sql`(
     (
@@ -558,7 +558,7 @@ function authorizationOkSql(): SQL {
   )`;
 }
 
-function executionKeySql(): SQL {
+export function executionKeySql(): SQL {
   return sql`(
     'op_' || encode(sha256(convert_to(
       '{"version":1,"jobId":' || to_json(job.id::text)::text
