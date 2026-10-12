@@ -79,7 +79,7 @@ type LoadedJob = {
   appReportId: string | null;
 };
 
-type CompletionFacts = {
+export type OperatingEvidenceFacts = {
   prepared: boolean;
   hash: string;
   ingest: string;
@@ -225,8 +225,8 @@ async function loadJob(db: DbClient, jobId: string, athleteId: string): Promise<
   }
 }
 
-function prepareFacts(row: LoadedJob | null): CompletionFacts {
-  const empty: CompletionFacts = {
+function prepareFacts(row: LoadedJob | null): OperatingEvidenceFacts {
+  const empty: OperatingEvidenceFacts = {
     prepared: false,
     hash: "",
     ingest: "{}",
@@ -272,11 +272,8 @@ function prepareFacts(row: LoadedJob | null): CompletionFacts {
   };
 }
 
-function completionStatement(
-  jobId: string,
-  athleteId: string,
-  facts: CompletionFacts,
-): SQL {
+/** Integrity predicate shared with private delivery. Aliases must be `job` and `receipts`. */
+export function operatingEvidenceBoundSql(facts: OperatingEvidenceFacts): SQL {
   const report = facts.report;
   const sources = textList(SOURCE_APPS);
   const environments = textList(SOURCE_ENVIRONMENTS);
@@ -295,6 +292,79 @@ function completionStatement(
   const provenance = JSON.stringify(report?.provenance ?? {});
   const consent = JSON.stringify(report?.consent ?? {});
   const confidence = JSON.stringify(report?.confidence ?? {});
+  return sql`(
+    ${prepared}
+    AND ${operatingPlanValidSql("job")}
+    AND ${operatingRecomputedPlanHashSql("job")} = job.authorization_plan_hash
+    AND job.result_ref->>'planHash' = job.authorization_plan_hash
+    AND job.result_ref->'execution'->>'planHash' = job.authorization_plan_hash
+    AND job.proposal_version >= 1
+    AND job.result_ref->'execution'->>'proposalVersion' = job.proposal_version::text
+    AND ${executionKeySql()} = job.result_ref->'execution'->>'idempotencyKey'
+    AND ${executionKeySql()} = receipts.idempotency_key
+    AND ${authorizationOkSql()}
+    AND job.result_ref->'execution'->>'status' = 'waiting_external'
+    AND job.result_ref->'execution'->>'toolStatus' = 'completed'
+    AND receipts.id IS NOT NULL
+    AND receipts.job_id = job.id
+    AND receipts.athlete_id = job.athlete_id
+    AND receipts.status = 'completed'
+    AND receipts.verification_status = 'source_attested'
+    AND receipts.app_report_id IS NOT NULL
+    AND receipts.consent_id = job.consent_id
+    AND receipts.task_type = job.task_type
+    AND receipts.source_system = job.result_ref->'execution'->>'sourceSystem'
+    AND receipts.source_system IN (${sources})
+    AND receipts.source_system = ${sourceApp}::text
+    AND job.result_ref->'execution'->>'sourceEnvironment' = ${sourceEnvironment}::text
+    AND job.result_ref->'execution'->>'sourceEnvironment' IN (${environments})
+    AND receipts.integrity_hash = job.result_ref->'execution'->>'integrityHash'
+    AND receipts.integrity_hash = ${facts.hash}::text
+    AND receipts.ingest_ref = ${facts.ingest}::jsonb
+    AND jsonb_typeof(job.evidence_ids) = 'array'
+    AND (
+      SELECT count(*)
+      FROM athlete_external_identities AS identity_row
+      WHERE identity_row.source_app = ${sourceApp}::text
+        AND identity_row.external_athlete_id = ${externalAthleteId}::text
+        AND identity_row.athlete_id = job.athlete_id
+        AND identity_row.status = 'linked'
+    ) = 1
+    AND EXISTS (
+      SELECT 1
+      FROM app_reports AS report
+      WHERE report.id = receipts.app_report_id
+        AND report.source_app = ${sourceApp}::text
+        AND report.athlete_id = job.athlete_id
+        AND report.external_athlete_id = ${externalAthleteId}::text
+        AND report.event_id = ${eventId}::text
+        AND report.event_type = ${eventType}::text
+        AND report.source_environment = ${sourceEnvironment}::text
+        AND report.idempotency_key = ${idempotencyKey}::text
+        AND report.schema_version = ${schemaVersion}::text
+        AND report.identity_status = 'linked'
+        AND report.processing_status = 'accepted'
+        AND report.occurred_at = ${occurredAt}::timestamptz
+        AND report.reported_at = ${reportedAt}::timestamptz
+        AND report.payload = ${payload}::jsonb
+        AND report.units = ${units}::jsonb
+        AND report.provenance = ${provenance}::jsonb
+        AND report.consent = ${consent}::jsonb
+        AND report.confidence = ${confidence}::jsonb
+        AND report.raw_body_hash = ${facts.bodyHash}::text
+    )
+  )`;
+}
+
+export async function loadOperatingEvidenceFacts(
+  db: DbClient,
+  input: { jobId: string; athleteId: string },
+): Promise<OperatingEvidenceFacts> {
+  const loaded = await loadJob(db, input.jobId, input.athleteId);
+  return prepareFacts(loaded);
+}
+
+function completionStatement(jobId: string, athleteId: string, facts: OperatingEvidenceFacts): SQL {
   return sql`
     WITH target_job AS (
       SELECT *
@@ -346,68 +416,7 @@ function completionStatement(
         receipts.id AS receipt_id,
         receipts.app_report_id,
         receipts.source_system,
-        (
-          ${prepared}
-          AND ${operatingPlanValidSql("job")}
-          AND ${operatingRecomputedPlanHashSql("job")} = job.authorization_plan_hash
-          AND job.result_ref->>'planHash' = job.authorization_plan_hash
-          AND job.result_ref->'execution'->>'planHash' = job.authorization_plan_hash
-          AND job.proposal_version >= 1
-          AND job.result_ref->'execution'->>'proposalVersion' = job.proposal_version::text
-          AND ${executionKeySql()} = job.result_ref->'execution'->>'idempotencyKey'
-          AND ${executionKeySql()} = receipts.idempotency_key
-          AND ${authorizationOkSql()}
-          AND job.result_ref->'execution'->>'status' = 'waiting_external'
-          AND job.result_ref->'execution'->>'toolStatus' = 'completed'
-          AND receipts.id IS NOT NULL
-          AND receipts.job_id = job.id
-          AND receipts.athlete_id = job.athlete_id
-          AND receipts.status = 'completed'
-          AND receipts.verification_status = 'source_attested'
-          AND receipts.app_report_id IS NOT NULL
-          AND receipts.consent_id = job.consent_id
-          AND receipts.task_type = job.task_type
-          AND receipts.source_system = job.result_ref->'execution'->>'sourceSystem'
-          AND receipts.source_system IN (${sources})
-          AND receipts.source_system = ${sourceApp}::text
-          AND job.result_ref->'execution'->>'sourceEnvironment' = ${sourceEnvironment}::text
-          AND job.result_ref->'execution'->>'sourceEnvironment' IN (${environments})
-          AND receipts.integrity_hash = job.result_ref->'execution'->>'integrityHash'
-          AND receipts.integrity_hash = ${facts.hash}::text
-          AND receipts.ingest_ref = ${facts.ingest}::jsonb
-          AND jsonb_typeof(job.evidence_ids) = 'array'
-          AND (
-            SELECT count(*)
-            FROM athlete_external_identities AS identity_row
-            WHERE identity_row.source_app = ${sourceApp}::text
-              AND identity_row.external_athlete_id = ${externalAthleteId}::text
-              AND identity_row.athlete_id = job.athlete_id
-              AND identity_row.status = 'linked'
-          ) = 1
-          AND EXISTS (
-            SELECT 1
-            FROM app_reports AS report
-            WHERE report.id = receipts.app_report_id
-              AND report.source_app = ${sourceApp}::text
-              AND report.athlete_id = job.athlete_id
-              AND report.external_athlete_id = ${externalAthleteId}::text
-              AND report.event_id = ${eventId}::text
-              AND report.event_type = ${eventType}::text
-              AND report.source_environment = ${sourceEnvironment}::text
-              AND report.idempotency_key = ${idempotencyKey}::text
-              AND report.schema_version = ${schemaVersion}::text
-              AND report.identity_status = 'linked'
-              AND report.processing_status = 'accepted'
-              AND report.occurred_at = ${occurredAt}::timestamptz
-              AND report.reported_at = ${reportedAt}::timestamptz
-              AND report.payload = ${payload}::jsonb
-              AND report.units = ${units}::jsonb
-              AND report.provenance = ${provenance}::jsonb
-              AND report.consent = ${consent}::jsonb
-              AND report.confidence = ${confidence}::jsonb
-              AND report.raw_body_hash = ${facts.bodyHash}::text
-          )
-        ) AS bound_ok
+        ${operatingEvidenceBoundSql(facts)} AS bound_ok
       FROM target_job AS job
       LEFT JOIN locked_receipt AS receipts
         ON (SELECT count(*) FROM locked_receipt) = 1
@@ -564,8 +573,7 @@ export async function completeEvidenceBackedOperatingJob(
   options: JobCompletionOptions = {},
 ): Promise<OperatingJobCompletion> {
   assertEnabled(options);
-  const loaded = await loadJob(db, input.jobId, input.athleteId);
-  const facts = prepareFacts(loaded);
+  const facts = await loadOperatingEvidenceFacts(db, input);
   let recorded: Record<string, unknown> | undefined;
   try {
     const result = await db.execute(completionStatement(input.jobId, input.athleteId, facts));
