@@ -24,6 +24,10 @@ import {
   isEcosystemHandoffAcceptancePath,
   previewAcceptanceSurfaceEnabled,
 } from "@/lib/ecosystem-handoff/preview-acceptance-route";
+import {
+  isPortfolioLinksPreviewPath,
+  portfolioLinksPreviewEnabled,
+} from "@/lib/portfolio-links/preview-route";
 import { applyPrivateNoStoreHeaders } from "@/lib/http/private-no-store";
 import { WORKSPACE_PATH_HEADER } from "@/lib/navigation/workspace-path-header";
 
@@ -341,6 +345,13 @@ export default function middleware(request: NextRequest, event: NextFetchEvent) 
   if (
     isEcosystemHandoffAcceptancePath(request.nextUrl.pathname) &&
     !previewAcceptanceSurfaceEnabled()
+  ) {
+    return new NextResponse(null, { status: 404 });
+  }
+
+  if (
+    isPortfolioLinksPreviewPath(request.nextUrl.pathname) &&
+    !portfolioLinksPreviewEnabled()
   ) {
     return new NextResponse(null, { status: 404 });
   }
