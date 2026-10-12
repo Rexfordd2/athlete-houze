@@ -1,18 +1,93 @@
 import "server-only";
 
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
+import {
+  athleteDomainBarriers,
+  athleteProfiles,
+  guardians,
+} from "@/db/schema";
 import {
   buildSourceConnectivity,
   buildSyncStatus,
   listReportsForAthlete,
   loadNilRosterConnectionView,
 } from "@/lib/intelligence-spine";
+import type { StakeholderRole } from "@/lib/intelligence-spine/contract";
 import {
   buildEcosystemHandoffs,
   type EcosystemHandoffContext,
   type EcosystemHandoffPlan,
 } from "./build-handoffs";
+import {
+  constraintsFromSavedRows,
+  constraintsVisibleToRole,
+  developmentFactsFromReports,
+  type DevelopmentConstraints,
+} from "./development-task";
 import { resolveHandoffLaunchUrls } from "./launch-url";
+
+const LIVE_BARRIER_STATUSES = ["open", "mitigating"] as const;
+
+/**
+ * Profile goals, a guardian link, and schedule/academic barrier domains.
+ *
+ * Barrier titles are not selected. A domain may only produce the fixed timing
+ * sentence, and coach-facing roles lose even that sentence.
+ */
+async function loadDevelopmentConstraints(
+  db: DbExecutor,
+  athleteId: string,
+  viewerRole: StakeholderRole | null,
+): Promise<DevelopmentConstraints | null> {
+  let guardianPresent = false;
+  let goals: string[] | null = null;
+  let openBarrierDomains: string[] = [];
+
+  try {
+    const [guardian] = await db
+      .select({ id: guardians.id })
+      .from(guardians)
+      .where(eq(guardians.athleteId, athleteId))
+      .limit(1);
+    guardianPresent = Boolean(guardian);
+  } catch {
+    guardianPresent = false;
+  }
+
+  try {
+    const [profile] = await db
+      .select({ goals: athleteProfiles.goals })
+      .from(athleteProfiles)
+      .where(eq(athleteProfiles.athleteId, athleteId))
+      .limit(1);
+    goals = profile?.goals ?? null;
+  } catch {
+    goals = null;
+  }
+
+  try {
+    const barriers = await db
+      .select({ domain: athleteDomainBarriers.domain })
+      .from(athleteDomainBarriers)
+      .where(
+        and(
+          eq(athleteDomainBarriers.athleteId, athleteId),
+          inArray(athleteDomainBarriers.status, [...LIVE_BARRIER_STATUSES]),
+          isNull(athleteDomainBarriers.archivedAt),
+        ),
+      )
+      .limit(20);
+    openBarrierDomains = barriers.map((row) => row.domain);
+  } catch {
+    openBarrierDomains = [];
+  }
+
+  return constraintsVisibleToRole(
+    constraintsFromSavedRows({ guardianPresent, goals, openBarrierDomains }),
+    viewerRole,
+  );
+}
 
 /**
  * Load the outbound task plan for one athlete.
@@ -37,6 +112,7 @@ export async function loadEcosystemHandoffPlan(
     EcosystemHandoffContext,
     "vantaActivity" | "secretsLesson" | "nilBaseTask" | "nilRosterOpportunity"
   > = {},
+  options?: { viewerRole?: StakeholderRole | null; now?: Date },
 ): Promise<EcosystemHandoffPlan> {
   /*
    * Concurrent because the two reads are independent: linked reports come from
@@ -81,6 +157,12 @@ export async function loadEcosystemHandoffPlan(
       : [],
   });
 
+  const developmentConstraints = await loadDevelopmentConstraints(
+    db,
+    athleteId,
+    options?.viewerRole ?? "athlete",
+  ).catch(() => null);
+
   return buildEcosystemHandoffs({
     connectivity,
     launchUrls: resolveHandoffLaunchUrls().urls,
@@ -90,11 +172,14 @@ export async function loadEcosystemHandoffPlan(
           productionReportCount: nilConnection.productionReportCount,
         }
       : null,
+    developmentReports: developmentFactsFromReports(reports),
+    developmentConstraints,
+    now: options?.now,
     ...activities,
   });
 }
 
 /** The honest empty plan, for a read that failed. */
 export function emptyEcosystemHandoffPlan(): EcosystemHandoffPlan {
-  return { handoffs: [], suppressed: [] };
+  return { handoffs: [], suppressed: [], developmentHistory: [] };
 }

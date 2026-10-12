@@ -174,6 +174,7 @@ export default async function IntelligencePage({
       loadNextStep({
         athleteId: access.athleteId,
         userId: access.user.id,
+        viewerRole,
       }),
       databaseOperationDeadlineMs(process.env.DATABASE_URL, 8_000),
       "intelligence next step",

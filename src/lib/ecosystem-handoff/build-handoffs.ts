@@ -20,10 +20,18 @@
 
 import type { SourceConnectivity } from "@/lib/intelligence-spine/connectivity";
 import {
+  selectDevelopmentTask,
+  type DevelopmentConstraints,
+  type DevelopmentReportFact,
+  type ProjectedDevelopmentSource,
+} from "./development-task";
+import {
   HANDOFF_PROVIDER_LABELS,
+  type DevelopmentHistoryEntry,
   type EcosystemHandoff,
   type HandoffCompletionEvidence,
   type HandoffConnectionStatus,
+  type HandoffEvidence,
   type HandoffProvider,
   type HandoffReturnBehavior,
   type HandoffTaskType,
@@ -38,7 +46,9 @@ export type HandoffSuppressionReason =
   /** No specific athlete task URL is configured for this provider. */
   | "no_specific_task_url"
   /** The athlete has already done this task. */
-  | "already_done";
+  | "already_done"
+  /** A higher-priority development task is the one next action. */
+  | "not_the_development_task";
 
 export interface HandoffSuppression {
   provider: HandoffProvider;
@@ -49,6 +59,12 @@ export interface HandoffSuppression {
 export interface EcosystemHandoffPlan {
   handoffs: EcosystemHandoff[];
   suppressed: HandoffSuppression[];
+  /**
+   * Linked GameSpeed and Vanta reports already on file.
+   * Recomputed from those reports on every load, so a refresh keeps them.
+   * A self-report never adds an entry.
+   */
+  developmentHistory: DevelopmentHistoryEntry[];
 }
 
 /**
@@ -98,13 +114,23 @@ export interface EcosystemHandoffContext {
   nilBaseTask?: ConcreteActivity | null;
   /** A named NIL Roster opportunity awaiting the athlete's revision. */
   nilRosterOpportunity?: ConcreteActivity | null;
+  /**
+   * Linked GameSpeed and Vanta report facts. Omit to infer the task from
+   * connectivity counts alone. An empty array means those sources have no
+   * usable facts, even if a count was passed separately.
+   */
+  developmentReports?: readonly DevelopmentReportFact[] | null;
+  /** Timing and actor only. Never a rank or a health note. */
+  developmentConstraints?: DevelopmentConstraints | null;
+  /** Clock for freshness. Defaults to the current time. */
+  now?: Date;
 }
 
 /** Spine labels that mean "a linked result for this athlete exists". */
 function projectConnection(
   provider: HandoffProvider,
   connectivity: readonly SourceConnectivity[],
-): { status: HandoffConnectionStatus; detail: string; reportCount: number } {
+): ProjectedDevelopmentSource {
   const source = connectivity.find((item) => item.sourceApp === provider);
 
   /*
@@ -118,27 +144,38 @@ function projectConnection(
       detail:
         "Athlete Houze has no integration with this product yet, so there is nothing to connect to your account.",
       reportCount: 0,
+      stale: true,
+      lastSuccessAt: null,
     };
   }
 
+  const projected = {
+    detail: source.reason,
+    reportCount: source.reportCount,
+    stale: source.stale,
+    lastSuccessAt: source.lastSuccessAt,
+  };
+
   if (source.status === "Connected") {
-    return { status: "connected", detail: source.reason, reportCount: source.reportCount };
+    return { status: "connected", ...projected };
   }
 
   if (source.status === "Planned") {
-    return { status: "planned", detail: source.reason, reportCount: source.reportCount };
+    return { status: "planned", ...projected };
   }
 
   /*
-   * Everything else reaches the athlete as Not connected. `Disabled`,
-   * `Session-only`, and `Preview` describe deployment and product internals; an
-   * athlete asking whether their result comes back needs the answer, and
-   * `detail` carries the mechanism in prose.
+   * Disabled and Human guided stay Human guided: the athlete can still do the
+   * task by hand, and the card must not say Connected. Not connected is the
+   * remaining answer — credentials exist, or a report has not been linked.
    */
+  if (source.status === "Disabled" || source.status === "Human guided") {
+    return { status: "human_guided", ...projected };
+  }
+
   return {
     status: "not_connected",
-    detail: source.reason,
-    reportCount: source.reportCount,
+    ...projected,
   };
 }
 
@@ -165,6 +202,9 @@ interface HandoffDraft {
   syncExplanation: string;
   completionEvidence: HandoffCompletionEvidence;
   manualFallback: string;
+  evidence?: HandoffEvidence | null;
+  timingNote?: string | null;
+  verifiedHistory?: DevelopmentHistoryEntry[];
 }
 
 function assemble(
@@ -189,6 +229,9 @@ function assemble(
     manualFallback: launchUrl ? null : draft.manualFallback,
     ...returnFields(launchUrl, providerLabel),
     completionEvidence: draft.completionEvidence,
+    evidence: draft.evidence ?? null,
+    timingNote: draft.timingNote ?? null,
+    verifiedHistory: draft.verifiedHistory ?? [],
   };
 }
 
@@ -224,74 +267,48 @@ export function buildEcosystemHandoffs(
   const suppressed: HandoffSuppression[] = [];
   const launchUrls = context.launchUrls ?? {};
 
-  // ---- GameSpeed ---------------------------------------------------------
-  // The one task that can be described generically and truthfully: a baseline
-  // exists so later rounds have something to compare against.
+  // ---- One development task: GameSpeed, then Vanta -----------------------
+  // Connection status is still only a projection of the spine. The task itself
+  // is the single next measurement, correction, or recapture.
   const gamespeed = projectConnection("gamespeed", context.connectivity);
-  if (gamespeed.reportCount > 0) {
-    suppressed.push({
-      provider: "gamespeed",
-      reason: "already_done",
-      detail:
-        "A linked GameSpeed result already exists for this athlete, so a baseline is no longer the first task.",
-    });
-  } else {
+  const vanta = projectConnection("vanta", context.connectivity);
+  const development = selectDevelopmentTask({
+    gamespeed,
+    vanta,
+    reports: context.developmentReports,
+    constraints: context.developmentConstraints,
+    vantaActivity: context.vantaActivity,
+    now: context.now,
+  });
+  if (development.draft) {
+    const source = development.draft.provider === "gamespeed" ? gamespeed : vanta;
+    const what =
+      development.draft.provider === "gamespeed"
+        ? "Your completed rounds"
+        : "Your assessment results";
     handoffs.push(
       assemble(
         {
-          provider: "gamespeed",
-          taskType: "baseline_measurement",
-          activity: {
-            taskLabel: "Run your GameSpeed baseline",
-            reason:
-              "You have no decision-speed or reaction measurement yet, so nothing you do later has a starting point to be compared against. A baseline is the cheapest way to make your own progress readable.",
-            completionDefinition:
-              "You have finished the baseline round in GameSpeed and can see your own score on its results screen.",
-            estimatedTime: "10 minutes",
-          },
+          provider: development.draft.provider,
+          taskType: development.draft.taskType,
+          activity: development.draft.activity,
           ...reportBackedSyncExplanation(
-            "GameSpeed",
-            "Your completed rounds",
-            gamespeed,
+            development.draft.provider === "gamespeed" ? "GameSpeed" : "Vanta",
+            what,
+            source,
           ),
-          manualFallback:
-            "Open GameSpeed on your own device and run the baseline round there. Write your score down — you can add it to Athlete Houze yourself, and it is still a real starting point even though it did not arrive automatically.",
+          manualFallback: development.draft.manualFallback,
+          evidence: development.draft.evidence,
+          timingNote: development.draft.timingNote,
+          verifiedHistory: development.draft.verifiedHistory,
         },
-        gamespeed,
-        launchUrls.gamespeed ?? null,
+        source,
+        launchUrls[development.draft.provider] ?? null,
       ),
     );
   }
-
-  // ---- Vanta ------------------------------------------------------------
-  // Only when a concrete activity is relevant. There is no generic Vanta task.
-  const vanta = projectConnection("vanta", context.connectivity);
-  if (!context.vantaActivity) {
-    suppressed.push({
-      provider: "vanta",
-      reason: "no_concrete_activity",
-      detail:
-        "No specific Vanta assessment or movement activity is relevant for this athlete right now. Vanta is not offered as something to go browse.",
-    });
-  } else {
-    handoffs.push(
-      assemble(
-        {
-          provider: "vanta",
-          taskType: "assessment_activity",
-          activity: context.vantaActivity,
-          ...reportBackedSyncExplanation(
-            "Vanta",
-            "Your assessment results",
-            vanta,
-          ),
-          manualFallback:
-            "Do this assessment at your Vanta session or on your own device. Nothing opens from here, so note the date you completed it and come back to this page.",
-        },
-        vanta,
-        launchUrls.vanta ?? null,
-      ),
-    );
+  for (const item of development.suppressed) {
+    suppressed.push(item);
   }
 
   // ---- NIL Roster -------------------------------------------------------
@@ -432,7 +449,7 @@ export function buildEcosystemHandoffs(
     );
   }
 
-  return { handoffs, suppressed };
+  return { handoffs, suppressed, developmentHistory: development.history };
 }
 
 /**
@@ -446,6 +463,8 @@ export function buildEcosystemHandoffs(
 const PRIMARY_ELIGIBLE_TASK_TYPES: readonly HandoffTaskType[] = [
   "baseline_measurement",
   "assessment_activity",
+  "correction_retry",
+  "recapture_review",
 ];
 
 export function primaryEligibleHandoff(
