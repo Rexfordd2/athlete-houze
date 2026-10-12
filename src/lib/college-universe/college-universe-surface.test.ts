@@ -24,8 +24,9 @@ describe("college universe surface contracts", () => {
     expect(sql).not.toContain("DROP TABLE");
     expect(getMigrationJournalTags()).toContain("0025_college_universe");
     expect(getMigrationJournalTags()).toContain("0033_athlete_source_connections");
-    expect(getExpectedMigrationHead()).toBe("0038_unified_operating_system");
+    expect(getExpectedMigrationHead()).toBe("0039_proof_sprint_trial_lifecycle");
     expect(getMigrationJournalTags()).toContain("0038_unified_operating_system");
+    expect(getMigrationJournalTags()).toContain("0039_proof_sprint_trial_lifecycle");
     const coverageSql = read("src/db/migrations/0026_college_universe_coverage.sql");
     expect(coverageSql).toContain("college_universe_coverage_manifests");
     expect(coverageSql).toContain("DROP INDEX IF EXISTS \"college_universe_institutions_opeid_uidx\"");

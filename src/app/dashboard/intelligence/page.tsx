@@ -126,14 +126,18 @@ export default async function IntelligencePage({
     return (
       <div className="space-y-6">
         <GlassPanel className="space-y-4 p-6">
-          <p className="font-hud text-xs uppercase tracking-[0.2em] text-gold">Athlete Intelligence · Free</p>
+          <p className="font-hud text-xs uppercase tracking-[0.2em] text-gold">
+            Athlete Intelligence · Free Basic · premium trial not active
+          </p>
           <h1 className="font-display text-3xl text-white">Your next step starts with your existing work</h1>
           <p className="text-sm text-muted">
             Your Athlete Houze account, Athlete Graph, saved recruiting work and the public
             GameSpeed experience remain available without a purchase. Build your record and
             review the proof you already have. Cross-source analysis and supported premium
             companion access are part of a separate, in-person guided Proof Sprint trial,
-            which is not yet available for automatic activation.
+            which is not yet available for automatic activation. Additional consulting is
+            $65/hour and arranged separately — it is not included with Free Basic or the
+            Proof Sprint package.
           </p>
           <div className="flex flex-wrap gap-4">
             <Link href="/dashboard/athlete-graph" className="font-hud text-xs uppercase tracking-wider text-gold">

@@ -25,6 +25,10 @@ import {
   type NilRosterConnectionView,
 } from "./nil-roster-connect";
 import {
+  loadVantaConnectionView,
+  type VantaConnectionView,
+} from "./vanta-connect";
+import {
   recordProjectionFailure,
   recordProjectionSuccess,
   recordIntelligenceMetric,
@@ -73,6 +77,7 @@ export type IntelligenceBundle = {
   sync: SyncStatus[];
   connectivity: SourceConnectivity[];
   nilRosterConnection: NilRosterConnectionView;
+  vantaConnection: VantaConnectionView;
   graph: ReturnType<typeof buildAthleteGraphFromReports>;
   passport: ReturnType<typeof buildPassportFromReports>;
   momentum: ReturnType<typeof computeSpineMomentum>;
@@ -186,21 +191,43 @@ export async function assembleAthleteIntelligence(
     } catch {
       nilConnection = null;
     }
+    let vantaConnection: Awaited<ReturnType<typeof loadVantaConnectionView>> | null =
+      null;
+    try {
+      vantaConnection = await loadVantaConnectionView(db, opts.athleteId);
+    } catch {
+      vantaConnection = null;
+    }
     const connectivity = buildSourceConnectivity({
       sync,
-      connections: nilConnection
-        ? [
-            {
-              sourceApp: "nil_roster",
-              status: nilConnection.status,
-              enrollmentKind: nilConnection.enrollmentKind,
-              consentedAt: nilConnection.consentedAt,
-              lastSyncAt: nilConnection.lastSyncAt,
-              productionReportCount: nilConnection.productionReportCount,
-              canaryReportCount: nilConnection.canaryReportCount,
-            },
-          ]
-        : [],
+      connections: [
+        ...(nilConnection
+          ? [
+              {
+                sourceApp: "nil_roster" as const,
+                status: nilConnection.status,
+                enrollmentKind: nilConnection.enrollmentKind,
+                consentedAt: nilConnection.consentedAt,
+                lastSyncAt: nilConnection.lastSyncAt,
+                productionReportCount: nilConnection.productionReportCount,
+                canaryReportCount: nilConnection.canaryReportCount,
+              },
+            ]
+          : []),
+        ...(vantaConnection
+          ? [
+              {
+                sourceApp: "vanta" as const,
+                status: vantaConnection.status,
+                enrollmentKind: vantaConnection.enrollmentKind,
+                consentedAt: vantaConnection.consentedAt,
+                lastSyncAt: null,
+                productionReportCount: 0,
+                canaryReportCount: 0,
+              },
+            ]
+          : []),
+      ],
     });
     const integrations = buildIntegrationInventory({ connectivity });
     const analysis = analyzeCrossSource({
@@ -324,6 +351,16 @@ export async function assembleAthleteIntelligence(
         canaryReportCount: 0,
         reason:
           "NIL Roster connection status could not be loaded. Connected is not claimed.",
+      },
+      vantaConnection: vantaConnection ?? {
+        sourceApp: "vanta",
+        status: "not_connected",
+        enrollmentKind: "none",
+        externalAthleteId: null,
+        consentedAt: null,
+        disconnectedAt: null,
+        reason:
+          "Vanta connection status could not be loaded. Connected is not claimed.",
       },
       graph,
       passport,

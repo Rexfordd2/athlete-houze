@@ -22,5 +22,6 @@ export * from "./session-adapter";
 export * from "./nil-roster-privacy";
 export * from "./nil-roster-revisions";
 export * from "./nil-roster-connect";
+export * from "./vanta-connect";
 export * from "./cross-source";
 export * from "./promote-actions";

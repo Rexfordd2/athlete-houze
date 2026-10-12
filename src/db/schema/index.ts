@@ -29,3 +29,4 @@ export * from "./football-identity";
 export * from "./program-football-observations";
 export * from "./opportunity-momentum";
 export * from "./access";
+export * from "./proof-sprint-trial";

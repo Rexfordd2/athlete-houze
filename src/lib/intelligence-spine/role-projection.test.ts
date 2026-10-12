@@ -63,6 +63,15 @@ function bundle(): IntelligenceBundle {
       canaryReportCount: 0,
       reason: "No consented NIL Roster production account is linked.",
     },
+    vantaConnection: {
+      sourceApp: "vanta",
+      status: "not_connected",
+      enrollmentKind: "none",
+      externalAthleteId: null,
+      consentedAt: null,
+      disconnectedAt: null,
+      reason: "No consented Vanta production account is linked.",
+    },
     graph: {
       nodes: [
         {
