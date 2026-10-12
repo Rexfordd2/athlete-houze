@@ -66,6 +66,11 @@ async function clearFamilies() {
   const db = getDb();
   const athleteIds = [FAMILY_A.athleteId, FAMILY_B.athleteId];
   const userIds = [FAMILY_A.userId, FAMILY_A.guardianUserId, FAMILY_B.userId];
+  for (const externalAthleteId of [FAMILY_A.externalId, FAMILY_B.externalId]) {
+    await db
+      .delete(appReports)
+      .where(eq(appReports.externalAthleteId, externalAthleteId));
+  }
   for (const athleteId of athleteIds) {
     await db.delete(appReports).where(eq(appReports.athleteId, athleteId));
     await db
