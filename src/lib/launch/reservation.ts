@@ -6,12 +6,12 @@ export const PROOF_SPRINT_RESERVATION_SUBJECT =
 export const PROOF_SPRINT_RESERVATION_BODY = [
   "Hello Athlete Houze team,",
   "",
-  "I would like to request a $149 Founding Athlete Proof Sprint slot.",
+  "I would like to discuss the $150 in-person Founding Athlete Proof Sprint.",
   "",
   "I am a parent/legal guardian or an adult athlete age 18+.",
-  "Please confirm capacity and send the secure hosted checkout link.",
+  "Please confirm capacity and arrange an in-person payment and intake appointment.",
   "",
-  "I understand this is a partially manual guided beta. For paid reservations the commercial offer stays separate from the complimentary first-team path. Athlete Houze does not promise recruiting, NIL, athletic, or income outcomes.",
+  "I understand this is a partially manual guided beta. The proposed 60-day premium app trial begins only after separately verified activation, and is not yet a live cross-app entitlement. Existing approved first-team cases remain complimentary. Athlete Houze does not promise recruiting, NIL, athletic, or income outcomes.",
   "",
   "I will not include athlete recruiting details in this email.",
 ].join("\n");

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db/client";
+import { resolveAthleteIntelligenceTier } from "@/lib/access/intelligence-tier-server";
 import {
   assembleAthleteIntelligence,
   diagnosticsAllowedForScope,
@@ -43,6 +44,35 @@ export async function GET(_request: Request, context: RouteContext) {
     return ownershipErrorResponse(error);
   }
 
+  // Relationship authorization precedes tier lookup, so unknown athlete IDs
+  // still produce the same existence-hiding 404. A free viewer cannot force
+  // full cross-source assembly through query params or this JSON endpoint.
+  let tier: "basic" | "premium";
+  try {
+    tier = await resolveAthleteIntelligenceTier({
+      userId: access.user.id,
+      athleteId,
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Access verification temporarily unavailable" },
+      { status: 503, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
+  if (tier === "basic") {
+    return NextResponse.json(
+      {
+        athleteId,
+        tier: "basic",
+        features: ["athlete_graph.basic", "intelligence.basic"],
+        premiumAnalysisAvailable: false,
+        message: "Free account active. Cross-source Intelligence requires a verified premium entitlement.",
+      },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
   const viewerRole = stakeholderRoleForRelationship(
     access.relationship.relationshipType,
   );
@@ -56,6 +86,7 @@ export async function GET(_request: Request, context: RouteContext) {
     });
     return NextResponse.json(
       projectIntelligenceForRole({ bundle, viewerRole, includeDiagnostics }),
+      { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {
     if (error instanceof SchemaNotReadyError || isMissingSchemaError(error)) {

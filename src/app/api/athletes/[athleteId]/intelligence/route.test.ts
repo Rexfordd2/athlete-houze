@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const requireApiAthleteRead = vi.fn();
 const assembleAthleteIntelligence = vi.fn();
+const resolveAthleteIntelligenceTier = vi.fn();
 
 vi.mock("@/lib/auth/api-guards", async () => {
   const actual = await vi.importActual<typeof import("@/lib/auth/api-guards")>(
@@ -28,6 +29,10 @@ vi.mock("@/lib/intelligence-spine", async () => {
       assembleAthleteIntelligence(...args),
   };
 });
+
+vi.mock("@/lib/access/intelligence-tier-server", () => ({
+  resolveAthleteIntelligenceTier: (...args: unknown[]) => resolveAthleteIntelligenceTier(...args),
+}));
 
 vi.mock("@/db/client", () => ({
   db: {},
@@ -56,6 +61,8 @@ describe("GET /api/athletes/[athleteId]/intelligence authorization mapping", () 
   beforeEach(() => {
     requireApiAthleteRead.mockReset();
     assembleAthleteIntelligence.mockReset();
+    resolveAthleteIntelligenceTier.mockReset();
+    resolveAthleteIntelligenceTier.mockResolvedValue("premium");
   });
 
   afterEach(() => {
@@ -93,6 +100,27 @@ describe("GET /api/athletes/[athleteId]/intelligence authorization mapping", () 
     expect(body.displayName).toBe("Owned");
     expect(requireApiAthleteRead).toHaveBeenCalledWith(OWNED, "journey");
     expect(assembleAthleteIntelligence).toHaveBeenCalledOnce();
+  });
+
+  it("returns only a basic entitlement description for free accounts without assembling premium source data", async () => {
+    requireApiAthleteRead.mockResolvedValue(accessFor("athlete_self"));
+    resolveAthleteIntelligenceTier.mockResolvedValueOnce("basic");
+    const res = await GET(req(OWNED, "administrator"), ctx(OWNED));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    const body = await res.json();
+    expect(body).toEqual(expect.objectContaining({ athleteId: OWNED, tier: "basic", premiumAnalysisAvailable: false }));
+    expect(JSON.stringify(body)).not.toMatch(/evt-nil|evt-perf|crossSystemInsights|sourceApps/);
+    expect(assembleAthleteIntelligence).not.toHaveBeenCalled();
+  });
+
+  it("fails closed on entitlement lookup errors without assembling intelligence", async () => {
+    requireApiAthleteRead.mockResolvedValue(accessFor("athlete_self"));
+    resolveAthleteIntelligenceTier.mockRejectedValueOnce(new Error("private sql"));
+    const res = await GET(req(OWNED), ctx(OWNED));
+    expect(res.status).toBe(503);
+    expect(JSON.stringify(await res.json())).not.toContain("private sql");
+    expect(assembleAthleteIntelligence).not.toHaveBeenCalled();
   });
 
   it("keeps genuine assembly failures as controlled 500", async () => {

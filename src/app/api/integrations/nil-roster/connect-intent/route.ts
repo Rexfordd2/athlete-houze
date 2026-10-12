@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { createNilRosterConnectIntent } from "@/lib/intelligence-spine";
+import { requireCommercialProofSprintEligibility } from "@/lib/launch-fulfillment/commercial-eligibility";
 import {
   ownershipErrorResponse,
   requireApiAthleteWrite,
@@ -28,6 +29,9 @@ export async function POST(request: Request) {
 
   try {
     const access = await requireApiAthleteWrite(body.athleteId, "consent");
+    // A code can grant consented cross-app data sharing. Ownership alone
+    // does not prove current terms/privacy or youth guardian authorization.
+    await requireCommercialProofSprintEligibility(body.athleteId);
     const intent = await createNilRosterConnectIntent(db, {
       athleteId: body.athleteId,
       createdByUserId: access.user.id,

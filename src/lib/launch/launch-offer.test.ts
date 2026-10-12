@@ -22,14 +22,14 @@ describe("launch offer contract", () => {
     const page = read("src/components/launch/OpportunityScanPage.tsx");
     expect(page).toContain("Start the free scan");
     expect(page).toContain("session-based");
-    expect(page).toContain("payment is");
+    expect(page).toContain("Saving your free scan does not require a Proof Sprint");
     expect(page).not.toMatch(/eligible paid sprint/i);
     expect(page).not.toMatch(/<form[\s>]/i);
   });
 
   it("locks the founding sprint price, SLA, and six deliverables", () => {
-    expect(PROOF_SPRINT.priceCents).toBe(14_900);
-    expect(PROOF_SPRINT.priceLabel).toBe("$149 one-time");
+    expect(PROOF_SPRINT.priceCents).toBe(15_000);
+    expect(PROOF_SPRINT.priceLabel).toBe("$150 one-time · in person");
     expect(PROOF_SPRINT.deliveryHours).toBe(72);
     expect(PROOF_SPRINT.deliverables).toHaveLength(6);
     expect(PROOF_SPRINT.deliverables).toEqual(
@@ -55,7 +55,9 @@ describe("launch offer contract", () => {
     ]);
     const page = read("src/components/launch/ProofSprintPage.tsx");
     expect(page).toContain("PROHIBITED_PROMISES");
-    expect(page).toContain("does not promise results");
+    expect(page).toContain("not a recruiting guarantee");
+    expect(page).toContain("PROOF_SPRINT_PREMIUM_TRIAL");
+    expect(page).toContain("no automatic renewal");
   });
 
   it("fails checkout closed unless the URL is Stripe-hosted HTTPS", () => {
@@ -87,8 +89,8 @@ describe("launch offer contract", () => {
       buildProofSprintReservationHref("operator@example.com"),
     );
     expect(href).toContain("Founding Athlete Proof Sprint Reservation");
-    expect(href).toContain("$149 Founding Athlete Proof Sprint slot");
-    expect(href).toContain("secure hosted checkout link");
+    expect(href).toContain("$150 in-person Founding Athlete Proof Sprint");
+    expect(href).toContain("in-person payment and intake appointment");
     expect(href).not.toContain("Founding Athlete Pilot Conversation");
     expect(href).not.toMatch(/athlete name|date of birth|graduation year|position:|school:/i);
 
@@ -102,7 +104,7 @@ describe("launch offer contract", () => {
 
   it("keeps the $199 test behind all three evidence gates", () => {
     expect(PRICE_TEST_GATE).toEqual({
-      currentPriceCents: 14_900,
+      currentPriceCents: 15_000,
       nextPriceCents: 19_900,
       minimumPaidAthletes: 25,
       refundRateMustBeBelow: 0.07,

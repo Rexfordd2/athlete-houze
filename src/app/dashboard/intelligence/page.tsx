@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import { resolveAthleteIntelligenceTier } from "@/lib/access/intelligence-tier-server";
 import { db, withDbTimeout } from "@/db/client";
 import { databaseOperationDeadlineMs } from "@/db/loopback-connect-timeout";
 import { AthleteSurfaceState } from "@/components/athlete-houze/AthleteSurfaceState";
@@ -102,6 +104,53 @@ export default async function IntelligencePage({
    * selector, so a linked coach cannot open the athlete's private view by
    * editing the URL.
    */
+  let tier: "basic" | "premium";
+  try {
+    tier = await resolveAthleteIntelligenceTier({
+      userId: access.user.id,
+      athleteId: access.athleteId,
+    });
+  } catch {
+    return (
+      <FailureState
+        kind="server-error"
+        title="Intelligence access is temporarily unavailable"
+        body="We could not verify your access level. Your saved work is unchanged. Retry shortly."
+      />
+    );
+  }
+
+  // Keep the genuinely free experience useful while withholding cross-app
+  // Intelligence assembly, source data and proprietary insights on the server.
+  if (tier === "basic") {
+    return (
+      <div className="space-y-6">
+        <GlassPanel className="space-y-4 p-6">
+          <p className="font-hud text-xs uppercase tracking-[0.2em] text-gold">Athlete Intelligence · Free</p>
+          <h1 className="font-display text-3xl text-white">Your next step starts with your existing work</h1>
+          <p className="text-sm text-muted">
+            Your Athlete Houze account, Athlete Graph, saved recruiting work and the public
+            GameSpeed experience remain available without a purchase. Build your record and
+            review the proof you already have. Cross-source analysis and supported premium
+            companion access are part of a separate, in-person guided Proof Sprint trial,
+            which is not yet available for automatic activation.
+          </p>
+          <div className="flex flex-wrap gap-4">
+            <Link href="/dashboard/athlete-graph" className="font-hud text-xs uppercase tracking-wider text-gold">
+              Review your Athlete Graph
+            </Link>
+            <Link href="/dashboard/recruiting-board" className="font-hud text-xs uppercase tracking-wider text-gold">
+              Review recruiting steps
+            </Link>
+            <Link href="/proof-sprint" className="font-hud text-xs uppercase tracking-wider text-gold">
+              Learn about the $150 in-person Proof Sprint
+            </Link>
+          </div>
+        </GlassPanel>
+      </div>
+    );
+  }
+
   const viewerRole = stakeholderRoleForRelationship(
     access.relationship.relationshipType,
   );

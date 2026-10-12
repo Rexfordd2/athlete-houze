@@ -91,7 +91,7 @@ export function createInitialCaseState(input: {
     athleteId: input.athleteId,
     recruitingSessionId: input.recruitingSessionId ?? null,
     accessPath: input.accessPath ?? "complimentary_team",
-    paymentRequired: false,
+    paymentRequired: input.accessPath === "commercial_reservation",
     intakeCompletedAt: input.intakeCompletedAt ?? null,
     consentCompletedAt: input.consentCompletedAt ?? null,
     operatorAcceptedAt: null,
@@ -123,16 +123,16 @@ export function computeClock(input: {
   const hours = input.deliveryHours ?? PROOF_SPRINT.deliveryHours;
   const { state } = input;
 
-  if (state.accessPath === "complimentary_team" || state.paymentRequired === false) {
-    if (!state.intakeCompletedAt || !state.consentCompletedAt || !state.operatorAcceptedAt) {
-      return { clockStartedAt: null, dueAt: null };
-    }
-    const started = new Date(state.operatorAcceptedAt);
-    const due = new Date(started.getTime() + hours * 60 * 60 * 1000);
-    return { clockStartedAt: started.toISOString(), dueAt: due.toISOString() };
+  // Both complimentary and paid cases begin their 72-hour clock only after
+  // complete intake/consent and operator acceptance. Paid acceptance is a
+  // separate guarded action that must verify the settled offline payment.
+  if (!state.intakeCompletedAt || !state.consentCompletedAt || !state.operatorAcceptedAt) {
+    return { clockStartedAt: null, dueAt: null };
   }
-
-  return { clockStartedAt: null, dueAt: null };
+  const started = new Date(state.operatorAcceptedAt);
+  if (!Number.isFinite(started.getTime())) return { clockStartedAt: null, dueAt: null };
+  const due = new Date(started.getTime() + hours * 60 * 60 * 1000);
+  return { clockStartedAt: started.toISOString(), dueAt: due.toISOString() };
 }
 
 export function requiredDeliverablesApproved(state: ProofSprintCaseState): boolean {
@@ -163,7 +163,7 @@ export function acceptComplimentaryCase(
   state: ProofSprintCaseState,
   input: { acceptedAt?: Date },
 ): ProofSprintCaseState {
-  if (!canOperatorAccept(state)) return state;
+  if (!canOperatorAccept(state) || state.accessPath !== "complimentary_team") return state;
   const acceptedAt = (input.acceptedAt ?? new Date()).toISOString();
   const next: ProofSprintCaseState = {
     ...state,
@@ -173,6 +173,27 @@ export function acceptComplimentaryCase(
   };
   const clock = computeClock({ state: next, now: input.acceptedAt });
   return { ...next, clockStartedAt: clock.clockStartedAt, dueAt: clock.dueAt };
+}
+
+/**
+ * Paid acceptance is only called after the operator action checks that a
+ * $150 in-person payment is recorded, age/guardian consent is current, and
+ * intake has been reviewed. Never call this from a public save route.
+ */
+export function acceptCommercialCase(
+  state: ProofSprintCaseState,
+  input: { acceptedAt?: Date },
+): ProofSprintCaseState {
+  if (
+    state.accessPath !== "commercial_reservation" ||
+    state.paymentRequired !== true ||
+    !canOperatorAccept(state)
+  ) {
+    return state;
+  }
+  const operatorAcceptedAt = (input.acceptedAt ?? new Date()).toISOString();
+  const next: ProofSprintCaseState = { ...state, operatorAcceptedAt };
+  return { ...next, ...computeClock({ state: next }) };
 }
 
 export function approveDeliverable(
@@ -261,7 +282,7 @@ export function familyNextAction(lifecycle: LaunchLifecycle): {
     case "awaiting_acceptance":
       return {
         title: "Waiting for operator acceptance",
-        reason: COMPLIMENTARY_TEAM_ACCESS.clockTrigger,
+        reason: "The 72-hour delivery clock begins after complete intake, current consent and operator acceptance. Paid cases also require verified in-person payment.",
         href: "/dashboard",
       };
     case "in_review":
@@ -279,7 +300,7 @@ export function familyNextAction(lifecycle: LaunchLifecycle): {
     case "delivered":
       return {
         title: "Use the delivered proof package",
-        reason: "The complimentary team case is marked delivered. Continue FitMap work and the remaining checklist.",
+        reason: "The Proof Sprint case is marked delivered. Continue FitMap work and the remaining checklist.",
         href: "/dashboard/proof-sprint",
       };
   }

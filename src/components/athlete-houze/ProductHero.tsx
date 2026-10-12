@@ -53,9 +53,10 @@ export function ProductHero() {
             </h1>
 
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-muted md:text-base">
-              Start with a free 3–5 minute Athlete Opportunity Scan. The founder’s current team
-              and participating parents use a complimentary guided Proof Sprint. Payment does not
-              block that approved cohort.
+              Start with the free Athlete Opportunity Scan and public GameSpeed experience.
+              Athlete Houze builds on your family&apos;s existing work. When you want guided
+              research and a reviewed 14-day plan, the optional $150 Proof Sprint is
+              arranged and paid for in person.
             </p>
 
             <div className="mt-4">
@@ -73,7 +74,7 @@ export function ProductHero() {
                 href="/proof-sprint"
                 className="rounded-lg border border-electric/40 bg-electric/10 px-6 py-2.5 font-hud text-xs uppercase tracking-wider text-electric transition hover:bg-electric/20 focus-ring"
               >
-                See the complimentary Proof Sprint
+                See the $150 Proof Sprint
               </PrefetchSafeLink>
             </div>
 

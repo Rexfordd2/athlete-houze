@@ -35,6 +35,7 @@ export const PLAN_CODES = [
   "concierge",
   "campus",
   "beta_included",
+  "proof_sprint_trial",
 ] as const;
 
 export type PlanCode = (typeof PLAN_CODES)[number];
@@ -128,6 +129,22 @@ export const DEFAULT_PLAN_CATALOG: readonly PlanDefinition[] = [
       "campus.dashboard",
       "campus.roster",
       "campus.intelligence",
+      "reports.export",
+    ],
+  },
+  {
+    code: "proof_sprint_trial",
+    name: "Proof Sprint · 60-day premium trial",
+    entitlements: [
+      "athlete_graph.basic",
+      "athlete_graph.full",
+      "integrations.connect",
+      "integrations.history",
+      "intelligence.basic",
+      "intelligence.cross_source",
+      "autopilot.basic",
+      "recruiting.fitmap",
+      "stakeholder.parent",
       "reports.export",
     ],
   },

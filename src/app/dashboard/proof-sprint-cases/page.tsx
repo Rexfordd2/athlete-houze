@@ -3,13 +3,16 @@ import { GlassPanel } from "@/components/ui/GlassPanel";
 import { requireOperatorCredentialPage } from "@/lib/dev/require-operator-ui";
 import { getOwnershipStore } from "@/lib/auth";
 import { listProofSprintCases } from "@/lib/launch-fulfillment/store";
-import { COMPLIMENTARY_TEAM_ACCESS, PROOF_SPRINT } from "@/lib/launch";
+import { PROOF_SPRINT } from "@/lib/launch";
 import { DELIVERABLE_KEYS, isManuallyChecked } from "@/lib/launch-fulfillment/lifecycle";
 import { buildFourteenDayPlan } from "@/lib/launch-fulfillment/plan";
 import { buildParentSummaryModel } from "@/lib/launch-fulfillment/parent-summary";
 import { endOperatorSessionAction } from "@/app/actions/operator-unlock-actions";
 import {
   OperatorAcceptButton,
+  OperatorCreatePaidCaseForm,
+  OperatorRecordOfflinePaymentForm,
+  OperatorAcceptPaidCaseButton,
   OperatorApproveButton,
   OperatorDeliverButton,
   OperatorScheduleForm,
@@ -42,7 +45,7 @@ export default async function ProofSprintCasesPage() {
         <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">Operator</p>
         <h1 className="font-display text-3xl text-white">{PROOF_SPRINT.name} cases</h1>
         <p className="max-w-3xl text-sm text-muted">
-          {COMPLIMENTARY_TEAM_ACCESS.clockTrigger} Drafts stay drafts until you approve them.
+          Paid cases require a verified in-person receipt and current consent before acceptance. Approved first-team cases stay complimentary. Drafts remain drafts until approved.
         </p>
         <div className="flex flex-wrap items-center gap-4">
           <Link href="/dashboard" className="font-hud text-xs uppercase tracking-wider text-muted hover:text-gold">
@@ -59,10 +62,12 @@ export default async function ProofSprintCasesPage() {
         </div>
       </header>
 
+      <OperatorCreatePaidCaseForm />
+
       {cases.length === 0 ? (
         <GlassPanel className="p-6 text-sm text-muted">
-          No Proof Sprint cases yet. Cases appear after an eligible scan is saved to an athlete
-          record.
+          No Proof Sprint cases yet. An authorized operator can open a paid case for an
+          eligible athlete above. Free scans do not automatically create paid or complimentary cases.
         </GlassPanel>
       ) : null}
 
@@ -89,7 +94,7 @@ export default async function ProofSprintCasesPage() {
                     {athlete?.displayName ?? "Athlete"}
                   </p>
                   <p className="text-sm text-muted">
-                    {entry.lifecycle.replaceAll("_", " ")} · {entry.paymentStatus} · payment not required
+                    {entry.lifecycle.replaceAll("_", " ")} · {entry.paymentStatus} · {entry.paymentStatus === "comped" ? "complimentary case" : "in-person payment tracking"}
                   </p>
                 </div>
                 <dl className="grid gap-2 text-sm sm:grid-cols-2">
@@ -165,7 +170,13 @@ export default async function ProofSprintCasesPage() {
                     </section>
                   </div>
                 </details>
-                {entry.lifecycle === "awaiting_acceptance" ? (
+                {entry.state.accessPath === "commercial_reservation" && entry.paymentStatus === "not_collected" ? (
+                  <OperatorRecordOfflinePaymentForm athleteId={entry.athleteId} />
+                ) : null}
+                {(entry.lifecycle === "intake_incomplete" || entry.lifecycle === "awaiting_acceptance") && entry.state.accessPath === "commercial_reservation" && entry.paymentStatus === "paid_offline" ? (
+                  <OperatorAcceptPaidCaseButton athleteId={entry.athleteId} />
+                ) : null}
+                {entry.lifecycle === "awaiting_acceptance" && entry.state.accessPath === "complimentary_team" && entry.paymentStatus === "comped" ? (
                   <OperatorAcceptButton athleteId={entry.athleteId} />
                 ) : null}
                 {entry.lifecycle === "in_review" || entry.lifecycle === "ready" ? (

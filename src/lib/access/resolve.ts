@@ -28,8 +28,29 @@ export type ResolvedAccess = {
 
 export function grantIsEffective(grant: AccessGrant, now = new Date()): boolean {
   if (grant.status !== "active") return false;
-  if (grant.startsAt && Date.parse(grant.startsAt) > now.getTime()) return false;
-  if (grant.endsAt && Date.parse(grant.endsAt) < now.getTime()) return false;
+  // Proof Sprint grants must be athlete-scoped, issued as trials, and have
+  // an exact 60-day interval. Null/malformed dates or user-scoped grants
+  // fail closed even if incorrectly inserted via an operator/DB path.
+  if (grant.planCode === "proof_sprint_trial") {
+    if (grant.subjectType !== "athlete" || grant.source !== "trial") return false;
+    if (!grant.startsAt || !grant.endsAt) return false;
+    const startMs = Date.parse(grant.startsAt);
+    const endMs = Date.parse(grant.endsAt);
+    if (
+      !Number.isFinite(startMs) ||
+      !Number.isFinite(endMs) ||
+      endMs - startMs !== 60 * 24 * 60 * 60 * 1000
+    ) return false;
+  }
+  // Invalid dates fail closed. An end timestamp is exclusive.
+  if (grant.startsAt) {
+    const start = Date.parse(grant.startsAt);
+    if (!Number.isFinite(start) || start > now.getTime()) return false;
+  }
+  if (grant.endsAt) {
+    const end = Date.parse(grant.endsAt);
+    if (!Number.isFinite(end) || end <= now.getTime()) return false;
+  }
   return true;
 }
 
