@@ -121,7 +121,14 @@ describe("ingest idempotency", () => {
     });
     const { db, recorded } = scriptedDb([
       [], // no existing report
-      [{ id: "map-1", athleteId: CANARY_ATHLETE, status: "linked" }], // mapping
+      [
+        {
+          id: "map-1",
+          athleteId: CANARY_ATHLETE,
+          status: "linked",
+          consentedAt: new Date("2026-09-01T00:00:00.000Z"),
+        },
+      ], // consented mapping
     ]);
 
     const result = await ingestAppReport(db, reportBody(fixture));
@@ -141,7 +148,14 @@ describe("ingest idempotency", () => {
 describe("identity resolution", () => {
   it("links a known external id to the canonical athlete", async () => {
     const { db } = scriptedDb([
-      [{ id: "map-1", athleteId: CANARY_ATHLETE, status: "linked" }],
+      [
+        {
+          id: "map-1",
+          athleteId: CANARY_ATHLETE,
+          status: "linked",
+          consentedAt: new Date("2026-09-01T00:00:00.000Z"),
+        },
+      ],
     ]);
 
     const resolution = await resolveAthleteIdentity(db, {
@@ -214,6 +228,48 @@ describe("identity resolution", () => {
     if (resolution.status === "conflict") {
       expect(resolution.reason).toBe("unknown_athlete_id");
     }
+  });
+
+  it("does not link a mapping that has no consent timestamp", async () => {
+    const { db, recorded } = scriptedDb([
+      [{ id: "map-1", athleteId: CANARY_ATHLETE, status: "linked", consentedAt: null }],
+    ]);
+
+    const resolution = await resolveAthleteIdentity(db, {
+      sourceApp: "vanta",
+      externalAthleteId: VANTA_EXTERNAL_ID,
+    });
+
+    expect(resolution.status).toBe("unresolved");
+    if (resolution.status === "unresolved") {
+      expect(resolution.reason).toBe("no_consent");
+    }
+    expect(resolution.athleteId).toBeNull();
+    expect(recorded.inserts).toHaveLength(0);
+  });
+
+  it("does not link a revoked consent mapping", async () => {
+    const { db } = scriptedDb([
+      [
+        {
+          id: "map-1",
+          athleteId: CANARY_ATHLETE,
+          status: "revoked",
+          consentedAt: new Date("2026-09-01T00:00:00.000Z"),
+        },
+      ],
+    ]);
+
+    const resolution = await resolveAthleteIdentity(db, {
+      sourceApp: "gamespeed",
+      externalAthleteId: "gamespeed-user-1",
+    });
+
+    expect(resolution.status).toBe("unresolved");
+    if (resolution.status === "unresolved") {
+      expect(resolution.reason).toBe("disconnected");
+    }
+    expect(resolution.athleteId).toBeNull();
   });
 
   it("does not auto-link when a report claims a known Houze athlete id", async () => {
