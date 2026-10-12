@@ -8,6 +8,7 @@ import {
   canWriteAutopilotForAthlete,
 } from "@/app/actions/autopilot-actions";
 import { loadNextStep } from "@/lib/next-step/load-next-step";
+import { loadPortfolioLinksForAccess } from "@/lib/portfolio-links/persistence";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import { redirect } from "next/navigation";
 
@@ -40,10 +41,15 @@ export default async function DashboardPage() {
 
   const ownedAthleteRecord = await getOwnershipStore().findAthleteById(athleteId);
 
-  const [nextStep, canWrite, canReview] = await Promise.all([
+  const [nextStep, canWrite, canReview, portfolio] = await Promise.all([
     loadNextStep({ athleteId, userId: access.user.id }),
     canWriteAutopilotForAthlete(athleteId).catch(() => false),
     canReviewAutopilotForAthlete(athleteId).catch(() => false),
+    loadPortfolioLinksForAccess({
+      athleteId,
+      userId: access.user.id,
+      relationshipType: access.relationship.relationshipType,
+    }),
   ]);
 
   const overviewModel = buildAthleteOverviewModel({
@@ -69,6 +75,7 @@ export default async function DashboardPage() {
       nextStepAction={nextStep.stepAction}
       canWrite={canWrite}
       canReview={canReview}
+      portfolio={portfolio}
     />
   );
 }

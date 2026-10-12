@@ -48,6 +48,13 @@ A provider having a live website is never evidence of anything. `planned` is a
 statement about this repository: no ingest contract, no identity mapping, no
 sender.
 
+Hudl, SportsRecruits, Rivals, On3, NCSA, and FieldLevel are not
+`HandoffProvider`s and they are not in `INTEGRATION_REGISTRY`. An
+athlete-supplied film or profile link answers the same five questions on its
+own card. That card's labels are External link only, Athlete-authorized
+imported evidence, or Unavailable / planned. A public URL is never Connected
+with a real approved data sync.
+
 ## The card
 
 ```

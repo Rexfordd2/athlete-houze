@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { AthleteSurfaceState } from "@/components/athlete-houze/AthleteSurfaceState";
+import { PortfolioLinksPanel } from "@/components/portfolio-links/PortfolioLinksPanel";
+import { PortfolioLinksControls } from "@/components/portfolio-links/PortfolioLinksControls";
 import {
   AwaitingOthersList,
   NextStepCard,
@@ -8,6 +10,7 @@ import type { AthleteOverviewModel } from "@/lib/athlete-experience";
 import { RECRUITING_FITMAP_PATH } from "@/lib/athlete-houze/athlete-nav";
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
 import type { NextStepModel } from "@/lib/next-step/types";
+import type { PortfolioProjection } from "@/lib/portfolio-links";
 
 interface AthleteOverviewHomeProps {
   model: AthleteOverviewModel;
@@ -18,6 +21,11 @@ interface AthleteOverviewHomeProps {
   /** Whether this viewer may write for this athlete. */
   canWrite: boolean;
   canReview?: boolean;
+  /**
+   * Saved film and profile links, when the link table can be read.
+   * Null leaves Home unchanged.
+   */
+  portfolio?: PortfolioProjection | null;
 }
 
 /**
@@ -31,6 +39,7 @@ export function AthleteOverviewHome({
   nextStepAction = null,
   canWrite,
   canReview = false,
+  portfolio = null,
 }: AthleteOverviewHomeProps) {
   /*
    * Supporting recruiting items, minus anything the emphasized card already
@@ -99,6 +108,12 @@ export function AthleteOverviewHome({
           </Link>
         </AthleteSurfaceState>
       )}
+
+      {portfolio ? (
+        <PortfolioLinksPanel projection={portfolio}>
+          <PortfolioLinksControls projection={portfolio} />
+        </PortfolioLinksPanel>
+      ) : null}
 
       {alsoQueued.length > 0 ? (
         <section aria-labelledby="home-queued-heading" className="space-y-2">
