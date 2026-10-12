@@ -6,6 +6,7 @@ export const reviewEntityTypes = [
   "agent_run",
   "autopilot_plan",
   "campaign_deliverable",
+  "operating_job",
 ] as const;
 
 export const reviewEventTypes = [

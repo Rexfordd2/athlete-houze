@@ -1,11 +1,15 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import { appReports } from "@/db/schema";
+import { operatingRecomputedPlanHashSql } from "@/lib/operating/tool-dispatch";
+import { INTERNAL_SAFE_TASK_TYPES } from "@/lib/operating/types";
 import { writeAppReportAudit } from "./audit";
 import {
   type AppReportInput,
   validateAppReport,
   APP_REPORT_MAX_BYTES,
+  SOURCE_APPS,
+  SOURCE_ENVIRONMENTS,
 } from "./contract";
 import { hashRawBody } from "./auth";
 import { resolveAthleteIdentity, touchIdentityLastSync } from "./identity";
@@ -296,4 +300,225 @@ export async function ingestAppReport(
     identityStatus,
     duplicate: false,
   };
+}
+
+/**
+ * Stored shape for one linked, accepted Intelligence report.
+ * Sanitization is the same function the generic ingest path uses.
+ * Identity rows are not read or written here.
+ */
+export type PreparedLinkedIntelligenceReport = {
+  schemaVersion: string;
+  eventId: string;
+  eventType: string;
+  sourceApp: string;
+  sourceEnvironment: string;
+  externalAthleteId: string;
+  athleteId: string;
+  identityStatus: "linked";
+  processingStatus: "accepted";
+  occurredAt: string;
+  reportedAt: string;
+  idempotencyKey: string;
+  payload: Record<string, unknown>;
+  units: Record<string, string>;
+  provenance: Record<string, unknown>;
+  confidence: Record<string, unknown>;
+  consent: Record<string, unknown>;
+};
+
+export function prepareLinkedIntelligenceReport(
+  data: AppReportInput,
+  athleteId: string,
+): PreparedLinkedIntelligenceReport {
+  const sanitized = sanitizePayload(data);
+  return {
+    schemaVersion: sanitized.schemaVersion,
+    eventId: sanitized.eventId,
+    eventType: sanitized.eventType,
+    sourceApp: sanitized.sourceApp,
+    sourceEnvironment: sanitized.sourceEnvironment,
+    externalAthleteId: sanitized.externalAthleteId,
+    athleteId,
+    identityStatus: "linked",
+    processingStatus: "accepted",
+    occurredAt: new Date(sanitized.occurredAt).toISOString(),
+    reportedAt: new Date(sanitized.reportedAt).toISOString(),
+    idempotencyKey: sanitized.idempotencyKey,
+    payload: sanitized.payload as Record<string, unknown>,
+    units: sanitized.units ?? {},
+    provenance: sanitized.provenance as Record<string, unknown>,
+    confidence: (sanitized.confidence ?? {}) as Record<string, unknown>,
+    consent: (sanitized.consent ?? {}) as Record<string, unknown>,
+  };
+}
+
+export function linkedIntelligenceBodyHash(report: PreparedLinkedIntelligenceReport): string {
+  return hashRawBody(JSON.stringify(report));
+}
+
+function textList(values: readonly string[]): SQL {
+  return sql.join(
+    values.map((value) => sql`${value}`),
+    sql`, `,
+  );
+}
+
+function guardedStatementRows(result: unknown): Record<string, unknown>[] {
+  if (Array.isArray(result)) return result as Record<string, unknown>[];
+  if (
+    result &&
+    typeof result === "object" &&
+    "rows" in result &&
+    Array.isArray((result as { rows: unknown }).rows)
+  ) {
+    return (result as { rows: Record<string, unknown>[] }).rows;
+  }
+  return [];
+}
+
+/**
+ * Insert one linked app report only while the operating owner, consent,
+ * and existing linked identity are current. The gate and the insert are
+ * one statement. This does not create or change an external identity.
+ */
+export async function insertGuardedLinkedAppReport(
+  db: DbExecutor,
+  input: {
+    report: PreparedLinkedIntelligenceReport;
+    jobId: string;
+    athleteId: string;
+    receiptId: string;
+    userId: string;
+    consentId: string;
+    integrityHash: string;
+  },
+): Promise<string | null> {
+  const report = input.report;
+  const sources = textList(SOURCE_APPS);
+  const environments = textList(SOURCE_ENVIRONMENTS);
+  const taskTypes = textList(INTERNAL_SAFE_TASK_TYPES);
+  const bodyHash = linkedIntelligenceBodyHash(report);
+  const inserted = await db.execute(sql`
+    WITH gates AS (
+      SELECT job.id
+      FROM operating_jobs AS job
+      JOIN evidence_receipts AS receipts
+        ON receipts.id = ${input.receiptId}::uuid
+       AND receipts.job_id = job.id
+       AND receipts.athlete_id = job.athlete_id
+      WHERE job.id = ${input.jobId}::uuid
+        AND job.athlete_id = ${input.athleteId}::uuid
+        AND job.user_id = ${input.userId}::uuid
+        AND job.consent_id = ${input.consentId}::uuid
+        AND job.state = 'waiting_external'
+        AND receipts.verification_status = 'source_attested'
+        AND receipts.app_report_id IS NULL
+        AND receipts.integrity_hash = ${input.integrityHash}::text
+        AND receipts.consent_id = job.consent_id
+        AND receipts.source_system = ${report.sourceApp}::text
+        AND receipts.idempotency_key = ${report.idempotencyKey}::text
+        AND receipts.status = 'completed'
+        AND job.result_ref->'execution'->>'status' = 'waiting_external'
+        AND job.result_ref->'execution'->>'toolStatus' = 'completed'
+        AND job.result_ref->'execution'->>'sourceSystem' = ${report.sourceApp}::text
+        AND job.result_ref->'execution'->>'sourceSystem' IN (${sources})
+        AND job.result_ref->'execution'->>'sourceEnvironment' = ${report.sourceEnvironment}::text
+        AND job.result_ref->'execution'->>'sourceEnvironment' IN (${environments})
+        AND job.result_ref->'execution'->>'integrityHash' = receipts.integrity_hash
+        AND job.result_ref->'execution'->>'idempotencyKey' = receipts.idempotency_key
+        AND job.result_ref->'execution'->>'planHash' = job.authorization_plan_hash
+        AND job.result_ref->>'planHash' = job.authorization_plan_hash
+        AND ${operatingRecomputedPlanHashSql("job")} = job.authorization_plan_hash
+        AND job.result_ref->'execution'->>'proposalVersion' = job.proposal_version::text
+        AND (
+          (
+            job.task_type IN (${taskTypes})
+            AND job.authorization_policy = 'internal_safe'
+            AND job.review_state = 'not_required'
+            AND job.approved_proposal_hash IS NULL
+          )
+          OR
+          (
+            NOT (
+              job.task_type IN (${taskTypes})
+              AND job.authorization_policy = 'internal_safe'
+            )
+            AND job.review_state = 'approved'
+            AND job.approved_proposal_hash IS NOT NULL
+          )
+        )
+        AND EXISTS (
+          SELECT 1
+          FROM athlete_user_relationships AS owner_rel
+          WHERE owner_rel.user_id = job.user_id
+            AND owner_rel.athlete_id = job.athlete_id
+            AND owner_rel.status = 'active'
+        )
+        AND EXISTS (
+          SELECT 1
+          FROM operating_consents AS active_consent
+          WHERE active_consent.id = job.consent_id
+            AND active_consent.user_id = job.user_id
+            AND active_consent.athlete_id = job.athlete_id
+            AND active_consent.status = 'active'
+        )
+        AND (
+          SELECT count(*)
+          FROM athlete_external_identities AS identity_row
+          WHERE identity_row.source_app = ${report.sourceApp}::text
+            AND identity_row.external_athlete_id = ${report.externalAthleteId}::text
+            AND identity_row.athlete_id = job.athlete_id
+            AND identity_row.status = 'linked'
+        ) = 1
+      FOR UPDATE OF job, receipts
+    ),
+    inserted AS (
+      INSERT INTO app_reports (
+        schema_version,
+        event_id,
+        event_type,
+        source_app,
+        source_environment,
+        external_athlete_id,
+        athlete_id,
+        identity_status,
+        occurred_at,
+        reported_at,
+        idempotency_key,
+        payload,
+        units,
+        provenance,
+        confidence,
+        consent,
+        raw_body_hash,
+        processing_status
+      )
+      SELECT
+        ${report.schemaVersion}::text,
+        ${report.eventId}::text,
+        ${report.eventType}::text,
+        ${report.sourceApp}::text,
+        ${report.sourceEnvironment}::text,
+        ${report.externalAthleteId}::text,
+        ${report.athleteId}::uuid,
+        'linked',
+        ${report.occurredAt}::timestamptz,
+        ${report.reportedAt}::timestamptz,
+        ${report.idempotencyKey}::text,
+        ${JSON.stringify(report.payload)}::jsonb,
+        ${JSON.stringify(report.units)}::jsonb,
+        ${JSON.stringify(report.provenance)}::jsonb,
+        ${JSON.stringify(report.confidence)}::jsonb,
+        ${JSON.stringify(report.consent)}::jsonb,
+        ${bodyHash}::text,
+        'accepted'
+      FROM gates
+      ON CONFLICT DO NOTHING
+      RETURNING id
+    )
+    SELECT id FROM inserted
+  `);
+  const id = guardedStatementRows(inserted)[0]?.id;
+  return typeof id === "string" && id.length > 0 ? id : null;
 }
