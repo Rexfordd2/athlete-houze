@@ -106,6 +106,7 @@ export function AutopilotWorkspace({
           action={nextStepAction}
           canWrite={canWrite}
           canReview={canReview}
+          developmentHistory={nextStep.developmentHistory}
         />
       ) : null}
 

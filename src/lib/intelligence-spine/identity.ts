@@ -15,7 +15,7 @@ export type IdentityResolution =
   | {
       status: "unresolved";
       athleteId: null;
-      reason: "no_mapping" | "disconnected";
+      reason: "no_mapping" | "disconnected" | "no_consent";
     }
   | {
       status: "conflict";
@@ -88,6 +88,14 @@ export async function resolveAthleteIdentity(
         athleteId: null,
         reason: "athlete_id_mismatch",
         note: `Claimed athleteId does not match linked mapping`,
+      };
+    }
+
+    if (!mapping.consentedAt) {
+      return {
+        status: "unresolved",
+        athleteId: null,
+        reason: "no_consent",
       };
     }
 

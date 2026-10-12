@@ -75,6 +75,10 @@ export const HANDOFF_TASK_TYPES = [
   "baseline_measurement",
   /** A specific, already-relevant assessment or movement activity. */
   "assessment_activity",
+  /** One correction or retry after a reviewed movement finding. */
+  "correction_retry",
+  /** Recapture or review when evidence is stale, missing, or conflicting. */
+  "recapture_review",
   /** Complete or correct profile information the athlete already approved. */
   "profile_update",
   /** Respond to or revise a named opportunity. */
@@ -92,15 +96,17 @@ export type HandoffTaskType = (typeof HANDOFF_TASK_TYPES)[number];
 /**
  * Athlete-specific connection state, projected from `SourceConnectivity`.
  *
- * Only three values reach an athlete. The spine's richer labels
- * (`Disabled`, `Session-only`, `Preview`) describe deployment and product
- * internals; an athlete asking "will my result come back" needs the answer,
- * not the mechanism, and `connectionDetail` carries the mechanism in prose.
- *
- * `planned` means no integration exists in this repository at all. It is never
- * derived from a provider having a live website.
+ * `connected` is a projection of the spine's Connected label and nothing else.
+ * `human_guided` is the spine's Disabled or Human guided label: the athlete
+ * can still do the task by hand, and the result does not sync. `planned` means
+ * no integration exists in this repository at all. It is never derived from a
+ * provider having a live website.
  */
-export type HandoffConnectionStatus = "connected" | "not_connected" | "planned";
+export type HandoffConnectionStatus =
+  | "connected"
+  | "not_connected"
+  | "human_guided"
+  | "planned";
 
 export const HANDOFF_CONNECTION_LABELS: Record<
   HandoffConnectionStatus,
@@ -108,8 +114,69 @@ export const HANDOFF_CONNECTION_LABELS: Record<
 > = {
   connected: "Connected",
   not_connected: "Not connected",
+  human_guided: "Human guided",
   planned: "Planned",
 };
+
+/**
+ * Who performs the next development task.
+ *
+ * A minor with a guardian on file is `athlete_with_guardian`: the athlete does
+ * the rep, with the guardian. It is not "the guardian does it instead."
+ */
+export type HandoffActor =
+  | "athlete"
+  | "athlete_with_guardian"
+  | "guardian"
+  | "coach";
+
+export const HANDOFF_ACTOR_LABELS: Record<HandoffActor, string> = {
+  athlete: "You",
+  athlete_with_guardian: "You, with your guardian",
+  guardian: "Your guardian",
+  coach: "Your coach",
+};
+
+export type HandoffEvidenceFreshness =
+  | "fresh"
+  | "stale"
+  | "missing"
+  | "conflicting";
+
+export const HANDOFF_FRESHNESS_LABELS: Record<HandoffEvidenceFreshness, string> = {
+  fresh: "Fresh",
+  stale: "Stale",
+  missing: "Missing",
+  conflicting: "Conflicting",
+};
+
+/**
+ * Why this task, tied to a source the spine already stored.
+ *
+ * Optional on the handoff type so older cards still typecheck. Every
+ * development task sets it. It never carries a raw media URL.
+ */
+export interface HandoffEvidence {
+  sourceLabel: string;
+  /** ISO time of the evidence, or null when nothing dated is on file. */
+  observedAt: string | null;
+  freshness: HandoffEvidenceFreshness;
+  uncertainty: string;
+  actor: HandoffActor;
+}
+
+/**
+ * A linked report that is already on file. A self-report never creates one.
+ *
+ * `stale` is history, not current completion.
+ */
+export interface DevelopmentHistoryEntry {
+  id: string;
+  provider: "gamespeed" | "vanta";
+  label: string;
+  observedAt: string;
+  standing: "verified" | "stale";
+}
 
 /**
  * How the athlete gets back to Athlete Houze.
@@ -171,6 +238,17 @@ export interface EcosystemHandoff {
   returnBehavior: HandoffReturnBehavior;
   returnInstruction: string;
   completionEvidence: HandoffCompletionEvidence;
+  /**
+   * Source, date, freshness, uncertainty, and actor for a development task.
+   * Absent on pairing, profile, lesson, and portal cards.
+   */
+  evidence?: HandoffEvidence | null;
+  /**
+   * Schedule or academic timing only. Never a priority, a rank, or a health note.
+   */
+  timingNote?: string | null;
+  /** Linked reports that led here. Refresh recomputes this from those reports. */
+  verifiedHistory?: DevelopmentHistoryEntry[];
 }
 
 /** True when this card can actually send the athlete somewhere. */
@@ -205,6 +283,12 @@ export function missingHandoffAnswers(handoff: EcosystemHandoff): string[] {
   if (!handoff.returnInstruction.trim()) missing.push("returnInstruction");
   if (!isLaunchable(handoff) && !handoff.manualFallback?.trim()) {
     missing.push("manualFallback");
+  }
+  if (handoff.evidence) {
+    if (!handoff.evidence.sourceLabel.trim()) missing.push("evidence.sourceLabel");
+    if (!handoff.evidence.uncertainty.trim()) missing.push("evidence.uncertainty");
+    if (!handoff.evidence.freshness) missing.push("evidence.freshness");
+    if (!handoff.evidence.actor) missing.push("evidence.actor");
   }
   return missing;
 }

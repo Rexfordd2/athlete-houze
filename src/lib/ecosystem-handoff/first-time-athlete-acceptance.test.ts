@@ -405,7 +405,7 @@ describe("6. returning does not falsely complete the next action", () => {
     expect(stillOutstanding.step!.handoff!.id).toBe(handoff.id);
   });
 
-  it("clears the task only once a linked result actually exists", () => {
+  it("replaces the baseline with one movement assessment once a fresh round exists", () => {
     const withResult = buildEcosystemHandoffs({
       connectivity: buildSourceConnectivity({
         sync: [
@@ -423,10 +423,13 @@ describe("6. returning does not falsely complete the next action", () => {
       launchUrls: {},
       nilRoster: null,
     });
-    expect(primaryEligibleHandoff(withResult)).toBeNull();
+    const next = primaryEligibleHandoff(withResult);
+    expect(next!.provider).toBe("vanta");
+    expect(next!.taskType).toBe("assessment_activity");
     expect(
       withResult.suppressed.find((item) => item.provider === "gamespeed")?.reason,
     ).toBe("already_done");
+    expect(selfReportCompletesHouzeWork(next!)).toBe(false);
   });
 
   it("labels a self report as a self report, not as a delivered result", () => {
