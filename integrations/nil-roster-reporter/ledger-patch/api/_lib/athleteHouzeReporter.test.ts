@@ -10,7 +10,7 @@ import {
 	loadAthleteHouzeReporterConfig,
 	opportunitySourceRevision,
 	sendAthleteHouzeReport,
-} from './athleteHouzeReporter'
+} from './athleteHouzeReporter.js'
 
 describe('Athlete Houze NILRoster reporter', () => {
 	it('fails closed when either server-only setting is missing', () => {

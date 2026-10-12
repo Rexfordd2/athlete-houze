@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { createClient } from '@supabase/supabase-js'
-import { loadAthleteHouzeEnrolledReporterConfig } from '../../_lib/athleteHouzeReporter'
+import { loadAthleteHouzeEnrolledReporterConfig } from '../../_lib/athleteHouzeReporter.js'
 import {
 	bearerToken,
 	createServiceClient,
@@ -9,7 +9,7 @@ import {
 	enrolledDeliveryBlocked,
 	loadActiveEnrollment,
 	supabaseAnonCredentials,
-} from '../../_lib/athleteHouzeEnrollment'
+} from '../../_lib/athleteHouzeEnrollment.js'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
 	res.setHeader('Cache-Control', 'no-store')

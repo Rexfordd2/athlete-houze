@@ -9,7 +9,7 @@ import {
 	signAthleteHouzeBody,
 	sourceEnvironment,
 	type EnrolledReporterConfig,
-} from './athleteHouzeReporter'
+} from './athleteHouzeReporter.js'
 
 export const NIL_CANARY_EXTERNAL_ID = /^nil-canary-[A-Za-z0-9._:-]+$/
 export const HOUZE_PAIRING_CODE = /^AHNR-[A-Z2-9]{4}-[A-Z2-9]{4}$/
