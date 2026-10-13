@@ -6,18 +6,13 @@
  * and a tab return do not complete anything.
  */
 import { createHmac } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { EcosystemHandoffCard } from "@/components/ecosystem-handoff/EcosystemHandoffCard";
 import type { DbExecutor } from "@/db/client";
-import {
-  FREE_ATHLETE_ACCESS,
-  PROOF_SPRINT_PREMIUM_TRIAL,
-} from "@/lib/launch/offer";
-import { intelligenceTierForGrants } from "@/lib/access/intelligence-tier";
 import { authenticateAppReportRequest } from "@/lib/intelligence-spine/auth";
 import { buildSourceConnectivity } from "@/lib/intelligence-spine/connectivity";
 import { ingestAppReport } from "@/lib/intelligence-spine/ingest";
@@ -485,31 +480,17 @@ describe("signed ingest does not complete another athlete or an unsigned payload
 });
 
 describe("entitlements stay fail-closed", () => {
-  it("keeps free basic intelligence and does not activate the draft premium trial", () => {
-    expect(FREE_ATHLETE_ACCESS.athleteHouzeBasic).toBe(true);
-    expect(FREE_ATHLETE_ACCESS.gameSpeedPublic).toBe(true);
-    expect(PROOF_SPRINT_PREMIUM_TRIAL.provisioned).toBe(false);
-    expect(
-      intelligenceTierForGrants({ grants: [], complimentaryCase: null }),
-    ).toBe("basic");
-    expect(
-      intelligenceTierForGrants({
-        grants: [],
-        complimentaryCase: {
-          paymentStatus: "comped",
-          state: {
-            accessPath: "complimentary_team",
-            operatorAcceptedAt: "2026-09-01T00:00:00.000Z",
-          },
-        },
-      }),
-    ).toBe("premium");
+  it("does not bring the draft premium trial onto this branch", () => {
+    expect(existsSync(join(process.cwd(), "src/lib/access/intelligence-tier.ts"))).toBe(
+      false,
+    );
     const source = readFileSync(
       join(process.cwd(), "src/lib/ecosystem-handoff/development-task.ts"),
       "utf8",
     );
     expect(source).not.toMatch(/provisioned:\s*true/);
     expect(source).not.toContain("analyzeCrossSource");
+    expect(source).not.toContain("PROOF_SPRINT_PREMIUM_TRIAL");
     const synthesis = readFileSync(
       join(process.cwd(), "src/lib/intelligence-spine/cross-source.ts"),
       "utf8",
