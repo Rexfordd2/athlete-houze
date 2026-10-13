@@ -61,6 +61,7 @@ yarn-error.log*
 !.env.example
 !.env.demo.example
 !.env.preview.example
+!.env.p3.preview.example
 !services/recruiting-engine/.env.example
 
 # vercel
