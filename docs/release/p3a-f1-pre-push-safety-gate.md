@@ -4,6 +4,8 @@ Release score: **57/100, NO-GO.** Zero new recurring costs. No production write,
 
 Status: **STOP BEFORE PUSH.** Safe Vercel deployment suppression is configured in-repo but **not proven** against the live `athleteledger` projects from this environment. Founder F1 approval is required before any GitHub push.
 
+Exact push tips are the local `HEAD` values at approval time (also recorded in `/opt/cursor/artifacts/p3a-f1-reviewed-commits.log`). Do not push an amended tip that differs from the approved SHAs.
+
 ## 1. Exact local commits (reviewed)
 
 Parent of both stacks is the existing remote P3 PR head. Working trees are clean.
@@ -14,8 +16,7 @@ Parent of both stacks is the existing remote P3 PR head. Working trees are clean
 | --- | --- |
 | Local branch | `cursor/p3a-zero-cost-preparation-1fd1` |
 | Upstream tracking (do **not** push here) | `origin/cursor/p3-authenticated-acceptance-b303` = PR #51 `458486be8bb8d7c66c3f9380d509a17fe3b07adc` |
-| Local HEAD | `8e9c12bb09e5df9bf4ae2cd18b377598ac783d75` |
-| Ahead of PR #51 | 5 commits |
+| Commits ahead of PR #51 | 6 |
 
 | SHA | Subject |
 | --- | --- |
@@ -24,6 +25,7 @@ Parent of both stacks is the existing remote P3 PR head. Working trees are clean
 | `6be098c08dc7b24ad09af53b25fd44105239926e` | feat(p3): prepare only a proven-empty database, with no drop or reset path |
 | `fa65e01c8bf50e052ab2b99ad8fd60d9d513b9bf` | docs(p3a): no-secret manifest, frozen-resource inventory, and staged browser acceptance |
 | `7fd3b7874313c86718c69cfa13e43a681a91116f` | docs(p3a): F1 pre-push safety gate with branch-only Vercel deploy suppression |
+| `089d77711e73887784c71807df18cc6476fd59fc` | docs(p3a): list F1 tip SHAs for founder review |
 
 Files (P3A only): `.env.p3.preview.example`, `.gitignore`, `docs/release/p3a-*.md`, `drizzle.p3.config.ts`, `playwright.config.ts` (+4 lines), `scripts/p3-*.ts`, `src/lib/deployment/p3-preview-isolation.ts` (+ test), `vercel.json` (F1).
 
@@ -33,14 +35,14 @@ Files (P3A only): `.env.p3.preview.example`, `.gitignore`, `docs/release/p3a-*.m
 | --- | --- |
 | Local branch | `cursor/p3a-zero-cost-preparation-1fd1` |
 | Upstream tracking (do **not** push here) | `origin/cursor/p3-authenticated-acceptance-b303` = PR #22 `6f87298a50984d378008602b1e83fef23625c733` |
-| Local HEAD | `c5e8b42955ddb811c74af0a548541fa92fd4aee3` |
-| Ahead of PR #22 | 3 commits |
+| Commits ahead of PR #22 | 4 |
 
 | SHA | Subject |
 | --- | --- |
 | `e007fedb0c07f432adfcf2cfd64faf411820725a` | test(p3): isolate the Vanta preview from production Supabase and keep reporting off |
 | `9a6bd5871c09052b23a9228a0d55059471115f3d` | docs(p3a): Vanta preview preparation and Supabase quota decision |
 | `c5e8b42955ddb811c74af0a548541fa92fd4aee3` | docs(p3a): F1 pre-push safety gate with branch-only Vercel deploy suppression |
+| `57a05283e6f0a20814c00cf9b59bee9d949f0b1d` | docs(p3a): list F1 tip SHAs for founder review |
 
 Files (P3A only): `.env.p3.preview.example`, `docs/release/p3a-vanta-preview-manifest.md`, `scripts/lib/p3-preview-isolation.mjs`, `scripts/p3-preview-preflight.mjs`, `src/tests/p3-preview-isolation.test.ts`, `vercel.json` (F1).
 
@@ -114,7 +116,7 @@ Immediate post-push checks (agent + founder):
 | --- | --- |
 | `main` / production | Unauthorized |
 | `cursor/p3-authenticated-acceptance-b303` | Already has READY previews without proven isolation vars; a push would redeploy |
-| Force-push / amend of reviewed SHAs | Changes the reviewed set |
+| Force-push / amend of reviewed SHAs after approval | Changes the reviewed set |
 
 ## 5. Credential exposure if suppression fails
 
@@ -137,7 +139,7 @@ Diff vs PR #51 / #22 heads is limited to P3A preparation, environment guards, do
 
 Evidence under `/opt/cursor/artifacts/` (preserve prior P3A logs; add `p3a-f1-*.log`):
 
-- Typecheck, eslint on changed files, full vitest, AH `next build`.
+- Typecheck, eslint on changed files, full vitest / deployment suite, AH `next build`.
 - Empty-DB rehearsal and Playwright gate logs from P3A remain valid for the same guard code.
 
 ## 8. Founder F1 approval checklist
