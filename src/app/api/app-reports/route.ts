@@ -221,7 +221,8 @@ export async function GET(request: Request) {
         error.name === "AuthenticationRequiredError" ||
         error.name === "AuthRuntimeError" ||
         error.name === "InternalUserProvisioningError" ||
-        error.name === "AccountDisabledError")
+        error.name === "AccountDisabledError" ||
+        error.name === "ClaimValidationError")
     ) {
       return ownershipErrorResponse(error);
     }
