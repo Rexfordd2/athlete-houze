@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { loadClerkTestingEnv } from "./e2e/helpers/clerk-testing-env";
 import { enforceAuthenticatedE2ePreviewSafety } from "./src/lib/deployment/authenticated-e2e-safety";
+import { enforceP3PlaywrightTarget } from "./src/lib/deployment/p3-preview-isolation";
 import { assertVercelAutomationBypassPresent } from "./src/lib/deployment/vercel-protection-bypass";
 
 /**
@@ -14,6 +15,9 @@ import { assertVercelAutomationBypassPresent } from "./src/lib/deployment/vercel
 loadClerkTestingEnv();
 enforceAuthenticatedE2ePreviewSafety(process.env);
 assertVercelAutomationBypassPresent(process.env);
+// AH_P3_ACCEPTANCE=required pins the run to the P3 Vercel preview. It does not
+// replace AH_AUTHENTICATED_ACCEPTANCE=required, which a P3 run also sets.
+enforceP3PlaywrightTarget(process.env);
 
 const PREVIEW_BASE_URL =
   process.env.PLAYWRIGHT_BASE_URL?.trim() ||
