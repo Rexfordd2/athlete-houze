@@ -3,6 +3,7 @@ import { createAthleteProfileAction } from "@/app/actions/setup-athlete-actions"
 import { LEGAL_CONFIGURATION_ERROR_CODE } from "@/lib/privacy/legal-configuration-error";
 import { applyTestConfiguredLegalEnv } from "@/lib/privacy/policy-configuration";
 import { resetRateLimitBucketsForTests } from "@/lib/security/rate-limit";
+import { stubNeutralP3RuntimeEnv } from "@/test/neutral-p3-runtime-env";
 import {
   createOwnedAthleteProfile,
   persistCanonicalAthleteSetup,
@@ -36,6 +37,7 @@ const validInput = {
 
 describe("authenticated profile persistence", () => {
   beforeEach(() => {
+    stubNeutralP3RuntimeEnv();
     authMock.mockReset();
     authMock.mockResolvedValue({ userId: "user_setup_1" });
     resetRateLimitBucketsForTests();

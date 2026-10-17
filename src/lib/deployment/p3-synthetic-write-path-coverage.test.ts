@@ -49,4 +49,11 @@ describe("P3 synthetic write path coverage (static)", () => {
     expect(privacy).toContain("recordPrivacyConsentAction");
     expect(privacy).not.toContain("getOrCreateAuthenticatedUser");
   });
+
+  it("covers college-universe authenticated writes via requireAuthenticatedIdentity", () => {
+    expect(read("src/lib/auth/identity.ts")).toContain("assertP3SyntheticWriteSubjectAllowed");
+    expect(read("src/app/api/college-universe/research-saves/route.ts")).toContain(
+      "requireAuthenticatedIdentity",
+    );
+  });
 });

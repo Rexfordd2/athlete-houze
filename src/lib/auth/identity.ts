@@ -3,6 +3,7 @@ import "server-only";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { applyPrivateNoStoreHeaders } from "@/lib/http/private-no-store";
+import { assertP3SyntheticWriteSubjectAllowed } from "@/lib/deployment/p3-synthetic-write-guard";
 
 /**
  * Server-only authenticated identity for the Clerk foundation phase.
@@ -102,6 +103,7 @@ export async function requireAuthenticatedIdentity(): Promise<AuthenticatedIdent
   if (resolved.kind === "signed_out") {
     throw new AuthenticationRequiredError();
   }
+  assertP3SyntheticWriteSubjectAllowed(resolved.subject);
   return { authenticated: true, subject: resolved.subject };
 }
 

@@ -111,6 +111,26 @@ describe("P3 synthetic write isolation (provisioning boundary)", () => {
     expect(setup.success).toBe(true);
   });
 
+  it("denies even approved subjects when the guard flag is missing on P3 preview", async () => {
+    enableP3Isolation();
+    vi.stubEnv("AH_P3_SYNTHETIC_WRITE_GUARD", "");
+    applyTestConfiguredLegalEnv((name, value) => vi.stubEnv(name, value));
+    authMock.mockResolvedValue({ userId: APPROVED[0] });
+
+    const result = await createAthleteProfileAction({
+      displayName: "Blocked by misconfig",
+      relationshipIntent: "athlete_self",
+      classification: "adult",
+      primarySport: "football",
+      gradYear: 2027,
+      legalAcknowledged: true,
+    });
+
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(result.accessDenied).toBe(true);
+  });
+
   it("returns accessDenied for setup when the subject is not allowlisted", async () => {
     enableP3Isolation();
     applyTestConfiguredLegalEnv((name, value) => vi.stubEnv(name, value));

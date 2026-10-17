@@ -140,7 +140,7 @@ export function p3SecretFingerprint(secret: string): string {
   return createHash("sha256").update(secret.trim()).digest("hex").slice(0, 12);
 }
 
-function originHost(raw: string | undefined): string | null {
+export function p3PreviewSiteOriginHost(raw: string | undefined): string | null {
   if (!raw?.trim()) return null;
   try {
     const url = new URL(raw.trim());
@@ -152,7 +152,7 @@ function originHost(raw: string | undefined): string | null {
   }
 }
 
-function isP3VercelPreviewHost(host: string): boolean {
+export function isP3VercelPreviewHost(host: string): boolean {
   return (
     host.startsWith(`${P3_VERCEL_PROJECT}-`) &&
     host.endsWith(`-${P3_VERCEL_TEAM_SLUG}.vercel.app`)
@@ -165,7 +165,7 @@ const LEGACY_PREVIEW_HOSTS = new Set([
 ]);
 
 function siteOriginFailures(name: string, raw: string | undefined): string[] {
-  const host = originHost(raw);
+  const host = p3PreviewSiteOriginHost(raw);
   if (!host) return [refusal(`${name} must be an https origin with no path.`)];
   if (isProductionApexHostname(host)) return [refusal(`${name} is the production site.`)];
   if (LEGACY_PREVIEW_HOSTS.has(host)) {

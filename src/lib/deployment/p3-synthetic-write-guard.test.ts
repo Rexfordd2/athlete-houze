@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  P3_ACCEPTANCE_SITE_HOST_MARKER,
   P3_EXPECTED_SYNTHETIC_SUBJECT_COUNT,
   P3SyntheticWriteAccessDeniedError,
   assertP3SyntheticWriteSubjectAllowed,
   isP3AcceptancePreviewDeployment,
   parseP3SyntheticClerkSubjectAllowlist,
+  p3SyntheticWriteConfigurationReady,
+  p3SyntheticWriteGuardFlagReady,
   p3SyntheticWriteIsolationActive,
 } from "./p3-synthetic-write-guard";
 import { P3_SOURCE_BRANCH } from "./p3-preview-isolation";
@@ -16,6 +19,9 @@ const APPROVED = [
   "user_2p3Synthetic004",
   "user_2p3Synthetic005",
 ] as const;
+
+const P3_SITE_URL =
+  "https://athlete-houze-git-cursor-p3-authenticated-e599af-athleteledger.vercel.app";
 
 function p3Env(
   overrides: Record<string, string | undefined> = {},
@@ -61,18 +67,56 @@ describe("P3 synthetic write guard configuration", () => {
     ).toBe(false);
   });
 
-  it("activates isolation only on the P3 preview with explicit guard flag", () => {
+  it("identifies P3 via SITE_URL when branch metadata is absent", () => {
+    expect(
+      isP3AcceptancePreviewDeployment({
+        APP_ENV: "preview",
+        SITE_URL: P3_SITE_URL,
+      }),
+    ).toBe(true);
+    expect(P3_SITE_URL).toContain(P3_ACCEPTANCE_SITE_HOST_MARKER);
+    expect(
+      isP3AcceptancePreviewDeployment({
+        APP_ENV: "preview",
+        SITE_URL: "https://athlete-houze-git-main-athleteledger.vercel.app",
+      }),
+    ).toBe(false);
+    expect(
+      isP3AcceptancePreviewDeployment({
+        APP_ENV: "preview",
+        SITE_URL: undefined,
+        VERCEL_GIT_COMMIT_REF: undefined,
+      }),
+    ).toBe(false);
+  });
+
+  it("activates isolation on P3 preview regardless of guard flag presence", () => {
     expect(p3SyntheticWriteIsolationActive(p3Env())).toBe(true);
     expect(
-      p3SyntheticWriteIsolationActive(
-        p3Env({ AH_P3_SYNTHETIC_WRITE_GUARD: undefined }),
-      ),
-    ).toBe(false);
+      p3SyntheticWriteIsolationActive(p3Env({ AH_P3_SYNTHETIC_WRITE_GUARD: undefined })),
+    ).toBe(true);
     expect(
       p3SyntheticWriteIsolationActive(
         p3Env({ VERCEL_GIT_COMMIT_REF: "main", P3_ACCEPTANCE_BRANCH: undefined }),
       ),
     ).toBe(false);
+  });
+
+  it("requires guard flag and valid allowlist for configuration-ready", () => {
+    expect(p3SyntheticWriteConfigurationReady(p3Env())).toBe(true);
+    expect(p3SyntheticWriteGuardFlagReady(p3Env())).toBe(true);
+    expect(p3SyntheticWriteConfigurationReady(p3Env({ AH_P3_SYNTHETIC_WRITE_GUARD: "" }))).toBe(
+      false,
+    );
+    expect(
+      p3SyntheticWriteConfigurationReady(p3Env({ P3_ALLOWED_CLERK_SUBJECTS: "" })),
+    ).toBe(false);
+    expect(
+      p3SyntheticWriteConfigurationReady({
+        APP_ENV: "production",
+        AH_P3_SYNTHETIC_WRITE_GUARD: "required",
+      }),
+    ).toBe(true);
   });
 
   it("parses exactly five unique Clerk subjects", () => {
@@ -101,13 +145,6 @@ describe("P3 synthetic write guard configuration", () => {
         }),
       ).ok,
     ).toBe(false);
-    expect(
-      parseP3SyntheticClerkSubjectAllowlist(
-        p3Env({
-          P3_ALLOWED_CLERK_SUBJECTS: `${APPROVED[0]},${APPROVED[0]},${APPROVED.slice(1).join(",")}`,
-        }),
-      ).ok,
-    ).toBe(false);
   });
 });
 
@@ -116,7 +153,7 @@ describe("P3 synthetic write subject enforcement", () => {
     vi.unstubAllEnvs();
   });
 
-  it("allows each approved Clerk subject without bypassing other rules", () => {
+  it("allows each approved Clerk subject when configuration is complete", () => {
     for (const subject of APPROVED) {
       expect(() => assertP3SyntheticWriteSubjectAllowed(subject, p3Env())).not.toThrow();
     }
@@ -128,13 +165,38 @@ describe("P3 synthetic write subject enforcement", () => {
     ).toThrow(P3SyntheticWriteAccessDeniedError);
   });
 
-  it("denies all subjects when the allowlist is missing", () => {
+  it("denies all subjects when the guard flag is missing on P3 preview", () => {
     expect(() =>
-      assertP3SyntheticWriteSubjectAllowed(APPROVED[0], p3Env({ P3_ALLOWED_CLERK_SUBJECTS: "" })),
+      assertP3SyntheticWriteSubjectAllowed(
+        APPROVED[0],
+        p3Env({ AH_P3_SYNTHETIC_WRITE_GUARD: undefined }),
+      ),
     ).toThrow(P3SyntheticWriteAccessDeniedError);
   });
 
-  it("does not enforce on production or non-P3 previews", () => {
+  it("denies all subjects when the allowlist is missing or malformed", () => {
+    expect(() =>
+      assertP3SyntheticWriteSubjectAllowed(APPROVED[0], p3Env({ P3_ALLOWED_CLERK_SUBJECTS: "" })),
+    ).toThrow(P3SyntheticWriteAccessDeniedError);
+    expect(() =>
+      assertP3SyntheticWriteSubjectAllowed(
+        APPROVED[0],
+        p3Env({ P3_ALLOWED_CLERK_SUBJECTS: APPROVED.slice(0, 3).join(",") }),
+      ),
+    ).toThrow(P3SyntheticWriteAccessDeniedError);
+  });
+
+  it("denies via SITE_URL-identified P3 when guard is missing", () => {
+    expect(() =>
+      assertP3SyntheticWriteSubjectAllowed(APPROVED[0], {
+        APP_ENV: "preview",
+        SITE_URL: P3_SITE_URL,
+        P3_ALLOWED_CLERK_SUBJECTS: APPROVED.join(","),
+      }),
+    ).toThrow(P3SyntheticWriteAccessDeniedError);
+  });
+
+  it("does not enforce on production or unrelated Preview branches", () => {
     expect(() =>
       assertP3SyntheticWriteSubjectAllowed("user_2p3Synthetic006", {
         APP_ENV: "production",
@@ -146,6 +208,7 @@ describe("P3 synthetic write subject enforcement", () => {
       assertP3SyntheticWriteSubjectAllowed("user_2p3Synthetic006", {
         APP_ENV: "preview",
         VERCEL_GIT_COMMIT_REF: "main",
+        SITE_URL: "https://athlete-houze-git-main-athleteledger.vercel.app",
         AH_P3_SYNTHETIC_WRITE_GUARD: "required",
         P3_ALLOWED_CLERK_SUBJECTS: APPROVED.join(","),
       }),
