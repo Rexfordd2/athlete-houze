@@ -14,13 +14,22 @@ export function normalizeReleaseSha(value: unknown): string | null {
   return trimmed;
 }
 
+/** Vercel-injected Git metadata on build and serverless runtime (not fabricated locally). */
+const VERCEL_GIT_SHA_ENV = "VERCEL_GIT_COMMIT_SHA";
+
 /**
  * Resolve release SHA from process env (build-time or runtime injection).
+ *
+ * OpenNext site builds bake `BAKED_RELEASE_SHA` and may set `RELEASE_SHA`.
+ * Vercel Preview/Production `next build` deployments rely on
+ * {@link VERCEL_GIT_SHA_ENV} when no explicit release env is set.
  */
 export function resolveReleaseShaFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): string | null {
-  return normalizeReleaseSha(env.RELEASE_SHA ?? env.NEXT_PUBLIC_RELEASE_SHA);
+  return normalizeReleaseSha(
+    env.RELEASE_SHA ?? env.NEXT_PUBLIC_RELEASE_SHA ?? env[VERCEL_GIT_SHA_ENV],
+  );
 }
 
 /**

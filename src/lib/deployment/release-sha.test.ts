@@ -59,6 +59,24 @@ describe("release SHA normalization", () => {
       } as unknown as NodeJS.ProcessEnv),
     ).toBeNull();
   });
+
+  it("reads VERCEL_GIT_COMMIT_SHA when explicit release env is absent", () => {
+    expect(
+      resolveReleaseShaFromEnv({
+        VERCEL_GIT_COMMIT_SHA: SAMPLE_SHA,
+      } as unknown as NodeJS.ProcessEnv),
+    ).toBe(SAMPLE_SHA);
+  });
+
+  it("prefers RELEASE_SHA over VERCEL_GIT_COMMIT_SHA", () => {
+    const override = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    expect(
+      resolveReleaseShaFromEnv({
+        RELEASE_SHA: override,
+        VERCEL_GIT_COMMIT_SHA: SAMPLE_SHA,
+      } as unknown as NodeJS.ProcessEnv),
+    ).toBe(override);
+  });
 });
 
 describe("healthz releaseSha field", () => {
