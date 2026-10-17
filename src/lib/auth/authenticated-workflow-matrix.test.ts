@@ -11,6 +11,7 @@ import { resetRateLimitBucketsForTests } from "@/lib/security/rate-limit";
 import { applyTestConfiguredLegalEnv } from "@/lib/privacy/policy-configuration";
 import { PRIVATE_NO_STORE_HEADERS } from "@/lib/http/private-no-store";
 import { authenticatedWorkflowReadyFromEnvironment } from "@/lib/deployment/authenticated-workflow-ready";
+import { stubNeutralP3RuntimeEnv } from "@/test/neutral-p3-runtime-env";
 import { OFFICIAL_FOOTBALL_TOTALS } from "@/lib/college-universe/official-football-totals";
 
 const authMock = vi.fn();
@@ -43,6 +44,7 @@ function readRepo(relativePath: string) {
 
 describe("authenticated workflow repair matrix", () => {
   beforeEach(() => {
+    stubNeutralP3RuntimeEnv();
     authMock.mockReset();
     authMock.mockResolvedValue({ userId: "user_matrix_a" });
     useOwnershipStoreForTests(createMemoryOwnershipStore());

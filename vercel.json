@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "cursor/p3a-zero-cost-preparation-1fd1": false,
+      "cursor/l1-s-synthetic-isolation-0525": false
+    }
+  }
+}

@@ -8,6 +8,7 @@ import {
   OwnershipAuthorizationError,
   getOrCreateAuthenticatedUser,
 } from "./internal-user";
+import { P3SyntheticWriteAccessDeniedError } from "@/lib/deployment/p3-synthetic-write-guard";
 import {
   canReadAthleteResource,
   type AthleteAccessContext,
@@ -253,6 +254,11 @@ export async function resolveActiveAthleteContext(
     if (err instanceof AccountDisabledError) {
       const ctx = emptyContext("FORBIDDEN", "forbidden", correlationId);
       logGateway(ctx);
+      return ctx;
+    }
+    if (err instanceof P3SyntheticWriteAccessDeniedError) {
+      const ctx = emptyContext("FORBIDDEN", "forbidden", correlationId);
+      logGateway(ctx, "p3_write_guard");
       return ctx;
     }
     const ctx = emptyContext(

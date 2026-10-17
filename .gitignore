@@ -61,6 +61,8 @@ yarn-error.log*
 !.env.example
 !.env.demo.example
 !.env.preview.example
+!.env.p3.preview.example
+!e2e/.env.clerk.testing.local.example
 !services/recruiting-engine/.env.example
 
 # vercel
@@ -79,3 +81,4 @@ yarn-error.log*
 next-env.d.ts
 
 services/recruiting-engine/node_modules/
+.clerk-private-entry.local
