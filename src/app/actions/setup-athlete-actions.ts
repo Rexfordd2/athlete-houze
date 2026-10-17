@@ -19,6 +19,7 @@ import {
 } from "@/lib/privacy/legal-configuration-error";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { redactProductionError } from "@/lib/dev/mvp-guards";
+import { isP3SyntheticWriteAccessDeniedError } from "@/lib/deployment/p3-synthetic-write-guard";
 import {
   setupValidationMessage,
   validateCanonicalSetupPayload,
@@ -30,6 +31,7 @@ export type CreateAthleteProfileActionResult =
       success: false;
       error: string;
       requiresAuth?: true;
+      accessDenied?: true;
       code?: typeof LEGAL_CONFIGURATION_ERROR_CODE;
       reasonCodes?: string[];
     };
@@ -125,6 +127,9 @@ export async function persistAthleteSetupAction(
         error: "Sign in to create your athlete profile.",
         requiresAuth: true,
       };
+    }
+    if (isP3SyntheticWriteAccessDeniedError(err)) {
+      return { success: false, error: err.message, accessDenied: true };
     }
     if (err instanceof OwnershipAuthorizationError) {
       return { success: false, error: err.message };

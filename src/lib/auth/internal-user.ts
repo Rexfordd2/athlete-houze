@@ -9,6 +9,7 @@ import {
   AuthRuntimeError,
   requireAuthenticatedIdentity,
 } from "./identity";
+import { assertP3SyntheticWriteSubjectAllowed } from "@/lib/deployment/p3-synthetic-write-guard";
 import type { InternalUserRecord, OwnershipStore } from "./ownership-types";
 import { redactOwnershipAuditMetadata } from "./ownership-memory-store";
 
@@ -175,6 +176,7 @@ export async function getOrCreateAuthenticatedUser(
 ): Promise<InternalUserRecord> {
   const identity = await requireAuthenticatedIdentity();
   const subject = identity.subject;
+  assertP3SyntheticWriteSubjectAllowed(subject);
 
   // `users.clerk_subject` arrives in migration 0018. Until it is applied this
   // lookup raises undefined_column; surface it as a controlled not-ready state

@@ -61,6 +61,13 @@ export async function POST(request: Request) {
       });
     }
 
+    if ("accessDenied" in result && result.accessDenied) {
+      return NextResponse.json(result, {
+        status: 403,
+        headers: PRIVATE_NO_STORE_HEADERS,
+      });
+    }
+
     // Soft application failures stay JSON 200/400 — never platform 503 mapping.
     const clientError =
       /invalid|acknowledge|confirm|expired|already|linked|not found|unavailable|too many|sign in|under-13|age attestation|parent\/guardian|versions changed|legal configuration|placeholder/i.test(
