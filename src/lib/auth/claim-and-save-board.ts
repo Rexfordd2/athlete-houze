@@ -27,6 +27,7 @@ import {
 import { LEGAL_CONFIGURATION_ERROR_CODE } from "@/lib/privacy/legal-configuration-error";
 import { recordConsentEventMemory } from "@/lib/privacy/consent-record-memory";
 import type { AgeGateValue } from "@/lib/privacy/types";
+import { isP3SyntheticWriteAccessDeniedError } from "@/lib/deployment/p3-synthetic-write-guard";
 
 const claimAndSaveSchema = z.object({
   sessionId: z.string().uuid(),
@@ -57,6 +58,7 @@ export type ClaimAndSaveFootballBoardResult =
       success: false;
       error: string;
       requiresAuth?: true;
+      accessDenied?: true;
       code?: typeof LEGAL_CONFIGURATION_ERROR_CODE;
     };
 
@@ -286,6 +288,14 @@ export async function claimAndSaveFootballBoard(
         error: "Sign in to save your board.",
         requiresAuth: true,
       };
+    }
+    if (isP3SyntheticWriteAccessDeniedError(err)) {
+      logClaimDiagnostic({
+        stage: "action_failure",
+        classification: "error",
+        startedAtMs,
+      });
+      return { success: false, error: err.message, accessDenied: true };
     }
     if (err instanceof AccountDisabledError) {
       return { success: false, error: "Account unavailable." };
