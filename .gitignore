@@ -81,3 +81,4 @@ yarn-error.log*
 next-env.d.ts
 
 services/recruiting-engine/node_modules/
+.clerk-private-entry.local
