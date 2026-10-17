@@ -2,9 +2,9 @@
  * P3 acceptance Preview: restrict authenticated private writes to an explicit
  * allowlist of Clerk subjects (from auth() only — never emails or headers).
  *
- * Active on the isolated P3 branch preview (`APP_ENV=preview` + branch ref or
- * P3-shaped SITE_URL when branch metadata is absent). Production and other
- * previews are unchanged. Misconfiguration on P3 fails closed.
+ * Active when the P3 branch ref, the P3 SITE_URL, or the P3 branch URL is
+ * present. Production and other previews are unchanged. Misconfiguration on
+ * P3 fails closed.
  */
 import "server-only";
 
@@ -42,28 +42,42 @@ export function isP3SyntheticWriteAccessDeniedError(
   return err instanceof P3SyntheticWriteAccessDeniedError;
 }
 
-function siteUrlIdentifiesP3AcceptancePreview(env: P3SyntheticWriteGuardEnv): boolean {
-  const host = p3PreviewSiteOriginHost(env.SITE_URL);
-  if (!host) return false;
-  if (!isP3VercelPreviewHost(host)) return false;
-  return host.includes(P3_ACCEPTANCE_SITE_HOST_MARKER);
+/**
+ * Lenient hostname read: a path, trailing slash, or missing scheme must not
+ * stop a P3 host from being recognized, because recognition is what turns
+ * isolation on.
+ */
+function lenientHost(raw: string | undefined): string | null {
+  const value = raw?.trim();
+  if (!value) return null;
+  const strict = p3PreviewSiteOriginHost(value);
+  if (strict) return strict;
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `https://${value}`);
+    return url.hostname.toLowerCase() || null;
+  } catch {
+    return null;
+  }
 }
 
-/** True when this deployment is the Athlete Houze P3 acceptance branch preview. */
+function hostIdentifiesP3AcceptancePreview(raw: string | undefined): boolean {
+  const host = lenientHost(raw);
+  if (!host) return false;
+  return isP3VercelPreviewHost(host) && host.includes(P3_ACCEPTANCE_SITE_HOST_MARKER);
+}
+
+/**
+ * True when any independent signal names the P3 acceptance preview. Signals
+ * are OR-ed so a missing or conflicting one cannot switch isolation off;
+ * production and other previews carry none of them.
+ */
 export function isP3AcceptancePreviewDeployment(
   env: P3SyntheticWriteGuardEnv = process.env,
 ): boolean {
-  if (env.APP_ENV?.trim() !== "preview") return false;
-
-  const branch =
-    env.VERCEL_GIT_COMMIT_REF?.trim() ||
-    env.P3_ACCEPTANCE_BRANCH?.trim() ||
-    "";
-
-  if (branch === P3_SOURCE_BRANCH) return true;
-  if (branch) return false;
-
-  return siteUrlIdentifiesP3AcceptancePreview(env);
+  if (env.VERCEL_GIT_COMMIT_REF?.trim() === P3_SOURCE_BRANCH) return true;
+  if (env.P3_ACCEPTANCE_BRANCH?.trim() === P3_SOURCE_BRANCH) return true;
+  if (hostIdentifiesP3AcceptancePreview(env.SITE_URL)) return true;
+  return hostIdentifiesP3AcceptancePreview(env.VERCEL_BRANCH_URL);
 }
 
 /** Isolation applies to every authenticated private write on the P3 preview. */

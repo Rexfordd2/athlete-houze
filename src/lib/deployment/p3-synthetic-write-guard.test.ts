@@ -55,16 +55,59 @@ describe("P3 synthetic write guard configuration", () => {
     ).toBe(true);
     expect(
       isP3AcceptancePreviewDeployment({
-        APP_ENV: "production",
-        VERCEL_GIT_COMMIT_REF: P3_SOURCE_BRANCH,
-      }),
-    ).toBe(false);
-    expect(
-      isP3AcceptancePreviewDeployment({
         APP_ENV: "preview",
         VERCEL_GIT_COMMIT_REF: "main",
       }),
     ).toBe(false);
+  });
+
+  it("stays on when APP_ENV is missing or wrong on the P3 branch", () => {
+    expect(isP3AcceptancePreviewDeployment({ VERCEL_GIT_COMMIT_REF: P3_SOURCE_BRANCH })).toBe(true);
+    expect(
+      isP3AcceptancePreviewDeployment({
+        APP_ENV: "production",
+        VERCEL_GIT_COMMIT_REF: P3_SOURCE_BRANCH,
+      }),
+    ).toBe(true);
+  });
+
+  it("stays on when the branch ref conflicts with a P3 SITE_URL", () => {
+    expect(
+      isP3AcceptancePreviewDeployment({
+        APP_ENV: "preview",
+        VERCEL_GIT_COMMIT_REF: "some-other-branch",
+        SITE_URL: P3_SITE_URL,
+      }),
+    ).toBe(true);
+  });
+
+  it("recognizes a P3 SITE_URL with a path, trailing slash, or no scheme", () => {
+    const host = new URL(P3_SITE_URL).hostname;
+    for (const siteUrl of [`${P3_SITE_URL}/`, `${P3_SITE_URL}/dashboard`, host, `http://${host}`]) {
+      expect(isP3AcceptancePreviewDeployment({ SITE_URL: siteUrl }), siteUrl).toBe(true);
+    }
+  });
+
+  it("recognizes the P3 branch URL when SITE_URL and branch ref are absent", () => {
+    expect(
+      isP3AcceptancePreviewDeployment({ VERCEL_BRANCH_URL: new URL(P3_SITE_URL).hostname }),
+    ).toBe(true);
+  });
+
+  it("does not recognize production, other previews, or an unrelated vercel.app host", () => {
+    for (const env of [
+      { APP_ENV: "production", SITE_URL: "https://athletehouze.com", VERCEL_GIT_COMMIT_REF: "main" },
+      {
+        APP_ENV: "preview",
+        SITE_URL: "https://athlete-houze-git-cursor-l1-s-synthetic-is-abc123-athleteledger.vercel.app",
+        VERCEL_GIT_COMMIT_REF: "cursor/l1-s-synthetic-isolation-0525",
+      },
+      { SITE_URL: "https://cursor-p3-authenticated.example.com" },
+      { SITE_URL: "not a url at all" },
+      {},
+    ]) {
+      expect(isP3AcceptancePreviewDeployment(env), JSON.stringify(env)).toBe(false);
+    }
   });
 
   it("identifies P3 via SITE_URL when branch metadata is absent", () => {
