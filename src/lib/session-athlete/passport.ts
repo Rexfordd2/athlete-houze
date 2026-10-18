@@ -111,9 +111,13 @@ export function buildSessionPassport(opts: {
         summary:
           momentum.dimensions.find((d) => d.id === "evidence_completeness")
             ?.plainLanguageMeaning ?? "Information needed",
-        bullets: missingLabels.length
-          ? missingLabels.map((label) => `${label}: Information needed`)
-          : ["Authorized session facts are present"],
+        bullets: [
+          ...missingLabels.map((label) => `${label}: Information needed`),
+          ...unconnected.map((label) => `${label}: Not connected`),
+          ...(missingLabels.length || unconnected.length
+            ? []
+            : ["Authorized session facts are present"]),
+        ],
       },
       {
         id: "development_proof",

@@ -116,4 +116,70 @@ describe("research saves route", () => {
     expect(body.saves).toHaveLength(1);
     expect(body.athleteId).toBe(ATHLETE);
   });
+
+  it("drops a legacy null save even if the store returns it", async () => {
+    requireApiAthleteRead.mockResolvedValue(access(ATHLETE));
+    listResearch.mockResolvedValue([
+      {
+        institutionPublicKey: "legacy-school",
+        listKind: "shortlist",
+        athleteId: null,
+        createdAt: "2026-10-18T00:00:00.000Z",
+      },
+      {
+        institutionPublicKey: "school",
+        listKind: "shortlist",
+        athleteId: ATHLETE,
+        createdAt: "2026-10-18T00:00:00.000Z",
+      },
+    ]);
+    const response = await GET(
+      new Request(
+        `https://athletehouze.com/api/college-universe/research-saves?athleteId=${ATHLETE}`,
+      ),
+    );
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body.saves).toEqual([
+      expect.objectContaining({ institutionPublicKey: "school", athleteId: ATHLETE }),
+    ]);
+  });
+
+  it("returns an idempotent success when a concurrent insert conflicts", async () => {
+    requireApiAthleteWrite.mockResolvedValue(access(ATHLETE));
+    saveResearch.mockRejectedValue(Object.assign(new Error("duplicate key"), { code: "23505" }));
+    const response = await POST(
+      new Request("https://athletehouze.com/api/college-universe/research-saves", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          athleteId: ATHLETE,
+          institutionPublicKey: "school",
+          listKind: "shortlist",
+        }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body).toMatchObject({ saved: true, created: false, idempotent: true, athleteId: ATHLETE });
+  });
+
+  it("refuses a write when the active athlete changes before the save", async () => {
+    requireApiAthleteWrite
+      .mockResolvedValueOnce(access(ATHLETE))
+      .mockResolvedValueOnce(access(OTHER));
+    const response = await POST(
+      new Request("https://athletehouze.com/api/college-universe/research-saves", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          athleteId: ATHLETE,
+          institutionPublicKey: "school",
+          listKind: "shortlist",
+        }),
+      }),
+    );
+    expect(response.status).toBe(409);
+    expect(saveResearch).not.toHaveBeenCalled();
+  });
 });

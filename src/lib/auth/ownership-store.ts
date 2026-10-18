@@ -31,6 +31,7 @@ import type {
   OwnershipStore,
   PolicyAcknowledgementRecord,
 } from "./ownership-types";
+import { explicitStoredSport } from "@/lib/athlete-houze/customer-sports";
 import { redactOwnershipAuditMetadata } from "./ownership-memory-store";
 
 function mapUser(
@@ -56,7 +57,7 @@ function mapAthlete(row: typeof athletes.$inferSelect): AthleteRecord {
     displayName: row.displayName,
     gradYear: row.gradYear,
     classification: row.classification ?? "adult",
-    primarySport: row.primarySport ?? "football",
+    primarySport: explicitStoredSport(row.primarySport) ?? "",
     positionCode: row.positionCode ?? null,
     homeState: row.homeState ?? null,
     createdAt: row.createdAt,
@@ -69,6 +70,7 @@ type AtomicClaimOwnershipRow = {
   athlete_user_id: string;
   display_name: string;
   grad_year: number;
+  primary_sport: string | null;
   athlete_created_at: string | Date;
   athlete_updated_at: string | Date;
   relationship_id: string;
@@ -100,11 +102,12 @@ async function consumeOpenClaimWithOwnershipOnNeon(
       for update of claim
     ),
     inserted_athlete as (
-      insert into athletes (user_id, display_name, grad_year)
+      insert into athletes (user_id, display_name, grad_year, primary_sport)
       select
         ${input.userId}::uuid,
         ${input.displayName},
-        ${input.gradYear}
+        ${input.gradYear},
+        'football'
       from locked_claim
       returning *
     ),
@@ -202,6 +205,7 @@ async function consumeOpenClaimWithOwnershipOnNeon(
       athlete.user_id as athlete_user_id,
       athlete.display_name,
       athlete.grad_year,
+      athlete.primary_sport,
       athlete.created_at as athlete_created_at,
       athlete.updated_at as athlete_updated_at,
       relationship.id as relationship_id,
@@ -226,7 +230,7 @@ async function consumeOpenClaimWithOwnershipOnNeon(
       displayName: row.display_name,
       gradYear: Number(row.grad_year),
       classification: "adult",
-      primarySport: "football",
+      primarySport: explicitStoredSport(row.primary_sport) ?? "",
       positionCode: null,
       homeState: null,
       createdAt: new Date(row.athlete_created_at),
@@ -342,7 +346,7 @@ export function createDrizzleOwnershipStore(
           displayName: input.displayName,
           gradYear: input.gradYear,
           classification: input.classification ?? "adult",
-          primarySport: input.primarySport ?? "football",
+          primarySport: explicitStoredSport(input.primarySport),
           positionCode: input.positionCode ?? null,
           homeState: input.homeState ?? null,
         })

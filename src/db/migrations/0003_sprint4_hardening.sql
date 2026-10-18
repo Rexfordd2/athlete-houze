@@ -1,27 +1,49 @@
 -- Sprint 4A: idempotency, review audit trail, indexes, and enum constraints
 
-CREATE TYPE "action_category" AS ENUM (
-  'training',
-  'content',
-  'recruiting',
-  'opportunity',
-  'recovery',
-  'parent',
-  'admin'
-);
+-- Types are created only when missing so a database that already applied
+-- this migration can re-read the repaired file without failing.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'action_category') THEN
+    CREATE TYPE "action_category" AS ENUM (
+      'training',
+      'content',
+      'recruiting',
+      'opportunity',
+      'recovery',
+      'parent',
+      'admin'
+    );
+  END IF;
+END $$;
 --> statement-breakpoint
-CREATE TYPE "action_status" AS ENUM (
-  'todo',
-  'in_progress',
-  'submitted',
-  'completed',
-  'skipped',
-  'needs_review'
-);
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'action_status') THEN
+    CREATE TYPE "action_status" AS ENUM (
+      'todo',
+      'in_progress',
+      'submitted',
+      'completed',
+      'skipped',
+      'needs_review'
+    );
+  END IF;
+END $$;
 --> statement-breakpoint
-CREATE TYPE "action_priority" AS ENUM ('low', 'medium', 'high', 'urgent');
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'action_priority') THEN
+    CREATE TYPE "action_priority" AS ENUM ('low', 'medium', 'high', 'urgent');
+  END IF;
+END $$;
 --> statement-breakpoint
-CREATE TYPE "approval_status" AS ENUM ('draft', 'needs_review', 'approved', 'rejected');
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'approval_status') THEN
+    CREATE TYPE "approval_status" AS ENUM ('draft', 'needs_review', 'approved', 'rejected');
+  END IF;
+END $$;
 --> statement-breakpoint
 
 ALTER TABLE "autopilot_actions" ADD COLUMN IF NOT EXISTS "action_key" text;
@@ -34,7 +56,7 @@ SET "action_key" = CASE "category"
   WHEN 'opportunity' THEN 'opportunity-unlock'
   WHEN 'recovery' THEN 'recovery-support'
   WHEN 'parent' THEN 'parent-review'
-  ELSE COALESCE("action_key", "category")
+  ELSE COALESCE("action_key", "category"::text)
 END
 WHERE "action_key" IS NULL OR "action_key" IN ('training', 'content', 'recruiting', 'opportunity', 'recovery', 'parent');
 --> statement-breakpoint
@@ -48,24 +70,57 @@ ALTER TABLE "autopilot_actions" ADD COLUMN IF NOT EXISTS "reviewed_at" timestamp
 ALTER TABLE "autopilot_actions" ADD COLUMN IF NOT EXISTS "reviewed_by" text;
 --> statement-breakpoint
 
-ALTER TABLE "autopilot_actions"
-  ALTER COLUMN "category" TYPE "action_category" USING "category"::"action_category";
---> statement-breakpoint
-ALTER TABLE "autopilot_actions"
-  ALTER COLUMN "status" TYPE "action_status" USING "status"::"action_status";
---> statement-breakpoint
-ALTER TABLE "autopilot_actions"
-  ALTER COLUMN "priority" TYPE "action_priority" USING "priority"::"action_priority";
---> statement-breakpoint
-ALTER TABLE "autopilot_actions"
-  ALTER COLUMN "approval_status" TYPE "approval_status" USING "approval_status"::"approval_status";
---> statement-breakpoint
-
-ALTER TABLE "agent_runs"
-  ALTER COLUMN "approval_status" TYPE "approval_status" USING "approval_status"::"approval_status";
---> statement-breakpoint
-ALTER TABLE "autopilot_plans"
-  ALTER COLUMN "approval_status" TYPE "approval_status" USING "approval_status"::"approval_status";
+-- Drop text defaults before the enum cast. Postgres cannot cast a text
+-- default onto an enum automatically. Columns that are already enums are
+-- left untouched, including their existing defaults.
+DO $$
+DECLARE
+  spec record;
+BEGIN
+  FOR spec IN
+    SELECT *
+    FROM (VALUES
+      ('autopilot_actions', 'category', 'action_category', NULL),
+      ('autopilot_actions', 'status', 'action_status', 'todo'),
+      ('autopilot_actions', 'priority', 'action_priority', 'medium'),
+      ('autopilot_actions', 'approval_status', 'approval_status', 'draft'),
+      ('agent_runs', 'approval_status', 'approval_status', 'draft'),
+      ('autopilot_plans', 'approval_status', 'approval_status', 'draft')
+    ) AS conversion(table_name, column_name, type_name, default_value)
+  LOOP
+    IF EXISTS (
+      SELECT 1
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name = spec.table_name
+        AND column_name = spec.column_name
+        AND data_type = 'text'
+    ) THEN
+      EXECUTE format(
+        'ALTER TABLE %I ALTER COLUMN %I DROP DEFAULT',
+        spec.table_name,
+        spec.column_name
+      );
+      EXECUTE format(
+        'ALTER TABLE %I ALTER COLUMN %I TYPE %I USING %I::text::%I',
+        spec.table_name,
+        spec.column_name,
+        spec.type_name,
+        spec.column_name,
+        spec.type_name
+      );
+      IF spec.default_value IS NOT NULL THEN
+        EXECUTE format(
+          'ALTER TABLE %I ALTER COLUMN %I SET DEFAULT %L::%I',
+          spec.table_name,
+          spec.column_name,
+          spec.default_value,
+          spec.type_name
+        );
+      END IF;
+    END IF;
+  END LOOP;
+END $$;
 --> statement-breakpoint
 
 CREATE UNIQUE INDEX IF NOT EXISTS "autopilot_actions_plan_action_key_unique"

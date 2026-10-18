@@ -10,10 +10,7 @@ export type { SessionResumeSummary };
 
 export const RECENT_SESSION_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 
-export function formatSessionCreatedDate(
-  createdAt: string,
-  now = new Date(),
-): string {
+export function formatSessionCreatedDate(createdAt: string): string {
   const created = Date.parse(createdAt);
   if (Number.isNaN(created)) {
     return "Date not available";
@@ -41,6 +38,9 @@ export function buildSessionResumeSummary(
   session: RecruitingBoardSession,
   now = new Date(),
 ): SessionResumeSummary {
+  if (!Number.isFinite(now.getTime())) {
+    throw new Error("Resume time is not a valid date.");
+  }
   const clientPackage = gatePackageForClient(
     session.id,
     session.status,
@@ -64,7 +64,7 @@ export function buildSessionResumeSummary(
   return {
     sessionId: session.id,
     createdAt: session.createdAt,
-    createdDateLabel: formatSessionCreatedDate(session.createdAt, now),
+    createdDateLabel: formatSessionCreatedDate(session.createdAt),
     status: session.status,
     isDevDemo: isDevDemoRecruitingSession(session),
     position: session.intake.position || "Not listed",

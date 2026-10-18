@@ -98,7 +98,7 @@ export const athletes = pgTable("athletes", {
   displayName: text("display_name").notNull(),
   /** Canonical Setup classification: adult | high_school. */
   classification: text("classification").notNull().default("adult"),
-  primarySport: text("primary_sport").notNull().default("football"),
+  primarySport: text("primary_sport"),
   positionCode: text("position_code"),
   homeState: text("home_state"),
   createdAt: timestamp("created_at", { withTimezone: true })

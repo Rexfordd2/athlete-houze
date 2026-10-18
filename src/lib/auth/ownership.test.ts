@@ -40,7 +40,9 @@ vi.mock("@clerk/nextjs/server", () => ({
   currentUser: () => currentUserMock(),
 }));
 
-const operatorSessionValid = vi.fn(async (_clerkSubject: string) => false);
+const operatorSessionValid = vi.fn(async (clerkSubject: string) =>
+  clerkSubject.length >= 0 ? false : false,
+);
 
 vi.mock("@/lib/dev/operator-session", () => ({
   hasValidOperatorSession: (clerkSubject: string) =>

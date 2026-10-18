@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   authorizeResearchAthlete,
+  isIdempotentWriteConflict,
   isResearchAuthorization,
   researchRouteError,
 } from "@/lib/college-universe/research-http";
@@ -21,7 +22,11 @@ export async function GET(request: Request) {
     const athleteId = new URL(request.url).searchParams.get("athleteId") ?? undefined;
     const auth = await authorizeResearchAthlete({ athleteId, mode: "read" });
     if (!isResearchAuthorization(auth)) return auth;
-    const rows = await getCollegeUniverseStore().listResearch(auth.ownerSubject, auth.athleteId);
+    const confirmed = await authorizeResearchAthlete({ athleteId: auth.athleteId, mode: "read" });
+    if (!isResearchAuthorization(confirmed)) return confirmed;
+    const rows = (
+      await getCollegeUniverseStore().listResearch(confirmed.ownerSubject, confirmed.athleteId)
+    ).filter((row) => row.athleteId === confirmed.athleteId);
     return NextResponse.json({
       athleteId: auth.athleteId,
       saves: await Promise.all(
@@ -45,8 +50,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  let body: z.infer<typeof saveSchema> | undefined;
   try {
-    const body = saveSchema.parse(await request.json());
+    body = saveSchema.parse(await request.json());
     const auth = await authorizeResearchAthlete({
       athleteId: body.athleteId,
       mode: "write",
@@ -57,10 +63,15 @@ export async function POST(request: Request) {
     if (!institution) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
+    const confirmed = await authorizeResearchAthlete({
+      athleteId: auth.athleteId,
+      mode: "write",
+    });
+    if (!isResearchAuthorization(confirmed)) return confirmed;
     if (body.remove) {
       const removed = await store.deleteResearch({
-        ownerSubject: auth.ownerSubject,
-        athleteId: auth.athleteId,
+        ownerSubject: confirmed.ownerSubject,
+        athleteId: confirmed.athleteId,
         institutionPublicKey: body.institutionPublicKey,
         listKind: body.listKind,
       });
@@ -70,14 +81,14 @@ export async function POST(request: Request) {
       return NextResponse.json({
         saved: false,
         removed: true,
-        athleteId: auth.athleteId,
+        athleteId: confirmed.athleteId,
         institutionPublicKey: body.institutionPublicKey,
         listKind: body.listKind ?? "research",
       });
     }
     const saved = await store.saveResearch({
-      ownerSubject: auth.ownerSubject,
-      athleteId: auth.athleteId,
+      ownerSubject: confirmed.ownerSubject,
+      athleteId: confirmed.athleteId,
       institutionPublicKey: body.institutionPublicKey,
       listKind: body.listKind,
     });
@@ -89,6 +100,16 @@ export async function POST(request: Request) {
       listKind: saved.record.listKind,
     });
   } catch (error) {
+    if (body && isIdempotentWriteConflict(error)) {
+      return NextResponse.json({
+        saved: true,
+        created: false,
+        idempotent: true,
+        athleteId: body.athleteId,
+        institutionPublicKey: body.institutionPublicKey,
+        listKind: body.listKind ?? "research",
+      });
+    }
     return researchRouteError(error);
   }
 }

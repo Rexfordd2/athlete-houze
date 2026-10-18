@@ -15,10 +15,7 @@ import {
 } from "./internal-user";
 import { AuthenticationRequiredError } from "./identity";
 import { isPlaceholderPolicyVersion } from "@/lib/privacy/legal-documents";
-import {
-  isCustomerSportCode,
-  LEGACY_OTHER_SPORT,
-} from "@/lib/athlete-houze/customer-sports";
+import { explicitStoredSport } from "@/lib/athlete-houze/customer-sports";
 import {
   evaluateCanonicalSetupSafeguards,
   positionsForSport,
@@ -167,18 +164,21 @@ async function bindOwnedAthleteContext(
 export function canonicalAthleteIdentityPatch(
   input: CreateOwnedAthleteProfileInput,
   displayName: string,
+  existingSport?: string | null,
 ) {
-  return profilePatchFromInput(input, displayName);
+  return profilePatchFromInput(input, displayName, existingSport);
 }
 
 function profilePatchFromInput(
   input: CreateOwnedAthleteProfileInput,
   displayName: string,
+  existingSport?: string | null,
 ) {
   const primarySport =
-    input.primarySport === LEGACY_OTHER_SPORT || isCustomerSportCode(input.primarySport)
-      ? input.primarySport
-      : "football";
+    explicitStoredSport(input.primarySport) ?? explicitStoredSport(existingSport);
+  if (!primarySport) {
+    throw new Error("Choose your sport.");
+  }
   const rawPosition = (input.position ?? input.footballPosition)?.trim().toUpperCase() || null;
   const positionCode =
     rawPosition && positionsForSport(primarySport).some((row) => row.value === rawPosition)
@@ -285,7 +285,7 @@ export async function persistCanonicalAthleteSetup(
         athlete?.displayName ||
         user.fullName?.trim() ||
         "Athlete";
-      const patch = profilePatchFromInput(input, displayName);
+      const patch = profilePatchFromInput(input, displayName, athlete?.primarySport);
       return bindOwnedAthleteContext(tx, {
         userId: user.id,
         athleteId: linked.athleteId,

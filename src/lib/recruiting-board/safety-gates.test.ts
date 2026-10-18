@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   assertOutreachAllowed,
   assertSafeSourceUrl,
-  computeTargetReviewFlags,
   gatePackageForClient,
   isBlockedOutreachUrl,
   mapCsvRowToDraft,
@@ -11,7 +10,7 @@ import {
   sanitizeDisplayText,
   sanitizeRecruitingJobLogLine,
 } from "@/lib/recruiting-board/safety-gates";
-import type { RecruitingTarget, UrlVerification } from "@/lib/recruiting-board/types";
+import type { UrlVerification } from "@/lib/recruiting-board/types";
 
 const baseTargetRow = {
   athlete_id: "web-athlete-1",

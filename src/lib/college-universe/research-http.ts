@@ -51,6 +51,14 @@ export async function authorizeResearchAthlete(input: {
   };
 }
 
+export function isIdempotentWriteConflict(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = "code" in error ? String(error.code) : "";
+  if (code === "23505") return true;
+  const message = error instanceof Error ? error.message : "";
+  return /duplicate key|unique constraint|23505/i.test(message);
+}
+
 export function isResearchAuthorization(value: {
   athleteId: string;
   ownerSubject: string;

@@ -35,38 +35,12 @@ async function recreate(sql, name) {
   await sql.unsafe(`CREATE DATABASE ${name}`);
 }
 
-async function dropActionDefaults(db) {
-  await db.unsafe(`
-    DO $$
-    DECLARE
-      target record;
-    BEGIN
-      FOR target IN
-        SELECT table_name, column_name
-        FROM information_schema.columns
-        WHERE table_schema = 'public'
-          AND table_name IN ('autopilot_actions', 'agent_runs', 'autopilot_plans')
-          AND column_name IN ('status', 'category', 'priority', 'approval_status')
-      LOOP
-        EXECUTE format(
-          'ALTER TABLE %I ALTER COLUMN %I DROP DEFAULT',
-          target.table_name,
-          target.column_name
-        );
-      END LOOP;
-    END $$;
-  `);
-}
-
-async function apply(database, tags, options = {}) {
+async function apply(database, tags) {
   const db = localDb(database);
   const applied = [];
   try {
     for (const tag of tags) {
       try {
-        if (options.accommodate0003 && tag.startsWith("0003_")) {
-          await dropActionDefaults(db);
-        }
         await db.unsafe(migrationSql(tag));
         applied.push(tag);
       } catch (error) {
@@ -109,11 +83,22 @@ await recreate(admin, "ah_migrate_inplace");
 await admin.end();
 
 const clean = await apply("ah_migrate_clean", tags);
-const reset = localDb("postgres");
-await recreate(reset, "ah_migrate_clean");
-await reset.end();
-const cleanContinued = await apply("ah_migrate_clean", tags, { accommodate0003: true });
-const inplaceBase = await apply("ah_migrate_inplace", through0038, { accommodate0003: true });
+let reapply0003 = { ok: false, message: "clean install did not reach 0003" };
+if (!clean.failed) {
+  const again = localDb("ah_migrate_clean");
+  try {
+    await again.unsafe(migrationSql("0003_sprint4_hardening"));
+    reapply0003 = { ok: true, message: null };
+  } catch (error) {
+    reapply0003 = {
+      ok: false,
+      message: error instanceof Error ? error.message : String(error),
+    };
+  } finally {
+    await again.end();
+  }
+}
+const inplaceBase = await apply("ah_migrate_inplace", through0038);
 let inplaceUpgrade = null;
 let rollback = null;
 if (!inplaceBase.failed) {
@@ -135,7 +120,7 @@ if (!inplaceBase.failed) {
   `;
   await setup`
     insert into college_universe_research_saves (owner_subject, institution_public_key, list_kind)
-    values ('legacy-owner', 'same-school', 'research')
+    values ('legacy-owner', 'same-school', 'shortlist')
   `;
   await setup.end();
 
@@ -173,6 +158,26 @@ if (!inplaceBase.failed) {
     ]);
     const raceInserted = race.filter((result) => result.status === "fulfilled").length;
     const raceRejected = race.filter((result) => result.status === "rejected").length;
+    const [legacyOnA] = await db`
+      select count(*)::int as count
+      from college_universe_research_saves
+      where athlete_id = ${athleteA.id}
+        and list_kind = 'shortlist'
+        and athlete_id is not null
+        and institution_public_key = 'same-school'
+    `;
+    const [legacyOnB] = await db`
+      select count(*)::int as count
+      from college_universe_research_saves
+      where athlete_id = ${athleteB.id}
+        and list_kind = 'shortlist'
+        and institution_public_key = 'same-school'
+    `;
+    const [legacyNullShortlist] = await db`
+      select count(*)::int as count
+      from college_universe_research_saves
+      where athlete_id is null and list_kind = 'shortlist'
+    `;
     const before = await db`select count(*)::int as count from college_universe_research_saves`;
     const legacy = await db`
       select athlete_id from college_universe_research_saves where owner_subject = 'legacy-owner'
@@ -200,6 +205,9 @@ if (!inplaceBase.failed) {
       duplicateRefused,
       raceInserted,
       raceRejected,
+      activeShortlistA: legacyOnA.count,
+      activeShortlistB: legacyOnB.count,
+      legacyNullShortlist: legacyNullShortlist.count,
       legacyAthleteId: legacy[0]?.athlete_id ?? null,
       rollbackRefused,
       rollbackMessage,
@@ -215,24 +223,28 @@ const report = {
   journalIndex39: journal.entries.find((entry) => entry.idx === 39)?.tag,
   journalIndex40: journal.entries.find((entry) => entry.idx === 40)?.tag,
   clean,
-  cleanContinued,
+  reapply0003,
   historicalAccommodation:
-    "0003 is applied only on the continued path after dropping text-column defaults in the rehearsal session. The migration file is unchanged.",
+    "0003 drops text defaults inside the migration before the enum cast, and skips columns that are already enums.",
   inplaceBase,
   inplaceUpgrade,
   rollback,
-  cleanCounts: cleanContinued.failed ? null : await counts("ah_migrate_clean"),
+  cleanCounts: clean.failed ? null : await counts("ah_migrate_clean"),
 };
 
 console.log(JSON.stringify(report, null, 2));
 if (
-  cleanContinued.failed ||
+  clean.failed ||
+  !reapply0003.ok ||
   inplaceBase.failed ||
   inplaceUpgrade?.failed ||
   !rollback?.rollbackRefused ||
   !rollback.duplicateRefused ||
   rollback.raceInserted !== 1 ||
   rollback.raceRejected !== 1 ||
+  rollback.activeShortlistA !== 1 ||
+  rollback.activeShortlistB !== 1 ||
+  rollback.legacyNullShortlist !== 1 ||
   rollback.rowsAfter !== rollback.siblingRows
 ) {
   process.exitCode = 1;

@@ -21,7 +21,10 @@ describe("migrations 0039 and 0040", () => {
     expect(journal.entries.find((entry) => entry.idx === 40)?.tag).toBe(
       "0040_athlete_additional_sports",
     );
-    expect(journal.entries.at(-1)?.idx).toBe(40);
+    expect(journal.entries.find((entry) => entry.idx === 41)?.tag).toBe(
+      "0041_primary_sport_explicit",
+    );
+    expect(journal.entries.at(-1)?.idx).toBe(41);
   });
 
   it("does not backfill athlete scope or additional sports", () => {
@@ -34,6 +37,13 @@ describe("migrations 0039 and 0040", () => {
     expect(sports).not.toMatch(/\bINSERT\b/i);
     expect(sports).toMatch(/athlete_additional_sports/);
     expect(sports).not.toMatch(/\bUPDATE\b|\bSET\s+primary_sport\b/i);
+    const hardening = read("src/db/migrations/0003_sprint4_hardening.sql");
+    expect(hardening).toMatch(/DROP DEFAULT/);
+    expect(hardening).toMatch(/data_type = 'text'/);
+    const explicit = read("src/db/migrations/0041_primary_sport_explicit.sql");
+    expect(explicit).toMatch(/DROP DEFAULT/);
+    expect(explicit).toMatch(/DROP NOT NULL/);
+    expect(explicit).not.toMatch(/football/i);
   });
 
   it("refuses rollback while records exist and does not delete them", () => {

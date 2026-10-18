@@ -87,7 +87,7 @@ export function CanonicalSetupForm({
   const [classification, setClassification] = useState<SetupClassification>(
     prefill.classification,
   );
-  const [primarySport, setPrimarySport] = useState<PrimarySport>(prefill.primarySport);
+  const [primarySport, setPrimarySport] = useState<PrimarySport | "">(prefill.primarySport);
   const [additionalSports, setAdditionalSports] = useState<CustomerSportCode[]>(
     prefill.additionalSports,
   );
@@ -145,6 +145,10 @@ export function CanonicalSetupForm({
       setError(
         "High-school athletes need a parent/guardian path acknowledgment before creating a durable profile. Under-13 self-service is not available.",
       );
+      return;
+    }
+    if (showIntake && !primarySport) {
+      setError("Choose your sport.");
       return;
     }
 
@@ -291,7 +295,7 @@ export function CanonicalSetupForm({
                 className="mt-1 w-full rounded-sm border border-white/15 bg-carbon px-3 py-2 text-white"
                 value={primarySport}
                 onChange={(e) => {
-                  const next = e.target.value as PrimarySport;
+                  const next = e.target.value as PrimarySport | "";
                   setPrimarySport(next);
                   setAdditionalSports((current) =>
                     current.filter((code) => code !== next),
@@ -299,6 +303,7 @@ export function CanonicalSetupForm({
                   setPosition("");
                 }}
               >
+                <option value="">Choose your sport</option>
                 {PRIMARY_SPORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}

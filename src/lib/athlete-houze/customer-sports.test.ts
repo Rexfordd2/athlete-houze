@@ -15,8 +15,9 @@ describe("customer sports", () => {
       expect(sportExample(code)).toBeTruthy();
     }
     expect(sportDisplayName("football")).toBe("Football");
-    expect(sportDisplayName("other")).toBe("Your sport");
-    expect(sportDisplayName(null)).toBe("Your sport");
+    expect(sportDisplayName("other")).toBe("Other");
+    expect(sportDisplayName(null)).toBe("Choose your sport");
+    expect(sportDisplayName("lacrosse")).toBe("Choose your sport");
   });
 
   it("drops the primary sport and unknown codes from additional sports", () => {

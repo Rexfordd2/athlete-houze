@@ -93,7 +93,8 @@ export type CanonicalSetupPrefill = {
   displayName: string;
   relationshipIntent: RelationshipIntent;
   classification: SetupClassification;
-  primarySport: PrimarySport;
+  /** Empty until the athlete chooses. An empty value is not football. */
+  primarySport: PrimarySport | "";
   additionalSports: CustomerSportCode[];
   position: string | null;
   gradYear: number;
@@ -376,6 +377,11 @@ export function mapLegacyIntakeToCanonical(
       : positionCode
         ? positionCode.slice(0, 12)
         : fallback?.position ?? null;
+  const fallbackSport =
+    fallback?.primarySport === LEGACY_OTHER_SPORT || isCustomerSportCode(fallback?.primarySport)
+      ? fallback.primarySport
+      : "";
+  const footballIntake = Boolean(intake?.footballType?.trim()) || Boolean(positionCode && allowed.has(positionCode));
 
   const stateRaw = intake?.statesRegions?.[0];
   const stateCode = emptyToNull(stateRaw)?.toUpperCase() ?? null;
@@ -389,7 +395,7 @@ export function mapLegacyIntakeToCanonical(
       emptyToNull(intake?.athleteNameOptional) || fallback?.displayName || "Athlete",
     relationshipIntent: fallback?.relationshipIntent ?? "athlete_self",
     classification: fallback?.classification ?? classification,
-    primarySport: fallback?.primarySport ?? "football",
+    primarySport: fallbackSport || (footballIntake ? "football" : ""),
     additionalSports: fallback?.additionalSports ?? [],
     position,
     gradYear,
@@ -401,7 +407,7 @@ export const DEFAULT_CANONICAL_PREFILL: CanonicalSetupPrefill = {
   displayName: "",
   relationshipIntent: "athlete_self",
   classification: "adult",
-  primarySport: "football",
+  primarySport: "",
   additionalSports: [],
   position: null,
   gradYear: new Date().getUTCFullYear() + 1,

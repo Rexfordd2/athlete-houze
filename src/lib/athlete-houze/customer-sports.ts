@@ -98,12 +98,25 @@ export function customerSport(code: string | null | undefined) {
 }
 
 /**
+ * A stored sport the athlete actually chose. Missing and unknown values stay
+ * unset. They are never rewritten to football.
+ */
+export function explicitStoredSport(
+  value: string | null | undefined,
+): StoredPrimarySport | null {
+  if (value === LEGACY_OTHER_SPORT || isCustomerSportCode(value)) return value;
+  return null;
+}
+
+/**
  * Label for UI. Football is used only when the stored sport is football.
- * Missing and legacy "other" stay unlabeled rather than becoming football.
+ * "Other" is a chosen value. Missing and unknown values ask for a choice.
  */
 export function sportDisplayName(code: string | null | undefined): string {
-  if (code === LEGACY_OTHER_SPORT || !code) return "Your sport";
-  return customerSport(code)?.label ?? "Your sport";
+  const stored = explicitStoredSport(code);
+  if (stored === LEGACY_OTHER_SPORT) return "Other";
+  if (!stored) return "Choose your sport";
+  return customerSport(stored)?.label ?? "Choose your sport";
 }
 
 export function sportPositions(

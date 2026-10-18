@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { explicitStoredSport } from "@/lib/athlete-houze/customer-sports";
 import type {
   AnonymousAthleteClaimRow,
   AthleteUserRelationshipRow,
@@ -172,7 +173,7 @@ export function createMemoryOwnershipStore(): OwnershipStore {
         displayName: input.displayName,
         gradYear: input.gradYear,
         classification: input.classification ?? "adult",
-        primarySport: input.primarySport ?? "football",
+        primarySport: explicitStoredSport(input.primarySport) ?? "",
         positionCode: input.positionCode ?? null,
         homeState: input.homeState ?? null,
         createdAt: now,

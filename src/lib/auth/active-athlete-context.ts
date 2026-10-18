@@ -16,12 +16,11 @@ import {
   RELATIONSHIP_PERMISSION_CEILINGS,
   intersectScopes,
 } from "./permission-scopes";
-import { isCustomerSportCode, LEGACY_OTHER_SPORT } from "@/lib/athlete-houze/customer-sports";
+import { explicitStoredSport } from "@/lib/athlete-houze/customer-sports";
 import {
   acknowledgementsMatchCurrentPolicies,
   isCanonicalProfileComplete,
   type CanonicalSetupPrefill,
-  type PrimarySport,
   type RelationshipIntent,
   type SetupClassification,
 } from "./canonical-setup-schema";
@@ -146,10 +145,7 @@ function asPrefill(
 ): CanonicalSetupPrefill {
   const classification: SetupClassification =
     athlete.classification === "high_school" ? "high_school" : "adult";
-  const primarySport: PrimarySport =
-    athlete.primarySport === LEGACY_OTHER_SPORT || isCustomerSportCode(athlete.primarySport)
-      ? athlete.primarySport
-      : "football";
+  const primarySport = explicitStoredSport(athlete.primarySport) ?? "";
   const relationshipIntent: RelationshipIntent =
     relationship.relationshipType === "guardian"
       ? "parent_or_guardian"

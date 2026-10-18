@@ -41,9 +41,9 @@ function asClassification(value: string | null): SetupClassification {
   return value === "high_school" ? "high_school" : "adult";
 }
 
-function asSport(value: string | null): PrimarySport {
+function asSport(value: string | null): PrimarySport | "" {
   if (value === "other" || isCustomerSportCode(value)) return value;
-  return "football";
+  return "";
 }
 
 function positionForSport(sport: PrimarySport, position: string): string | null {
@@ -78,7 +78,7 @@ export function GraphIdentityForm({ identity }: { identity: GraphIdentityDraft }
   const [classification, setClassification] = useState<SetupClassification>(
     asClassification(identity.classification),
   );
-  const [primarySport, setPrimarySport] = useState<PrimarySport>(
+  const [primarySport, setPrimarySport] = useState<PrimarySport | "">(
     asSport(identity.primarySport),
   );
   const [guardianAcknowledged, setGuardianAcknowledged] = useState(false);
@@ -108,6 +108,11 @@ export function GraphIdentityForm({ identity }: { identity: GraphIdentityDraft }
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage(null);
+
+    if (!primarySport) {
+      setMessage({ kind: "error", text: "Choose your sport." });
+      return;
+    }
 
     const payload = {
       athleteId: identity.athleteId,
@@ -186,12 +191,13 @@ export function GraphIdentityForm({ identity }: { identity: GraphIdentityDraft }
           <select
             value={primarySport}
             onChange={(event) => {
-              const next = event.target.value as PrimarySport;
+              const next = event.target.value as PrimarySport | "";
               setPrimarySport(next);
-              setPosition((current) => positionForSport(next, current) ?? "");
+              setPosition((current) => (next ? positionForSport(next, current) ?? "" : ""));
             }}
             className={`${inputClass} normal-case tracking-normal`}
           >
+            <option value="">Choose your sport</option>
             {PRIMARY_SPORT_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}

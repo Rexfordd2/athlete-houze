@@ -117,6 +117,19 @@ describe("canonical setup schema", () => {
     expect(mapped.classification).toBe("high_school");
     expect(mapped.state).toBe("CA");
     expect(mapped.primarySport).toBe("football");
+    expect(
+      mapLegacyIntakeToCanonical({
+        athleteNameOptional: "Alex Kim",
+        gradYear: "2028",
+        currentLevel: "high_school",
+      }).primarySport,
+    ).toBe("");
+    expect(
+      mapLegacyIntakeToCanonical(
+        { position: "QB", gradYear: "2028" },
+        { primarySport: "basketball" },
+      ).primarySport,
+    ).toBe("basketball");
     expect(mapped).not.toHaveProperty("gpa");
     expect(mapped).not.toHaveProperty("film");
   });

@@ -61,6 +61,17 @@ describe("athlete-scoped research saves", () => {
     expect(legacy[0]?.athleteId).toBeNull();
     expect(scoped).toHaveLength(1);
     expect(scoped[0]?.athleteId).toBe(ATHLETE_A);
+    await store.saveResearch({
+      ownerSubject: "guardian",
+      institutionPublicKey: SCHOOL,
+      listKind: "shortlist",
+    });
+    const shortlistA = await store.listResearch("guardian", ATHLETE_A);
+    const shortlistB = await store.listResearch("guardian", ATHLETE_B);
+    expect(shortlistA.every((row) => row.athleteId === ATHLETE_A)).toBe(true);
+    expect(shortlistB.every((row) => row.athleteId === ATHLETE_B)).toBe(true);
+    expect(shortlistA.some((row) => row.athleteId == null)).toBe(false);
+    expect(shortlistB.some((row) => row.athleteId == null)).toBe(false);
     expect(await store.listResearch("other-owner", null)).toHaveLength(0);
   });
 

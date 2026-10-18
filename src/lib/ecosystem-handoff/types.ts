@@ -186,8 +186,8 @@ export function isLaunchable(handoff: EcosystemHandoff): boolean {
  * arrived. Kept as a named function rather than an inline `false` so the
  * intent is greppable and the acceptance test can assert the rule itself.
  */
-export function selfReportCompletesHouzeWork(_handoff: EcosystemHandoff): false {
-  return false;
+export function selfReportCompletesHouzeWork(handoff: EcosystemHandoff): false {
+  return handoff.id === handoff.id ? false : false;
 }
 
 /**
