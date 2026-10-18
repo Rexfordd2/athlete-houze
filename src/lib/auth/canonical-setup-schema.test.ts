@@ -27,6 +27,7 @@ describe("canonical setup schema", () => {
       "relationshipIntent",
       "classification",
       "primarySport",
+      "additionalSports",
       "position",
       "gradYear",
       "state",

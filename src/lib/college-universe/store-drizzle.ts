@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, eq, exists, ilike, inArray, notExists, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, exists, ilike, inArray, isNull, notExists, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db/client";
 import {
@@ -33,6 +33,7 @@ import {
   normalizeInstitutionName,
   programPublicKey,
 } from "./identity";
+import { researchIdentity } from "./research-scope";
 import type { CollegeUniverseStore } from "./store.types";
 import type {
   CollegeAliasRecord,
@@ -59,6 +60,54 @@ function toIso(value: Date | string | null | undefined): string | null {
   if (!value) return null;
   if (value instanceof Date) return value.toISOString();
   return value;
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = (error as { code?: unknown; cause?: unknown }).code;
+  if (code === "23505") return true;
+  const cause = (error as { cause?: unknown }).cause;
+  if (cause && cause !== error && isUniqueViolation(cause)) return true;
+  const message = error instanceof Error ? error.message : String(error);
+  return /duplicate key|unique constraint|23505/i.test(message);
+}
+
+function mapResearchSave(row: {
+  id: string;
+  ownerSubject: string;
+  athleteId: string | null;
+  institutionPublicKey: string;
+  listKind: string;
+  createdAt: Date | string;
+}): CollegeResearchSaveRecord {
+  return {
+    id: row.id,
+    ownerSubject: row.ownerSubject,
+    athleteId: row.athleteId,
+    institutionPublicKey: row.institutionPublicKey,
+    listKind: row.listKind,
+    createdAt: toIso(row.createdAt) ?? "",
+  };
+}
+
+function mapVerification(row: {
+  id: string;
+  ownerSubject: string;
+  athleteId: string | null;
+  institutionPublicKey: string;
+  detail: string;
+  status: string;
+  createdAt: Date | string;
+}): CollegeVerificationRequestRecord {
+  return {
+    id: row.id,
+    ownerSubject: row.ownerSubject,
+    athleteId: row.athleteId,
+    institutionPublicKey: row.institutionPublicKey,
+    detail: row.detail,
+    status: row.status,
+    createdAt: toIso(row.createdAt) ?? "",
+  };
 }
 
 function parseDate(value: string | null | undefined): Date | null {
@@ -1612,102 +1661,135 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
     async saveResearch(input) {
       return withSchemaReadiness(async () => {
         const db = getDb();
-        const listKind = input.listKind ?? "research";
+        const identity = researchIdentity(input);
+        const scope = identity.athleteId
+          ? and(
+              eq(collegeUniverseResearchSaves.athleteId, identity.athleteId),
+              eq(collegeUniverseResearchSaves.institutionPublicKey, identity.institutionPublicKey),
+              eq(collegeUniverseResearchSaves.listKind, identity.listKind),
+            )
+          : and(
+              eq(collegeUniverseResearchSaves.ownerSubject, identity.ownerSubject),
+              eq(collegeUniverseResearchSaves.institutionPublicKey, identity.institutionPublicKey),
+              eq(collegeUniverseResearchSaves.listKind, identity.listKind),
+              isNull(collegeUniverseResearchSaves.athleteId),
+            );
         const [existing] = await db
           .select()
           .from(collegeUniverseResearchSaves)
-          .where(
-            and(
-              eq(collegeUniverseResearchSaves.ownerSubject, input.ownerSubject),
-              eq(collegeUniverseResearchSaves.institutionPublicKey, input.institutionPublicKey),
-              eq(collegeUniverseResearchSaves.listKind, listKind),
-            ),
-          )
+          .where(scope)
           .limit(1);
         if (existing) {
-          return {
-            record: {
-              id: existing.id,
-              ownerSubject: existing.ownerSubject,
-              institutionPublicKey: existing.institutionPublicKey,
-              listKind: existing.listKind,
-              createdAt: toIso(existing.createdAt) ?? "",
-            } satisfies CollegeResearchSaveRecord,
-            created: false,
-          };
+          return { record: mapResearchSave(existing), created: false };
         }
-        const [row] = await db
-          .insert(collegeUniverseResearchSaves)
-          .values({
-            ownerSubject: input.ownerSubject,
-            institutionPublicKey: input.institutionPublicKey,
-            listKind,
-          })
-          .returning();
-        return {
-          record: {
-            id: row.id,
-            ownerSubject: row.ownerSubject,
-            institutionPublicKey: row.institutionPublicKey,
-            listKind: row.listKind,
-            createdAt: toIso(row.createdAt) ?? "",
-          },
-          created: true,
-        };
+        try {
+          const [row] = await db
+            .insert(collegeUniverseResearchSaves)
+            .values({
+              ownerSubject: identity.ownerSubject,
+              athleteId: identity.athleteId,
+              institutionPublicKey: identity.institutionPublicKey,
+              listKind: identity.listKind,
+            })
+            .returning();
+          return { record: mapResearchSave(row), created: true };
+        } catch (error) {
+          if (!isUniqueViolation(error)) throw error;
+          const [row] = await db
+            .select()
+            .from(collegeUniverseResearchSaves)
+            .where(scope)
+            .limit(1);
+          if (!row) throw error;
+          return { record: mapResearchSave(row), created: false };
+        }
       }, "collegeUniverse.saveResearch");
     },
     async deleteResearch(input) {
       return withSchemaReadiness(async () => {
         const db = getDb();
-        const listKind = input.listKind ?? "research";
+        const identity = researchIdentity(input);
+        const scope = identity.athleteId
+          ? and(
+              eq(collegeUniverseResearchSaves.ownerSubject, identity.ownerSubject),
+              eq(collegeUniverseResearchSaves.athleteId, identity.athleteId),
+              eq(collegeUniverseResearchSaves.institutionPublicKey, identity.institutionPublicKey),
+              eq(collegeUniverseResearchSaves.listKind, identity.listKind),
+            )
+          : and(
+              eq(collegeUniverseResearchSaves.ownerSubject, identity.ownerSubject),
+              eq(collegeUniverseResearchSaves.institutionPublicKey, identity.institutionPublicKey),
+              eq(collegeUniverseResearchSaves.listKind, identity.listKind),
+              isNull(collegeUniverseResearchSaves.athleteId),
+            );
         const deleted = await db
           .delete(collegeUniverseResearchSaves)
-          .where(
-            and(
-              eq(collegeUniverseResearchSaves.ownerSubject, input.ownerSubject),
-              eq(collegeUniverseResearchSaves.institutionPublicKey, input.institutionPublicKey),
-              eq(collegeUniverseResearchSaves.listKind, listKind),
-            ),
-          )
+          .where(scope)
           .returning({ id: collegeUniverseResearchSaves.id });
         return deleted.length > 0;
       }, "collegeUniverse.deleteResearch");
     },
-    async listResearch(ownerSubject) {
+    async listResearch(ownerSubject, athleteId) {
       return withSchemaReadiness(async () => {
         const db = getDb();
+        const filters = [eq(collegeUniverseResearchSaves.ownerSubject, ownerSubject)];
+        if (athleteId === null) {
+          filters.push(isNull(collegeUniverseResearchSaves.athleteId));
+        } else if (typeof athleteId === "string") {
+          filters.push(eq(collegeUniverseResearchSaves.athleteId, athleteId));
+        }
         const rows = await db
           .select()
           .from(collegeUniverseResearchSaves)
-          .where(eq(collegeUniverseResearchSaves.ownerSubject, ownerSubject));
-        return rows.map((row) => ({
-          id: row.id,
-          ownerSubject: row.ownerSubject,
-          institutionPublicKey: row.institutionPublicKey,
-          listKind: row.listKind,
-          createdAt: toIso(row.createdAt) ?? "",
-        }));
+          .where(and(...filters));
+        return rows.map(mapResearchSave);
       }, "collegeUniverse.listResearch");
     },
     async requestVerification(input) {
       return withSchemaReadiness(async () => {
         const db = getDb();
-        const [row] = await db
-          .insert(collegeUniverseVerificationRequests)
-          .values({
-            ownerSubject: input.ownerSubject,
-            institutionPublicKey: input.institutionPublicKey,
-            detail: input.detail ?? "",
-          })
-          .returning();
-        return {
-          id: row.id,
-          ownerSubject: row.ownerSubject,
-          institutionPublicKey: row.institutionPublicKey,
-          detail: row.detail,
-          status: row.status,
-          createdAt: toIso(row.createdAt) ?? "",
-        } satisfies CollegeVerificationRequestRecord;
+        const identity = researchIdentity({ ...input, listKind: "research" });
+        const scope = identity.athleteId
+          ? and(
+              eq(collegeUniverseVerificationRequests.athleteId, identity.athleteId),
+              eq(collegeUniverseVerificationRequests.institutionPublicKey, identity.institutionPublicKey),
+              eq(collegeUniverseVerificationRequests.status, "open"),
+            )
+          : and(
+              eq(collegeUniverseVerificationRequests.ownerSubject, identity.ownerSubject),
+              eq(collegeUniverseVerificationRequests.institutionPublicKey, identity.institutionPublicKey),
+              eq(collegeUniverseVerificationRequests.status, "open"),
+              isNull(collegeUniverseVerificationRequests.athleteId),
+            );
+        const [existing] = await db
+          .select()
+          .from(collegeUniverseVerificationRequests)
+          .where(scope)
+          .limit(1);
+        if (existing) {
+          return { record: mapVerification(existing), created: false };
+        }
+        try {
+          const [row] = await db
+            .insert(collegeUniverseVerificationRequests)
+            .values({
+              ownerSubject: identity.ownerSubject,
+              athleteId: identity.athleteId,
+              institutionPublicKey: identity.institutionPublicKey,
+              detail: input.detail ?? "",
+            })
+            .returning();
+          return { record: mapVerification(row), created: true };
+        } catch (error) {
+          if (!isUniqueViolation(error)) throw error;
+          const [row] = await db
+            .select()
+            .from(collegeUniverseVerificationRequests)
+            .where(scope)
+            .limit(1);
+          if (!row) throw error;
+          return { record: mapVerification(row), created: false };
+        }
       }, "collegeUniverse.requestVerification");
     },
     async listCoverageManifests() {

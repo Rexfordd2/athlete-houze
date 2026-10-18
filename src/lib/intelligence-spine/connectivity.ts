@@ -17,7 +17,7 @@ export type CapabilityLabel =
   | "Disabled";
 
 export type SourceConnectivity = {
-  sourceApp: "vanta" | "nil_roster" | "athlete_houze" | "gamespeed";
+  sourceApp: "vanta" | "nil_roster" | "athlete_houze" | "gamespeed" | "secrets_to_athleticism";
   label: string;
   status: CapabilityLabel;
   reportCount: number;
@@ -73,6 +73,7 @@ export function buildSourceConnectivity(opts: {
     { sourceApp: "nil_roster", label: "NILRoster" },
     { sourceApp: "athlete_houze", label: "Athlete Houze session" },
     { sourceApp: "gamespeed", label: "GameSpeed" },
+    { sourceApp: "secrets_to_athleticism", label: "Secrets of Athleticism" },
   ];
 
   return defs.map((def) => {
@@ -91,6 +92,18 @@ export function buildSourceConnectivity(opts: {
         stale,
         reason:
           "Session evidence is available in-memory for the public journey and is not a durable production source connection.",
+      };
+    }
+
+    if (def.sourceApp === "secrets_to_athleticism") {
+      return {
+        ...def,
+        status: "Not connected",
+        reportCount: 0,
+        lastSuccessAt: null,
+        stale: true,
+        reason:
+          "No live sender. A completion-only handoff can be checked locally, and health details are rejected. Status stays Not connected until a permitted source delivery is stored.",
       };
     }
 

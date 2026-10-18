@@ -1,10 +1,20 @@
 import { z } from "zod";
+import {
+  CUSTOMER_SPORTS,
+  LEGACY_OTHER_SPORT,
+  isCustomerSportCode,
+  normalizeAdditionalSports,
+  sportPositions,
+  type CustomerSportCode,
+  type StoredPrimarySport,
+} from "@/lib/athlete-houze/customer-sports";
 
 /** Presentation order for the canonical Athlete Houze Setup form. */
 export const CANONICAL_SETUP_FIELD_ORDER = [
   "relationshipIntent",
   "classification",
   "primarySport",
+  "additionalSports",
   "position",
   "gradYear",
   "state",
@@ -36,8 +46,8 @@ export const CLASSIFICATION_OPTIONS = [
 ] as const;
 
 export const PRIMARY_SPORT_OPTIONS = [
-  { value: "football", label: "Football" },
-  { value: "other", label: "Other" },
+  ...CUSTOMER_SPORTS.map((sport) => ({ value: sport.code, label: sport.label })),
+  { value: LEGACY_OTHER_SPORT, label: "Other" },
 ] as const;
 
 export const US_STATE_OPTIONS = [
@@ -76,7 +86,7 @@ export const FOOTBALL_POSITION_OPTIONS = [
 
 export type RelationshipIntent = (typeof RELATIONSHIP_INTENT_OPTIONS)[number]["value"];
 export type SetupClassification = (typeof CLASSIFICATION_OPTIONS)[number]["value"];
-export type PrimarySport = (typeof PRIMARY_SPORT_OPTIONS)[number]["value"];
+export type PrimarySport = StoredPrimarySport;
 export type CanonicalSetupIntent = "save_profile" | "consent_update";
 
 export type CanonicalSetupPrefill = {
@@ -84,6 +94,7 @@ export type CanonicalSetupPrefill = {
   relationshipIntent: RelationshipIntent;
   classification: SetupClassification;
   primarySport: PrimarySport;
+  additionalSports: CustomerSportCode[];
   position: string | null;
   gradYear: number;
   state: string | null;
@@ -113,7 +124,7 @@ export function isCanonicalProfileComplete(input: {
   const classification =
     input.classification === "adult" || input.classification === "high_school";
   const sport =
-    input.primarySport === "football" || input.primarySport === "other";
+    input.primarySport === LEGACY_OTHER_SPORT || isCustomerSportCode(input.primarySport);
   const year =
     typeof input.gradYear === "number" &&
     Number.isFinite(input.gradYear) &&
@@ -125,7 +136,8 @@ export function isCanonicalProfileComplete(input: {
 export function positionsForSport(
   sport: PrimarySport | string,
 ): ReadonlyArray<{ value: string; label: string }> {
-  return sport === "football" ? FOOTBALL_POSITION_OPTIONS : [];
+  if (sport === "football") return FOOTBALL_POSITION_OPTIONS;
+  return sportPositions(sport);
 }
 
 const optionalPosition = z.preprocess(emptyToNull, z.union([z.null(), z.string().max(12)]));
@@ -141,10 +153,22 @@ const optionalState = z.preprocess(
   ]),
 );
 
-export const canonicalProfileFieldsSchema = z.object({
+const canonicalProfileShape = {
   relationshipIntent: z.enum(["athlete_self", "parent_or_guardian"]),
   classification: z.enum(["adult", "high_school"]),
-  primarySport: z.enum(["football", "other"]),
+  primarySport: z.enum([
+    "football",
+    "basketball",
+    "soccer",
+    "track-and-field",
+    "baseball",
+    "other",
+  ]),
+  additionalSports: z
+    .array(z.enum(["football", "basketball", "soccer", "track-and-field", "baseball"]))
+    .max(4)
+    .optional()
+    .default([]),
   position: optionalPosition,
   gradYear: z.coerce.number().int().min(2000).max(2040),
   state: optionalState,
@@ -155,7 +179,49 @@ export const canonicalProfileFieldsSchema = z.object({
     .max(120)
     .optional()
     .transform((v) => v || undefined),
-});
+};
+
+function refineCanonicalProfile(
+  data: {
+    primarySport: string;
+    position: string | null;
+    additionalSports?: readonly string[];
+  },
+  ctx: z.RefinementCtx,
+) {
+  const additionalSports = data.additionalSports ?? [];
+  if (
+    data.position &&
+    !positionsForSport(data.primarySport).some(
+      (row) => row.value.toUpperCase() === data.position?.toUpperCase(),
+    )
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["position"],
+      message: "Choose a position for this sport.",
+    });
+  }
+  if (additionalSports.some((code) => code === data.primarySport)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["additionalSports"],
+      message: "Additional sports cannot repeat the primary sport.",
+    });
+  }
+  const normalized = normalizeAdditionalSports(data.primarySport, additionalSports);
+  if (normalized.length !== additionalSports.length) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["additionalSports"],
+      message: "Choose additional sports from the catalog.",
+    });
+  }
+}
+
+export const canonicalProfileFieldsSchema = z
+  .object(canonicalProfileShape)
+  .superRefine(refineCanonicalProfile);
 
 export const canonicalSaveProfileSchema = canonicalProfileFieldsSchema.extend({
   intent: z.literal("save_profile"),
@@ -179,7 +245,8 @@ export const canonicalConsentUpdateSchema = z.object({
  * - `athleteId` names the athlete the form was opened for, so a write cannot
  *   land on a different athlete after the active selection changes.
  */
-export const canonicalIdentityUpdateSchema = canonicalProfileFieldsSchema
+export const canonicalIdentityUpdateSchema = z
+  .object(canonicalProfileShape)
   .omit({ relationshipIntent: true, displayName: true })
   .extend({
     athleteId: z.string().uuid("Reopen this form and try again."),
@@ -188,7 +255,8 @@ export const canonicalIdentityUpdateSchema = canonicalProfileFieldsSchema
       .trim()
       .min(1, "Enter the athlete's name.")
       .max(120, "Use 120 characters or fewer for the name."),
-  });
+  })
+  .superRefine(refineCanonicalProfile);
 
 export type CanonicalIdentityUpdateInput = z.infer<
   typeof canonicalIdentityUpdateSchema
@@ -322,6 +390,7 @@ export function mapLegacyIntakeToCanonical(
     relationshipIntent: fallback?.relationshipIntent ?? "athlete_self",
     classification: fallback?.classification ?? classification,
     primarySport: fallback?.primarySport ?? "football",
+    additionalSports: fallback?.additionalSports ?? [],
     position,
     gradYear,
     state,
@@ -333,6 +402,7 @@ export const DEFAULT_CANONICAL_PREFILL: CanonicalSetupPrefill = {
   relationshipIntent: "athlete_self",
   classification: "adult",
   primarySport: "football",
+  additionalSports: [],
   position: null,
   gradYear: new Date().getUTCFullYear() + 1,
   state: null,

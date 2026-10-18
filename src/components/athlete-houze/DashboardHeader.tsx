@@ -7,6 +7,7 @@ import { SignOutButton, UserButton } from "@clerk/nextjs";
 import { AHMonogram } from "@/components/brand/Logo";
 import { isClerkPublishableKeyConfigured } from "@/lib/auth/clerk-configured";
 import { athleteNavRouteTitle } from "@/lib/athlete-houze/athlete-nav";
+import { recruitingCatalogNotice } from "@/lib/athlete-houze/customer-sports";
 import type { WorkspaceContext } from "@/lib/athlete-houze/workspace-context-types";
 import { cn } from "@/lib/cn";
 import { ActiveAthleteBadge } from "./ActiveAthleteBadge";
@@ -81,7 +82,14 @@ const NESTED_ROUTE_TITLES: Record<string, { title: string; subtitle: string }> =
 
 const DEFAULT_ROUTE = { title: "Home", subtitle: "Your suggested next action" };
 
-function resolveRouteTitle(pathname: string): { title: string; subtitle: string } {
+function resolveRouteTitle(
+  pathname: string,
+  primarySport: string | null,
+): { title: string; subtitle: string } {
+  const catalog = recruitingCatalogNotice(primarySport);
+  if (pathname === "/dashboard/recruiting-fitmap/colleges") {
+    return { title: "Explore colleges", subtitle: catalog };
+  }
   const nested = NESTED_ROUTE_TITLES[pathname];
   if (nested) return nested;
   if (pathname.startsWith("/dashboard/recruiting-fitmap/programs/")) {
@@ -93,7 +101,7 @@ function resolveRouteTitle(pathname: string): { title: string; subtitle: string 
   if (pathname.startsWith("/dashboard/recruiting-fitmap/colleges/")) {
     return {
       title: "College profile",
-      subtitle: "Football program in the live college universe",
+      subtitle: catalog,
     };
   }
   return athleteNavRouteTitle(pathname) ?? DEFAULT_ROUTE;
@@ -105,7 +113,7 @@ export function DashboardHeader({
   workspace?: WorkspaceContext | null;
 }) {
   const pathname = usePathname();
-  const route = resolveRouteTitle(pathname);
+  const route = resolveRouteTitle(pathname, workspace?.primarySport ?? null);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -176,7 +184,7 @@ export function DashboardHeader({
                   },
                 }}
               />
-              <SignOutButton redirectUrl="/football">
+              <SignOutButton redirectUrl="/">
                 <button
                   type="button"
                   className="hidden min-h-11 items-center font-hud text-[10px] uppercase tracking-wider text-muted transition hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 sm:inline-flex"

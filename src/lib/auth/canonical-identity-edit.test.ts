@@ -122,6 +122,15 @@ describe("Athlete Graph identity editing surface", () => {
     expect(form).not.toMatch(/legalAcknowledged/);
     expect(form).toMatch(/validateCanonicalIdentityUpdate/);
   });
+
+  it("keeps a saved non-football sport instead of relabeling it", () => {
+    const form = read("src/components/dashboard/GraphIdentityForm.tsx");
+    expect(form).toMatch(/isCustomerSportCode\(value\)/);
+    expect(form).not.toMatch(/primarySport === "football" \? position/);
+    const workspace = read("src/components/dashboard/AthleteGraphWorkspace.tsx");
+    expect(workspace).toMatch(/sportDisplayName/);
+    expect(workspace).not.toMatch(/Skill & football IQ/);
+  });
 });
 
 describe("graph self-reported field definitions are not server actions", () => {

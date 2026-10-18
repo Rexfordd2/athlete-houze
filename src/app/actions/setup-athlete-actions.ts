@@ -23,6 +23,9 @@ import {
   setupValidationMessage,
   validateCanonicalSetupPayload,
 } from "@/lib/auth/canonical-setup-schema";
+import { replaceAthleteAdditionalSports } from "@/lib/athlete-houze/additional-sports";
+import { isDbConfigured } from "@/lib/deployment";
+import { SchemaNotReadyError } from "@/lib/db/schema-readiness";
 
 export type CreateAthleteProfileActionResult =
   | ({ success: true } & CreateOwnedAthleteProfileResult)
@@ -101,13 +104,36 @@ export async function persistAthleteSetupAction(
             relationshipIntent: data.relationshipIntent,
             classification: data.classification,
             primarySport: data.primarySport,
-            position: data.primarySport === "football" ? data.position : null,
+            position: data.position,
             state: data.state,
             guardianAcknowledged: data.guardianAcknowledged,
             legalAcknowledged: data.legalAcknowledged,
             privacyVersion: legalStatus.privacyVersion,
             termsVersion: legalStatus.termsVersion,
           });
+
+    if (
+      data.intent === "save_profile" &&
+      (data.additionalSports.length > 0 || isDbConfigured())
+    ) {
+      try {
+        await replaceAthleteAdditionalSports(
+          result.athleteId,
+          data.primarySport,
+          data.additionalSports,
+        );
+      } catch (error) {
+        if (data.additionalSports.length > 0) {
+          return {
+            success: false,
+            error:
+              error instanceof SchemaNotReadyError
+                ? "The athlete profile was saved, but additional sports are not stored until migration 0040 is applied on this database."
+                : "The athlete profile was saved, but additional sports could not be stored.",
+          };
+        }
+      }
+    }
 
     revalidatePath("/dashboard", "layout");
     revalidatePath("/dashboard/setup");

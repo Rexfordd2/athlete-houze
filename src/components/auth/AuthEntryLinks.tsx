@@ -104,7 +104,7 @@ function AuthEntryLinksWithClerk({
           Dashboard
         </PrefetchSafeLink>
       )}
-      <SignOutButton redirectUrl="/football">
+      <SignOutButton redirectUrl="/">
         <button type="button" className={linkClass}>
           Sign out
         </button>

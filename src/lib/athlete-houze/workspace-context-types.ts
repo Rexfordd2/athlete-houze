@@ -29,6 +29,8 @@ export interface WorkspaceContext {
   allowedToolIds: string[] | null;
   activeAthleteId: string | null;
   activeAthleteName: string | null;
+  /** Stored primary sport. Null when the shell could not resolve an athlete. */
+  primarySport: string | null;
   viewerRoleLabel: string | null;
   /** Populated only when the viewer is linked to more than one athlete. */
   athletes: WorkspaceAthleteOption[];

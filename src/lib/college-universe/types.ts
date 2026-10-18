@@ -299,6 +299,8 @@ export type CollegeImportJobRecord = {
 export type CollegeResearchSaveRecord = {
   id: string;
   ownerSubject: string;
+  /** Null marks a legacy owner-scoped row that was never assigned to an athlete. */
+  athleteId: string | null;
   institutionPublicKey: string;
   listKind: string;
   createdAt: string;
@@ -307,6 +309,8 @@ export type CollegeResearchSaveRecord = {
 export type CollegeVerificationRequestRecord = {
   id: string;
   ownerSubject: string;
+  /** Null marks a legacy owner-scoped request that was never assigned to an athlete. */
+  athleteId: string | null;
   institutionPublicKey: string;
   detail: string;
   status: string;

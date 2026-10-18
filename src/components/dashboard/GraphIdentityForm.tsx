@@ -3,6 +3,7 @@
 import { useId, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateCanonicalIdentityAction } from "@/app/actions/update-canonical-identity";
+import { isCustomerSportCode } from "@/lib/athlete-houze/customer-sports";
 import {
   CLASSIFICATION_OPTIONS,
   PRIMARY_SPORT_OPTIONS,
@@ -41,7 +42,17 @@ function asClassification(value: string | null): SetupClassification {
 }
 
 function asSport(value: string | null): PrimarySport {
-  return value === "other" ? "other" : "football";
+  if (value === "other" || isCustomerSportCode(value)) return value;
+  return "football";
+}
+
+function positionForSport(sport: PrimarySport, position: string): string | null {
+  const trimmed = position.trim();
+  if (!trimmed) return null;
+  const match = positionsForSport(sport).find(
+    (row) => row.value.toUpperCase() === trimmed.toUpperCase(),
+  );
+  return match ? match.value : null;
 }
 
 const inputClass =
@@ -103,7 +114,7 @@ export function GraphIdentityForm({ identity }: { identity: GraphIdentityDraft }
       displayName,
       classification,
       primarySport,
-      position: primarySport === "football" ? position || null : null,
+      position: positionForSport(primarySport, position),
       gradYear: Number(gradYear),
       state: homeState || null,
       guardianAcknowledged,
@@ -177,7 +188,7 @@ export function GraphIdentityForm({ identity }: { identity: GraphIdentityDraft }
             onChange={(event) => {
               const next = event.target.value as PrimarySport;
               setPrimarySport(next);
-              if (next !== "football") setPosition("");
+              setPosition((current) => positionForSport(next, current) ?? "");
             }}
             className={`${inputClass} normal-case tracking-normal`}
           >

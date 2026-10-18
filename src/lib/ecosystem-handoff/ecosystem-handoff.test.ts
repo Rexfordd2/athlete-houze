@@ -174,7 +174,7 @@ describe("connection status is athlete-specific and never inferred from a websit
       launchUrls: { nil_base: "https://nilbase.example.com/athlete/tasks/w-9" },
     });
     expect(byProvider(plan.handoffs, "secrets_to_athleticism")!.connectionStatus).toBe(
-      "planned",
+      "not_connected",
     );
     expect(byProvider(plan.handoffs, "nil_base")!.connectionStatus).toBe("planned");
   });
@@ -357,7 +357,7 @@ describe("Secrets to Athleticism is treated as an external tool", () => {
       build({ secretsLesson: ACTIVITY }).handoffs,
       "secrets_to_athleticism",
     )!;
-    expect(secrets.connectionStatus).toBe("planned");
+    expect(secrets.connectionStatus).toBe("not_connected");
     expect(secrets.syncExplanation).toMatch(/^No\./);
     expect(secrets.completionEvidence).toBe("athlete_self_report_only");
   });

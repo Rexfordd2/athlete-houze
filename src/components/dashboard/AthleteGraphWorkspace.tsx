@@ -16,12 +16,13 @@ import type {
   GraphTrendRow,
 } from "@/lib/athlete-graph/load-graph-tab";
 import type { GraphSourcesTab } from "@/lib/athlete-graph/load-graph-sources";
+import { sportDisplayName } from "@/lib/athlete-houze/customer-sports";
 
 const DOMAIN_LABELS: Record<string, string> = {
   physical_capacity: "Physical capacity",
   movement_quality: "Movement quality",
   game_processing: "Game processing",
-  sport_skill_iq: "Skill & football IQ",
+  sport_skill_iq: "Skill and sport IQ",
   recovery_availability: "Recovery & availability",
   mindset_behavior: "Mindset & behavior",
   academic_life_stability: "Academics & life stability",
@@ -118,7 +119,12 @@ function ProfileTab({
               label: "Level",
               value: identity.classification?.replaceAll("_", " ") ?? null,
             },
-            { label: "Sport", value: identity.primarySport },
+            {
+              label: "Sport",
+              value: identity.primarySport
+                ? sportDisplayName(identity.primarySport)
+                : null,
+            },
           ]}
         />
         {/*
@@ -228,6 +234,18 @@ function SourcesTab({
             : "No linked source records yet. Planned products stay labeled Planned — they are not Connected."}
         </p>
         <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+          <li className="rounded-sm border border-white/10 bg-black/20 p-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="text-sm text-white">Secrets of Athleticism</p>
+              <p className="font-hud text-[10px] uppercase tracking-[0.12em] text-gold">
+                Not connected
+              </p>
+            </div>
+            <p className="mt-2 text-xs text-white/70">
+              Completion-only. Health details stay restricted. This card stays
+              Not connected until a permitted source delivery is stored.
+            </p>
+          </li>
           {integrations.map((item) => (
             <li
               key={item.source}

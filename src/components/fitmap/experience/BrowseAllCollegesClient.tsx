@@ -7,7 +7,11 @@ import { GlassPanel } from "@/components/ui/GlassPanel";
 import { cn } from "@/lib/cn";
 import type { ProgramResourceLink } from "@/lib/college-universe/program-links";
 import { formatProgramLabel } from "@/lib/college-universe/division-label";
-import { loadResearchSaves } from "@/lib/college-universe/research-saves-client";
+import {
+  loadActiveAthleteScope,
+  loadResearchSaves,
+} from "@/lib/college-universe/research-saves-client";
+import { shortlistTitle } from "@/lib/athlete-houze/customer-sports";
 import { FITMAP_COLLEGES_PATH, withFitMapSession } from "@/lib/fitmap/experience/paths";
 import { ProgramResourceLinks } from "./ProgramResourceLinks";
 import { useFitMapExperience } from "./useFitMapExperience";
@@ -106,6 +110,8 @@ export function BrowseAllCollegesClient() {
   const [message, setMessage] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [savedKeys, setSavedKeys] = useState<Record<string, "research" | "shortlist">>({});
+  const [athleteId, setAthleteId] = useState<string | null>(null);
+  const [sportCode, setSportCode] = useState<string | null>(null);
   const pageSize = 25;
 
   const replaceFilters = useCallback(
@@ -177,7 +183,17 @@ export function BrowseAllCollegesClient() {
 
   useEffect(() => {
     let cancelled = false;
-    void loadResearchSaves().then((result) => {
+    void (async () => {
+      const scope = await loadActiveAthleteScope();
+      if (cancelled) return;
+      if (!scope.ok) {
+        setAthleteId(null);
+        setMessage(scope.error);
+        return;
+      }
+      setAthleteId(scope.athleteId);
+      setSportCode(scope.primarySport);
+      const result = await loadResearchSaves(fetch, scope.athleteId);
       if (cancelled) return;
       if (!result.ok) {
         setMessage(result.error);
@@ -189,7 +205,7 @@ export function BrowseAllCollegesClient() {
           row.listKind === "shortlist" ? "shortlist" : "research";
       }
       setSavedKeys(next);
-    });
+    })();
     return () => {
       cancelled = true;
     };
@@ -200,11 +216,21 @@ export function BrowseAllCollegesClient() {
     setMessage(null);
     setPendingAction(actionKey);
     const already = Boolean(savedKeys[actionKey]);
+    if (!athleteId) {
+      setMessage("Choose an athlete before saving.");
+      setPendingAction(null);
+      return;
+    }
     try {
       const response = await fetch("/api/college-universe/research-saves", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ institutionPublicKey: publicKey, listKind, remove: already }),
+        body: JSON.stringify({
+          athleteId,
+          institutionPublicKey: publicKey,
+          listKind,
+          remove: already,
+        }),
       });
       if (!response.ok) {
         setMessage(
@@ -223,10 +249,10 @@ export function BrowseAllCollegesClient() {
       setMessage(
         already
           ? listKind === "shortlist"
-            ? "Removed from your football shortlist."
+            ? `Removed from ${shortlistTitle(sportCode).toLowerCase()}.`
             : "Removed from research saves."
           : listKind === "shortlist"
-            ? "Added to your football shortlist. Your generated Top 25 stays unchanged."
+            ? `Added to ${shortlistTitle(sportCode).toLowerCase()}. Your generated Top 25 stays unchanged. This is not a scholarship offer.`
             : "Saved for research. Your generated Top 25 stays unchanged.",
       );
     } catch {
@@ -240,11 +266,17 @@ export function BrowseAllCollegesClient() {
     const actionKey = "verify:" + publicKey;
     setMessage(null);
     setPendingAction(actionKey);
+    if (!athleteId) {
+      setMessage("Choose an athlete before requesting verification.");
+      setPendingAction(null);
+      return;
+    }
     try {
       const response = await fetch("/api/college-universe/verification-requests", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          athleteId,
           institutionPublicKey: publicKey,
           detail: "Athlete requested athletics verification from Browse All Colleges.",
         }),

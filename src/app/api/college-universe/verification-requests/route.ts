@@ -1,41 +1,46 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { ownershipErrorResponse } from "@/lib/auth/api-guards";
-import { AuthenticationRequiredError, requireAuthenticatedIdentity } from "@/lib/auth/identity";
-import { isSchemaNotReadyError } from "@/lib/db/schema-readiness";
+import {
+  authorizeResearchAthlete,
+  isResearchAuthorization,
+  researchRouteError,
+} from "@/lib/college-universe/research-http";
 import { getCollegeUniverseStore } from "@/lib/college-universe/get-store";
 
 export const dynamic = "force-dynamic";
 
 const requestSchema = z.object({
+  athleteId: z.string().uuid(),
   institutionPublicKey: z.string().min(1),
   detail: z.string().max(500).optional(),
 });
 
 export async function POST(request: Request) {
   try {
-    const identity = await requireAuthenticatedIdentity();
     const body = requestSchema.parse(await request.json());
+    const auth = await authorizeResearchAthlete({
+      athleteId: body.athleteId,
+      mode: "write",
+    });
+    if (!isResearchAuthorization(auth)) return auth;
     const store = getCollegeUniverseStore();
     const institution = await store.getInstitutionByPublicKey(body.institutionPublicKey);
     if (!institution) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
-    await store.requestVerification({
-      ownerSubject: identity.subject,
+    const saved = await store.requestVerification({
+      ownerSubject: auth.ownerSubject,
+      athleteId: auth.athleteId,
       institutionPublicKey: body.institutionPublicKey,
       detail: body.detail,
     });
-    return NextResponse.json({ requested: true });
+    return NextResponse.json({
+      requested: true,
+      created: saved.created,
+      athleteId: saved.record.athleteId,
+      institutionPublicKey: saved.record.institutionPublicKey,
+    });
   } catch (error) {
-    if (isSchemaNotReadyError(error)) {
-      return NextResponse.json(
-        { error: "Service unavailable", code: "SCHEMA_NOT_READY" },
-        { status: 503 },
-      );
-    }
-    return ownershipErrorResponse(
-      error instanceof AuthenticationRequiredError ? error : error,
-    );
+    return researchRouteError(error);
   }
 }

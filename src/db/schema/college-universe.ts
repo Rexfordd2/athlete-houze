@@ -11,7 +11,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { schools } from "./core";
+import { athletes, schools } from "./core";
 
 /**
  * Canonical U.S. postsecondary institution universe.
@@ -386,17 +386,20 @@ export const collegeUniverseResearchSaves = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
     ownerSubject: text("owner_subject").notNull(),
+    athleteId: uuid("athlete_id").references(() => athletes.id, { onDelete: "cascade" }),
     institutionPublicKey: text("institution_public_key").notNull(),
     listKind: text("list_kind").notNull().default("research"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    uniqueIndex("college_universe_research_saves_owner_inst_uidx").on(
-      table.ownerSubject,
-      table.institutionPublicKey,
-      table.listKind,
-    ),
+    uniqueIndex("college_universe_research_saves_athlete_inst_uidx")
+      .on(table.athleteId, table.institutionPublicKey, table.listKind)
+      .where(sql`${table.athleteId} IS NOT NULL`),
+    uniqueIndex("college_universe_research_saves_legacy_owner_inst_uidx")
+      .on(table.ownerSubject, table.institutionPublicKey, table.listKind)
+      .where(sql`${table.athleteId} IS NULL`),
     index("college_universe_research_saves_owner_idx").on(table.ownerSubject),
+    index("college_universe_research_saves_athlete_idx").on(table.athleteId),
   ],
 );
 
@@ -405,6 +408,7 @@ export const collegeUniverseVerificationRequests = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
     ownerSubject: text("owner_subject").notNull(),
+    athleteId: uuid("athlete_id").references(() => athletes.id, { onDelete: "cascade" }),
     institutionPublicKey: text("institution_public_key").notNull(),
     detail: text("detail").notNull().default(""),
     status: text("status").notNull().default("open"),
@@ -412,8 +416,15 @@ export const collegeUniverseVerificationRequests = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
+    uniqueIndex("college_universe_verification_athlete_open_uidx")
+      .on(table.athleteId, table.institutionPublicKey)
+      .where(sql`${table.athleteId} IS NOT NULL AND ${table.status} = 'open'`),
+    uniqueIndex("college_universe_verification_legacy_open_uidx")
+      .on(table.ownerSubject, table.institutionPublicKey)
+      .where(sql`${table.athleteId} IS NULL AND ${table.status} = 'open'`),
     index("college_universe_verification_requests_owner_idx").on(table.ownerSubject),
     index("college_universe_verification_requests_status_idx").on(table.status),
+    index("college_universe_verification_requests_athlete_idx").on(table.athleteId),
   ],
 );
 

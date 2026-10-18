@@ -195,18 +195,29 @@ export type CollegeUniverseStore = {
     ownerSubject: string;
     institutionPublicKey: string;
     listKind?: string;
+    athleteId?: string | null;
   }): Promise<{ record: CollegeResearchSaveRecord; created: boolean }>;
     deleteResearch(input: {
       ownerSubject: string;
       institutionPublicKey: string;
       listKind?: string;
+      athleteId?: string | null;
     }): Promise<boolean>;
-    listResearch(ownerSubject: string): Promise<CollegeResearchSaveRecord[]>;
+    /**
+     * Omit athleteId to list every row this owner subject holds, including
+     * legacy nulls. Pass an athlete id to list only that athlete's rows.
+     * Pass null to list only legacy unassigned rows.
+     */
+    listResearch(
+      ownerSubject: string,
+      athleteId?: string | null,
+    ): Promise<CollegeResearchSaveRecord[]>;
   requestVerification(input: {
     ownerSubject: string;
     institutionPublicKey: string;
     detail?: string;
-  }): Promise<CollegeVerificationRequestRecord>;
+    athleteId?: string | null;
+  }): Promise<{ record: CollegeVerificationRequestRecord; created: boolean }>;
   listCoverageManifests(): Promise<CoverageManifestRecord[]>;
   upsertCoverageManifest(input: {
     provider: string;

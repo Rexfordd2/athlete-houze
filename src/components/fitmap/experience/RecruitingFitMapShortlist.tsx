@@ -13,9 +13,11 @@ import {
   withFitMapSession,
 } from "@/lib/fitmap/experience/paths";
 import {
+  loadActiveAthleteScope,
   loadResearchSaves,
   type ResearchSaveRow,
 } from "@/lib/college-universe/research-saves-client";
+import { shortlistDetail, shortlistTitle } from "@/lib/athlete-houze/customer-sports";
 import { RecruitingFitMapShell } from "./RecruitingFitMapShell";
 import { useFitMapExperience } from "./useFitMapExperience";
 
@@ -86,10 +88,22 @@ export function RecruitingFitMapShortlist() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadingSaves, setLoadingSaves] = useState(true);
   const [reloadToken, setReloadToken] = useState(0);
+  const [sportCode, setSportCode] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void loadResearchSaves().then((result) => {
+    void (async () => {
+      const scope = await loadActiveAthleteScope();
+      if (cancelled) return;
+      if (!scope.ok) {
+        setLoadingSaves(false);
+        setSaved([]);
+        setSportCode(null);
+        setLoadError(scope.error);
+        return;
+      }
+      setSportCode(scope.primarySport);
+      const result = await loadResearchSaves(fetch, scope.athleteId);
       if (cancelled) return;
       setLoadingSaves(false);
       if (!result.ok) {
@@ -99,7 +113,7 @@ export function RecruitingFitMapShortlist() {
       }
       setSaved(result.saves);
       setLoadError(null);
-    });
+    })();
     return () => {
       cancelled = true;
     };
@@ -129,14 +143,15 @@ export function RecruitingFitMapShortlist() {
                 Turn a long list into real options
               </h2>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/55">
-                Research saves collect possibilities. Your football shortlist tracks serious
-                programs. Keep, Compare, and Drop labels organize your Best 25.
+                Research saves collect possibilities. {shortlistTitle(sportCode)} tracks serious
+                programs. Keep, Compare, and Drop labels organize your Best 25. A save is not a
+                scholarship offer.
               </p>
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div className="rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-center">
                 <p className="font-display text-xl text-electric">{footballSaves.length}</p>
-                <p className="text-[10px] uppercase tracking-wider text-white/40">Football</p>
+                <p className="text-[10px] uppercase tracking-wider text-white/40">Shortlist</p>
               </div>
               <div className="rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-center">
                 <p className="font-display text-xl text-gold-light">{researchSaves.length}</p>
@@ -171,12 +186,8 @@ export function RecruitingFitMapShortlist() {
 
         <div className="grid gap-3 lg:grid-cols-2">
           <SavedPrograms
-            title="Football shortlist"
-            detail={
-              loadingSaves
-                ? "Loading your football shortlist…"
-                : "Programs you deliberately saved for football research."
-            }
+            title={shortlistTitle(sportCode)}
+            detail={shortlistDetail(sportCode, loadingSaves)}
             rows={footballSaves}
             sessionId={exp.sessionId}
             tone="electric"
@@ -186,7 +197,7 @@ export function RecruitingFitMapShortlist() {
             detail={
               loadingSaves
                 ? "Loading research saves…"
-                : "Colleges worth learning about, separate from football fit."
+                : "Colleges worth learning about, separate from the shortlist."
             }
             rows={researchSaves}
             sessionId={exp.sessionId}

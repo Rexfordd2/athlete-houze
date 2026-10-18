@@ -14,7 +14,14 @@ describe("loadResearchSaves", () => {
         ],
       }),
     );
-    const result = await loadResearchSaves(fetchImpl as unknown as typeof fetch);
+    const result = await loadResearchSaves(
+      fetchImpl as unknown as typeof fetch,
+      "cccccccc-dddd-4eee-8fff-000000000001",
+    );
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "/api/college-universe/research-saves?athleteId=cccccccc-dddd-4eee-8fff-000000000001",
+      { cache: "no-store" },
+    );
     expect(result).toEqual({
       ok: true,
       saves: [
@@ -34,7 +41,10 @@ describe("loadResearchSaves", () => {
         { status: 503 },
       ),
     );
-    const result = await loadResearchSaves(fetchImpl as unknown as typeof fetch);
+    const result = await loadResearchSaves(
+      fetchImpl as unknown as typeof fetch,
+      "cccccccc-dddd-4eee-8fff-000000000001",
+    );
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.status).toBe(503);
@@ -45,10 +55,20 @@ describe("loadResearchSaves", () => {
     const fetchImpl = vi.fn(async () => {
       throw new TypeError("Failed to fetch");
     });
-    const result = await loadResearchSaves(fetchImpl as unknown as typeof fetch);
+    const result = await loadResearchSaves(
+      fetchImpl as unknown as typeof fetch,
+      "cccccccc-dddd-4eee-8fff-000000000001",
+    );
     expect(result).toEqual({
       ok: false,
       error: "Your shortlist could not be loaded. Check your connection and retry.",
     });
+  });
+
+  it("does not call the API when no athlete is selected", async () => {
+    const fetchImpl = vi.fn();
+    const result = await loadResearchSaves(fetchImpl as unknown as typeof fetch, null);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(result.ok).toBe(false);
   });
 });

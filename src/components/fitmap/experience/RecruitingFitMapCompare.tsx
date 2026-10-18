@@ -25,7 +25,7 @@ import {
   setComparisonSelectionIds,
   subscribeToComparisonSelection,
 } from "@/lib/recruiting-board/school-comparison-selection-client";
-import { loadResearchSaves } from "@/lib/college-universe/research-saves-client";
+import { loadActiveAthleteScope, loadResearchSaves } from "@/lib/college-universe/research-saves-client";
 import { RecruitingFitMapShell } from "./RecruitingFitMapShell";
 import { useFitMapExperience } from "./useFitMapExperience";
 
@@ -49,11 +49,23 @@ export function RecruitingFitMapCompare() {
   >([]);
 
   const [savesError, setSavesError] = useState<string | null>(null);
+  const [loadingSaves, setLoadingSaves] = useState(true);
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    void loadResearchSaves().then((result) => {
+    void (async () => {
+      const scope = await loadActiveAthleteScope();
       if (cancelled) return;
+      if (!scope.ok) {
+        setLoadingSaves(false);
+        setSaved([]);
+        setSavesError(scope.error);
+        return;
+      }
+      const result = await loadResearchSaves(fetch, scope.athleteId);
+      if (cancelled) return;
+      setLoadingSaves(false);
       if (!result.ok) {
         setSaved([]);
         setSavesError(result.error);
@@ -61,11 +73,11 @@ export function RecruitingFitMapCompare() {
       }
       setSaved(result.saves);
       setSavesError(null);
-    });
+    })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadToken]);
 
   const targets = useMemo(
     () => exp.data?.package?.best25Targets ?? [],
@@ -146,9 +158,25 @@ export function RecruitingFitMapCompare() {
           >
             <p className="text-sm text-amber-100">{savesError}</p>
             <p className="mt-1 text-xs text-amber-100/70">
-              Saved programs could not be loaded for compare. Retry from Shortlist.
+              Saved programs could not be loaded for compare. Nothing was deleted.
             </p>
+            <button
+              type="button"
+              className="mt-3 inline-flex min-h-11 items-center rounded-md border border-amber-300/40 bg-amber-300/10 px-4 font-hud text-xs font-semibold uppercase tracking-wider text-amber-100"
+              onClick={() => {
+                setLoadingSaves(true);
+                setSavesError(null);
+                setReloadToken((value) => value + 1);
+              }}
+            >
+              Retry compare
+            </button>
           </div>
+        ) : null}
+        {loadingSaves ? (
+          <p className="text-sm text-white/60" role="status">
+            Loading programs for compare…
+          </p>
         ) : null}
         <section className="rounded-lg border border-white/10 bg-gradient-to-br from-white/[0.05] to-electric/[0.07] p-4 sm:p-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">

@@ -1,9 +1,11 @@
 import {
+  index,
   integer,
   pgEnum,
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { accountStatusEnum } from "./ownership-enums";
@@ -106,6 +108,28 @@ export const athletes = pgTable("athletes", {
     .defaultNow()
     .notNull(),
 });
+
+export const athleteAdditionalSports = pgTable(
+  "athlete_additional_sports",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    athleteId: uuid("athlete_id")
+      .notNull()
+      .references(() => athletes.id, { onDelete: "cascade" }),
+    sportCode: text("sport_code").notNull(),
+    roleCode: text("role_code"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("athlete_additional_sports_athlete_sport_uidx").on(
+      table.athleteId,
+      table.sportCode,
+    ),
+    index("athlete_additional_sports_athlete_idx").on(table.athleteId),
+  ],
+);
 
 export const guardians = pgTable("guardians", {
   id: uuid("id").defaultRandom().primaryKey(),

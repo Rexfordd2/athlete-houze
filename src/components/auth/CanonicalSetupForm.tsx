@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SignOutButton } from "@clerk/nextjs";
@@ -12,6 +12,12 @@ import { readStoredRecruitingSessionId } from "@/lib/recruiting-board/session-re
 import { LEGAL_CONFIGURATION_ERROR_CODE } from "@/lib/privacy/legal-configuration-error";
 import { PRIVATE_ONBOARDING_LEGAL_BLOCKED_MESSAGE } from "@/lib/privacy/legal-documents";
 import { AthleteSurfaceState } from "@/components/athlete-houze/AthleteSurfaceState";
+import {
+  CUSTOMER_SPORTS,
+  sportExample,
+  sportEvents,
+  type CustomerSportCode,
+} from "@/lib/athlete-houze/customer-sports";
 import {
   CLASSIFICATION_OPTIONS,
   PRIMARY_SPORT_OPTIONS,
@@ -62,13 +68,19 @@ export function CanonicalSetupForm({
   legalConfigurationError,
 }: CanonicalSetupFormProps) {
   const router = useRouter();
-  const [pendingBoard] = useState(() => {
-    if (typeof window === "undefined") return false;
-    const sessionId =
-      readAnonymousFootballSessionId() || readStoredRecruitingSessionId();
-    if (!sessionId) return false;
-    return Boolean(readClaimTokenForSession(sessionId));
-  });
+  const pendingBoard = useSyncExternalStore(
+    (onStoreChange) => {
+      window.addEventListener("storage", onStoreChange);
+      return () => window.removeEventListener("storage", onStoreChange);
+    },
+    () => {
+      const sessionId =
+        readAnonymousFootballSessionId() || readStoredRecruitingSessionId();
+      if (!sessionId) return false;
+      return Boolean(readClaimTokenForSession(sessionId));
+    },
+    () => false,
+  );
   const [relationshipIntent, setRelationshipIntent] = useState<RelationshipIntent>(
     prefill.relationshipIntent,
   );
@@ -76,6 +88,9 @@ export function CanonicalSetupForm({
     prefill.classification,
   );
   const [primarySport, setPrimarySport] = useState<PrimarySport>(prefill.primarySport);
+  const [additionalSports, setAdditionalSports] = useState<CustomerSportCode[]>(
+    prefill.additionalSports,
+  );
   const [position, setPosition] = useState(prefill.position ?? "");
   const [gradYear, setGradYear] = useState(String(prefill.gradYear));
   const [state, setState] = useState(prefill.state ?? "");
@@ -141,7 +156,8 @@ export function CanonicalSetupForm({
             relationshipIntent,
             classification,
             primarySport,
-            position: primarySport === "football" ? position || null : null,
+            additionalSports,
+            position: position || null,
             gradYear: Number(gradYear),
             state: state || null,
             guardianAcknowledged,
@@ -277,7 +293,10 @@ export function CanonicalSetupForm({
                 onChange={(e) => {
                   const next = e.target.value as PrimarySport;
                   setPrimarySport(next);
-                  if (next !== "football") setPosition("");
+                  setAdditionalSports((current) =>
+                    current.filter((code) => code !== next),
+                  );
+                  setPosition("");
                 }}
               >
                 {PRIMARY_SPORT_OPTIONS.map((option) => (
@@ -287,6 +306,50 @@ export function CanonicalSetupForm({
                 ))}
               </select>
             </label>
+
+            <p className="text-sm text-white/60">
+              {sportEvents(primarySport).length > 0
+                ? `Events for this sport: ${sportEvents(primarySport).join(", ")}.`
+                : "Choose a sport to see its events."}{" "}
+              {sportExample(primarySport) ??
+                "Other keeps a saved profile without assigning a sport label."}
+            </p>
+
+            <fieldset className="space-y-2">
+              <legend className="text-sm text-muted">
+                Additional sports (optional)
+              </legend>
+              <p className="text-xs text-white/50">
+                Same athlete identity. These do not replace the primary sport.
+              </p>
+              {CUSTOMER_SPORTS.filter((sport) => sport.code !== primarySport).map(
+                (sport) => (
+                  <label
+                    key={sport.code}
+                    className="flex min-h-11 items-center gap-2 text-sm text-white/90"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={additionalSports.includes(sport.code)}
+                      onChange={(event) => {
+                        setAdditionalSports((current) =>
+                          event.target.checked
+                            ? [...current, sport.code]
+                            : current.filter((code) => code !== sport.code),
+                        );
+                      }}
+                    />
+                    {sport.label}
+                  </label>
+                ),
+              )}
+            </fieldset>
+
+            <p className="rounded-sm border border-white/10 bg-white/[0.03] p-3 text-sm text-white/70">
+              Parents and guardians use the relationship above. Coaches are
+              invited later from the Parent/Coach Board. A coach can review
+              shared work and cannot change this athlete&apos;s recruiting saves.
+            </p>
 
             {positionChoices.length > 0 ? (
               <label className="block space-y-1 text-sm text-white/90">
@@ -409,7 +472,7 @@ export function CanonicalSetupForm({
       </form>
 
       <div className="flex flex-wrap gap-4 border-t border-white/10 pt-4 text-sm">
-        <SignOutButton redirectUrl="/football">
+        <SignOutButton redirectUrl="/">
           <button
             type="button"
             className="text-muted hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"

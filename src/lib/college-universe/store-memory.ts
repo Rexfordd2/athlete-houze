@@ -5,6 +5,7 @@ import {
   normalizeInstitutionName,
   programPublicKey,
 } from "./identity";
+import { researchIdentity, sameResearchIdentity } from "./research-scope";
 import type { CollegeUniverseStore } from "./store.types";
 import { mergeCanonicalProgramFields, preferredSourceIdentity } from "./source-precedence";
 import type {
@@ -40,6 +41,7 @@ type MemoryDb = {
   research: Map<string, CollegeResearchSaveRecord>;
   verifications: Map<string, CollegeVerificationRequestRecord>;
   manifests: Map<string, CoverageManifestRecord>;
+  inflight: Map<string, Promise<void>>;
 };
 
 function createDb(): MemoryDb {
@@ -59,7 +61,26 @@ function createDb(): MemoryDb {
     research: new Map(),
     verifications: new Map(),
     manifests: new Map(),
+    inflight: new Map(),
   };
+}
+
+async function withResearchLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const previous = db.inflight.get(key) ?? Promise.resolve();
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  db.inflight.set(
+    key,
+    previous.then(() => gate),
+  );
+  await previous;
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
 }
 
 let db: MemoryDb = createDb();
@@ -591,52 +612,70 @@ export function createMemoryCollegeUniverseStore(): CollegeUniverseStore {
         .map((row) => ({ pageToken: row.pageToken, payload: row.payload }));
     },
     async saveResearch(input) {
-      const key = `${input.ownerSubject}|${input.institutionPublicKey}|${input.listKind ?? "research"}`;
-      const existing = [...db.research.values()].find(
-        (row) =>
-          row.ownerSubject === input.ownerSubject &&
-          row.institutionPublicKey === input.institutionPublicKey &&
-          row.listKind === (input.listKind ?? "research"),
-      );
-      if (existing) return { record: clone(existing), created: false };
-      const record: CollegeResearchSaveRecord = {
-        id: randomUUID(),
-        ownerSubject: input.ownerSubject,
-        institutionPublicKey: input.institutionPublicKey,
-        listKind: input.listKind ?? "research",
-        createdAt: new Date().toISOString(),
-      };
-      db.research.set(key, record);
-      return { record: clone(record), created: true };
+      const identity = researchIdentity(input);
+      const key = identity.athleteId
+        ? `a:${identity.athleteId}|${identity.institutionPublicKey}|${identity.listKind}`
+        : `l:${identity.ownerSubject}|${identity.institutionPublicKey}|${identity.listKind}`;
+      return withResearchLock(key, async () => {
+        const existing = [...db.research.values()].find((row) =>
+          sameResearchIdentity(row, identity),
+        );
+        if (existing) return { record: clone(existing), created: false };
+        const record: CollegeResearchSaveRecord = {
+          id: randomUUID(),
+          ownerSubject: identity.ownerSubject,
+          athleteId: identity.athleteId,
+          institutionPublicKey: identity.institutionPublicKey,
+          listKind: identity.listKind,
+          createdAt: new Date().toISOString(),
+        };
+        db.research.set(record.id, record);
+        return { record: clone(record), created: true };
+      });
     },
     async deleteResearch(input) {
-      const listKind = input.listKind ?? "research";
-      const match = [...db.research.entries()].find(
-        ([, row]) =>
-          row.ownerSubject === input.ownerSubject &&
-          row.institutionPublicKey === input.institutionPublicKey &&
-          row.listKind === listKind,
+      const identity = researchIdentity(input);
+      const match = [...db.research.entries()].find(([, row]) =>
+        sameResearchIdentity(row, identity),
       );
       if (!match) return false;
       db.research.delete(match[0]);
       return true;
     },
-    async listResearch(ownerSubject) {
+    async listResearch(ownerSubject, athleteId) {
       return [...db.research.values()]
-        .filter((row) => row.ownerSubject === ownerSubject)
+        .filter((row) => {
+          if (row.ownerSubject !== ownerSubject) return false;
+          if (athleteId === undefined) return true;
+          if (athleteId === null) return row.athleteId == null;
+          return row.athleteId === athleteId;
+        })
         .map(clone);
     },
     async requestVerification(input) {
-      const record: CollegeVerificationRequestRecord = {
-        id: randomUUID(),
-        ownerSubject: input.ownerSubject,
-        institutionPublicKey: input.institutionPublicKey,
-        detail: input.detail ?? "",
-        status: "open",
-        createdAt: new Date().toISOString(),
-      };
-      db.verifications.set(record.id, record);
-      return clone(record);
+      const identity = researchIdentity({ ...input, listKind: "research" });
+      const key = `v:${identity.athleteId ?? `legacy:${identity.ownerSubject}`}|${identity.institutionPublicKey}`;
+      return withResearchLock(key, async () => {
+        const existing = [...db.verifications.values()].find(
+          (row) =>
+            row.status === "open" &&
+            row.institutionPublicKey === identity.institutionPublicKey &&
+            (row.athleteId ?? null) === identity.athleteId &&
+            (identity.athleteId != null || row.ownerSubject === identity.ownerSubject),
+        );
+        if (existing) return { record: clone(existing), created: false };
+        const record: CollegeVerificationRequestRecord = {
+          id: randomUUID(),
+          ownerSubject: identity.ownerSubject,
+          athleteId: identity.athleteId,
+          institutionPublicKey: identity.institutionPublicKey,
+          detail: input.detail ?? "",
+          status: "open",
+          createdAt: new Date().toISOString(),
+        };
+        db.verifications.set(record.id, record);
+        return { record: clone(record), created: true };
+      });
     },
     async listCoverageManifests() {
       return [...db.manifests.values()].map(clone);

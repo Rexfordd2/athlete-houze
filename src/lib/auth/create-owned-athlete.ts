@@ -16,7 +16,12 @@ import {
 import { AuthenticationRequiredError } from "./identity";
 import { isPlaceholderPolicyVersion } from "@/lib/privacy/legal-documents";
 import {
+  isCustomerSportCode,
+  LEGACY_OTHER_SPORT,
+} from "@/lib/athlete-houze/customer-sports";
+import {
   evaluateCanonicalSetupSafeguards,
+  positionsForSport,
   type PrimarySport,
   type RelationshipIntent,
   type SetupClassification,
@@ -170,10 +175,14 @@ function profilePatchFromInput(
   input: CreateOwnedAthleteProfileInput,
   displayName: string,
 ) {
-  const primarySport = input.primarySport === "other" ? "other" : "football";
+  const primarySport =
+    input.primarySport === LEGACY_OTHER_SPORT || isCustomerSportCode(input.primarySport)
+      ? input.primarySport
+      : "football";
+  const rawPosition = (input.position ?? input.footballPosition)?.trim().toUpperCase() || null;
   const positionCode =
-    primarySport === "football"
-      ? (input.position ?? input.footballPosition)?.trim().toUpperCase() || null
+    rawPosition && positionsForSport(primarySport).some((row) => row.value === rawPosition)
+      ? rawPosition
       : null;
   return {
     displayName,

@@ -49,6 +49,7 @@ export async function GET(request: Request) {
         allowedToolIds: [],
         activeAthleteId: null,
         activeAthleteName: null,
+        primarySport: null,
         viewerRoleLabel: null,
         athletes: [],
         pending: false,

@@ -39,9 +39,23 @@ function customerStatus(
   def: IntegrationDefinition,
   connectivity?: ConnectivityHint,
 ): IntegrationInventoryItem["currentStatus"] {
-  if (def.status === "planned" || def.status === "absent") return "Planned";
+  if (def.provider === "nil_base" || def.status === "planned" || def.status === "absent") {
+    return "Planned";
+  }
   if (def.status === "first_party") return "Session-only";
+  if (connectivity?.status === "Connected" && !def.capabilities.graph) {
+    return "Not connected";
+  }
   return connectivity?.status ?? "Not connected";
+}
+
+function connectionIsProven(
+  def: IntegrationDefinition,
+  connectivity?: ConnectivityHint,
+): boolean {
+  if (def.provider === "nil_base") return false;
+  if (def.status === "planned" || def.status === "absent") return false;
+  return connectivity?.status === "Connected";
 }
 
 export function buildIntegrationInventory(opts: {
@@ -52,7 +66,7 @@ export function buildIntegrationInventory(opts: {
     const connectivity = opts.connectivity?.find(
       (item) => item.sourceApp === def.provider,
     );
-    const connected = connectivity?.status === "Connected";
+    const connected = connectionIsProven(def, connectivity);
     const disconnected =
       connectivity?.status === "Not connected" ||
       connectivity?.status === "Disabled";

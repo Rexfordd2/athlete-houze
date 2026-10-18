@@ -1,0 +1,49 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import journal from "@/db/migrations/meta/_journal.json";
+
+const root = process.cwd();
+
+function read(relative: string): string {
+  return readFileSync(path.join(root, relative), "utf8");
+}
+
+describe("migrations 0039 and 0040", () => {
+  it("keeps one journal entry each at indexes 39 and 40", () => {
+    const indexes = journal.entries.map((entry) => entry.idx);
+    const tags = journal.entries.map((entry) => entry.tag);
+    expect(new Set(indexes).size).toBe(indexes.length);
+    expect(new Set(tags).size).toBe(tags.length);
+    expect(journal.entries.find((entry) => entry.idx === 39)?.tag).toBe(
+      "0039_research_saves_athlete_scope",
+    );
+    expect(journal.entries.find((entry) => entry.idx === 40)?.tag).toBe(
+      "0040_athlete_additional_sports",
+    );
+    expect(journal.entries.at(-1)?.idx).toBe(40);
+  });
+
+  it("does not backfill athlete scope or additional sports", () => {
+    const scope = read("src/db/migrations/0039_research_saves_athlete_scope.sql");
+    const sports = read("src/db/migrations/0040_athlete_additional_sports.sql");
+    expect(scope).not.toMatch(/\bUPDATE\b/i);
+    expect(scope).not.toMatch(/\bINSERT\b/i);
+    expect(scope).toMatch(/ADD COLUMN IF NOT EXISTS "athlete_id"/);
+    expect(sports).not.toMatch(/\bUPDATE\b/i);
+    expect(sports).not.toMatch(/\bINSERT\b/i);
+    expect(sports).toMatch(/athlete_additional_sports/);
+    expect(sports).not.toMatch(/\bUPDATE\b|\bSET\s+primary_sport\b/i);
+  });
+
+  it("refuses rollback while records exist and does not delete them", () => {
+    const rollback = read(
+      "src/db/rollbacks/0039_research_saves_athlete_scope.rollback.sql",
+    );
+    expect(rollback).toMatch(/0039 rollback refused/);
+    expect(rollback).toMatch(/RAISE EXCEPTION/);
+    expect(rollback).not.toMatch(/\bDELETE\b/i);
+    expect(rollback).not.toMatch(/\bTRUNCATE\b/i);
+    expect(rollback).not.toMatch(/\bUPDATE\b/i);
+  });
+});

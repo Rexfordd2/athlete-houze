@@ -17,6 +17,7 @@ import {
   toPublicLegalDocumentsView,
 } from "@/lib/privacy/legal-documents";
 import { LEGAL_CONFIGURATION_ERROR_CODE } from "@/lib/privacy/legal-configuration-error";
+import { listAthleteAdditionalSports } from "@/lib/athlete-houze/additional-sports";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -72,6 +73,11 @@ export default async function DashboardSetupPage({
       ...DEFAULT_CANONICAL_PREFILL,
       displayName: context.user?.fullName?.trim() || "",
     };
+  if (context.activeAthleteId) {
+    athletePrefill.additionalSports = await listAthleteAdditionalSports(
+      context.activeAthleteId,
+    );
+  }
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-10">
@@ -84,10 +90,16 @@ export default async function DashboardSetupPage({
               </h1>
               <p className="text-sm text-muted">Loading setup…</p>
               <Link
-                href="/football"
+                href="/recruiting-board"
                 className="inline-flex min-h-11 items-center text-sm text-electric hover:underline"
               >
-                Build football recruiting board
+                Continue to recruiting
+              </Link>
+              <Link
+                href="/football"
+                className="inline-flex min-h-11 items-center text-sm text-white/70 hover:underline"
+              >
+                Football-specific board
               </Link>
             </div>
           }

@@ -97,6 +97,7 @@ function unresolvedContext(): WorkspaceContext {
     allowedToolIds: null,
     activeAthleteId: null,
     activeAthleteName: null,
+    primarySport: null,
     viewerRoleLabel: null,
     athletes: [],
   };
@@ -163,6 +164,7 @@ export async function resolveWorkspaceContext(): Promise<WorkspaceContext> {
     allowedToolIds,
     activeAthleteId: context.activeAthleteId,
     activeAthleteName: context.athlete?.displayName ?? null,
+    primarySport: context.athlete?.primarySport ?? null,
     viewerRoleLabel: relationshipLabel(relationship.relationshipType),
     athletes,
   };

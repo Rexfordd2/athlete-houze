@@ -60,6 +60,9 @@ export function LiveGrowthStage({ variant = "default" }: LiveGrowthStageProps) {
                 .slice(0, 2)}
             </div>
             <div>
+              <p className="font-hud text-[9px] uppercase tracking-[0.2em] text-gold">
+                Sample preview · not a live athlete
+              </p>
               <p className="font-display text-sm text-white">{athlete.displayName}</p>
               <p className="text-[11px] text-muted">
                 {athlete.position} · Class of {athlete.gradYear}
