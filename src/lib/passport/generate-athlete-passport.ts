@@ -13,6 +13,7 @@ import { buildPassportContext } from "./build-passport-context";
 import { computePassportReadiness } from "./compute-passport-readiness";
 import { sanitizePassportFields } from "./sanitize-passport-language";
 import { assertPassportMutationAllowed } from "./passport-mutation-guard";
+import { storedSportLabel } from "@/lib/athlete-houze/customer-sports";
 import { passportSlugForAthlete } from "./passport-slug";
 import { submitPassportForReview } from "./publish-athlete-passport";
 import type { PassportActor, PassportGenerationResult } from "./types";
@@ -177,7 +178,7 @@ export async function generateAthletePassport(
   const passportData = {
     displayName: athlete.displayName,
     headline: sanitized.headline,
-    sport: "Football",
+    sport: storedSportLabel(athlete.primarySport),
     primaryPosition: canonicalPosition,
     secondaryPositions: [] as string[],
     graduationYear: String(athlete.gradYear),

@@ -172,6 +172,8 @@ export async function seedDemoAthlete(db: DbClient) {
     positionId: SEED_IDS.positionWr,
     gradYear: 2027,
     displayName: "Jaylen Carter",
+    // The football demo names its sport. The column no longer defaults to football.
+    primarySport: "football",
   });
 
   await db.insert(guardians).values({

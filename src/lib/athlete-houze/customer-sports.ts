@@ -119,6 +119,17 @@ export function sportDisplayName(code: string | null | undefined): string {
   return customerSport(stored)?.label ?? "Choose your sport";
 }
 
+/**
+ * Label written onto a record such as a passport. A missing or unknown sport
+ * stays blank. It is never stored as football, and the setup prompt is not a
+ * sport name.
+ */
+export function storedSportLabel(code: string | null | undefined): string | null {
+  const stored = explicitStoredSport(code);
+  if (!stored) return null;
+  return sportDisplayName(stored);
+}
+
 export function sportPositions(
   code: string | null | undefined,
 ): ReadonlyArray<{ value: string; label: string }> {
@@ -178,9 +189,13 @@ export function shortlistDetail(code: string | null | undefined, loading: boolea
  * Other sports are not given football labels to fill missing program data.
  */
 export function recruitingCatalogNotice(code: string | null | undefined): string {
-  if (code === "football") {
+  const stored = explicitStoredSport(code);
+  if (stored === "football") {
     return "Football programs in the live college universe. Missing facts stay unknown.";
   }
-  const name = sportDisplayName(code);
+  if (!stored) {
+    return "This college list is not labeled with a sport until one is saved. Football program facts stay labeled football, and missing sports are not invented.";
+  }
+  const name = sportDisplayName(stored);
   return `${name} uses this college list. A program row is ${name} only when that sport is on file. Football program facts stay labeled football, and missing sports are not invented.`;
 }

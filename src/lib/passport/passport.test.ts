@@ -445,6 +445,56 @@ describe("generateAthletePassport", () => {
     expect(result.updated).toBe(true);
     expect(update).toHaveBeenCalled();
   });
+
+  it("writes the saved sport and leaves a missing sport blank", async () => {
+    const { generateAthletePassport } = await import("./generate-athlete-passport");
+    const existing = {
+      id: "passport-1",
+      slug: "demo-athlete",
+      status: "draft",
+      approvalStatus: "draft",
+      readinessScore: 40,
+      humanReviewRequired: false,
+    };
+    const set = vi.fn().mockReturnValue({
+      where: vi.fn().mockResolvedValue(undefined),
+    });
+    const db = {
+      select: vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([existing]),
+          }),
+        }),
+      }),
+      update: vi.fn().mockReturnValue({ set }),
+      insert: vi.fn(),
+    } as never;
+    const base = mockPassportContext({ missingDataFlags: [] });
+    const context = vi.spyOn(await import("./build-passport-context"), "buildPassportContext");
+    vi.spyOn(await import("@/lib/agents/run-typed-agent"), "runTypedAgent").mockImplementation(
+      async ({ fallback }) => ({
+        output: fallback({}),
+        confidenceScore: 80,
+        humanReviewRequired: false,
+        parseFailed: false,
+      }),
+    );
+
+    context.mockResolvedValueOnce({
+      ...base,
+      athlete: { ...base.athlete, primarySport: null },
+    });
+    await generateAthletePassport(db, { athleteId: "athlete-1", forceRegenerate: true });
+    expect(set.mock.calls[0]?.[0]?.sport).toBeNull();
+
+    context.mockResolvedValueOnce({
+      ...base,
+      athlete: { ...base.athlete, primarySport: "basketball" },
+    });
+    await generateAthletePassport(db, { athleteId: "athlete-1", forceRegenerate: true });
+    expect(set.mock.calls[1]?.[0]?.sport).toBe("Basketball");
+  });
 });
 
 describe("createPassportProofCards", () => {

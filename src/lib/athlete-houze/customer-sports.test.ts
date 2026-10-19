@@ -5,6 +5,7 @@ import {
   shortlistTitle,
   sportDisplayName,
   sportExample,
+  storedSportLabel,
 } from "./customer-sports";
 
 describe("customer sports", () => {
@@ -35,5 +36,19 @@ describe("customer sports", () => {
     expect(recruitingCatalogNotice("soccer")).toMatch(/Soccer/);
     expect(recruitingCatalogNotice("soccer")).toMatch(/Football program facts stay labeled football/);
     expect(recruitingCatalogNotice("football")).toMatch(/^Football programs/);
+  });
+
+  it("keeps a missing sport unlabeled in catalog copy and stored records", () => {
+    for (const code of [null, undefined, "", "lacrosse"]) {
+      expect(recruitingCatalogNotice(code)).toMatch(/not labeled with a sport/);
+      expect(recruitingCatalogNotice(code)).not.toMatch(/Choose your sport uses/);
+      expect(recruitingCatalogNotice(code)).not.toMatch(/^Football programs/);
+      expect(storedSportLabel(code)).toBeNull();
+    }
+    expect(storedSportLabel("football")).toBe("Football");
+    expect(storedSportLabel("basketball")).toBe("Basketball");
+    expect(storedSportLabel("track-and-field")).toBe("Track and field");
+    expect(storedSportLabel("other")).toBe("Other");
+    expect(normalizeAdditionalSports(null, ["soccer"])).toEqual(["soccer"]);
   });
 });
