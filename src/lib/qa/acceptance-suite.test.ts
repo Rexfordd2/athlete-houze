@@ -193,7 +193,12 @@ describe("synthetic acceptance records are labeled as synthetic", () => {
     expect(helper).not.toContain("Acceptance Test Athlete");
     expect(helper).toContain("consent_update");
     expect(helper).toContain("accept updated notices");
-    expect(helper).toContain('input[type="checkbox"]');
+    // Only the legal and guardian boxes are ticked, as native inputs; additional
+    // sports are intake answers the fixture chooses.
+    expect(helper).toContain('name: "I acknowledge the Privacy and Terms notices"');
+    expect(helper).toContain("name: /parent or guardian will supervise/i");
+    expect(helper).toContain("setChecked(true, { force: true })");
+    expect(helper).not.toContain('form.locator(\'input[type="checkbox"]\')');
     expect(helper).toContain("settleAthleteGateway");
   });
 
