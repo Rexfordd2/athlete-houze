@@ -3,6 +3,7 @@
 import { useId, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateCanonicalIdentityAction } from "@/app/actions/update-canonical-identity";
+import { requestGraphSave } from "@/lib/athlete-graph/save-request";
 import { isCustomerSportCode, sportRoleLabel } from "@/lib/athlete-houze/customer-sports";
 import {
   CLASSIFICATION_OPTIONS,
@@ -132,7 +133,9 @@ export function GraphIdentityForm({ identity }: { identity: GraphIdentityDraft }
     }
 
     startTransition(async () => {
-      const result = await updateCanonicalIdentityAction(parsed.data);
+      const result = await requestGraphSave(() =>
+        updateCanonicalIdentityAction(parsed.data),
+      );
       if (!result.success) {
         // Values stay on screen so a failed save is retryable, not retyped.
         setMessage({ kind: "error", text: result.error });

@@ -7,6 +7,7 @@ import {
   GRAPH_SELF_REPORTED_FIELDS,
   findGraphSelfReportedField,
 } from "@/lib/athlete-graph/self-reported-fields";
+import { requestGraphSave } from "@/lib/athlete-graph/save-request";
 
 const GROUP_LABELS: Record<string, string> = {
   identity: "Identity extras",
@@ -38,11 +39,11 @@ export function GraphMeasurementForm({ athleteId }: { athleteId: string }) {
     setMessage(null);
     const submitted = value;
     startTransition(async () => {
-      const result = await saveGraphMeasurementAction(
-        fieldId,
-        submitted,
-        athleteId,
-        { observedOn, testingMethod },
+      const result = await requestGraphSave(() =>
+        saveGraphMeasurementAction(fieldId, submitted, athleteId, {
+          observedOn,
+          testingMethod,
+        }),
       );
       if (result.success) {
         setValue("");
