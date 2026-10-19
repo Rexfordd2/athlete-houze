@@ -113,50 +113,38 @@ describe("candidate schema upgrade", () => {
     expect(namedProduction.classification).toBe("production");
     expect(namedProduction.apply).toBe(false);
 
-    const unattested = decideUpgradeAccess({
-      host: PREVIEW_QA_DIRECT_HOST,
-      database: "athlete_houze_football_beta_preview",
-      applyRequested: false,
-    });
-    expect(unattested.classification).toBe("preview");
-    expect(unattested.inspect).toBe(false);
-    expect(unattested.apply).toBe(false);
-
-    const inspectOnly = decideUpgradeAccess({
+    const archived = decideUpgradeAccess({
       host: PREVIEW_QA_DIRECT_HOST,
       database: "athlete_houze_football_beta_preview",
       assertion: PREVIEW_NON_PRODUCTION_ASSERTION,
       applyRequested: true,
-      applyAuthorization: "not-the-authorization",
+      applyAuthorization: PREVIEW_UPGRADE_APPLY_AUTHORIZATION,
     });
-    expect(inspectOnly.inspect).toBe(true);
-    expect(inspectOnly.apply).toBe(false);
+    expect(archived.classification).toBe("archived");
+    expect(archived.inspect).toBe(false);
+    expect(archived.apply).toBe(false);
 
-    const pooled = decideUpgradeAccess({
-      host: "ep-spring-base-atxgcqmq-pooler.c-9.us-east-1.aws.neon.tech",
-      database: "athlete_houze_football_beta_preview",
-      pooled: false,
+    const p3OutsideThisCommand = decideUpgradeAccess({
+      host: "ep-example.c-1.us-east-1.aws.neon.tech",
+      database: "athlete_houze_p3_qa",
       assertion: PREVIEW_NON_PRODUCTION_ASSERTION,
       applyRequested: true,
       applyAuthorization: PREVIEW_UPGRADE_APPLY_AUTHORIZATION,
     });
-    expect(pooled.inspect).toBe(true);
-    expect(pooled.apply).toBe(false);
-    expect(pooled.reasons.join(" ")).toMatch(/pooler/);
-
-    const authorized = decideUpgradeAccess({
-      host: PREVIEW_QA_DIRECT_HOST,
-      database: "ATHLETE_HOUZE_FOOTBALL_BETA_PREVIEW",
-      assertion: ` ${PREVIEW_NON_PRODUCTION_ASSERTION} `,
-      applyRequested: true,
-      applyAuthorization: PREVIEW_UPGRADE_APPLY_AUTHORIZATION,
-    });
-    expect(authorized).toMatchObject({ classification: "preview", inspect: true, apply: true, reasons: [] });
+    expect(p3OutsideThisCommand.inspect).toBe(false);
+    expect(p3OutsideThisCommand.apply).toBe(false);
 
     expect(
       decideUpgradeAccess({
         host: "",
         database: "athlete_houze_football_beta_preview",
+        applyRequested: true,
+      }).classification,
+    ).toBe("archived");
+    expect(
+      decideUpgradeAccess({
+        host: "",
+        database: "some_other_database",
         applyRequested: true,
       }).classification,
     ).toBe("unknown");

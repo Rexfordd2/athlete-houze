@@ -23,7 +23,7 @@ export default defineConfig({
   testDir: "./e2e",
   // Accessibility specs run against a local build with no Clerk dependency;
   // see playwright.a11y.config.ts.
-  testIgnore: ["**/a11y/**", "**/local-public/**"],
+  testIgnore: ["**/a11y/**", "**/local-public/**", "**/p3-qa/**"],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,

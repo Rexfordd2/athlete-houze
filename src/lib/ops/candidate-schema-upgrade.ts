@@ -8,9 +8,8 @@
  *
  * It does not rewrite journal rows, wipe a database, or target production.
  * The default invocation is inspection. Local apply is explicit.
- * Preview inspection requires a non-production attestation. Preview apply
- * stays closed until a separate authorization is passed in. This module
- * never reads that authorization from the environment.
+ * The archived football-beta preview database is refused. The isolated P3 QA
+ * database is not opened here; `p3-qa-upgrade.ts` is the only gate for it.
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -167,7 +166,13 @@ export function journalHasWallClock(journal: readonly JournalStamp[]): boolean {
   return journal.some((row) => row.createdAt > WALL_CLOCK_CREATED_AT);
 }
 
-export type UpgradeTargetClass = "local" | "preview" | "production" | "unknown" | "unconfigured";
+export type UpgradeTargetClass =
+  | "local"
+  | "preview"
+  | "archived"
+  | "production"
+  | "unknown"
+  | "unconfigured";
 
 export interface UpgradeAccessInput {
   host?: string | null;
@@ -241,17 +246,14 @@ export function parseDatabaseLocator(connectionString: string): DatabaseLocator 
 }
 
 /**
- * Decides whether a database may be inspected or migrated.
+ * Decides whether the general upgrade command may inspect or migrate.
  *
- * Production is never opened. The known preview database may be inspected
- * when the operator attests it is non-production. Apply stays closed unless
- * a separate authorization value is present, the host is the direct endpoint,
- * and the caller asked to apply.
+ * Production is never opened. The archived football-beta preview project is
+ * never opened. This function does not authorize the P3 QA database.
  */
 export function decideUpgradeAccess(input: UpgradeAccessInput): UpgradeAccessDecision {
   const host = input.host?.trim().toLowerCase() ?? "";
   const database = input.database?.trim().toLowerCase() ?? "";
-  const reasons: string[] = [];
 
   if (!host && !database) {
     return {
@@ -274,37 +276,25 @@ export function decideUpgradeAccess(input: UpgradeAccessInput): UpgradeAccessDec
     };
   }
 
-  const pooled = input.pooled === true || host.includes("-pooler");
-  const preview =
-    host.includes(PREVIEW_QA_HOST_FAMILY) &&
-    host.endsWith(".neon.tech") &&
-    database === PREVIEW_QA_DATABASE;
-  if (preview) {
-    const attested = input.assertion?.trim() === PREVIEW_NON_PRODUCTION_ASSERTION;
-    if (!attested) {
-      reasons.push(
-        "REFUSE: preview inspection requires PREVIEW_DATABASE_ASSERTION=confirmed_non_production",
-      );
-    }
-    const direct = host === PREVIEW_QA_DIRECT_HOST && !pooled;
-    const authorized =
-      input.applyRequested &&
-      input.applyAuthorization?.trim() === PREVIEW_UPGRADE_APPLY_AUTHORIZATION &&
-      attested &&
-      direct;
-    if (input.applyRequested && !authorized) {
-      reasons.push(
-        "REFUSE: preview apply stays closed until a separate authorization and the direct preview endpoint",
-      );
-    }
-    if (input.applyRequested && pooled) {
-      reasons.push("REFUSE: schema changes require the direct preview endpoint, not the pooler");
-    }
+  const archived =
+    host.includes(PREVIEW_QA_HOST_FAMILY) || database === PREVIEW_QA_DATABASE;
+  if (archived) {
     return {
-      classification: "preview",
-      inspect: attested,
-      apply: authorized,
-      reasons,
+      classification: "archived",
+      inspect: false,
+      apply: false,
+      reasons: [
+        "REFUSE: football-beta preview project broad-smoke-50912630 is archived; use the isolated P3 QA database",
+      ],
+    };
+  }
+
+  if (database === "athlete_houze_p3_qa") {
+    return {
+      classification: "unknown",
+      inspect: false,
+      apply: false,
+      reasons: ["REFUSE: P3 QA is outside this command; use scripts/p3-qa-upgrade.mts"],
     };
   }
 
@@ -321,7 +311,7 @@ export function decideUpgradeAccess(input: UpgradeAccessInput): UpgradeAccessDec
     classification: "unknown",
     inspect: false,
     apply: false,
-    reasons: ["REFUSE: target is not the local disposable database or the isolated preview database"],
+    reasons: ["REFUSE: target is not a local disposable database"],
   };
 }
 

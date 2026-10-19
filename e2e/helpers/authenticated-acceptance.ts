@@ -218,6 +218,7 @@ export async function signInWithAthleteRecord(
 export async function completeSetupIfOffered(
   page: Page,
   displayName: string,
+  sport?: { code: string; position?: string },
 ): Promise<boolean> {
   if (!/\/dashboard\/setup/.test(page.url())) return false;
 
@@ -249,6 +250,19 @@ export async function completeSetupIfOffered(
       .first();
     if (await name.isVisible().catch(() => false)) {
       await name.fill(displayName);
+    }
+    if (sport?.code) {
+      const sportSelect = form.getByLabel(/primary sport/i);
+      if (await sportSelect.isVisible().catch(() => false)) {
+        await sportSelect.selectOption(sport.code);
+      }
+      if (sport.position) {
+        const positionSelect = form.getByLabel(/position|event|discipline|weight class/i);
+        if (await positionSelect.isVisible().catch(() => false)) {
+          const option = positionSelect.locator(`option[value="${sport.position}"]`);
+          if (await option.count()) await positionSelect.selectOption(sport.position);
+        }
+      }
     }
   }
 

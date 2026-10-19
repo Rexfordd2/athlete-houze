@@ -1,6 +1,10 @@
 # Candidate 0042 — Preview acceptance plan
 
-This plan prepares the branch `cursor/unified-athlete-houze-ux-20261018` for an isolated preview acceptance run. It does not authorize that run.
+This plan prepares the branch `cursor/unified-athlete-houze-ux-20261018` for an isolated P3 QA acceptance run. It does not authorize that run.
+
+The football-beta preview project `broad-smoke-50912630` is archived. The acceptance database is Neon project `empty-mountain-92760238`, branch `br-snowy-mountain-b8n7w79a`, database `athlete_houze_p3_qa`. The founder report for that database is 0 users, 0 athletes, and 39 wall-clock journal rows, which is journal head `0038_unified_operating_system`. This workspace has not connected to it.
+
+`scripts/p3-qa-upgrade.mts` is the only command that can later inspect or apply `0039`–`0042` there. Apply stays closed unless `P3_QA_UPGRADE_APPLY_AUTHORIZATION` is supplied for that command, the host is the direct unpooled Neon endpoint, and the connected database still matches the empty 39-row report. A partial schema, a populated database, or a plan other than `apply` does not write. `scripts/plan-candidate-upgrade.mts` refuses this database. `drizzle-kit migrate` remains unused.
 
 Do not push, deploy, open a pull request, change a hosted schema, provision external users, merge, activate billing, or read production athlete data from this document.
 
@@ -22,7 +26,8 @@ The planner does not rewrite historical journal rows, delete data, or bootstrap 
 
 | Resource | Recorded identity | Suitability for this candidate |
 |----------|-------------------|--------------------------------|
-| Neon QA database | Project `broad-smoke-50912630`, database `athlete_houze_football_beta_preview`, host family `ep-spring-base-atxgcqmq`, direct host `ep-spring-base-atxgcqmq.c-9.us-east-1.aws.neon.tech` | Not cleared. The last written schema verification is journal `0018` at candidate `97271b8`. This workspace has no `.env.preview.local`, so the live schema was not read. |
+| Archived Neon preview | Project `broad-smoke-50912630`, database `athlete_houze_football_beta_preview` | Archived. The upgrade gate refuses it. |
+| P3 QA database | Project `empty-mountain-92760238`, branch `br-snowy-mountain-b8n7w79a`, database `athlete_houze_p3_qa` | Reported empty, with 39 wall-clock journal rows. Not read from this workspace. Suitable only after `scripts/p3-qa-upgrade.mts --read-schema` confirms that report. |
 | Preview runtime | Cloudflare Worker `athlete-houze-football-beta-preview` (`wrangler.preview.jsonc`), `beta.athletehouze.com` | Not a verified deployment of this commit. Docs still describe an older journal head. |
 | Vercel Preview | Development variable names in the Playwright bypass helper and Clerk testing example | Not cleared. No Vercel project config or `VERCEL_TOKEN` was available to prove a preview of this commit. |
 | Production | Host family `ep-rough-shadow-adoal8x9`, database `neondb` | Out of scope. The planner refuses it for both inspect and apply. |
