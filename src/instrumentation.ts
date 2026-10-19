@@ -8,7 +8,9 @@ export async function register() {
   );
   assertRecruitingTransferStartup();
   if (process.env.VERCEL_ENV === "preview") {
-    const { assertVercelPreviewIsolation } = await import("@/lib/ops/p3-qa-upgrade");
+    const { assertVercelPreviewIsolation } = await import(
+      "@/lib/deployment/vercel-preview-isolation"
+    );
     assertVercelPreviewIsolation();
   }
 }

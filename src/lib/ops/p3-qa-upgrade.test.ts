@@ -15,8 +15,11 @@ import {
   SUPERSEDED_P3_QA_BRANCH_ID,
   assessP3QaUpgrade,
   decideP3QaAccess,
-  vercelPreviewIsolationFailures,
 } from "./p3-qa-upgrade";
+import {
+  VERCEL_PREVIEW_QA_DATABASE,
+  vercelPreviewIsolationFailures,
+} from "../deployment/vercel-preview-isolation";
 import {
   P3_QA_ATHLETES,
   P3_QA_JOURNEYS,
@@ -123,6 +126,7 @@ describe("P3 QA upgrade gate", () => {
   });
 
   it("refuses a Vercel preview that could expose production data or live users", () => {
+    expect(VERCEL_PREVIEW_QA_DATABASE).toBe(P3_QA_DATABASE);
     expect(vercelPreviewIsolationFailures({ VERCEL_ENV: "production" })).toEqual([]);
     expect(vercelPreviewIsolationFailures({})).toEqual([]);
     const safe = vercelPreviewIsolationFailures({

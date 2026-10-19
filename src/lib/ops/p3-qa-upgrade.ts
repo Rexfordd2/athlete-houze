@@ -8,7 +8,6 @@
  */
 import {
   WALL_CLOCK_CREATED_AT,
-  parseDatabaseLocator,
   planCandidateUpgrade,
   type CandidateMigrationFile,
   type CandidateSchemaSnapshot,
@@ -216,61 +215,4 @@ export function assessP3QaUpgrade(
   }
 
   return { write: reasons.length === 0, plan, reasons };
-}
-
-/**
- * Fail closed when a Git-linked Vercel Preview could reach production data
- * or live Clerk users. Other runtimes are unchanged.
- */
-export function vercelPreviewIsolationFailures(
-  env: Record<string, string | undefined>,
-): string[] {
-  if (env.VERCEL_ENV?.trim().toLowerCase() !== "preview") return [];
-  const failures: string[] = [];
-  const url = env.DATABASE_URL?.trim();
-  if (!url) {
-    failures.push("REFUSE: Vercel preview DATABASE_URL is missing");
-  } else {
-    try {
-      const locator = parseDatabaseLocator(url);
-      const production =
-        PRODUCTION_HOST_MARKERS.some((marker) => locator.host.includes(marker)) ||
-        locator.database === PRODUCTION_DATABASE_NAME;
-      if (production) {
-        failures.push("REFUSE: Vercel preview database is production");
-      } else if (
-        locator.host.includes(ARCHIVED_PREVIEW_HOST_FAMILY) ||
-        locator.database === ARCHIVED_PREVIEW_DATABASE
-      ) {
-        failures.push("REFUSE: Vercel preview database is the archived football-beta preview");
-      } else if (locator.database !== P3_QA_DATABASE) {
-        failures.push("REFUSE: Vercel preview database is not athlete_houze_p3_qa");
-      }
-    } catch {
-      failures.push("REFUSE: Vercel preview DATABASE_URL could not be classified");
-    }
-  }
-
-  const secret = env.CLERK_SECRET_KEY?.trim() ?? "";
-  const publishable =
-    env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() ?? env.CLERK_PUBLISHABLE_KEY?.trim() ?? "";
-  if (secret.startsWith("sk_live_") || publishable.startsWith("pk_live_")) {
-    failures.push("REFUSE: Vercel preview is configured with live Clerk keys");
-  } else {
-    if (secret && !secret.startsWith("sk_test_")) {
-      failures.push("REFUSE: Vercel preview Clerk secret is not a development test key");
-    }
-    if (publishable && !publishable.startsWith("pk_test_")) {
-      failures.push("REFUSE: Vercel preview Clerk publishable key is not a development test key");
-    }
-  }
-  return failures;
-}
-
-export function assertVercelPreviewIsolation(
-  env: Record<string, string | undefined> = process.env,
-): void {
-  const failures = vercelPreviewIsolationFailures(env);
-  if (failures.length === 0) return;
-  throw new Error(failures.join("\n"));
 }
