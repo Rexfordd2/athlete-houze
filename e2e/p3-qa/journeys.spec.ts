@@ -912,15 +912,15 @@ test.describe("P3 QA 14-journey acceptance", () => {
       const stored = (await qaDb.messagesForAthlete(athleteId)).find((row) => row.body.includes(marker))!;
       expect(stored.manually_sent_at, "Studio never records a send").toBeNull();
 
+      // A school with a saved message opens it on selection. The starter button
+      // shows (disabled) only while that message loads, so it is never clicked.
       await page.reload({ waitUntil: "domcontentloaded" });
       await pickSchool();
-      const reopen = page
-        .getByRole("button", { name: /^(open starter message|start message)$/i })
-        .first();
       const reopenedBody = page.getByLabel("Message body");
-      await expect(reopenedBody.or(reopen)).toBeVisible({ timeout: 30_000 });
-      if (!(await reopenedBody.isVisible())) await reopen.click();
-      await expect(reopenedBody).toHaveValue(new RegExp(marker));
+      await expect(reopenedBody, "selecting the school reopens the saved message").toHaveValue(
+        new RegExp(marker),
+        { timeout: 30_000 },
+      );
 
       if (stored.is_practice_draft) {
         await expect(page.getByText("Copy is locked for practice drafts.")).toBeVisible();
