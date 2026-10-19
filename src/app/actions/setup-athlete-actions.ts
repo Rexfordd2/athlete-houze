@@ -110,6 +110,7 @@ export async function persistAthleteSetupAction(
             legalAcknowledged: data.legalAcknowledged,
             privacyVersion: legalStatus.privacyVersion,
             termsVersion: legalStatus.termsVersion,
+            addAnotherAthlete: data.addAthlete,
           });
 
     if (

@@ -33,7 +33,7 @@ import {
   type SetupClassification,
 } from "@/lib/auth/canonical-setup-schema";
 
-export type CanonicalSetupMode = "create" | "edit" | "consent_update";
+export type CanonicalSetupMode = "create" | "edit" | "consent_update" | "add_athlete";
 
 type CanonicalSetupFormProps = {
   mode: CanonicalSetupMode;
@@ -44,6 +44,9 @@ type CanonicalSetupFormProps = {
   legalReady: boolean;
   privateOnboardingAllowed: boolean;
   legalConfigurationError: boolean;
+  /** Signed-in account name; never used as a guardian's athlete name. */
+  accountName?: string;
+  canAddAthlete?: boolean;
 };
 
 function graduationYearOptions(): number[] {
@@ -67,6 +70,8 @@ export function CanonicalSetupForm({
   legalReady,
   privateOnboardingAllowed,
   legalConfigurationError,
+  accountName = "",
+  canAddAthlete = false,
 }: CanonicalSetupFormProps) {
   const router = useRouter();
   const pendingBoard = useSyncExternalStore(
@@ -84,6 +89,11 @@ export function CanonicalSetupForm({
   );
   const [relationshipIntent, setRelationshipIntent] = useState<RelationshipIntent>(
     prefill.relationshipIntent,
+  );
+  const [athleteName, setAthleteName] = useState(
+    mode !== "edit" && prefill.relationshipIntent === "parent_or_guardian"
+      ? ""
+      : prefill.displayName,
   );
   const [classification, setClassification] = useState<SetupClassification>(
     prefill.classification,
@@ -108,9 +118,10 @@ export function CanonicalSetupForm({
   const privacyLabel = legalReady ? privacyVersion : "";
   const termsLabel = legalReady ? termsVersion : "";
   const showLegal = privateOnboardingAllowed && !legalConfigurationError;
-  const requireLegal = mode === "create" || mode === "consent_update";
+  const requireLegal =
+    mode === "create" || mode === "consent_update" || mode === "add_athlete";
   const showIntake = mode !== "consent_update";
-  const lockRelationship = mode === "edit";
+  const lockRelationship = mode === "edit" || mode === "add_athlete";
   const needsGuardianAck =
     showIntake &&
     relationshipIntent === "athlete_self" &&
@@ -121,7 +132,9 @@ export function CanonicalSetupForm({
       ? "Edit Profile"
       : mode === "consent_update"
         ? "Privacy and Terms update"
-        : "Welcome to Athlete Houze";
+        : mode === "add_athlete"
+          ? "Add another athlete"
+          : "Welcome to Athlete Houze";
 
   const submitLabel =
     pending
@@ -134,7 +147,9 @@ export function CanonicalSetupForm({
         ? "Accept updated notices"
         : mode === "edit"
           ? "Save Profile"
-          : "Create Athlete Profile";
+          : mode === "add_athlete"
+            ? "Add Athlete"
+            : "Create Athlete Profile";
 
   function onSubmit() {
     setError(null);
@@ -146,6 +161,10 @@ export function CanonicalSetupForm({
       setError(
         "High-school athletes need a parent/guardian path acknowledgment before creating a durable profile. Under-13 self-service is not available.",
       );
+      return;
+    }
+    if (showIntake && !athleteName.trim()) {
+      setError("Enter the athlete's name.");
       return;
     }
     if (showIntake && !primarySport) {
@@ -167,7 +186,8 @@ export function CanonicalSetupForm({
             state: state || null,
             guardianAcknowledged,
             legalAcknowledged: requireLegal ? legalAcknowledged : false,
-            displayName: prefill.displayName,
+            displayName: athleteName.trim(),
+            addAthlete: mode === "add_athlete",
           };
 
     const parsed = validateCanonicalSetupPayload(payload);
@@ -206,7 +226,9 @@ export function CanonicalSetupForm({
             ? "Your athlete profile is unchanged. Accept the current Privacy and Terms notices to continue."
             : mode === "edit"
               ? "Update your athlete profile. Optional fields can stay blank."
-              : "Create your athlete profile to unlock Home, Athlete Graph, Autopilot, Intelligence, and Recruiting FitMap."}
+              : mode === "add_athlete"
+                ? "Create a separate profile for another athlete in your family. Each athlete keeps their own Graph, shortlist, and drafts."
+                : "Create your athlete profile to unlock Home, Athlete Graph, Autopilot, Intelligence, and Recruiting FitMap."}
         </p>
         {legalConfigurationError ? (
           <div className="text-left">
@@ -227,11 +249,19 @@ export function CanonicalSetupForm({
             </GlowButton>
           </Link>
         ) : null}
-        {mode === "edit" ? (
+        {mode === "edit" || mode === "add_athlete" ? (
           <Link href="/dashboard">
             <GlowButton type="button" variant="ghost" className="min-h-11 px-4 py-2 text-sm">
               Continue to my dashboard
             </GlowButton>
+          </Link>
+        ) : null}
+        {mode === "edit" && canAddAthlete ? (
+          <Link
+            href="/dashboard/setup?add=athlete"
+            className="inline-flex min-h-11 items-center text-sm text-electric hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+          >
+            Add another athlete
           </Link>
         ) : null}
         <Link
@@ -260,7 +290,18 @@ export function CanonicalSetupForm({
                     name="relationship"
                     checked={relationshipIntent === option.value}
                     disabled={lockRelationship}
-                    onChange={() => setRelationshipIntent(option.value)}
+                    onChange={() => {
+                      setRelationshipIntent(option.value);
+                      if (mode === "edit") return;
+                      if (
+                        option.value === "parent_or_guardian" &&
+                        athleteName.trim() === accountName
+                      ) {
+                        setAthleteName("");
+                      } else if (option.value === "athlete_self" && !athleteName.trim()) {
+                        setAthleteName(accountName);
+                      }
+                    }}
                   />
                   {option.label}
                 </label>
@@ -272,6 +313,19 @@ export function CanonicalSetupForm({
                 You will be linked as the parent or guardian, not as the athlete.
               </p>
             ) : null}
+
+            <label className="block space-y-1 text-sm text-white/90">
+              <span className="text-muted">Athlete name</span>
+              <input
+                type="text"
+                required
+                maxLength={120}
+                autoComplete={relationshipIntent === "athlete_self" ? "name" : "off"}
+                className="mt-1 w-full rounded-sm border border-white/15 bg-carbon px-3 py-2 text-white"
+                value={athleteName}
+                onChange={(e) => setAthleteName(e.target.value)}
+              />
+            </label>
 
             <label className="block space-y-1 text-sm text-white/90">
               <span className="text-muted">Classification</span>

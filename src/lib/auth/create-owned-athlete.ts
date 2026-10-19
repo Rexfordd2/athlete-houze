@@ -39,7 +39,15 @@ export type CreateOwnedAthleteProfileInput = {
   termsVersion: string;
   /** When true, skip intake field writes and only record policy versions. */
   consentUpdateOnly?: boolean;
+  /**
+   * Guardian-only: create another guardian-owned athlete instead of editing
+   * the athlete already linked to this account.
+   */
+  addAnotherAthlete?: boolean;
 };
+
+/** One family account manages a bounded number of athletes. */
+export const MAX_GUARDIAN_ATHLETES = 8;
 
 export type AcceptedPolicyVersion = {
   documentType: "privacy" | "terms";
@@ -260,7 +268,31 @@ export async function persistCanonicalAthleteSetup(
   return run(async (tx) => {
     const user = await requireCurrentInternalUser(tx);
     const existing = await tx.listActiveRelationshipsForUser(user.id);
-    const linked = findLinkedRelationship(existing, user.activeAthleteId);
+    const addingAthlete = Boolean(input.addAnotherAthlete) && !input.consentUpdateOnly;
+    if (addingAthlete) {
+      if (relationshipType !== "guardian") {
+        throw new OwnershipAuthorizationError(
+          "Only a parent or guardian can add another athlete.",
+        );
+      }
+      const guardianLinks = existing.filter((r) => r.relationshipType === "guardian");
+      if (guardianLinks.length === 0) {
+        throw new OwnershipAuthorizationError(
+          "Create your first athlete profile before adding another athlete.",
+        );
+      }
+      if (guardianLinks.length >= MAX_GUARDIAN_ATHLETES) {
+        throw new OwnershipAuthorizationError(
+          `A family account can manage up to ${MAX_GUARDIAN_ATHLETES} athletes.`,
+        );
+      }
+      if (!normalizeDisplayName(input.displayName ?? "")) {
+        throw new OwnershipAuthorizationError("Enter the athlete's name.");
+      }
+    }
+    const linked = addingAthlete
+      ? null
+      : findLinkedRelationship(existing, user.activeAthleteId);
 
     if (linked) {
       assertNotDemoAthleteOwnership(linked.athleteId);
@@ -337,6 +369,7 @@ export async function persistCanonicalAthleteSetup(
         acceptedAt: new Date(),
       });
     } catch (err) {
+      if (addingAthlete) throw err;
       const raced = findLinkedRelationship(
         await tx.listActiveRelationshipsForUser(user.id),
         user.activeAthleteId,

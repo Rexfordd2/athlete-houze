@@ -115,6 +115,106 @@ describe("createOwnedAthleteProfile", () => {
     expect(rels[0]?.relationshipType).not.toBe("athlete_self");
   });
 
+  it("adds a second guardian-owned athlete without editing the first", async () => {
+    const store = createMemoryOwnershipStore();
+    useOwnershipStoreForTests(store);
+    const base = {
+      gradYear: 2028,
+      relationshipIntent: "parent_or_guardian" as const,
+      classification: "high_school" as const,
+      legalAcknowledged: true,
+      privacyVersion: "privacy-v-test",
+      termsVersion: "terms-v-test",
+    };
+
+    const first = await createOwnedAthleteProfile(store, {
+      ...base,
+      displayName: "Basketball Child",
+      primarySport: "basketball",
+      position: "PG",
+    });
+    const second = await createOwnedAthleteProfile(store, {
+      ...base,
+      displayName: "Volleyball Child",
+      primarySport: "volleyball",
+      addAnotherAthlete: true,
+    });
+
+    expect(second.alreadyOwned).toBe(false);
+    expect(second.athleteId).not.toBe(first.athleteId);
+    expect(second.activeAthleteId).toBe(second.athleteId);
+    const rels = await store.listActiveRelationshipsForUser(first.userId);
+    expect(rels.map((r) => r.relationshipType)).toEqual(["guardian", "guardian"]);
+    const firstAthlete = await store.findAthleteById(first.athleteId);
+    const secondAthlete = await store.findAthleteById(second.athleteId);
+    expect(firstAthlete?.displayName).toBe("Basketball Child");
+    expect(firstAthlete?.primarySport).toBe("basketball");
+    expect(secondAthlete?.displayName).toBe("Volleyball Child");
+    expect(secondAthlete?.primarySport).toBe("volleyball");
+  });
+
+  it("refuses add-another-athlete for a self-registered athlete", async () => {
+    const store = createMemoryOwnershipStore();
+    useOwnershipStoreForTests(store);
+    const first = await createOwnedAthleteProfile(store, {
+      displayName: "Self Athlete",
+      gradYear: 2027,
+      relationshipIntent: "athlete_self",
+      classification: "adult",
+      primarySport: "soccer",
+      legalAcknowledged: true,
+      privacyVersion: "privacy-v-test",
+      termsVersion: "terms-v-test",
+    });
+
+    await expect(
+      createOwnedAthleteProfile(store, {
+        displayName: "Sibling",
+        gradYear: 2028,
+        relationshipIntent: "parent_or_guardian",
+        classification: "high_school",
+        primarySport: "tennis",
+        legalAcknowledged: true,
+        privacyVersion: "privacy-v-test",
+        termsVersion: "terms-v-test",
+        addAnotherAthlete: true,
+      }),
+    ).rejects.toThrow(/first athlete profile/i);
+    await expect(
+      createOwnedAthleteProfile(store, {
+        displayName: "Sibling",
+        gradYear: 2028,
+        relationshipIntent: "athlete_self",
+        classification: "adult",
+        primarySport: "tennis",
+        legalAcknowledged: true,
+        privacyVersion: "privacy-v-test",
+        termsVersion: "terms-v-test",
+        addAnotherAthlete: true,
+      }),
+    ).rejects.toThrow(/only a parent or guardian/i);
+    const rels = await store.listActiveRelationshipsForUser(first.userId);
+    expect(rels).toHaveLength(1);
+  });
+
+  it("requires a name for an added athlete", async () => {
+    const store = createMemoryOwnershipStore();
+    useOwnershipStoreForTests(store);
+    const base = {
+      gradYear: 2028,
+      relationshipIntent: "parent_or_guardian" as const,
+      classification: "high_school" as const,
+      primarySport: "volleyball",
+      legalAcknowledged: true,
+      privacyVersion: "privacy-v-test",
+      termsVersion: "terms-v-test",
+    };
+    await createOwnedAthleteProfile(store, { ...base, displayName: "First Child" });
+    await expect(
+      createOwnedAthleteProfile(store, { ...base, displayName: "  ", addAnotherAthlete: true }),
+    ).rejects.toThrow(/athlete's name/i);
+  });
+
   it("rejects high-school self-registration without guardian acknowledgment", async () => {
     const store = createMemoryOwnershipStore();
     useOwnershipStoreForTests(store);

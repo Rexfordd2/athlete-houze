@@ -29,10 +29,14 @@ export const dynamic = "force-dynamic";
 export default async function DashboardSetupPage({
   searchParams,
 }: {
-  searchParams: Promise<{ reason?: string; redirect?: string }>;
+  searchParams: Promise<{ reason?: string; redirect?: string; add?: string }>;
 }) {
   const params = await searchParams;
   const context = await resolveActiveAthleteContext({ resource: "journey" });
+  const addingAthlete =
+    params.add === "athlete" &&
+    context.status === "READY" &&
+    context.role === "guardian";
 
   if (context.status === "SIGNED_OUT") {
     redirect("/sign-in?redirect=%2Fdashboard%2Fsetup");
@@ -51,7 +55,7 @@ export default async function DashboardSetupPage({
       ? "/dashboard"
       : requestedContinue;
 
-  if (context.status === "READY") {
+  if (context.status === "READY" && !addingAthlete) {
     redirect(continuePath);
   }
 
@@ -61,19 +65,25 @@ export default async function DashboardSetupPage({
     !isPrivateOnboardingLegalAllowed() ||
     params.reason === LEGAL_CONFIGURATION_ERROR_CODE;
 
-  const mode =
-    context.status === "CONSENT_UPDATE_REQUIRED"
+  const mode = addingAthlete
+    ? "add_athlete"
+    : context.status === "CONSENT_UPDATE_REQUIRED"
       ? "consent_update"
       : context.status === "NO_ATHLETE_LINK"
         ? "create"
         : "edit";
 
-  const athletePrefill: CanonicalSetupPrefill =
-    context.prefill ?? {
-      ...DEFAULT_CANONICAL_PREFILL,
-      displayName: context.user?.fullName?.trim() || "",
-    };
-  if (context.activeAthleteId) {
+  const athletePrefill: CanonicalSetupPrefill = addingAthlete
+    ? {
+        ...DEFAULT_CANONICAL_PREFILL,
+        relationshipIntent: "parent_or_guardian",
+        displayName: "",
+      }
+    : (context.prefill ?? {
+        ...DEFAULT_CANONICAL_PREFILL,
+        displayName: context.user?.fullName?.trim() || "",
+      });
+  if (context.activeAthleteId && !addingAthlete) {
     athletePrefill.additionalSports = await listAthleteAdditionalSports(
       context.activeAthleteId,
     );
@@ -113,6 +123,8 @@ export default async function DashboardSetupPage({
             legalReady={legal.ready}
             privateOnboardingAllowed={publicLegal.privateOnboardingAllowed}
             legalConfigurationError={legalConfigurationError}
+            accountName={context.user?.fullName?.trim() || ""}
+            canAddAthlete={context.role === "guardian" && context.status !== "NO_ATHLETE_LINK"}
           />
         </Suspense>
       </GlassPanel>

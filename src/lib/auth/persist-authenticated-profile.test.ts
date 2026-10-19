@@ -191,6 +191,7 @@ describe("authenticated profile persistence", () => {
       primarySport: "football",
       gradYear: 2028,
       legalAcknowledged: true,
+      displayName: "Guarded Athlete",
     });
 
     expect(result.success).toBe(true);
@@ -199,6 +200,7 @@ describe("authenticated profile persistence", () => {
     expect(rels[0]?.relationshipType).toBe("guardian");
     const athlete = await store.findAthleteById(result.athleteId);
     expect(athlete?.classification).toBe("high_school");
+    expect(athlete?.displayName).toBe("Guarded Athlete");
   });
 
   it("allows optional position and state to stay empty after save", async () => {

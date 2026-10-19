@@ -81,6 +81,7 @@ describe("authenticated workflow repair matrix", () => {
       primarySport: "football",
       gradYear: 2028,
       legalAcknowledged: true,
+      displayName: "Guarded Athlete",
     });
     expect(result.success).toBe(true);
     if (!result.success) return;

@@ -223,10 +223,28 @@ export const canonicalProfileFieldsSchema = z
   .object(canonicalProfileShape)
   .superRefine(refineCanonicalProfile);
 
-export const canonicalSaveProfileSchema = canonicalProfileFieldsSchema.extend({
-  intent: z.literal("save_profile"),
-  legalAcknowledged: z.boolean().optional().default(false),
-});
+export const canonicalSaveProfileSchema = canonicalProfileFieldsSchema
+  .extend({
+    intent: z.literal("save_profile"),
+    legalAcknowledged: z.boolean().optional().default(false),
+    addAthlete: z.boolean().optional().default(false),
+  })
+  .superRefine((data, ctx) => {
+    if (data.addAthlete && data.relationshipIntent !== "parent_or_guardian") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["relationshipIntent"],
+        message: "Only a parent or guardian can add another athlete.",
+      });
+    }
+    if (data.relationshipIntent === "parent_or_guardian" && !data.displayName) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["displayName"],
+        message: "Enter the athlete's name.",
+      });
+    }
+  });
 
 export const canonicalConsentUpdateSchema = z.object({
   intent: z.literal("consent_update"),

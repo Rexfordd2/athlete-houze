@@ -77,10 +77,45 @@ describe("canonical setup schema", () => {
       primarySport: "football",
       gradYear: 2028,
       legalAcknowledged: true,
+      displayName: "Guardian's Athlete",
     });
     expect(parsed.success).toBe(true);
     if (!parsed.success || parsed.data.intent !== "save_profile") return;
     expect(parsed.data.relationshipIntent).toBe("parent_or_guardian");
+    expect(parsed.data.addAthlete).toBe(false);
+  });
+
+  it("requires the athlete's name on a guardian payload", () => {
+    const parsed = validateCanonicalSetupPayload({
+      intent: "save_profile",
+      relationshipIntent: "parent_or_guardian",
+      classification: "high_school",
+      primarySport: "volleyball",
+      gradYear: 2028,
+      legalAcknowledged: true,
+    });
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+    expect(setupValidationMessage(parsed.error)).toMatch(/athlete's name/i);
+  });
+
+  it("allows add-another-athlete only on the guardian relationship", () => {
+    const base = {
+      intent: "save_profile",
+      classification: "adult",
+      primarySport: "tennis",
+      gradYear: 2027,
+      legalAcknowledged: true,
+      displayName: "Second Athlete",
+      addAthlete: true,
+    };
+    expect(
+      validateCanonicalSetupPayload({ ...base, relationshipIntent: "parent_or_guardian" }).success,
+    ).toBe(true);
+    const self = validateCanonicalSetupPayload({ ...base, relationshipIntent: "athlete_self" });
+    expect(self.success).toBe(false);
+    if (self.success) return;
+    expect(setupValidationMessage(self.error)).toMatch(/only a parent or guardian/i);
   });
 
   it("requires guardian acknowledgment for high-school self-registration", () => {
