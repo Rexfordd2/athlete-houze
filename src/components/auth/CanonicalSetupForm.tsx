@@ -223,7 +223,7 @@ export function CanonicalSetupForm({
         <h1 className="font-display text-2xl text-white sm:text-3xl">{heading}</h1>
         <p className="text-sm text-muted sm:text-base">
           {mode === "consent_update"
-            ? "Your athlete profile is unchanged. Accept the current Privacy and Terms notices to continue."
+            ? "Your saved profile and team links are unchanged. Accept the current Privacy and Terms notices to continue."
             : mode === "edit"
               ? "Update your athlete profile. Optional fields can stay blank."
               : mode === "add_athlete"

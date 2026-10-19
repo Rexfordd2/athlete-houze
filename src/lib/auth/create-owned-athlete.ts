@@ -222,6 +222,66 @@ function findLinkedRelationship(
   );
 }
 
+function findSupportMemberRelationship(
+  existing: Awaited<ReturnType<OwnershipStore["listActiveRelationshipsForUser"]>>,
+  activeAthleteId?: string | null,
+) {
+  const members = existing.filter(
+    (r) => r.relationshipType === "coach" || r.relationshipType === "trainer",
+  );
+  return (
+    members.find((r) => r.athleteId === activeAthleteId) ?? members[0] ?? null
+  );
+}
+
+/**
+ * Invited coaches and trainers accept notices for themselves only. They never
+ * own the athlete, so the athlete record and profile are left untouched.
+ */
+async function acknowledgeSupportMemberNotices(
+  tx: OwnershipStore,
+  input: {
+    userId: string;
+    athleteId: string;
+    relationshipId: string;
+    privacyVersion: string;
+    termsVersion: string;
+  },
+): Promise<CreateOwnedAthleteProfileResult> {
+  const privacyVersion = input.privacyVersion.trim();
+  const termsVersion = input.termsVersion.trim();
+  if (!privacyVersion || !termsVersion) {
+    throw new OwnershipAuthorizationError(
+      "Privacy and Terms versions are required.",
+    );
+  }
+  if (
+    isPlaceholderPolicyVersion(privacyVersion) ||
+    isPlaceholderPolicyVersion(termsVersion)
+  ) {
+    throw new OwnershipAuthorizationError(
+      "Placeholder Privacy or Terms versions cannot be recorded as approved.",
+    );
+  }
+  await tx.setActiveAthleteId(input.userId, input.athleteId);
+  const acknowledgements = await tx.insertPolicyAcknowledgements({
+    userId: input.userId,
+    athleteId: input.athleteId,
+    source: "participant_setup",
+    privacyVersion,
+    termsVersion,
+    acceptedAt: new Date(),
+  });
+  return {
+    athleteId: input.athleteId,
+    relationshipId: input.relationshipId,
+    userId: input.userId,
+    alreadyOwned: false,
+    activeAthleteId: input.athleteId,
+    acceptedPolicies: toAcceptedPolicies(acknowledgements),
+  };
+}
+
 /**
  * Idempotent canonical Setup persistence.
  * Never creates guardian as athlete_self. Never uses DEMO_ATHLETE_ID.
@@ -331,9 +391,20 @@ export async function persistCanonicalAthleteSetup(
     }
 
     if (input.consentUpdateOnly) {
-      throw new OwnershipAuthorizationError(
-        "Accept updated Privacy and Terms after your athlete profile exists.",
-      );
+      const member = findSupportMemberRelationship(existing, user.activeAthleteId);
+      if (!member) {
+        throw new OwnershipAuthorizationError(
+          "Accept updated Privacy and Terms after your athlete profile exists.",
+        );
+      }
+      assertNotDemoAthleteOwnership(member.athleteId);
+      return acknowledgeSupportMemberNotices(tx, {
+        userId: user.id,
+        athleteId: member.athleteId,
+        relationshipId: member.id,
+        privacyVersion: input.privacyVersion,
+        termsVersion: input.termsVersion,
+      });
     }
 
     if (!legalAcknowledged) {

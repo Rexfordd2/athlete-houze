@@ -4,6 +4,8 @@ import path from "node:path";
 import { createMemoryOwnershipStore } from "./ownership-memory-store";
 import { createOwnedAthleteProfile } from "./create-owned-athlete";
 import { useOwnershipStoreForTests } from "./ownership-store";
+import { defaultScopeForRelationship } from "./permission-scopes";
+import { requireCurrentInternalUser } from "./internal-user";
 
 const authMock = vi.fn();
 
@@ -213,6 +215,67 @@ describe("createOwnedAthleteProfile", () => {
     await expect(
       createOwnedAthleteProfile(store, { ...base, displayName: "  ", addAnotherAthlete: true }),
     ).rejects.toThrow(/athlete's name/i);
+  });
+
+  it("lets an invited coach or trainer accept notices without editing the athlete", async () => {
+    const store = createMemoryOwnershipStore();
+    useOwnershipStoreForTests(store);
+    const owned = await createOwnedAthleteProfile(store, {
+      displayName: "Owned Athlete",
+      gradYear: 2027,
+      relationshipIntent: "athlete_self",
+      classification: "adult",
+      primarySport: "football",
+      position: "WR",
+      legalAcknowledged: true,
+      privacyVersion: "privacy-v-test",
+      termsVersion: "terms-v-test",
+    });
+    const before = await store.findAthleteById(owned.athleteId);
+
+    for (const relationshipType of ["coach", "trainer"] as const) {
+      const subject = `user_${relationshipType}_1`;
+      authMock.mockResolvedValue({ userId: subject });
+      const consentOnly = {
+        consentUpdateOnly: true,
+        legalAcknowledged: true,
+        privacyVersion: "privacy-v-test",
+        termsVersion: "terms-v-test",
+      };
+      await expect(createOwnedAthleteProfile(store, consentOnly)).rejects.toThrow(
+        /after your athlete profile exists/i,
+      );
+      const member = await requireCurrentInternalUser(store);
+      const link = await store.insertRelationship({
+        athleteId: owned.athleteId,
+        userId: member.id,
+        relationshipType,
+        permissionScope: defaultScopeForRelationship(relationshipType),
+        status: "active",
+        createdByUserId: owned.userId,
+      });
+
+      const result = await createOwnedAthleteProfile(store, consentOnly);
+
+      expect(result).toMatchObject({
+        athleteId: owned.athleteId,
+        relationshipId: link.id,
+        userId: member.id,
+        alreadyOwned: false,
+      });
+      const acks = await store.listPolicyAcknowledgementsForUser(member.id);
+      expect(acks.map((row) => [row.documentType, row.version]).sort()).toEqual([
+        ["privacy", "privacy-v-test"],
+        ["terms", "terms-v-test"],
+      ]);
+      const rels = await store.listActiveRelationshipsForUser(member.id);
+      expect(rels.map((r) => r.relationshipType)).toEqual([relationshipType]);
+      await expect(
+        createOwnedAthleteProfile(store, { ...consentOnly, privacyVersion: "placeholder" }),
+      ).rejects.toThrow(/placeholder/i);
+    }
+
+    expect(await store.findAthleteById(owned.athleteId)).toEqual(before);
   });
 
   it("rejects high-school self-registration without guardian acknowledgment", async () => {
