@@ -18,6 +18,7 @@ import {
 } from "@/lib/privacy/legal-documents";
 import { LEGAL_CONFIGURATION_ERROR_CODE } from "@/lib/privacy/legal-configuration-error";
 import { listAthleteAdditionalSports } from "@/lib/athlete-houze/additional-sports";
+import { resolveSetupGateway } from "@/lib/auth/setup-gateway";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +33,7 @@ export default async function DashboardSetupPage({
   searchParams: Promise<{ reason?: string; redirect?: string; add?: string }>;
 }) {
   const params = await searchParams;
-  const context = await resolveActiveAthleteContext({ resource: "journey" });
+  const { context, supportMember } = await resolveSetupGateway(resolveActiveAthleteContext);
   const addingAthlete =
     params.add === "athlete" &&
     context.status === "READY" &&
@@ -44,7 +45,12 @@ export default async function DashboardSetupPage({
   if (context.status === "SERVER_ERROR") {
     throw new AthleteGatewayError(context.reasonCode, context.correlationId);
   }
-  if (context.status === "FORBIDDEN") {
+  if (
+    context.status === "FORBIDDEN" ||
+    (supportMember &&
+      context.status !== "CONSENT_UPDATE_REQUIRED" &&
+      context.status !== "READY")
+  ) {
     redirect("/dashboard/access-denied");
   }
 
@@ -73,17 +79,20 @@ export default async function DashboardSetupPage({
         ? "create"
         : "edit";
 
-  const athletePrefill: CanonicalSetupPrefill = addingAthlete
-    ? {
-        ...DEFAULT_CANONICAL_PREFILL,
-        relationshipIntent: "parent_or_guardian",
-        displayName: "",
-      }
-    : (context.prefill ?? {
-        ...DEFAULT_CANONICAL_PREFILL,
-        displayName: context.user?.fullName?.trim() || "",
-      });
-  if (context.activeAthleteId && !addingAthlete) {
+  // A support member's notice form must not carry the athlete's profile.
+  const athletePrefill: CanonicalSetupPrefill = supportMember
+    ? { ...DEFAULT_CANONICAL_PREFILL, displayName: "" }
+    : addingAthlete
+      ? {
+          ...DEFAULT_CANONICAL_PREFILL,
+          relationshipIntent: "parent_or_guardian",
+          displayName: "",
+        }
+      : (context.prefill ?? {
+          ...DEFAULT_CANONICAL_PREFILL,
+          displayName: context.user?.fullName?.trim() || "",
+        });
+  if (context.activeAthleteId && !addingAthlete && !supportMember) {
     athletePrefill.additionalSports = await listAthleteAdditionalSports(
       context.activeAthleteId,
     );
