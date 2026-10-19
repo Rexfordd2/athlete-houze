@@ -24,6 +24,7 @@ import {
   gateAuthenticatedAcceptance,
   offeredToolNames,
   selectFixtureAthleteIfNeeded,
+  waitForReactHydration,
 } from "../helpers/authenticated-acceptance";
 import { createFreshAuthenticatedContextForExistingUser } from "../helpers/fresh-authenticated-context";
 import { formatOffenders, measureLayout } from "../helpers/measure-layout";
@@ -216,6 +217,7 @@ async function acceptNoticesAsSupportMember(page: Page): Promise<void> {
     .catch(() => false);
   if (!offered) return;
   const form = page.locator('[data-testid="canonical-setup-form"]');
+  await waitForReactHydration(form);
   await expect(form, "a coach is offered the notice form, not Access denied").toHaveAttribute(
     "data-mode",
     "consent_update",
@@ -333,6 +335,7 @@ test.describe("P3 QA 14-journey acceptance", () => {
       await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
       await page.waitForURL(/\/dashboard\/setup/, { timeout: 30_000 });
       const form = page.locator('[data-testid="canonical-setup-form"]');
+      await waitForReactHydration(form);
       await expect(form).toHaveAttribute("data-mode", "create");
       const userId = await userIdFor(athleteEmail());
       expect(await qaDb.relationshipsForUser(userId), "a new identity has no athlete").toEqual([]);
@@ -482,6 +485,7 @@ test.describe("P3 QA 14-journey acceptance", () => {
       await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
       await page.waitForURL(/\/dashboard\/setup/, { timeout: 30_000 });
       const form = page.locator('[data-testid="canonical-setup-form"]');
+      await waitForReactHydration(form);
       await form.getByRole("radio", { name: "I am the parent or guardian", exact: true }).check();
       await expect(
         form.getByLabel(/^Athlete name/),

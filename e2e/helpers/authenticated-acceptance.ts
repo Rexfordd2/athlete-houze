@@ -15,7 +15,7 @@
  * Credentials load from `e2e/.env.clerk.testing.local` — the same file
  * `playwright.config.ts` reads. See `clerk-testing-env.ts`.
  */
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { enforceAuthenticatedE2ePreviewSafety } from "../../src/lib/deployment/authenticated-e2e-safety";
 import { CUSTOMER_SPORTS } from "../../src/lib/athlete-houze/customer-sports";
 import { createFreshAuthenticatedContextForExistingUser } from "./fresh-authenticated-context";
@@ -292,6 +292,7 @@ export async function fillSetupIntake(
   sport: SetupFixture,
 ): Promise<void> {
   const form = page.locator('[data-testid="canonical-setup-form"]');
+  await waitForReactHydration(form);
   const relationship = form.getByRole("radio", {
     name:
       (sport.relationship ?? "athlete_self") === "parent_or_guardian"
@@ -319,10 +320,26 @@ export async function fillSetupIntake(
   }
   for (const extra of sport.additionalSports ?? []) {
     const label = CUSTOMER_SPORT_LABELS[extra] ?? extra;
-    await form
-      .getByRole("checkbox", { name: label, exact: true })
-      .setChecked(true, { force: true });
+    const box = form.getByRole("checkbox", { name: label, exact: true });
+    await box.setChecked(true, { force: true });
+    await expect(box, `${label} stays selected`).toBeChecked();
   }
+}
+
+/**
+ * Input typed into server-rendered HTML before React attaches is reset on
+ * hydration, so fixture answers wait until React owns the element.
+ */
+export async function waitForReactHydration(element: Locator): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        element.evaluate((node) =>
+          Object.keys(node).some((key) => key.startsWith("__reactFiber$")),
+        ),
+      { message: "React has hydrated the form", timeout: 30_000 },
+    )
+    .toBe(true);
 }
 
 const CUSTOMER_SPORT_LABELS: Record<string, string> = Object.fromEntries(
