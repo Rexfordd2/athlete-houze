@@ -145,6 +145,30 @@ async function openPage(session: Session): Promise<Page> {
   return page;
 }
 
+const NAV_LABEL_FOR_PATH: Record<string, string> = {
+  "/dashboard": "Home",
+  "/dashboard/athlete-graph": "Athlete Graph",
+  "/dashboard/recruiting-fitmap": "Recruiting FitMap",
+};
+
+/**
+ * The route-level loading screen renders before the page streams in; layout
+ * checks and screenshots must see the page itself, with its nav item current.
+ */
+async function waitForPageContent(page: Page, path: string): Promise<void> {
+  await expect(page.getByText(/Getting this page ready/)).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.locator("main h1").first()).toBeVisible();
+  const label = NAV_LABEL_FOR_PATH[path];
+  const toolNav = page.getByRole("navigation", { name: "Athlete tools" });
+  // On phones the tool nav holds only the drawer button until the drawer opens.
+  if (label && (await toolNav.getByRole("link").count()) > 0) {
+    // Section tabs inside the page carry their own aria-current; only the tool nav is checked.
+    const current = toolNav.locator('a[aria-current="page"]');
+    await expect(current.filter({ hasText: label }).first(), `${label} is the current nav item`).toBeAttached();
+    await expect(current.filter({ hasNotText: label }), `only ${label} is marked current`).toHaveCount(0);
+  }
+}
+
 function expectCleanSession(session: Session, label: string): void {
   expect(session.problems, `${label}: no console errors, page errors, or 5xx`).toEqual([]);
 }
@@ -1136,6 +1160,7 @@ test.describe("P3 QA 14-journey acceptance", () => {
         await page.setViewportSize(viewport);
         for (const path of ["/dashboard", "/dashboard/athlete-graph", "/dashboard/recruiting-fitmap"]) {
           await page.goto(path, { waitUntil: "domcontentloaded" });
+          await waitForPageContent(page, path);
           await expectNoLoadOrDenial(page, `${path} at ${viewport.width}`);
           await expect(page.locator("[data-active-athlete]").first()).toBeVisible();
           const layout = await measureLayout(page);
@@ -1173,11 +1198,13 @@ test.describe("P3 QA 14-journey acceptance", () => {
         await graphLink.focus();
         await page.keyboard.press("Enter");
         await page.waitForURL(/athlete-graph/, { timeout: 30_000 });
+        await waitForPageContent(page, "/dashboard/athlete-graph");
         await page.screenshot({
           path: `${ARTIFACT_DIR}/athlete-graph-${viewport.width}.png`,
           fullPage: false,
         });
         await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+        await waitForPageContent(page, "/dashboard");
         await page.screenshot({ path: `${ARTIFACT_DIR}/home-${viewport.width}.png`, fullPage: false });
       }
       expectCleanSession(session, "responsive navigation");
