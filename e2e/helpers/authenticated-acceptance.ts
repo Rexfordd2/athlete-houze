@@ -267,13 +267,13 @@ export async function completeSetupIfOffered(
     name: "I acknowledge the Privacy and Terms notices",
   });
   if (await legal.isVisible().catch(() => false)) {
-    await legal.setChecked(true, { force: true });
+    await legal.setChecked(true);
   }
   const guardianAck = form.getByRole("checkbox", {
     name: /parent or guardian will supervise/i,
   });
   if (await guardianAck.isVisible().catch(() => false)) {
-    await guardianAck.setChecked(true, { force: true });
+    await guardianAck.setChecked(true);
   }
 
   await expect(submit).toBeEnabled({ timeout: 10_000 });
@@ -318,10 +318,13 @@ export async function fillSetupIntake(
     ).toHaveCount(1);
     await roleSelect.selectOption(sport.position);
   }
+  // The page scrolls smoothly, so a checkbox can still be moving here. Never
+  // force these clicks: Playwright must wait for the box to settle and confirm
+  // the box itself receives the click.
   for (const extra of sport.additionalSports ?? []) {
     const label = CUSTOMER_SPORT_LABELS[extra] ?? extra;
     const box = form.getByRole("checkbox", { name: label, exact: true });
-    await box.setChecked(true, { force: true });
+    await box.setChecked(true);
     await expect(box, `${label} stays selected`).toBeChecked();
   }
 }
