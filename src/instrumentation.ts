@@ -7,4 +7,8 @@ export async function register() {
     "@/lib/recruiting-transfer/rehearsal-gate"
   );
   assertRecruitingTransferStartup();
+  if (process.env.VERCEL_ENV === "preview") {
+    const { assertVercelPreviewIsolation } = await import("@/lib/ops/p3-qa-upgrade");
+    assertVercelPreviewIsolation();
+  }
 }

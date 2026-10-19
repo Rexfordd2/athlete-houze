@@ -12,8 +12,10 @@ import {
   P3_QA_NON_PRODUCTION_ASSERTION,
   P3_QA_PROJECT_ID,
   P3_QA_UPGRADE_APPLY_AUTHORIZATION,
+  SUPERSEDED_P3_QA_BRANCH_ID,
   assessP3QaUpgrade,
   decideP3QaAccess,
+  vercelPreviewIsolationFailures,
 } from "./p3-qa-upgrade";
 import {
   P3_QA_ATHLETES,
@@ -114,6 +116,32 @@ describe("P3 QA upgrade gate", () => {
       }),
     ).toMatchObject({ classification: "p3-qa", inspect: true, apply: true, reasons: [] });
     expect(attested({ host: "/var/run/postgresql" }).inspect).toBe(false);
+    expect(attested({ branchId: SUPERSEDED_P3_QA_BRANCH_ID }).inspect).toBe(false);
+    expect(attested({ branchId: SUPERSEDED_P3_QA_BRANCH_ID }).reasons.join(" ")).toMatch(
+      /br-snowy-mountain-b8n7w79a/,
+    );
+  });
+
+  it("refuses a Vercel preview that could expose production data or live users", () => {
+    expect(vercelPreviewIsolationFailures({ VERCEL_ENV: "production" })).toEqual([]);
+    expect(vercelPreviewIsolationFailures({})).toEqual([]);
+    const safe = vercelPreviewIsolationFailures({
+      VERCEL_ENV: "preview",
+      DATABASE_URL:
+        "postgresql://qa:pw@ep-candidate.c-1.us-east-1.aws.neon.tech/athlete_houze_p3_qa",
+      CLERK_SECRET_KEY: "sk_test_example",
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_example",
+    });
+    expect(safe).toEqual([]);
+    const production = vercelPreviewIsolationFailures({
+      VERCEL_ENV: "preview",
+      DATABASE_URL: "postgresql://qa:pw@ep-rough-shadow-adoal8x9.c-2.us-east-1.aws.neon.tech/neondb",
+      CLERK_SECRET_KEY: "sk_live_example",
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_live_example",
+    });
+    expect(production.join(" ")).toMatch(/production/);
+    expect(production.join(" ")).toMatch(/live Clerk/);
+    expect(production.join(" ")).not.toMatch(/pw/);
   });
 
   it("writes only the empty wall-clock journal reported for P3 QA", () => {
