@@ -17,6 +17,7 @@
  */
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { enforceAuthenticatedE2ePreviewSafety } from "../../src/lib/deployment/authenticated-e2e-safety";
+import { CUSTOMER_SPORTS } from "../../src/lib/athlete-houze/customer-sports";
 import { createFreshAuthenticatedContextForExistingUser } from "./fresh-authenticated-context";
 import {
   clerkTestingEnvPathForDocs,
@@ -215,10 +216,21 @@ export async function signInWithAthleteRecord(
  * genuinely new synthetic identity. Each capability gets its own name so two
  * linked athletes cannot collapse into one label.
  */
+export type SetupFixture = {
+  code: string;
+  position?: string;
+  relationship?: "athlete_self" | "parent_or_guardian";
+  classification?: "adult" | "high_school";
+  additionalSports?: readonly string[];
+};
+
+/** Setup answers for an identity whose spec did not pass its own. */
+const DEFAULT_SETUP: SetupFixture = { code: "football", position: "QB" };
+
 export async function completeSetupIfOffered(
   page: Page,
   displayName: string,
-  sport?: { code: string; position?: string },
+  sport: SetupFixture = DEFAULT_SETUP,
 ): Promise<boolean> {
   if (!/\/dashboard\/setup/.test(page.url())) return false;
 
@@ -239,39 +251,29 @@ export async function completeSetupIfOffered(
   const submit = page.getByRole("button", {
     name: consentUpdate
       ? /accept updated notices/i
-      : /create athlete profile|save profile/i,
+      : /create athlete profile|save profile|add athlete/i,
   });
   if (!(await submit.isVisible().catch(() => false))) return false;
 
   // Consent-update keeps the existing athlete record. Do not re-run intake.
   if (!consentUpdate) {
-    const name = page
-      .getByLabel(/display name|^name$/i)
-      .first();
-    if (await name.isVisible().catch(() => false)) {
-      await name.fill(displayName);
-    }
-    if (sport?.code) {
-      const sportSelect = form.getByLabel(/primary sport/i);
-      if (await sportSelect.isVisible().catch(() => false)) {
-        await sportSelect.selectOption(sport.code);
-      }
-      if (sport.position) {
-        const positionSelect = form.getByLabel(/position|event|discipline|weight class/i);
-        if (await positionSelect.isVisible().catch(() => false)) {
-          const option = positionSelect.locator(`option[value="${sport.position}"]`);
-          if (await option.count()) await positionSelect.selectOption(sport.position);
-        }
-      }
-    }
+    await fillSetupIntake(page, displayName, sport);
   }
 
   // Check the native inputs only. The legal label wraps Privacy/Terms links, so
-  // clicking the label can miss the box or toggle it back off.
-  const boxes = form.locator('input[type="checkbox"]');
-  const boxCount = await boxes.count();
-  for (let index = 0; index < boxCount; index += 1) {
-    await boxes.nth(index).setChecked(true, { force: true });
+  // clicking the label can miss the box or toggle it back off. Additional-sport
+  // boxes are intake answers and are set by fillSetupIntake, never here.
+  const legal = form.getByRole("checkbox", {
+    name: "I acknowledge the Privacy and Terms notices",
+  });
+  if (await legal.isVisible().catch(() => false)) {
+    await legal.setChecked(true, { force: true });
+  }
+  const guardianAck = form.getByRole("checkbox", {
+    name: /parent or guardian will supervise/i,
+  });
+  if (await guardianAck.isVisible().catch(() => false)) {
+    await guardianAck.setChecked(true, { force: true });
   }
 
   await expect(submit).toBeEnabled({ timeout: 10_000 });
@@ -279,6 +281,53 @@ export async function completeSetupIfOffered(
   await page.waitForURL(/\/dashboard(?!\/setup)/, { timeout: 60_000 });
   return true;
 }
+
+/**
+ * Answer the canonical Setup intake with exactly the given fixture. Locked
+ * relationship radios (edit and add-athlete modes) are left as rendered.
+ */
+export async function fillSetupIntake(
+  page: Page,
+  displayName: string,
+  sport: SetupFixture,
+): Promise<void> {
+  const form = page.locator('[data-testid="canonical-setup-form"]');
+  const relationship = form.getByRole("radio", {
+    name:
+      (sport.relationship ?? "athlete_self") === "parent_or_guardian"
+        ? "I am the parent or guardian"
+        : "I am the athlete",
+    exact: true,
+  });
+  if (await relationship.isEnabled().catch(() => false)) {
+    await relationship.check();
+  }
+  await form.getByLabel(/^Athlete name/).fill(displayName);
+  await form
+    .getByLabel(/^Classification/)
+    .selectOption(sport.classification ?? "adult");
+  await form.getByLabel(/^Primary sport/).selectOption(sport.code);
+  if (sport.position) {
+    const roleSelect = form
+      .locator("select")
+      .filter({ has: page.locator(`option[value="${sport.position}"]`) });
+    await expect(
+      roleSelect,
+      `${sport.code} offers the ${sport.position} role`,
+    ).toHaveCount(1);
+    await roleSelect.selectOption(sport.position);
+  }
+  for (const extra of sport.additionalSports ?? []) {
+    const label = CUSTOMER_SPORT_LABELS[extra] ?? extra;
+    await form
+      .getByRole("checkbox", { name: label, exact: true })
+      .setChecked(true, { force: true });
+  }
+}
+
+const CUSTOMER_SPORT_LABELS: Record<string, string> = Object.fromEntries(
+  CUSTOMER_SPORTS.map((sport) => [sport.code, sport.label]),
+);
 
 async function settleAthleteGateway(page: Page, displayName: string): Promise<void> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
