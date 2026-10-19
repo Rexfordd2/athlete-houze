@@ -2,10 +2,15 @@ import { describe, expect, it } from "vitest";
 import { CUSTOMER_SPORT_CODES } from "@/lib/athlete-houze/customer-sports";
 import {
   CANDIDATE_UPGRADE_TAGS,
+  PREVIEW_NON_PRODUCTION_ASSERTION,
+  PREVIEW_QA_DIRECT_HOST,
+  PREVIEW_UPGRADE_APPLY_AUTHORIZATION,
   UpgradeRefuseError,
   assertDisposableLocalTarget,
   classify0039,
+  decideUpgradeAccess,
   loadCandidateUpgradeFiles,
+  parseDatabaseLocator,
   planCandidateUpgrade,
   resolveUpgradeInvocation,
   type CandidateMigrationFile,
@@ -78,6 +83,112 @@ describe("candidate schema upgrade", () => {
     expect(() => assertDisposableLocalTarget("ep-rough-shadow-adoal8x9.c-2.us-east-1.aws.neon.tech")).toThrow(
       /production or preview/,
     );
+    expect(() => assertDisposableLocalTarget(PREVIEW_QA_DIRECT_HOST)).toThrow(/production or preview/);
+  });
+
+  it("keeps preview inspection closed until the database is configured and attested", () => {
+    expect(decideUpgradeAccess({ applyRequested: false })).toEqual({
+      classification: "unconfigured",
+      inspect: false,
+      apply: false,
+      reasons: ["DATABASE_URL is not configured; preview schema was not read"],
+    });
+
+    const production = decideUpgradeAccess({
+      host: "ep-rough-shadow-adoal8x9-pooler.c-2.us-east-1.aws.neon.tech",
+      database: "neondb",
+      assertion: PREVIEW_NON_PRODUCTION_ASSERTION,
+      applyRequested: true,
+      applyAuthorization: PREVIEW_UPGRADE_APPLY_AUTHORIZATION,
+    });
+    expect(production.classification).toBe("production");
+    expect(production.inspect).toBe(false);
+    expect(production.apply).toBe(false);
+
+    const namedProduction = decideUpgradeAccess({
+      host: "/var/run/postgresql",
+      database: "neondb",
+      applyRequested: true,
+    });
+    expect(namedProduction.classification).toBe("production");
+    expect(namedProduction.apply).toBe(false);
+
+    const unattested = decideUpgradeAccess({
+      host: PREVIEW_QA_DIRECT_HOST,
+      database: "athlete_houze_football_beta_preview",
+      applyRequested: false,
+    });
+    expect(unattested.classification).toBe("preview");
+    expect(unattested.inspect).toBe(false);
+    expect(unattested.apply).toBe(false);
+
+    const inspectOnly = decideUpgradeAccess({
+      host: PREVIEW_QA_DIRECT_HOST,
+      database: "athlete_houze_football_beta_preview",
+      assertion: PREVIEW_NON_PRODUCTION_ASSERTION,
+      applyRequested: true,
+      applyAuthorization: "not-the-authorization",
+    });
+    expect(inspectOnly.inspect).toBe(true);
+    expect(inspectOnly.apply).toBe(false);
+
+    const pooled = decideUpgradeAccess({
+      host: "ep-spring-base-atxgcqmq-pooler.c-9.us-east-1.aws.neon.tech",
+      database: "athlete_houze_football_beta_preview",
+      pooled: false,
+      assertion: PREVIEW_NON_PRODUCTION_ASSERTION,
+      applyRequested: true,
+      applyAuthorization: PREVIEW_UPGRADE_APPLY_AUTHORIZATION,
+    });
+    expect(pooled.inspect).toBe(true);
+    expect(pooled.apply).toBe(false);
+    expect(pooled.reasons.join(" ")).toMatch(/pooler/);
+
+    const authorized = decideUpgradeAccess({
+      host: PREVIEW_QA_DIRECT_HOST,
+      database: "ATHLETE_HOUZE_FOOTBALL_BETA_PREVIEW",
+      assertion: ` ${PREVIEW_NON_PRODUCTION_ASSERTION} `,
+      applyRequested: true,
+      applyAuthorization: PREVIEW_UPGRADE_APPLY_AUTHORIZATION,
+    });
+    expect(authorized).toMatchObject({ classification: "preview", inspect: true, apply: true, reasons: [] });
+
+    expect(
+      decideUpgradeAccess({
+        host: "",
+        database: "athlete_houze_football_beta_preview",
+        applyRequested: true,
+      }).classification,
+    ).toBe("unknown");
+    expect(
+      decideUpgradeAccess({ host: "/var/run/postgresql", database: "ah_upgrade_full", applyRequested: false }),
+    ).toMatchObject({ classification: "local", inspect: true, apply: false });
+    expect(
+      decideUpgradeAccess({ host: "localhost", database: "ah_upgrade_full", applyRequested: true }).apply,
+    ).toBe(true);
+  });
+
+  it("parses a connection string without keeping the password", () => {
+    const located = parseDatabaseLocator(
+      "postgresql://preview_user:s3cret-token@ep-spring-base-atxgcqmq-pooler.c-9.us-east-1.aws.neon.tech/athlete_houze_football_beta_preview?sslmode=require",
+    );
+    expect(located).toEqual({
+      host: "ep-spring-base-atxgcqmq-pooler.c-9.us-east-1.aws.neon.tech",
+      database: "athlete_houze_football_beta_preview",
+      pooled: true,
+      user: "preview_user",
+    });
+    expect(JSON.stringify(located)).not.toContain("s3cret-token");
+
+    expect(
+      parseDatabaseLocator("postgres://ubuntu@/ah_upgrade_full?host=/var/run/postgresql"),
+    ).toMatchObject({
+      host: "/var/run/postgresql",
+      database: "ah_upgrade_full",
+      pooled: false,
+      user: "ubuntu",
+    });
+    expect(() => parseDatabaseLocator("not a url")).toThrow(UpgradeRefuseError);
   });
 
   it("bootstraps a clean database and skips a finished one", () => {

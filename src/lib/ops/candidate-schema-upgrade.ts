@@ -7,7 +7,10 @@
  * them. This planner looks at schema objects and current file hashes instead.
  *
  * It does not rewrite journal rows, wipe a database, or target production.
- * The default invocation is inspection. Apply is explicit and local-only.
+ * The default invocation is inspection. Local apply is explicit.
+ * Preview inspection requires a non-production attestation. Preview apply
+ * stays closed until a separate authorization is passed in. This module
+ * never reads that authorization from the environment.
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -36,6 +39,18 @@ export const CANDIDATE_UPGRADE_LOCK_KEY = 8390042;
 export const WALL_CLOCK_CREATED_AT = 1_784_100_000_000;
 
 const PRODUCTION_HOST_MARKERS = ["ep-rough-shadow-adoal8x9"];
+
+/** Isolated football-beta Neon project. Not the production project. */
+export const PREVIEW_QA_HOST_FAMILY = "ep-spring-base-atxgcqmq";
+export const PREVIEW_QA_DIRECT_HOST = "ep-spring-base-atxgcqmq.c-9.us-east-1.aws.neon.tech";
+export const PREVIEW_QA_DATABASE = "athlete_houze_football_beta_preview";
+export const PRODUCTION_DATABASE_NAME = "neondb";
+export const PREVIEW_NON_PRODUCTION_ASSERTION = "confirmed_non_production";
+/**
+ * Required only for a future authorized apply. Inspection never accepts this
+ * value as permission to write, and this process does not set it.
+ */
+export const PREVIEW_UPGRADE_APPLY_AUTHORIZATION = "authorized_isolated_preview_0042";
 
 const REQUIRED_0039_COLUMNS = [
   "college_universe_research_saves.athlete_id",
@@ -150,6 +165,164 @@ function sameCodeSet(left: readonly string[], right: readonly string[]): boolean
 
 export function journalHasWallClock(journal: readonly JournalStamp[]): boolean {
   return journal.some((row) => row.createdAt > WALL_CLOCK_CREATED_AT);
+}
+
+export type UpgradeTargetClass = "local" | "preview" | "production" | "unknown" | "unconfigured";
+
+export interface UpgradeAccessInput {
+  host?: string | null;
+  database?: string | null;
+  pooled?: boolean;
+  assertion?: string | null;
+  applyRequested: boolean;
+  applyAuthorization?: string | null;
+}
+
+export interface UpgradeAccessDecision {
+  classification: UpgradeTargetClass;
+  inspect: boolean;
+  apply: boolean;
+  reasons: string[];
+}
+
+function isLocalHost(host: string): boolean {
+  return (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "::1" ||
+    host === "/var/run/postgresql" ||
+    host.endsWith(".sock")
+  );
+}
+
+export interface DatabaseLocator {
+  host: string;
+  database: string;
+  pooled: boolean;
+  user: string | null;
+}
+
+/**
+ * Reads host, database, and pooler shape from a connection string.
+ * The password is not returned and must not be logged by callers.
+ */
+export function parseDatabaseLocator(connectionString: string): DatabaseLocator {
+  const trimmed = connectionString.trim();
+  if (!/^postgres(?:ql)?:\/\//i.test(trimmed)) {
+    throw new UpgradeRefuseError("REFUSE: connection string could not be parsed");
+  }
+  const withoutScheme = trimmed.replace(/^postgres(?:ql)?:\/\//i, "");
+  const queryIndex = withoutScheme.indexOf("?");
+  const beforeQuery = queryIndex === -1 ? withoutScheme : withoutScheme.slice(0, queryIndex);
+  const params = new URLSearchParams(queryIndex === -1 ? "" : withoutScheme.slice(queryIndex + 1));
+  const at = beforeQuery.lastIndexOf("@");
+  const auth = at === -1 ? "" : beforeQuery.slice(0, at);
+  const rest = at === -1 ? beforeQuery : beforeQuery.slice(at + 1);
+  const slash = rest.indexOf("/");
+  const hostPort = slash === -1 ? rest : rest.slice(0, slash);
+  const database = decodeURIComponent((slash === -1 ? "" : rest.slice(slash + 1)).split("/")[0] ?? "")
+    .trim()
+    .toLowerCase();
+  const user = auth
+    ? decodeURIComponent(auth.includes(":") ? auth.slice(0, auth.indexOf(":")) : auth)
+    : null;
+  const socket = params.get("host")?.trim() ?? "";
+  const socketHost = socket.startsWith("/") || socket.endsWith(".sock") ? socket.toLowerCase() : "";
+  const host = (socketHost || hostPort.split(":")[0] || "").trim().toLowerCase();
+  if (!host && !database) {
+    throw new UpgradeRefuseError("REFUSE: connection string could not be parsed");
+  }
+  return {
+    host,
+    database,
+    pooled: host.includes("-pooler"),
+    user,
+  };
+}
+
+/**
+ * Decides whether a database may be inspected or migrated.
+ *
+ * Production is never opened. The known preview database may be inspected
+ * when the operator attests it is non-production. Apply stays closed unless
+ * a separate authorization value is present, the host is the direct endpoint,
+ * and the caller asked to apply.
+ */
+export function decideUpgradeAccess(input: UpgradeAccessInput): UpgradeAccessDecision {
+  const host = input.host?.trim().toLowerCase() ?? "";
+  const database = input.database?.trim().toLowerCase() ?? "";
+  const reasons: string[] = [];
+
+  if (!host && !database) {
+    return {
+      classification: "unconfigured",
+      inspect: false,
+      apply: false,
+      reasons: ["DATABASE_URL is not configured; preview schema was not read"],
+    };
+  }
+
+  const production =
+    PRODUCTION_HOST_MARKERS.some((marker) => host.includes(marker)) ||
+    database === PRODUCTION_DATABASE_NAME;
+  if (production) {
+    return {
+      classification: "production",
+      inspect: false,
+      apply: false,
+      reasons: ["REFUSE: production database is outside this upgrade"],
+    };
+  }
+
+  const pooled = input.pooled === true || host.includes("-pooler");
+  const preview =
+    host.includes(PREVIEW_QA_HOST_FAMILY) &&
+    host.endsWith(".neon.tech") &&
+    database === PREVIEW_QA_DATABASE;
+  if (preview) {
+    const attested = input.assertion?.trim() === PREVIEW_NON_PRODUCTION_ASSERTION;
+    if (!attested) {
+      reasons.push(
+        "REFUSE: preview inspection requires PREVIEW_DATABASE_ASSERTION=confirmed_non_production",
+      );
+    }
+    const direct = host === PREVIEW_QA_DIRECT_HOST && !pooled;
+    const authorized =
+      input.applyRequested &&
+      input.applyAuthorization?.trim() === PREVIEW_UPGRADE_APPLY_AUTHORIZATION &&
+      attested &&
+      direct;
+    if (input.applyRequested && !authorized) {
+      reasons.push(
+        "REFUSE: preview apply stays closed until a separate authorization and the direct preview endpoint",
+      );
+    }
+    if (input.applyRequested && pooled) {
+      reasons.push("REFUSE: schema changes require the direct preview endpoint, not the pooler");
+    }
+    return {
+      classification: "preview",
+      inspect: attested,
+      apply: authorized,
+      reasons,
+    };
+  }
+
+  if (isLocalHost(host)) {
+    return {
+      classification: "local",
+      inspect: true,
+      apply: input.applyRequested,
+      reasons: input.applyRequested ? [] : ["inspection only"],
+    };
+  }
+
+  return {
+    classification: "unknown",
+    inspect: false,
+    apply: false,
+    reasons: ["REFUSE: target is not the local disposable database or the isolated preview database"],
+  };
 }
 
 export function assertDisposableLocalTarget(host: string | null | undefined): void {
