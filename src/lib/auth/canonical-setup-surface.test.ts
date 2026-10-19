@@ -40,7 +40,7 @@ describe("canonical setup surface contracts", () => {
     expect(schema).toContain("I am the athlete");
     expect(schema).toContain("I am the parent or guardian");
     expect(form).toContain("RELATIONSHIP_INTENT_OPTIONS");
-    expect(form).toContain("Sport-specific position");
+    expect(form).toContain("sportRoleLabel");
     expect(form).toContain("Create Athlete Profile");
     expect(form).not.toMatch(/\bGPA\b/);
     expect(form).not.toMatch(/\bfilm\b/i);

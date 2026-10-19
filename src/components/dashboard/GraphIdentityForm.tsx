@@ -3,7 +3,7 @@
 import { useId, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateCanonicalIdentityAction } from "@/app/actions/update-canonical-identity";
-import { isCustomerSportCode } from "@/lib/athlete-houze/customer-sports";
+import { isCustomerSportCode, sportRoleLabel } from "@/lib/athlete-houze/customer-sports";
 import {
   CLASSIFICATION_OPTIONS,
   PRIMARY_SPORT_OPTIONS,
@@ -208,7 +208,7 @@ export function GraphIdentityForm({ identity }: { identity: GraphIdentityDraft }
 
         {positionChoices.length > 0 ? (
           <label className="space-y-1 text-xs uppercase tracking-wider text-muted">
-            Position (optional)
+            {primarySport ? (sportRoleLabel(primarySport) ?? "Position (optional)") : "Position (optional)"}
             <select
               value={position}
               onChange={(event) => setPosition(event.target.value)}

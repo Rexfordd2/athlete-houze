@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   CUSTOMER_SPORTS,
+  CUSTOMER_SPORT_CODES,
   LEGACY_OTHER_SPORT,
   isCustomerSportCode,
   normalizeAdditionalSports,
@@ -47,7 +48,7 @@ export const CLASSIFICATION_OPTIONS = [
 
 export const PRIMARY_SPORT_OPTIONS = [
   ...CUSTOMER_SPORTS.map((sport) => ({ value: sport.code, label: sport.label })),
-  { value: LEGACY_OTHER_SPORT, label: "Other" },
+  { value: LEGACY_OTHER_SPORT, label: "Other sport" },
 ] as const;
 
 export const US_STATE_OPTIONS = [
@@ -154,20 +155,18 @@ const optionalState = z.preprocess(
   ]),
 );
 
+const PRIMARY_SPORT_VALUES = [...CUSTOMER_SPORT_CODES, LEGACY_OTHER_SPORT] as [
+  StoredPrimarySport,
+  ...StoredPrimarySport[],
+];
+
 const canonicalProfileShape = {
   relationshipIntent: z.enum(["athlete_self", "parent_or_guardian"]),
   classification: z.enum(["adult", "high_school"]),
-  primarySport: z.enum([
-    "football",
-    "basketball",
-    "soccer",
-    "track-and-field",
-    "baseball",
-    "other",
-  ]),
+  primarySport: z.enum(PRIMARY_SPORT_VALUES),
   additionalSports: z
-    .array(z.enum(["football", "basketball", "soccer", "track-and-field", "baseball"]))
-    .max(4)
+    .array(z.enum(CUSTOMER_SPORT_CODES))
+    .max(CUSTOMER_SPORT_CODES.length - 1)
     .optional()
     .default([]),
   position: optionalPosition,

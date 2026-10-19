@@ -138,7 +138,24 @@ describe("canonical setup schema", () => {
     expect(positionsForSport("football").some((row) => row.value === "WR")).toBe(
       true,
     );
+    expect(positionsForSport("volleyball").some((row) => row.value === "WR")).toBe(
+      false,
+    );
+    expect(positionsForSport("volleyball").some((row) => row.value === "SETTER")).toBe(
+      true,
+    );
     expect(positionsForSport("other")).toEqual([]);
+    const parsed = validateCanonicalSetupPayload({
+      intent: "save_profile",
+      relationshipIntent: "athlete_self",
+      classification: "adult",
+      primarySport: "wrestling",
+      additionalSports: ["volleyball"],
+      position: "132",
+      gradYear: 2028,
+      legalAcknowledged: true,
+    });
+    expect(parsed.success).toBe(true);
   });
 
   it("treats a policy-version update payload as consent-only", () => {

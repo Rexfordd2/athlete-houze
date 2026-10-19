@@ -16,6 +16,7 @@ import {
   CUSTOMER_SPORTS,
   sportExample,
   sportEvents,
+  sportRoleLabel,
   type CustomerSportCode,
 } from "@/lib/athlete-houze/customer-sports";
 import {
@@ -317,7 +318,7 @@ export function CanonicalSetupForm({
                 ? `Events for this sport: ${sportEvents(primarySport).join(", ")}.`
                 : "Choose a sport to see its events."}{" "}
               {sportExample(primarySport) ??
-                "Other keeps a saved profile without assigning a sport label."}
+                "Other sport records a sport that is not in the catalog yet. It is not labeled as football."}
             </p>
 
             <fieldset className="space-y-2">
@@ -358,7 +359,9 @@ export function CanonicalSetupForm({
 
             {positionChoices.length > 0 ? (
               <label className="block space-y-1 text-sm text-white/90">
-                <span className="text-muted">Sport-specific position (optional)</span>
+                <span className="text-muted">
+                  {sportRoleLabel(primarySport) ?? "Position (optional)"}
+                </span>
                 <select
                   className="mt-1 w-full rounded-sm border border-white/15 bg-carbon px-3 py-2 text-white"
                   value={position}

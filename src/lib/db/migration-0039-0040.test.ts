@@ -24,7 +24,10 @@ describe("migrations 0039 and 0040", () => {
     expect(journal.entries.find((entry) => entry.idx === 41)?.tag).toBe(
       "0041_primary_sport_explicit",
     );
-    expect(journal.entries.at(-1)?.idx).toBe(41);
+    expect(journal.entries.find((entry) => entry.idx === 42)?.tag).toBe(
+      "0042_additional_sport_catalog",
+    );
+    expect(journal.entries.at(-1)?.idx).toBe(42);
   });
 
   it("does not backfill athlete scope or additional sports", () => {
