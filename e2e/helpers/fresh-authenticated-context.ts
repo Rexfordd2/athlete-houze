@@ -6,6 +6,7 @@ import { clerk, setupClerkTestingToken } from "@clerk/testing/playwright";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { enforceAuthenticatedE2ePreviewSafety } from "../../src/lib/deployment/authenticated-e2e-safety";
 import { assertVercelAutomationBypassPresent } from "../../src/lib/deployment/vercel-protection-bypass";
+import { closeApiConnectionAfterEachResponse } from "./api-connection";
 import { installVercelProtectionBypass } from "./vercel-protection-bypass";
 
 const PREVIEW_BASE =
@@ -46,6 +47,7 @@ export async function createFreshAuthenticatedContextForExistingUser(
   await setupClerkTestingToken({ context });
   await setupClerkTestingToken({ page });
   await installVercelProtectionBypass(context);
+  closeApiConnectionAfterEachResponse(context.request);
 
   // Public surface that boots Clerk without private board data.
   await page.goto("/football", {
