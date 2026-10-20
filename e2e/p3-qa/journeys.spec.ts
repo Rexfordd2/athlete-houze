@@ -197,6 +197,12 @@ async function tabTo(page: Page, name: string): Promise<void> {
   throw new Error(`Tab never reached the ${name} button.`);
 }
 
+/** Removes exactly one console entry the journey caused on purpose. */
+async function consumeExpectedProblem(session: Session, problem: string): Promise<void> {
+  await expect.poll(() => session.problems.includes(problem), { message: `expected "${problem}"` }).toBe(true);
+  session.problems.splice(session.problems.indexOf(problem), 1);
+}
+
 function expectCleanSession(session: Session, label: string): void {
   expect(session.problems, `${label}: no console errors, page errors, or 5xx`).toEqual([]);
 }
@@ -1002,11 +1008,23 @@ test.describe("P3 QA 14-journey acceptance", () => {
       await page.goto(`/dashboard/recruiting-fitmap/shortlist?session=${encodeURIComponent(sessionId)}`, {
         waitUntil: "domcontentloaded",
       });
-      await expect(page.getByText(/nothing saved here yet/i).first()).toBeVisible();
+      const programLink = `a[href*="${encodeURIComponent(publicKey)}"]`;
+      const shortlistPanel = page
+        .locator("section")
+        .filter({ has: page.getByRole("heading", { name: "Football shortlist", exact: true }) });
+      const researchPanel = page
+        .locator("section")
+        .filter({ has: page.getByRole("heading", { name: "General research", exact: true }) });
+      await expect(shortlistPanel.getByText(/nothing saved here yet/i)).toBeVisible();
       await expect(
-        page.locator(`a[href*="${encodeURIComponent(publicKey)}"]`),
+        shortlistPanel.locator(programLink),
         "the legacy shortlist row is not shown after the athlete's own save is removed",
       ).toHaveCount(0);
+      await expect(
+        researchPanel.locator(programLink),
+        "the athlete's own research save is still listed",
+      ).toHaveCount(1);
+      await expect(page.locator(programLink)).toHaveCount(1);
       expect(await qaDb.legacyResearchSaves(ownerId)).toEqual(legacyBefore);
       expectCleanSession(session, "fitmap");
     } finally {
@@ -1080,7 +1098,9 @@ test.describe("P3 QA 14-journey acceptance", () => {
         expect(refused.status(), "a non-football board build is refused").toBe(409);
         expect((await json<{ code?: string }>(refused)).code).toBe("SPORT_NOT_SUPPORTED");
         expect(await qaDb.boardSessions(basketballId), "no board row for basketball").toEqual([]);
-        expect((await guardian.page.request.get("/api/recruiting-board/resume")).status()).toBe(404);
+        const basketballResume = await guardian.page.request.get("/api/recruiting-board/resume");
+        expect(basketballResume.status()).toBe(200);
+        expect(await json<{ sessionId?: string | null }>(basketballResume)).toEqual({ sessionId: null });
 
         await guardian.page.goto("/dashboard/recruiting-board", { waitUntil: "domcontentloaded" });
         await expectNoLoadOrDenial(guardian.page, "basketball Recruiting Board");
@@ -1309,8 +1329,15 @@ test.describe("P3 QA 14-journey acceptance", () => {
         .poll(() => coach.page.url(), { timeout: 15_000 })
         .not.toMatch(/\/dashboard\/support-team$/);
       await expect(coach.page.getByText(FOOTBALL.displayName)).toHaveCount(0);
+      const coachResume = await coach.page.request.get("/api/recruiting-board/resume");
+      if (coachResume.status() === 200) {
+        expect(await json<{ sessionId?: string | null }>(coachResume), "no board offered after revocation").toEqual({
+          sessionId: null,
+        });
+      } else {
+        expect([401, 403, 404], "resume after revocation").toContain(coachResume.status());
+      }
       for (const response of [
-        await coach.page.request.get(`/api/recruiting-board/resume`),
         await coach.page.request.get(`/api/college-universe/research-saves?athleteId=${footballId}`),
       ]) {
         expect([401, 403, 404], `${new URL(response.url()).pathname} after revocation`).toContain(
@@ -1402,6 +1429,10 @@ test.describe("P3 QA 14-journey acceptance", () => {
       release();
       expect((await delayedResponse).status(), "the delayed save is refused as stale").toBe(409);
       await expect(tabA.getByText(/Nothing was marked saved/i).first()).toBeVisible();
+      await consumeExpectedProblem(
+        session,
+        "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      );
       await tabA.unroute("**/api/college-universe/research-saves");
       expect(await qaDb.researchSaves(basketballId)).toEqual(savesBefore.basketball);
       expect(await qaDb.researchSaves(volleyballId)).toEqual(savesBefore.volleyball);
@@ -1433,7 +1464,9 @@ test.describe("P3 QA 14-journey acceptance", () => {
       const footballId = await idFor(FOOTBALL.displayName);
       const footballBoards = await qaDb.boardSessions(footballId);
       expect(footballBoards.length, "the football athlete has a board").toBeGreaterThan(0);
-      expect((await tabB.request.get("/api/recruiting-board/resume")).status()).toBe(404);
+      const basketballResume = await tabB.request.get("/api/recruiting-board/resume");
+      expect(basketballResume.status()).toBe(200);
+      expect(await json<{ sessionId?: string | null }>(basketballResume)).toEqual({ sessionId: null });
       await selectFixtureAthleteIfNeeded(tabB, FOOTBALL.displayName);
       const footballResume = await tabB.request.get("/api/recruiting-board/resume");
       expect(footballResume.status()).toBe(200);
@@ -1564,7 +1597,10 @@ test.describe("P3 QA 14-journey acceptance", () => {
         await valueInput.focus();
         await page.keyboard.press("ControlOrMeta+a");
         await page.keyboard.press("Backspace");
-        await tabTo(page, "Save");
+        await expect(
+          page.getByRole("button", { name: "Save", exact: true }).filter({ visible: true }).first(),
+          "Save stays out of reach while the value is empty",
+        ).toBeDisabled();
         await page.keyboard.press("Enter");
         expect(await qaDb.observations(footballId, "height_in"), "an empty value saves nothing").toHaveLength(
           before,
@@ -1761,11 +1797,11 @@ test.describe("P3 QA 14-journey acceptance", () => {
       // 5. Withdrawing NIL Roster sharing. The product's contract: existing
       // private evidence stays stored; new updates are not attached until the
       // athlete connects again with a new pairing code.
-      await athlete.page.goto("/dashboard/intelligence", { waitUntil: "domcontentloaded" });
+      await athlete.page.goto("/dashboard/intelligence?tab=evidence", { waitUntil: "domcontentloaded" });
       await expectNoLoadOrDenial(athlete.page, "Intelligence before disconnect");
       const nilCard = athlete.page.locator('section[aria-labelledby="nil-roster-connection-heading"]');
-      await waitForReactHydration(nilCard);
       const disconnect = nilCard.getByRole("button", { name: "Disconnect", exact: true });
+      await waitForReactHydration(disconnect);
       await expect(disconnect, "a linked athlete can withdraw before any production delivery").toBeEnabled();
       await disconnect.click();
       await expect(nilCard.getByText("Disconnected", { exact: true })).toBeVisible({ timeout: 30_000 });

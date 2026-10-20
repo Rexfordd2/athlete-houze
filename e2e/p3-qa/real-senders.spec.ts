@@ -10,10 +10,12 @@
  * flow in Athlete Houze, so its delivery can only be held for review.
  */
 import { createHmac, randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import ts from "typescript";
 import {
   acceptanceRunIsRequired,
   expectNoLoadOrDenial,
@@ -54,13 +56,28 @@ function senderRepos(): string | null {
   return existsSync(nil) && existsSync(vanta) ? dir : null;
 }
 
+/**
+ * Each reporter is a single TypeScript ES module that imports only node:crypto.
+ * Transpile its unmodified source and import that, so the sender code under
+ * test is exactly what the sender repository ships.
+ */
+async function importSenderModule<T>(file: string): Promise<T> {
+  const source = readFileSync(file, "utf8");
+  expect(source, `${file} imports nothing but node built-ins`).not.toMatch(/from\s+["'](?!node:)/);
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    fileName: file,
+  });
+  const out = path.join(mkdtempSync(path.join(tmpdir(), "p3-qa-sender-")), `${path.basename(file, ".ts")}.mjs`);
+  writeFileSync(out, outputText);
+  return (await import(pathToFileURL(out).href)) as T;
+}
+
 async function loadReporters(dir: string): Promise<{ nil: NilReporter; vanta: VantaReporter }> {
-  const nil = (await import(
-    pathToFileURL(path.join(dir, "nil-biz-matcher/api/_lib/athleteHouzeReporter.ts")).href
-  )) as NilReporter;
-  const vanta = (await import(
-    pathToFileURL(path.join(dir, "Vanta/src/lib/athlete-houze-reporter.ts")).href
-  )) as VantaReporter;
+  const nil = await importSenderModule<NilReporter>(
+    path.join(dir, "nil-biz-matcher/api/_lib/athleteHouzeReporter.ts"),
+  );
+  const vanta = await importSenderModule<VantaReporter>(path.join(dir, "Vanta/src/lib/athlete-houze-reporter.ts"));
   return { nil, vanta };
 }
 
