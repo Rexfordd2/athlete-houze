@@ -29,6 +29,7 @@ import {
 import { createFreshAuthenticatedContextForExistingUser } from "../helpers/fresh-authenticated-context";
 import { formatOffenders, measureLayout } from "../helpers/measure-layout";
 import * as qaDb from "../helpers/p3-qa-db";
+import { plantLegacyResearchSave } from "../helpers/p3-qa-legacy-fixture";
 import {
   P3_QA_ATHLETES,
   P3_QA_JOURNEYS,
@@ -66,10 +67,20 @@ function athleteByKey(key: string): P3QaAthleteFixture {
 const FOOTBALL = athleteByKey("football");
 const BASKETBALL = athleteByKey("basketball");
 const VOLLEYBALL = athleteByKey("volleyball");
+const SOCCER = athleteByKey("soccer");
+const TRACK = athleteByKey("track");
 
 const athleteEmail = () => process.env.E2E_USER_A_EMAIL!.trim();
 const guardianEmail = () => process.env.E2E_USER_B_EMAIL!.trim();
 const coachEmail = () => process.env.E2E_USER_C_EMAIL!.trim();
+
+/** Soccer and track each onboard under their own synthetic athlete identity. */
+function personaEmail(fixture: P3QaAthleteFixture): string {
+  const name = fixture.key === "soccer" ? "E2E_USER_D_EMAIL" : "E2E_USER_E_EMAIL";
+  const email = process.env[name]?.trim();
+  if (!email) throw new Error(`${name} is required for the ${fixture.sport} setup journey.`);
+  return email;
+}
 
 function requireP3QaTarget(): void {
   const failure = p3QaBaseUrlFailure(process.env.PLAYWRIGHT_BASE_URL);
@@ -170,6 +181,22 @@ async function waitForPageContent(page: Page, path: string): Promise<void> {
   }
 }
 
+/** Press Tab until the named button has focus, and require it to be visible. */
+async function tabTo(page: Page, name: string): Promise<void> {
+  for (let presses = 0; presses < 25; presses += 1) {
+    const current = await page.evaluate(() => {
+      const element = document.activeElement as HTMLElement | null;
+      return element?.tagName === "BUTTON" ? element.innerText.trim() : null;
+    });
+    if (current === name) {
+      await expect(page.getByRole("button", { name, exact: true }).filter({ visible: true }).first()).toBeFocused();
+      return;
+    }
+    await page.keyboard.press("Tab");
+  }
+  throw new Error(`Tab never reached the ${name} button.`);
+}
+
 function expectCleanSession(session: Session, label: string): void {
   expect(session.problems, `${label}: no console errors, page errors, or 5xx`).toEqual([]);
 }
@@ -239,6 +266,18 @@ async function signOutFromSettings(page: Page): Promise<void> {
   await page.waitForURL((url) => url.pathname === "/", { timeout: 30_000 });
 }
 
+function footballBoardPayload() {
+  return buildRecruitingBoardPayload({
+    ...RECRUITING_INTAKE_DEFAULTS,
+    position: FOOTBALL.position,
+    gradYear: String(new Date().getUTCFullYear() + 1),
+    desiredLevels: ["college_fbs", "college_fcs", "college_d2"],
+    statesRegions: ["CA", "TX"],
+    academicGpaOptional: "3.5+",
+    urgency: "medium",
+  });
+}
+
 /** Resume this athlete's board, or build one through the authenticated route. */
 async function ensureBoard(page: Page): Promise<string> {
   const resume = await page.request.get("/api/recruiting-board/resume", {
@@ -249,15 +288,7 @@ async function ensureBoard(page: Page): Promise<string> {
     if (body.sessionId) return body.sessionId;
   }
   const build = await page.request.post("/api/recruiting-board/build", {
-    data: buildRecruitingBoardPayload({
-      ...RECRUITING_INTAKE_DEFAULTS,
-      position: FOOTBALL.position,
-      gradYear: String(new Date().getUTCFullYear() + 1),
-      desiredLevels: ["college_fbs", "college_fcs", "college_d2"],
-      statesRegions: ["CA", "TX"],
-      academicGpaOptional: "3.5+",
-      urgency: "medium",
-    }),
+    data: footballBoardPayload(),
     headers: { Accept: "application/json" },
   });
   expect(build.status(), "authenticated board build").toBe(202);
@@ -425,6 +456,60 @@ test.describe("P3 QA 14-journey acceptance", () => {
     } finally {
       await session.context.close();
     }
+
+    // Soccer and track and field are primary sports in their own onboarding,
+    // each by a separate athlete identity; basketball and volleyball follow in
+    // the guardian journey.
+    for (const fixture of [SOCCER, TRACK]) {
+      const email = personaEmail(fixture);
+      const own = await signIn(browser, email);
+      try {
+        await own.page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+        await own.page.waitForURL(/\/dashboard\/setup/, { timeout: 30_000 });
+        const ownForm = own.page.locator('[data-testid="canonical-setup-form"]');
+        await waitForReactHydration(ownForm);
+        await expect(ownForm).toHaveAttribute("data-mode", "create");
+        await fillSetupIntake(own.page, fixture.displayName, {
+          code: fixture.sport,
+          position: fixture.position,
+          classification: "adult",
+        });
+        await ownForm
+          .getByRole("checkbox", { name: "I acknowledge the Privacy and Terms notices" })
+          .check();
+        await own.page.getByRole("button", { name: "Create Athlete Profile" }).click();
+        await own.page.waitForURL(/\/dashboard(?!\/setup)/, { timeout: 60_000 });
+        expect(await activeAthleteName(own.page)).toBe(fixture.displayName);
+
+        const [stored] = await qaDb.athletesByName(fixture.displayName);
+        expect(stored, `${fixture.sport} is the stored primary sport`).toMatchObject({
+          primary_sport: fixture.sport,
+          position_code: fixture.position,
+          classification: "adult",
+        });
+        expect(await qaDb.additionalSports(stored!.id)).toEqual([]);
+        const ownUserId = await userIdFor(email);
+        expect(await qaDb.relationshipsForUser(ownUserId)).toEqual([
+          { athlete_id: stored!.id, relationship_type: "athlete_self", status: "active" },
+        ]);
+
+        await own.page.goto("/dashboard/athlete-graph?tab=profile", { waitUntil: "domcontentloaded" });
+        await expectNoLoadOrDenial(own.page, `${fixture.sport} Graph profile`);
+        const sportFact = own.page
+          .locator("dl div")
+          .filter({ has: own.page.locator("dt", { hasText: /^Sport$/ }) })
+          .locator("dd")
+          .first();
+        await expect(sportFact).toHaveText(fixture.sport === "soccer" ? /soccer/i : /track/i);
+        await expect(sportFact).not.toHaveText(/football/i);
+        await own.page.goto("/dashboard/setup", { waitUntil: "domcontentloaded" });
+        await expect(own.page).not.toHaveURL(/\/dashboard\/setup/);
+        expectCleanSession(own, `${fixture.sport} athlete setup`);
+      } finally {
+        await own.context.close();
+      }
+    }
+    expect(await qaDb.athletesByName(FOOTBALL.displayName), "the first athlete is untouched").toHaveLength(1);
   });
 
   test(P3_QA_JOURNEYS[1]!.title, async ({ browser }) => {
@@ -828,11 +913,35 @@ test.describe("P3 QA 14-journey acceptance", () => {
         .locator('[data-football-status="verified_active"][data-institution-public-key]')
         .first();
       const publicKey = (await firstRow.getAttribute("data-institution-public-key"))!;
-      await firstRow.getByRole("button", { name: "Add to shortlist", exact: true }).click();
+
+      // A pre-scoping save of this same program by this account (null athlete).
+      const ownerId = await userIdFor(athleteEmail());
+      await plantLegacyResearchSave({ userId: ownerId, institutionPublicKey: publicKey, listKind: "shortlist" });
+      const legacyBefore = await qaDb.legacyResearchSaves(ownerId);
+      expect(legacyBefore).toEqual([
+        { institution_public_key: publicKey, list_kind: "shortlist", athlete_id: null },
+      ]);
+      const beforeSave = await json<{ saves?: unknown[] }>(
+        await page.request.get(`/api/college-universe/research-saves?athleteId=${athleteId}`),
+      );
+      expect(beforeSave.saves ?? [], "a legacy row is never returned for the active athlete").toEqual([]);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(page.locator('[data-college-directory="ready"]')).toBeVisible({ timeout: 60_000 });
+      const row = page.locator(`[data-institution-public-key="${publicKey}"]`).first();
+      await expect(
+        row.getByRole("button", { name: "Add to shortlist", exact: true }),
+        "the legacy save does not mark this athlete's program as saved",
+      ).toBeVisible();
+
+      await row.getByRole("button", { name: "Add to shortlist", exact: true }).click();
       await expect(page.getByText(/added to football shortlist/i).first()).toBeVisible();
       expect(await qaDb.researchSaves(athleteId)).toEqual([
         { institution_public_key: publicKey, list_kind: "shortlist" },
       ]);
+      expect(
+        await qaDb.legacyResearchSaves(ownerId),
+        "the legacy row is not reassigned to the active athlete",
+      ).toEqual(legacyBefore);
 
       // Idempotent: the same save again does not add a row.
       const repeat = await page.request.post("/api/college-universe/research-saves", {
@@ -894,6 +1003,11 @@ test.describe("P3 QA 14-journey acceptance", () => {
         waitUntil: "domcontentloaded",
       });
       await expect(page.getByText(/nothing saved here yet/i).first()).toBeVisible();
+      await expect(
+        page.locator(`a[href*="${encodeURIComponent(publicKey)}"]`),
+        "the legacy shortlist row is not shown after the athlete's own save is removed",
+      ).toHaveCount(0);
+      expect(await qaDb.legacyResearchSaves(ownerId)).toEqual(legacyBefore);
       expectCleanSession(session, "fitmap");
     } finally {
       await session.context.close();
@@ -953,6 +1067,40 @@ test.describe("P3 QA 14-journey acceptance", () => {
           `/api/recruiting-board/${encodeURIComponent(sessionId)}`,
         );
         expect([403, 404], "another family cannot read this board").toContain(foreign.status());
+
+        // Football is the only sport the board matcher covers. A basketball
+        // athlete gets no board, Best 25, or football program status as matches.
+        const basketballId = await idFor(BASKETBALL.displayName);
+        await guardian.page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+        await selectFixtureAthleteIfNeeded(guardian.page, BASKETBALL.displayName);
+        const refused = await guardian.page.request.post("/api/recruiting-board/build", {
+          data: footballBoardPayload(),
+          headers: { Accept: "application/json" },
+        });
+        expect(refused.status(), "a non-football board build is refused").toBe(409);
+        expect((await json<{ code?: string }>(refused)).code).toBe("SPORT_NOT_SUPPORTED");
+        expect(await qaDb.boardSessions(basketballId), "no board row for basketball").toEqual([]);
+        expect((await guardian.page.request.get("/api/recruiting-board/resume")).status()).toBe(404);
+
+        await guardian.page.goto("/dashboard/recruiting-board", { waitUntil: "domcontentloaded" });
+        await expectNoLoadOrDenial(guardian.page, "basketball Recruiting Board");
+        await expect(guardian.page.getByTestId("recruiting-board-sport-unsupported")).toBeVisible({
+          timeout: 30_000,
+        });
+        await expect(guardian.page.getByText("Football recruiting is supported today.")).toHaveCount(0);
+        await expect(guardian.page.getByRole("heading", { name: "Best 25 Board" })).toHaveCount(0);
+        expect(guardian.page.url()).not.toContain("session=");
+
+        await guardian.page.goto("/dashboard/recruiting-fitmap/colleges", { waitUntil: "domcontentloaded" });
+        await expectNoLoadOrDenial(guardian.page, "basketball FitMap colleges");
+        await expect(guardian.page.locator('[data-college-directory="ready"]')).toBeVisible({ timeout: 60_000 });
+        await expect(guardian.page.getByText(/matching colleges/i).first()).toBeVisible();
+        await expect(
+          guardian.page.locator("main").getByText(/^Verified active$/i),
+          "football program status is not shown to a basketball athlete as a match",
+        ).toHaveCount(0);
+        await expect(guardian.page.getByText(/football shortlist/i)).toHaveCount(0);
+        expectCleanSession(guardian, "non-football recruiting");
       } finally {
         await guardian.context.close();
       }
@@ -1217,6 +1365,82 @@ test.describe("P3 QA 14-journey acceptance", () => {
       await expect(tabA.getByText(/is now on the Evidence tab as self-reported/i)).toBeVisible();
       expect((await qaDb.observations(basketballId, "height_in")).map((row) => Number(row.value_number))).toContain(67);
       expect((await qaDb.observations(volleyballId, "height_in")).length).toBe(volleyballBefore);
+
+      // A save delayed across a switch made in another tab is refused, not re-scoped.
+      await tabA.goto("/dashboard/recruiting-fitmap/colleges", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(tabA, "FitMap colleges before the delayed save");
+      await expect(tabA.locator('[data-college-directory="ready"]')).toBeVisible({ timeout: 60_000 });
+      const delayedRow = tabA
+        .locator("[data-institution-public-key]")
+        .filter({ has: tabA.getByRole("button", { name: "Save for research", exact: true }) })
+        .first();
+      const delayedKey = (await delayedRow.getAttribute("data-institution-public-key"))!;
+      const savesBefore = {
+        basketball: await qaDb.researchSaves(basketballId),
+        volleyball: await qaDb.researchSaves(volleyballId),
+      };
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      let held!: () => void;
+      const isHeld = new Promise<void>((resolve) => (held = resolve));
+      await tabA.route("**/api/college-universe/research-saves", async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        held();
+        await released;
+        await route.continue();
+      });
+      const delayedResponse = tabA.waitForResponse(
+        (response) =>
+          response.url().includes("/api/college-universe/research-saves") &&
+          response.request().method() === "POST",
+      );
+      await delayedRow.getByRole("button", { name: "Save for research", exact: true }).click();
+      await isHeld;
+      await tabB.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      await selectFixtureAthleteIfNeeded(tabB, VOLLEYBALL.displayName);
+      expect((await qaDb.userByEmail(guardianEmail()))?.active_athlete_id).toBe(volleyballId);
+      release();
+      expect((await delayedResponse).status(), "the delayed save is refused as stale").toBe(409);
+      await expect(tabA.getByText(/Nothing was marked saved/i).first()).toBeVisible();
+      await tabA.unroute("**/api/college-universe/research-saves");
+      expect(await qaDb.researchSaves(basketballId)).toEqual(savesBefore.basketball);
+      expect(await qaDb.researchSaves(volleyballId)).toEqual(savesBefore.volleyball);
+
+      // Two tabs saving the same program at the same moment store one row.
+      await tabA.reload({ waitUntil: "domcontentloaded" });
+      expect(await activeAthleteName(tabA)).toBe(VOLLEYBALL.displayName);
+      const concurrent = await Promise.all(
+        [tabA, tabB].map((tab) =>
+          tab.request.post("/api/college-universe/research-saves", {
+            data: { athleteId: volleyballId, institutionPublicKey: delayedKey, listKind: "research" },
+          }),
+        ),
+      );
+      expect(concurrent.map((response) => response.status())).toEqual([200, 200]);
+      expect(
+        (await Promise.all(concurrent.map((response) => json<{ created?: boolean }>(response))))
+          .map((body) => body.created)
+          .sort(),
+        "exactly one of the two simultaneous saves created the row",
+      ).toEqual([false, true]);
+      expect(
+        (await qaDb.researchSaves(volleyballId)).filter((row) => row.institution_public_key === delayedKey),
+      ).toEqual([{ institution_public_key: delayedKey, list_kind: "research" }]);
+      expect(await qaDb.researchSaves(basketballId)).toEqual(savesBefore.basketball);
+
+      // Board resume follows the active athlete, even when this account may
+      // also read the football athlete's board.
+      const footballId = await idFor(FOOTBALL.displayName);
+      const footballBoards = await qaDb.boardSessions(footballId);
+      expect(footballBoards.length, "the football athlete has a board").toBeGreaterThan(0);
+      expect((await tabB.request.get("/api/recruiting-board/resume")).status()).toBe(404);
+      await selectFixtureAthleteIfNeeded(tabB, FOOTBALL.displayName);
+      const footballResume = await tabB.request.get("/api/recruiting-board/resume");
+      expect(footballResume.status()).toBe(200);
+      expect(footballBoards.map((row) => row.id)).toContain(
+        (await json<{ sessionId?: string }>(footballResume)).sessionId,
+      );
+      await selectFixtureAthleteIfNeeded(tabB, BASKETBALL.displayName);
       expectCleanSession(session, "switching athletes");
     } finally {
       await session.context.close();
@@ -1274,6 +1498,7 @@ test.describe("P3 QA 14-journey acceptance", () => {
   });
 
   test(P3_QA_JOURNEYS[12]!.title, async ({ browser }) => {
+    const footballId = await idFor(FOOTBALL.displayName);
     const session = await signIn(browser, athleteEmail());
     const { page } = session;
     try {
@@ -1327,6 +1552,31 @@ test.describe("P3 QA 14-journey acceptance", () => {
         await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
         await waitForPageContent(page, "/dashboard");
         await page.screenshot({ path: `${ARTIFACT_DIR}/home-${viewport.width}.png`, fullPage: false });
+
+        // A form completed by keyboard alone: an empty value is refused, a typed one is stored.
+        const inches = 60 + VIEWPORTS.indexOf(viewport);
+        await page.goto("/dashboard/athlete-graph?tab=profile", { waitUntil: "domcontentloaded" });
+        await waitForPageContent(page, "/dashboard/athlete-graph");
+        await expectNoLoadOrDenial(page, `Graph form at ${viewport.width}`);
+        const before = (await qaDb.observations(footballId, "height_in")).length;
+        const valueInput = page.getByLabel("Value", { exact: true });
+        await waitForReactHydration(valueInput);
+        await valueInput.focus();
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.press("Backspace");
+        await tabTo(page, "Save");
+        await page.keyboard.press("Enter");
+        expect(await qaDb.observations(footballId, "height_in"), "an empty value saves nothing").toHaveLength(
+          before,
+        );
+        await valueInput.focus();
+        await page.keyboard.type(String(inches));
+        await tabTo(page, "Save");
+        await page.keyboard.press("Enter");
+        await expect(page.getByText(/is now on the Evidence tab as self-reported/i)).toBeVisible();
+        const stored = await qaDb.observations(footballId, "height_in");
+        expect(stored, `the keyboard save at ${viewport.width} is stored once`).toHaveLength(before + 1);
+        expect(Number(stored.at(-1)!.value_number)).toBe(inches);
       }
       expectCleanSession(session, "responsive navigation");
     } finally {
@@ -1440,6 +1690,25 @@ test.describe("P3 QA 14-journey acceptance", () => {
       });
       expect(forged.status(), "a forged signature is refused").toBe(401);
 
+      // A valid signature cannot buy a production label from a nonproduction receiver.
+      const claimEventId = `p3qa-nil-claim-${randomUUID()}`;
+      const claimReport = nilReport
+        .replaceAll(nilEventId, claimEventId)
+        .replace('"sourceEnvironment":"test"', '"sourceEnvironment":"production"');
+      expect(claimReport).toContain('"sourceEnvironment":"production"');
+      const claimed = await athlete.page.request.post("/api/app-reports", {
+        headers: { ...signReport(claimReport), "x-ah-source": "nil_roster" },
+        data: claimReport,
+      });
+      expect(claimed.status(), "a signed production claim is stored").toBe(201);
+      expect(await qaDb.appReportsByEvent(claimEventId)).toEqual([
+        expect.objectContaining({
+          athlete_id: footballId,
+          source_environment: expect.not.stringMatching(/^production$/),
+          claimed_source_environment: "production",
+        }),
+      ]);
+
       // 4. The athlete sees it in Intelligence; the other family sees nothing.
       await athlete.page.goto("/dashboard/intelligence", { waitUntil: "domcontentloaded" });
       await expectNoLoadOrDenial(athlete.page, "Intelligence");
@@ -1488,6 +1757,68 @@ test.describe("P3 QA 14-journey acceptance", () => {
       await expect(guardian.page.getByText("P3 QA NIL readiness")).toHaveCount(0);
       expect(await qaDb.appReports(basketballId, "nil_roster")).toEqual([]);
       expect(await qaDb.appReports(basketballId, "gamespeed")).toEqual([]);
+
+      // 5. Withdrawing NIL Roster sharing. The product's contract: existing
+      // private evidence stays stored; new updates are not attached until the
+      // athlete connects again with a new pairing code.
+      await athlete.page.goto("/dashboard/intelligence", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(athlete.page, "Intelligence before disconnect");
+      const nilCard = athlete.page.locator('section[aria-labelledby="nil-roster-connection-heading"]');
+      await waitForReactHydration(nilCard);
+      const disconnect = nilCard.getByRole("button", { name: "Disconnect", exact: true });
+      await expect(disconnect, "a linked athlete can withdraw before any production delivery").toBeEnabled();
+      await disconnect.click();
+      await expect(nilCard.getByText("Disconnected", { exact: true })).toBeVisible({ timeout: 30_000 });
+      await expect(nilCard.getByText(/Existing private evidence stays stored/)).toBeVisible();
+      await expect(disconnect).toBeDisabled();
+      expect(await qaDb.externalIdentities(footballId, "nil_roster")).toEqual([
+        expect.objectContaining({ external_athlete_id: externalAthleteId, status: "disconnected" }),
+      ]);
+
+      const afterEventId = `p3qa-nil-after-${randomUUID()}`;
+      const afterReport = nilReport.replaceAll(nilEventId, afterEventId);
+      const afterDisconnect = await athlete.page.request.post("/api/app-reports", {
+        headers: { ...signReport(afterReport), "x-ah-source": "nil_roster" },
+        data: afterReport,
+      });
+      expect(afterDisconnect.status(), "a delivery after withdrawal is held, not attached").toBe(202);
+      expect(await json<{ athleteId?: string | null; identityStatus?: string }>(afterDisconnect)).toMatchObject({
+        athleteId: null,
+        identityStatus: "unresolved",
+      });
+      expect(await qaDb.appReportsByEvent(afterEventId)).toEqual([
+        expect.objectContaining({ athlete_id: null, identity_status: "unresolved" }),
+      ]);
+      const replayAfter = await athlete.page.request.post("/api/app-reports", {
+        headers: { ...signReport(nilReport), "x-ah-source": "nil_roster" },
+        data: nilReport,
+      });
+      expect(replayAfter.status(), "replaying stored evidence stays a duplicate").toBe(200);
+      expect(await qaDb.appReportsByEvent(nilEventId)).toEqual([
+        expect.objectContaining({ athlete_id: footballId }),
+      ]);
+      const reuse = await athlete.page.request.post("/api/integrations/nil-roster/complete-link", {
+        headers: { ...signReport(linkBody), "x-ah-source": "nil_roster" },
+        data: linkBody,
+      });
+      expect(reuse.status(), "the used pairing code cannot reconnect").not.toBe(200);
+      expect((await qaDb.externalIdentities(footballId, "nil_roster")).map((row) => row.status)).toEqual([
+        "disconnected",
+      ]);
+
+      await athlete.page.goto("/dashboard/intelligence?tab=evidence", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(athlete.page, "Intelligence evidence after disconnect");
+      await expect(athlete.page.locator(`[data-source-record="${nilEventId}"]`)).toHaveCount(1, {
+        timeout: 30_000,
+      });
+      await expect(athlete.page.locator(`[data-source-record="${afterEventId}"]`)).toHaveCount(0);
+      const listedAfter = JSON.stringify(
+        (await json<{ reports?: unknown[] }>(
+          await athlete.page.request.get(`/api/app-reports?athleteId=${footballId}`),
+        )).reports ?? [],
+      );
+      expect(listedAfter).toContain(nilEventId);
+      expect(listedAfter).not.toContain(afterEventId);
       expectCleanSession(athlete, "intelligence athlete");
       expectCleanSession(guardian, "intelligence guardian");
     } finally {

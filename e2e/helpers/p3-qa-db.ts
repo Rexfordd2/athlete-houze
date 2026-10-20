@@ -148,6 +148,15 @@ export async function researchSaves(athleteId: string) {
   `;
 }
 
+/** Saves stored before athlete scoping (null athlete id) for one account. */
+export async function legacyResearchSaves(userId: string) {
+  return sql()<{ institution_public_key: string; list_kind: string; athlete_id: string | null }[]>`
+    select s.institution_public_key, s.list_kind, s.athlete_id
+    from college_universe_research_saves s join users u on u.clerk_subject = s.owner_subject
+    where u.id = ${userId} and s.athlete_id is null order by s.created_at
+  `;
+}
+
 export async function boardSessions(athleteId: string) {
   return sql()<{ id: string; status: string; authenticated_owner_user_id: string | null }[]>`
     select id, status, authenticated_owner_user_id from recruiting_board_sessions
@@ -203,7 +212,24 @@ export async function appReports(athleteId: string | null, sourceApp: string) {
 }
 
 export async function appReportsByEvent(eventId: string) {
-  return sql()<{ id: string; athlete_id: string | null; identity_status: string }[]>`
-    select id, athlete_id, identity_status from app_reports where event_id = ${eventId}
+  return sql()<
+    {
+      id: string;
+      athlete_id: string | null;
+      identity_status: string;
+      source_environment: string;
+      claimed_source_environment: string | null;
+    }[]
+  >`
+    select id, athlete_id, identity_status, source_environment,
+      provenance->>'claimedSourceEnvironment' as claimed_source_environment
+    from app_reports where event_id = ${eventId}
+  `;
+}
+
+export async function externalIdentities(athleteId: string, sourceApp: string) {
+  return sql()<{ external_athlete_id: string; status: string; disconnected_at: Date | null }[]>`
+    select external_athlete_id, status, disconnected_at from athlete_external_identities
+    where athlete_id = ${athleteId} and source_app = ${sourceApp} order by created_at
   `;
 }
