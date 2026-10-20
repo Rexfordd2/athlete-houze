@@ -43,8 +43,9 @@ export async function GET(request: Request) {
         (owner
           ? ownedLatest
           : await findLatestSessionIdForAuthenticatedOwner(user.id)) ?? undefined;
+      // "No board yet" is a normal state for a signed-in account, not a missing resource.
       if (!sessionId) {
-        return NextResponse.json({ error: "Not found" }, { status: 404 });
+        return NextResponse.json({ sessionId: null });
       }
     } catch (error) {
       return ownershipErrorResponse(error);
