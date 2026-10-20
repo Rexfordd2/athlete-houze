@@ -18,8 +18,15 @@
  * the heavy football Server Action module graph that previously caused Worker 503s.
  */
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
-import { NextResponse } from "next/server";
-import type { NextFetchEvent, NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import type { NextFetchEvent } from "next/server";
+import {
+  clerkCookieSuffix,
+  devBrowserCopyCookie,
+  isDevelopmentPublishableKey,
+  repairDevBrowserCookies,
+  type DevBrowserCookieRepair,
+} from "@/lib/auth/clerk-dev-browser-cookies";
 import {
   isEcosystemHandoffAcceptancePath,
   previewAcceptanceSurfaceEnabled,
@@ -353,12 +360,45 @@ export default function middleware(request: NextRequest, event: NextFetchEvent) 
     return nextWithBetaRobots(request);
   }
 
-  const result = clerkEdgeMiddleware(request, event);
-  return Promise.resolve(result).then((response) => {
+  return withRepairedDevBrowser(request).then(async ({ clerkRequest, repair }) => {
+    const response = await clerkEdgeMiddleware(clerkRequest, event);
     const nextResponse = response ?? NextResponse.next();
+    if (repair?.refreshCopy && repair.currentToken) {
+      nextResponse.headers.append(
+        "Set-Cookie",
+        devBrowserCopyCookie(repair.currentToken, request.nextUrl.protocol === "https:"),
+      );
+    }
     attachPrivateNoStoreIfNeeded(request, nextResponse);
     return withBetaRobotsTag(request, nextResponse as NextResponse);
   });
+}
+
+let devBrowserCookieSuffix: Promise<string> | null = null;
+
+/**
+ * Development Clerk keys only: restore a dev-browser cookie that Clerk's
+ * browser SDK is mid-way through rewriting, so the request is not treated as
+ * a new browser and signed out. See `clerk-dev-browser-cookies.ts`.
+ */
+async function withRepairedDevBrowser(
+  request: NextRequest,
+): Promise<{ clerkRequest: NextRequest; repair: DevBrowserCookieRepair | null }> {
+  const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() ?? "";
+  if (!isDevelopmentPublishableKey(publishableKey)) {
+    return { clerkRequest: request, repair: null };
+  }
+  devBrowserCookieSuffix ??= clerkCookieSuffix(publishableKey);
+  const repair = repairDevBrowserCookies(
+    request.headers.get("cookie"),
+    await devBrowserCookieSuffix,
+  );
+  if (repair.repaired === "none") {
+    return { clerkRequest: request, repair };
+  }
+  const headers = new Headers(request.headers);
+  headers.set("cookie", repair.cookieHeader);
+  return { clerkRequest: new NextRequest(request, { headers }), repair };
 }
 
 export const config = {

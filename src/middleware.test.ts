@@ -61,7 +61,7 @@ describe("Clerk middleware coverage for public football flow", () => {
   it("exports clerkMiddleware as the interception entry point", () => {
     expect(source).toContain("clerkMiddleware");
     expect(source).toMatch(/export default function middleware/);
-    expect(defaultMiddlewareBody).toContain("clerkEdgeMiddleware(request, event)");
+    expect(defaultMiddlewareBody).toContain("clerkEdgeMiddleware(clerkRequest, event)");
     expect(defaultMiddlewareBody).toContain("attachPrivateNoStoreIfNeeded");
   });
 
@@ -135,7 +135,7 @@ describe("Clerk middleware coverage for public football flow", () => {
     expect(claimRoute).toContain("claimAndSaveFootballBoard");
     expect(source).toContain("isRecruitingBoardClaimSave");
     expect(source).toContain("/api/ownership/claim-save");
-    expect(defaultMiddlewareBody).toContain("clerkEdgeMiddleware(request, event)");
+    expect(defaultMiddlewareBody).toContain("clerkEdgeMiddleware(clerkRequest, event)");
     expect(defaultMiddlewareBody).toContain("attachPrivateNoStoreIfNeeded");
     expect(defaultMiddlewareBody).not.toMatch(
       /isPublicFootballPage[\s\S]*NextResponse\.next\(\)/,
@@ -172,7 +172,7 @@ describe("Clerk middleware coverage for public football flow", () => {
 
   it("covers /football server-action POST requests via default middleware path", () => {
     expect(source).toContain('"/football"');
-    expect(defaultMiddlewareBody).toContain("clerkEdgeMiddleware(request, event)");
+    expect(defaultMiddlewareBody).toContain("clerkEdgeMiddleware(clerkRequest, event)");
     expect(defaultMiddlewareBody).toContain("attachPrivateNoStoreIfNeeded");
     expect(defaultMiddlewareBody).not.toMatch(
       /isPublicFootballPage[\s\S]*NextResponse\.next\(\)/,
@@ -242,7 +242,7 @@ describe("Clerk middleware coverage for public football flow", () => {
     expect(headers).toContain("Cloudflare-CDN-Cache-Control");
     expect(defaultMiddlewareBody).toContain("nextWithBetaRobots");
     expect(defaultMiddlewareBody).toContain("attachPrivateNoStoreIfNeeded");
-    expect(defaultMiddlewareBody).toContain("clerkEdgeMiddleware(request, event)");
+    expect(defaultMiddlewareBody).toContain("clerkEdgeMiddleware(clerkRequest, event)");
   });
 
   it("excludes static assets from matcher", () => {

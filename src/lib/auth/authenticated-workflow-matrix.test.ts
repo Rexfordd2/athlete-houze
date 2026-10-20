@@ -226,7 +226,7 @@ describe("authenticated workflow repair matrix", () => {
     expect(PRIVATE_NO_STORE_HEADERS["CDN-Cache-Control"]).toContain("no-store");
     expect(PRIVATE_NO_STORE_HEADERS["Cloudflare-CDN-Cache-Control"]).toBe("no-store");
     expect(readRepo("src/middleware.ts")).toContain("attachPrivateNoStoreIfNeeded");
-    expect(readRepo("src/middleware.ts")).toContain("clerkEdgeMiddleware(request, event)");
+    expect(readRepo("src/middleware.ts")).toContain("clerkEdgeMiddleware(clerkRequest, event)");
   });
 
   it("14. Recruiting FitMap still uses the published football universe", () => {
