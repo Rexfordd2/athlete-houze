@@ -666,12 +666,14 @@ test.describe("P3 QA 14-journey acceptance", () => {
         { athlete_id: footballId, relationship_type: "coach", status: "active" },
       ]);
 
-      // The permitted read: the server resolves the coach to the one athlete, as coach.
+      // The setup journey is outside the coach ceiling: the context endpoint hides the athlete.
       const context = await coach.page.request.get("/api/athlete-context");
-      expect(context.status(), "coach athlete context").toBe(200);
-      expect(await json<{ athleteId?: string; role?: string }>(context)).toMatchObject({
-        athleteId: footballId,
-        role: "member",
+      expect(context.status(), "coach athlete context").toBe(404);
+      expect(await json<Record<string, unknown>>(context)).toMatchObject({
+        status: "FORBIDDEN",
+        athleteId: null,
+        role: null,
+        profile: null,
       });
 
       const offered = await offeredToolNames(coach.page);
