@@ -1,6 +1,7 @@
 /**
  * Preview DB integration: claim on Neon HTTP (Workers driver path).
- * Skips unless PREVIEW_DATABASE_ASSERTION=confirmed_non_production.
+ * Skips unless PREVIEW_DATABASE_ASSERTION=confirmed_non_production and
+ * DATABASE_URL points at a Neon host; the HTTP driver cannot reach plain Postgres.
  */
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
@@ -24,7 +25,15 @@ vi.mock("@clerk/nextjs/server", () => ({
 
 const previewReady =
   process.env.PREVIEW_DATABASE_ASSERTION === "confirmed_non_production" &&
-  Boolean(process.env.DATABASE_URL?.trim());
+  isNeonHost(process.env.DATABASE_URL);
+
+function isNeonHost(url: string | undefined): boolean {
+  try {
+    return new URL(url?.trim() ?? "").hostname.endsWith(".neon.tech");
+  } catch {
+    return false;
+  }
+}
 
 describe.skipIf(!previewReady)("preview Neon HTTP claim integration", () => {
   beforeAll(() => {
