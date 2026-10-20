@@ -22,6 +22,7 @@ import {
   recordIntelligenceMetric,
 } from "./observability";
 import { extractSignalsFromReport, persistAthleteSignals } from "@/lib/integrations";
+import { effectiveSourceEnvironment } from "./receiver-environment";
 
 export type IngestResult =
   | {
@@ -187,6 +188,11 @@ export async function ingestAppReport(
     recordIntelligenceMetric("events_quarantined");
   }
 
+  const environment = effectiveSourceEnvironment(data.sourceEnvironment);
+  const provenance = environment.capped
+    ? { ...(data.provenance as Record<string, unknown>), claimedSourceEnvironment: data.sourceEnvironment }
+    : (data.provenance as Record<string, unknown>);
+
   const [inserted] = await db
     .insert(appReports)
     .values({
@@ -194,7 +200,7 @@ export async function ingestAppReport(
       eventId: data.eventId,
       eventType: data.eventType,
       sourceApp: data.sourceApp,
-      sourceEnvironment: data.sourceEnvironment,
+      sourceEnvironment: environment.stored,
       externalAthleteId: data.externalAthleteId,
       athleteId,
       identityStatus,
@@ -203,7 +209,7 @@ export async function ingestAppReport(
       idempotencyKey: data.idempotencyKey,
       payload: data.payload as Record<string, unknown>,
       units: data.units,
-      provenance: data.provenance as Record<string, unknown>,
+      provenance,
       confidence: data.confidence as Record<string, unknown>,
       consent: data.consent as Record<string, unknown>,
       rawBodyHash: bodyHash,
