@@ -169,7 +169,9 @@ export function NilRosterConnectionCard({
               type="button"
               className="inline-flex min-h-11 items-center rounded-sm border border-white/20 px-4 font-hud text-xs uppercase tracking-wider text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:opacity-50"
               onClick={disconnect}
-              disabled={pending || connection.status === "not_connected"}
+              disabled={
+                pending || !connection.externalAthleteId || connection.status === "disconnected"
+              }
             >
               Disconnect
             </button>
