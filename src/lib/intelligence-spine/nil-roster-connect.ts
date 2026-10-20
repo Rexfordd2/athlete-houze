@@ -226,7 +226,9 @@ export function classifyNilReportEnrollment(report: {
   payload: Record<string, unknown>;
   sourceEnvironment: string;
 }): "canary" | "production" {
-  return isNilCanaryReport(report) ? "canary" : "production";
+  return report.sourceEnvironment === "production" && !isNilCanaryReport(report)
+    ? "production"
+    : "canary";
 }
 
 export async function loadNilRosterConnectionView(

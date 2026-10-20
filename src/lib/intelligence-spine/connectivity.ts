@@ -26,11 +26,28 @@ export type SourceConnectivity = {
   reason: string;
 };
 
+const LIVE_STALE_MS = 14 * 24 * 60 * 60 * 1000;
+
 function ingestCredentialsConfigured(): boolean {
   return Boolean(
     process.env.APP_REPORT_TOKEN?.trim() ||
       process.env.APP_REPORT_HMAC_SECRET?.trim(),
   );
+}
+
+/**
+ * Only a production sender's non-synthetic delivery can make a source
+ * Connected. Local, test, staging and preview senders, canary identities and
+ * payloads flagged `synthetic_test_data` are still stored and shown as
+ * evidence, but never as a connection.
+ */
+export function isLiveSourceDelivery(report: {
+  sourceEnvironment?: string | null;
+  externalAthleteId?: string | null;
+  payload?: Record<string, unknown> | null;
+}): boolean {
+  if (report.sourceEnvironment !== "production") return false;
+  return !isNilCanaryReport(report);
 }
 
 export type SourceConnectionHint = {
@@ -55,6 +72,8 @@ export function buildSourceConnectivity(opts: {
     reportCount: number;
     lastSuccessAt: string | null;
     stale: boolean;
+    liveReportCount?: number;
+    liveLastSuccessAt?: string | null;
   }>;
   credentialsConfigured?: boolean;
   nilRosterConfigured?: boolean;
@@ -81,6 +100,9 @@ export function buildSourceConnectivity(opts: {
     const reportCount = sync?.reportCount ?? 0;
     const lastSuccessAt = sync?.lastSuccessAt ?? null;
     const stale = sync?.stale ?? true;
+    const liveReportCount = sync?.liveReportCount ?? 0;
+    const nonproductionOnly = reportCount > 0 && liveReportCount === 0;
+    const nonproductionReason = `${def.label} evidence on file came from a nonproduction or synthetic sender. It is shown as evidence but never marks ${def.label} Connected.`;
     const connection = opts.connections?.find((c) => c.sourceApp === def.sourceApp);
 
     if (def.sourceApp === "athlete_houze") {
@@ -128,6 +150,16 @@ export function buildSourceConnectivity(opts: {
           stale: true,
           reason:
             "No linked GameSpeed completed-round report for this athlete. Synced requires confirmed ingestion attached to the correct athlete.",
+        };
+      }
+      if (nonproductionOnly) {
+        return {
+          ...def,
+          status: "Not connected",
+          reportCount,
+          lastSuccessAt,
+          stale: true,
+          reason: nonproductionReason,
         };
       }
     }
@@ -231,13 +263,27 @@ export function buildSourceConnectivity(opts: {
       };
     }
 
+    if (nonproductionOnly) {
+      return {
+        ...def,
+        status: "Not connected",
+        reportCount,
+        lastSuccessAt,
+        stale: true,
+        reason: nonproductionReason,
+      };
+    }
+
+    const liveLastSuccessAt = sync?.liveLastSuccessAt ?? lastSuccessAt;
+    const liveStale =
+      !liveLastSuccessAt || Date.now() - new Date(liveLastSuccessAt).getTime() > LIVE_STALE_MS;
     return {
       ...def,
-      status: stale ? "Connected" : "Connected",
-      reportCount,
-      lastSuccessAt,
-      stale,
-      reason: stale
+      status: "Connected",
+      reportCount: liveReportCount,
+      lastSuccessAt: liveLastSuccessAt,
+      stale: liveStale,
+      reason: liveStale
         ? "Source previously delivered evidence, but the freshest linked report is older than the stale window."
         : "Linked reports present for this athlete.",
     };

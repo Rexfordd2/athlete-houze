@@ -18,6 +18,7 @@ import {
 import type { StakeholderRole } from "./contract";
 import {
   buildSourceConnectivity,
+  isLiveSourceDelivery,
   type SourceConnectivity,
 } from "./connectivity";
 import {
@@ -45,6 +46,9 @@ export type SyncStatus = {
   lastSuccessAt: string | null;
   reportCount: number;
   stale: boolean;
+  /** Deliveries that can count toward Connected. See `isLiveSourceDelivery`. */
+  liveReportCount: number;
+  liveLastSuccessAt: string | null;
 };
 
 export type IntelligenceSurfaceState =
@@ -117,11 +121,15 @@ export function buildSyncStatus(reports: AppReportRow[], now = new Date()): Sync
   return apps.map((sourceApp) => {
     const subset = reports.filter((r) => r.sourceApp === sourceApp);
     const last = subset[0]?.occurredAt ?? null;
+    const live = subset.filter((r) => isLiveSourceDelivery(r));
+    const liveLast = live[0]?.occurredAt ?? null;
     return {
       sourceApp,
       lastSuccessAt: last?.toISOString() ?? null,
       reportCount: subset.length,
       stale: !last || now.getTime() - last.getTime() > STALE_MS,
+      liveReportCount: live.length,
+      liveLastSuccessAt: liveLast?.toISOString() ?? null,
     };
   });
 }

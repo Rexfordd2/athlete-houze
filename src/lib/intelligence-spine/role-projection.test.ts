@@ -36,7 +36,7 @@ function bundle(): IntelligenceBundle {
       },
     ],
     sync: [
-      { sourceApp: "vanta", lastSuccessAt: null, reportCount: 1, stale: false },
+      { sourceApp: "vanta", lastSuccessAt: null, reportCount: 1, stale: false, liveReportCount: 0, liveLastSuccessAt: null },
     ],
     connectivity: [
       {
