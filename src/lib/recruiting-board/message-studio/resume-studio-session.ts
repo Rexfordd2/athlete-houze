@@ -6,6 +6,7 @@ import {
   resolveAuthenticatedBoardOwner,
 } from "@/lib/auth";
 import { AuthenticationRequiredError } from "@/lib/auth/identity";
+import { isOwnedAthleteUuid } from "@/lib/auth/owned-athlete-id";
 import { getRecruitingSessionStore } from "@/lib/recruiting-board/get-session-store";
 import {
   buildSessionResumeSummary,
@@ -58,8 +59,10 @@ export async function listAuthorizedStudioSessions(input?: {
   });
 
   let ownedByAthlete: RecruitingBoardSession[] = [];
+  let activeAthleteId: string | null = null;
   try {
     const owner = await resolveAuthenticatedBoardOwner();
+    activeAthleteId = owner?.athleteId ?? null;
     if (owner?.athleteId) {
       ownedByAthlete = await sessionStore.listRecentSessions({
         athleteId: owner.athleteId,
@@ -71,7 +74,11 @@ export async function listAuthorizedStudioSessions(input?: {
   }
 
   const merged = dedupeSessions([...ownedByUser, ...ownedByAthlete]).filter(
-    (session) => isSessionResumable(session),
+    (session) =>
+      isSessionResumable(session) &&
+      (!activeAthleteId ||
+        !isOwnedAthleteUuid(session.intake.athleteId) ||
+        session.intake.athleteId === activeAthleteId),
   );
 
   return merged.map((session) => {

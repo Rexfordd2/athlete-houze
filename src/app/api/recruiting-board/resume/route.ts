@@ -38,10 +38,11 @@ export async function GET(request: Request) {
             limit: 1,
           }))[0]?.id ?? null
         : null;
+      // With an active athlete, never offer a board that belongs to another one.
       sessionId =
-        ownedLatest ??
-        (await findLatestSessionIdForAuthenticatedOwner(user.id)) ??
-        undefined;
+        (owner
+          ? ownedLatest
+          : await findLatestSessionIdForAuthenticatedOwner(user.id)) ?? undefined;
       if (!sessionId) {
         return NextResponse.json({ error: "Not found" }, { status: 404 });
       }

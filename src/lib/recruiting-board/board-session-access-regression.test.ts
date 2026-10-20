@@ -155,6 +155,34 @@ describe("Recruiting Board session access hotfix", () => {
     expect(body.sessionId ?? SESSION_ID).toBeTruthy();
   });
 
+  it("1b. a guardian's board owner is the active athlete, not the first relationship", async () => {
+    const store = getOwnershipStore();
+    const guardian = await store.insertUser({
+      email: "user_guardian@users.internal.athletehouze",
+      fullName: "Guardian",
+      clerkSubject: "user_guardian",
+    });
+    const athletes = [];
+    for (const displayName of ["First Athlete", "Second Athlete"]) {
+      const athlete = await store.insertAthlete({ userId: guardian.id, displayName, gradYear: 2028 });
+      await store.insertRelationship({
+        athleteId: athlete.id,
+        userId: guardian.id,
+        relationshipType: "guardian",
+        permissionScope: defaultScopeForRelationship("guardian"),
+        status: "active",
+        createdByUserId: guardian.id,
+      });
+      athletes.push(athlete);
+    }
+    authMock.mockResolvedValue({ userId: "user_guardian" });
+
+    await store.setActiveAthleteId(guardian.id, athletes[1]!.id);
+    expect((await resolveAuthenticatedBoardOwner())?.athleteId).toBe(athletes[1]!.id);
+    await store.setActiveAthleteId(guardian.id, athletes[0]!.id);
+    expect((await resolveAuthenticatedBoardOwner())?.athleteId).toBe(athletes[0]!.id);
+  });
+
   it("2. session survives a second authenticated GET (reload)", async () => {
     await seedOwner("user_owner");
     authMock.mockResolvedValue({ userId: "user_owner" });

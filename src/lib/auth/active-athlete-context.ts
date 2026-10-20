@@ -184,7 +184,7 @@ function logGateway(context: ActiveAthleteContext, stage?: string): void {
   );
 }
 
-function pickLinkedRelationship(
+export function pickLinkedRelationship(
   existing: AthleteUserRelationshipRow[],
   activeAthleteId?: string | null,
 ): AthleteUserRelationshipRow | null {
