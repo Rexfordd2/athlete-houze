@@ -257,6 +257,7 @@ function SourcesTab({
               key={item.source}
               data-graph-source={item.source}
               data-graph-source-status={item.currentStatus}
+              data-graph-source-reports={item.reportCount}
               className="rounded-sm border border-white/10 bg-black/20 p-4"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">

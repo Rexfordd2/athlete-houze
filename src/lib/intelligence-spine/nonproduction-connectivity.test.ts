@@ -35,6 +35,7 @@ describe("nonproduction and synthetic deliveries never mark a source Connected",
       expect(row.status).toBe("Not connected");
       expect(row.reportCount).toBe(1);
       expect(row.reason).toMatch(/nonproduction or synthetic sender/);
+      expect(row.reason).toMatch(/^1 test delivery received, latest \d{4}-\d{2}-\d{2}\./);
     }
   });
 

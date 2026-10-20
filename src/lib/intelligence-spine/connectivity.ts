@@ -102,7 +102,7 @@ export function buildSourceConnectivity(opts: {
     const stale = sync?.stale ?? true;
     const liveReportCount = sync?.liveReportCount ?? 0;
     const nonproductionOnly = reportCount > 0 && liveReportCount === 0;
-    const nonproductionReason = `${def.label} evidence on file came from a nonproduction or synthetic sender. It is shown as evidence but never marks ${def.label} Connected.`;
+    const nonproductionReason = `${reportCount} test ${reportCount === 1 ? "delivery" : "deliveries"} received${lastSuccessAt ? `, latest ${lastSuccessAt.slice(0, 10)}` : ""}. ${def.label} evidence on file came from a nonproduction or synthetic sender. It is shown as evidence but never marks ${def.label} Connected.`;
     const connection = opts.connections?.find((c) => c.sourceApp === def.sourceApp);
 
     if (def.sourceApp === "athlete_houze") {
