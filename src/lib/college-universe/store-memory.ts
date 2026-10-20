@@ -7,7 +7,11 @@ import {
 } from "./identity";
 import { researchIdentity, sameResearchIdentity } from "./research-scope";
 import type { CollegeUniverseStore } from "./store.types";
-import { mergeCanonicalProgramFields, preferredSourceIdentity } from "./source-precedence";
+import {
+  mergeCanonicalProgramFields,
+  preferredSourceIdentity,
+  soleProgramForSameSport,
+} from "./source-precedence";
 import type {
   CollegeAliasRecord,
   CollegeAthleticProgramRecord,
@@ -361,7 +365,8 @@ export function createMemoryCollegeUniverseStore(): CollegeUniverseStore {
                 row.sourceProgramKey === input.sourceProgramKey,
             )
           : undefined) ??
-        candidates.find((row) => row.normalizedProgramName === normalizedProgramName);
+        candidates.find((row) => row.normalizedProgramName === normalizedProgramName) ??
+        soleProgramForSameSport(candidates, input);
       if (existing) {
         const preferred = preferredSourceIdentity(
           { provider: existing.sourceProvider, key: existing.sourceProgramKey },

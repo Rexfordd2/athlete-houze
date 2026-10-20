@@ -41,6 +41,32 @@ export function preferredSourceIdentity<T extends { provider?: string | null; ke
   return current;
 }
 
+/**
+ * An institution fields one program per sport, gender and designation. When an
+ * import names that program differently (an IPEDS campus name against an NCAA
+ * display name), the sole existing program is still the same program, unless
+ * the same provider already identifies it under a different key.
+ */
+export function soleProgramForSameSport<
+  T extends { sourceProvider?: string | null; sourceProgramKey?: string | null },
+>(
+  candidates: readonly T[],
+  incoming: { sourceProvider?: string | null; sourceProgramKey?: string | null },
+): T | undefined {
+  if (candidates.length !== 1) return undefined;
+  const [only] = candidates;
+  if (
+    only!.sourceProvider &&
+    only!.sourceProgramKey &&
+    incoming.sourceProvider === only!.sourceProvider &&
+    incoming.sourceProgramKey &&
+    incoming.sourceProgramKey !== only!.sourceProgramKey
+  ) {
+    return undefined;
+  }
+  return only;
+}
+
 function newerThan(incoming: string | null | undefined, current: string | null | undefined): boolean {
   if (!incoming) return false;
   if (!current) return true;

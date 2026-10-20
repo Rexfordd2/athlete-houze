@@ -26,7 +26,11 @@ const siblingFootballPrograms = alias(
 );
 import { TRADE_OR_ADULT_NAME_RE } from "./recruiting-relevant";
 import { isMissingSchemaError, withSchemaReadiness } from "@/lib/db/schema-readiness";
-import { mergeCanonicalProgramFields, preferredSourceIdentity } from "./source-precedence";
+import {
+  mergeCanonicalProgramFields,
+  preferredSourceIdentity,
+  soleProgramForSameSport,
+} from "./source-precedence";
 import {
   institutionPublicKey,
   normalizeAlias,
@@ -1091,7 +1095,8 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
                   row.sourceProgramKey === input.sourceProgramKey,
               )
             : undefined) ??
-          candidates.find((row) => row.normalizedProgramName === normalizedProgramName);
+          candidates.find((row) => row.normalizedProgramName === normalizedProgramName) ??
+          soleProgramForSameSport(candidates, input);
         if (existing) {
           const preferred = preferredSourceIdentity(
             { provider: existing.sourceProvider, key: existing.sourceProgramKey },
