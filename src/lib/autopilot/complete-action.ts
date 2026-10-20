@@ -25,6 +25,12 @@ import { createReviewEvent } from "@/lib/reviews/create-review-event";
 import type { CompletionPayload } from "./action-schemas";
 import type { AutopilotActionRow } from "./create-actions-from-plan";
 import { ACTION_KEYS, autopilotActions } from "@/db/schema";
+import { OwnershipAuthorizationError } from "@/lib/auth/internal-user";
+import {
+  actorStillAuthorized,
+  lockActorRelationship,
+  type AutopilotActor,
+} from "./autopilot-actor";
 
 export interface AlumniCreditResult {
   awarded: boolean;
@@ -247,23 +253,31 @@ async function createDomainRecord(
 
 async function runCompleteAutopilotAction(
   tx: TransactionClient,
+  actor: AutopilotActor,
   actionId: string,
   payload: CompletionPayload,
   options: { lockRow: boolean },
 ): Promise<CompleteActionResult> {
   const reviewEventsCreated: string[] = [];
 
+  if (options.lockRow) await lockActorRelationship(tx, actor);
+
   const actionQuery = tx
     .select()
     .from(autopilotActions)
-    .where(eq(autopilotActions.id, actionId));
+    .where(
+      and(
+        eq(autopilotActions.id, actionId),
+        eq(autopilotActions.athleteId, actor.athleteId),
+        actorStillAuthorized(actor),
+      ),
+    );
   const [action] = options.lockRow
     ? await actionQuery.for("update").limit(1)
     : await actionQuery.limit(1);
 
-  if (!action) {
-    throw new Error(`Action not found: ${actionId}`);
-  }
+  // Another athlete's action and a missing action look the same to the caller.
+  if (!action) throw new OwnershipAuthorizationError();
 
   if (action.status === "completed") {
     const snapshot = await createGraphSnapshot(tx, action.athleteId);
@@ -328,7 +342,9 @@ async function runCompleteAutopilotAction(
     .where(
       and(
         eq(autopilotActions.id, actionId),
+        eq(autopilotActions.athleteId, actor.athleteId),
         ne(autopilotActions.status, "completed"),
+        actorStillAuthorized(actor),
       ),
     )
     .returning();
@@ -337,12 +353,18 @@ async function runCompleteAutopilotAction(
     const [already] = await tx
       .select()
       .from(autopilotActions)
-      .where(eq(autopilotActions.id, actionId))
+      .where(
+        and(
+          eq(autopilotActions.id, actionId),
+          eq(autopilotActions.athleteId, actor.athleteId),
+        ),
+      )
       .limit(1);
     if (already?.status === "completed") {
-      return runCompleteAutopilotAction(tx, actionId, payload, options);
+      return runCompleteAutopilotAction(tx, actor, actionId, payload, options);
     }
-    throw new Error("Failed to update action");
+    // The relationship was revoked or replaced after the action was read.
+    throw new OwnershipAuthorizationError();
   }
 
   const { domainIds, alumniCreditResult } = await createDomainRecord(
@@ -361,7 +383,12 @@ async function runCompleteAutopilotAction(
       metadata: mergedMetadata,
       updatedAt: new Date(),
     })
-    .where(eq(autopilotActions.id, actionId))
+    .where(
+      and(
+        eq(autopilotActions.id, actionId),
+        eq(autopilotActions.athleteId, actor.athleteId),
+      ),
+    )
     .returning();
 
   if (action.humanReviewRequired) {
@@ -406,19 +433,26 @@ async function runCompleteAutopilotAction(
   };
 }
 
+/**
+ * Complete an action for an actor whose access to the action's athlete was
+ * already checked. The check is repeated in the write itself, so a revoked or
+ * replaced relationship, or an action belonging to another athlete, fails with
+ * the existence-hiding ownership error.
+ */
 export async function completeAutopilotAction(
   db: DbClient,
+  actor: AutopilotActor,
   actionId: string,
   payload: CompletionPayload = {},
 ): Promise<CompleteActionResult> {
   // Neon HTTP on Workers cannot run Drizzle transactions or FOR UPDATE.
   if (!dbSupportsTransactions()) {
-    return runCompleteAutopilotAction(db, actionId, payload, {
+    return runCompleteAutopilotAction(db, actor, actionId, payload, {
       lockRow: false,
     });
   }
 
   return db.transaction(async (tx) =>
-    runCompleteAutopilotAction(tx, actionId, payload, { lockRow: true }),
+    runCompleteAutopilotAction(tx, actor, actionId, payload, { lockRow: true }),
   );
 }

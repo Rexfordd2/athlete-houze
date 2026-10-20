@@ -44,6 +44,17 @@ const fixturePlan = autopilotPlanOutputSchema.parse({
   approvalStatus: "needs_review",
 });
 
+const TEST_ACTOR = {
+  userId: "00000000-0000-4000-8000-000000000001",
+  athleteId: "athlete-1",
+  relationshipId: "00000000-0000-4000-8000-000000000002",
+};
+
+/** The actor's relationship row is still active and share-locked. */
+function lockedRelationship() {
+  return vi.fn().mockResolvedValue([{ id: TEST_ACTOR.relationshipId }]);
+}
+
 describe("createActionsFromPlan", () => {
   it("builds deterministic spec action keys for each mission category", () => {
     const drafts = buildActionDrafts(fixturePlan, { includeRecovery: true });
@@ -216,6 +227,7 @@ describe("completeAutopilotAction", () => {
     };
 
     const tx = {
+      execute: lockedRelationship(),
       select: vi.fn().mockReturnValue({
         from: vi.fn().mockReturnValue({
           where: vi.fn().mockReturnValue({
@@ -234,7 +246,7 @@ describe("completeAutopilotAction", () => {
     } as never;
 
     const { completeAutopilotAction } = await import("@/lib/autopilot/complete-action");
-    await expect(completeAutopilotAction(db, "action-1")).rejects.toThrow(
+    await expect(completeAutopilotAction(db, TEST_ACTOR, "action-1")).rejects.toThrow(
       "Action requires human review approval before completion",
     );
   });
@@ -296,6 +308,7 @@ describe("completeAutopilotAction", () => {
     });
 
     const tx = {
+      execute: lockedRelationship(),
       select: vi
         .fn()
         .mockReturnValueOnce({
@@ -327,7 +340,7 @@ describe("completeAutopilotAction", () => {
     } as never;
 
     const { completeAutopilotAction } = await import("@/lib/autopilot/complete-action");
-    const result = await completeAutopilotAction(db, "action-1");
+    const result = await completeAutopilotAction(db, TEST_ACTOR, "action-1");
 
     expect(result.newSnapshotId).toBe("snap-1");
     expect(result.scoreDeltas.performance).toBe(5);
@@ -378,6 +391,7 @@ describe("completeAutopilotAction", () => {
 
     const insert = vi.fn();
     const tx = {
+      execute: lockedRelationship(),
       select: vi
         .fn()
         .mockReturnValueOnce({
@@ -408,7 +422,7 @@ describe("completeAutopilotAction", () => {
     } as never;
 
     const { completeAutopilotAction } = await import("@/lib/autopilot/complete-action");
-    const result = await completeAutopilotAction(db, "action-1");
+    const result = await completeAutopilotAction(db, TEST_ACTOR, "action-1");
     expect(result.completedAction.status).toBe("completed");
     expect(insert).not.toHaveBeenCalled();
   });
@@ -427,6 +441,7 @@ describe("completeAutopilotAction", () => {
     };
 
     const tx = {
+      execute: lockedRelationship(),
       select: vi.fn().mockReturnValue({
         from: vi.fn().mockReturnValue({
           where: vi.fn().mockReturnValue({
@@ -445,7 +460,7 @@ describe("completeAutopilotAction", () => {
     } as never;
 
     const { completeAutopilotAction } = await import("@/lib/autopilot/complete-action");
-    await expect(completeAutopilotAction(db, "action-1")).rejects.toThrow(
+    await expect(completeAutopilotAction(db, TEST_ACTOR, "action-1")).rejects.toThrow(
       "Action was rejected",
     );
   });
@@ -479,6 +494,7 @@ describe("completeAutopilotAction", () => {
     });
 
     const tx = {
+      execute: lockedRelationship(),
       select: vi.fn().mockReturnValueOnce({
         from: vi.fn().mockReturnValue({
           where: vi.fn().mockReturnValue({
@@ -503,7 +519,7 @@ describe("completeAutopilotAction", () => {
     }));
 
     const { completeAutopilotAction } = await import("@/lib/autopilot/complete-action");
-    await expect(completeAutopilotAction(db, "action-1")).rejects.toThrow("snapshot failed");
+    await expect(completeAutopilotAction(db, TEST_ACTOR, "action-1")).rejects.toThrow("snapshot failed");
     expect(transaction).toHaveBeenCalled();
   });
 });
@@ -537,6 +553,7 @@ describe("alumni impact credit idempotency", () => {
     });
 
     const tx = {
+      execute: lockedRelationship(),
       select: vi
         .fn()
         .mockReturnValueOnce({
@@ -587,7 +604,7 @@ describe("alumni impact credit idempotency", () => {
     }));
 
     const { completeAutopilotAction } = await import("@/lib/autopilot/complete-action");
-    const result = await completeAutopilotAction(db, "action-opp-1");
+    const result = await completeAutopilotAction(db, TEST_ACTOR, "action-opp-1");
 
     expect(result.completedAction.metadata).toMatchObject({
       alumniImpactCreditId: "credit-existing",
@@ -649,6 +666,7 @@ describe("FitMap completion recordkeeping", () => {
       }),
     });
     const tx = {
+      execute: lockedRelationship(),
       select: vi
         .fn()
         .mockReturnValueOnce({
@@ -679,7 +697,7 @@ describe("FitMap completion recordkeeping", () => {
     } as never;
 
     const { completeAutopilotAction } = await import("@/lib/autopilot/complete-action");
-    await completeAutopilotAction(db, "action-fitmap-1");
+    await completeAutopilotAction(db, TEST_ACTOR, "action-fitmap-1");
     expect(insert).not.toHaveBeenCalled();
   });
 
@@ -738,6 +756,7 @@ describe("FitMap completion recordkeeping", () => {
       }),
     });
     const tx = {
+      execute: lockedRelationship(),
       select: vi
         .fn()
         .mockReturnValueOnce({
@@ -784,7 +803,7 @@ describe("FitMap completion recordkeeping", () => {
     } as never;
 
     const { completeAutopilotAction } = await import("@/lib/autopilot/complete-action");
-    const result = await completeAutopilotAction(db, "action-1");
+    const result = await completeAutopilotAction(db, TEST_ACTOR, "action-1");
     expect(result.completedAction.status).toBe("completed");
     expect(insert).not.toHaveBeenCalled();
   });
@@ -843,6 +862,7 @@ describe("FitMap completion recordkeeping", () => {
       }),
     });
     const tx = {
+      execute: lockedRelationship(),
       select: vi
         .fn()
         .mockReturnValueOnce({
@@ -873,7 +893,7 @@ describe("FitMap completion recordkeeping", () => {
     } as never;
 
     const { completeAutopilotAction } = await import("@/lib/autopilot/complete-action");
-    await completeAutopilotAction(db, "action-train-1");
+    await completeAutopilotAction(db, TEST_ACTOR, "action-train-1");
     expect(values).toHaveBeenCalledWith(
       expect.objectContaining({
         durationMinutes: null,
@@ -892,7 +912,9 @@ describe("review service", () => {
     const insert = vi.fn().mockReturnValue({ values });
     const update = vi.fn().mockReturnValue({
       set: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue(undefined),
+        where: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue([{ id: "action-1" }]),
+        }),
       }),
     });
     const select = vi.fn().mockReturnValue({

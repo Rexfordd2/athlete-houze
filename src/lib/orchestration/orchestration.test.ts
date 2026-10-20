@@ -33,7 +33,16 @@ describe("updateAutopilotActionStatus completion guard", () => {
     };
 
     await expect(
-      updateAutopilotActionStatus(db as never, "action-1", "completed"),
+      updateAutopilotActionStatus(
+        db as never,
+        {
+          userId: "00000000-0000-4000-8000-000000000001",
+          athleteId: "00000000-0000-4000-8000-000000000003",
+          relationshipId: "00000000-0000-4000-8000-000000000002",
+        },
+        "action-1",
+        "completed",
+      ),
     ).rejects.toThrow("completeAutopilotAction");
     expect(db.update).not.toHaveBeenCalled();
   });

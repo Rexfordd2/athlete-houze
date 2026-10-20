@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, type SQL } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import {
   agentRuns,
@@ -7,6 +7,11 @@ import {
   autopilotPlans,
   campaignDeliverables,
 } from "@/db/schema";
+import { OwnershipAuthorizationError } from "@/lib/auth/internal-user";
+import {
+  actorStillAuthorized,
+  type AutopilotActor,
+} from "@/lib/autopilot/autopilot-actor";
 import { createReviewEvent } from "./create-review-event";
 import type { ReviewEntityType, Reviewer } from "./types";
 import { DEFAULT_DEMO_REVIEWER } from "./types";
@@ -15,6 +20,25 @@ export interface ReviewEntityOptions {
   athleteId?: string;
   metadata?: Record<string, unknown>;
   metadataPatch?: Record<string, unknown>;
+  /**
+   * The authorized caller. When set, the approval write only lands on the
+   * actor's athlete while their checked relationship is still active, and a
+   * write that matches nothing fails instead of recording a review event.
+   */
+  actor?: AutopilotActor;
+}
+
+function scopedTo(
+  idCondition: SQL,
+  athleteIdColumn: Parameters<typeof eq>[0],
+  actor: AutopilotActor | undefined,
+): SQL {
+  if (!actor) return idCondition;
+  return and(idCondition, eq(athleteIdColumn, actor.athleteId), actorStillAuthorized(actor))!;
+}
+
+function requireMatched(rows: unknown[], actor: AutopilotActor | undefined): void {
+  if (actor && rows.length === 0) throw new OwnershipAuthorizationError();
 }
 
 async function updateEntityApproval(
@@ -32,13 +56,18 @@ async function updateEntityApproval(
   switch (entityType) {
     case "autopilot_action": {
       const patch = options?.metadataPatch ?? {};
+      const scope = scopedTo(
+        eq(autopilotActions.id, entityId),
+        autopilotActions.athleteId,
+        options?.actor,
+      );
       const [action] = await db
         .select()
         .from(autopilotActions)
-        .where(eq(autopilotActions.id, entityId))
+        .where(scope)
         .limit(1);
 
-      await db
+      const updated = await db
         .update(autopilotActions)
         .set({
           approvalStatus,
@@ -57,11 +86,13 @@ async function updateEntityApproval(
           },
           updatedAt: new Date(),
         })
-        .where(eq(autopilotActions.id, entityId));
+        .where(scope)
+        .returning({ id: autopilotActions.id });
+      requireMatched(updated, options?.actor);
       break;
     }
-    case "agent_run":
-      await db
+    case "agent_run": {
+      const updated = await db
         .update(agentRuns)
         .set({
           approvalStatus,
@@ -69,10 +100,13 @@ async function updateEntityApproval(
           reviewedAt,
           reviewedBy,
         })
-        .where(eq(agentRuns.id, entityId));
+        .where(scopedTo(eq(agentRuns.id, entityId), agentRuns.athleteId, options?.actor))
+        .returning({ id: agentRuns.id });
+      requireMatched(updated, options?.actor);
       break;
-    case "autopilot_plan":
-      await db
+    }
+    case "autopilot_plan": {
+      const updated = await db
         .update(autopilotPlans)
         .set({
           approvalStatus,
@@ -80,8 +114,13 @@ async function updateEntityApproval(
           reviewedAt,
           reviewedBy,
         })
-        .where(eq(autopilotPlans.id, entityId));
+        .where(
+          scopedTo(eq(autopilotPlans.id, entityId), autopilotPlans.athleteId, options?.actor),
+        )
+        .returning({ id: autopilotPlans.id });
+      requireMatched(updated, options?.actor);
       break;
+    }
     case "campaign_deliverable":
       await db
         .update(campaignDeliverables)

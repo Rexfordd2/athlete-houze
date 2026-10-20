@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { autopilotActions } from "@/db/schema";
 import { redactProductionError } from "@/lib/dev/mvp-guards";
@@ -15,12 +15,20 @@ import {
   requireAutopilotWriteAccess,
 } from "@/lib/autopilot/authorize-autopilot-entity";
 import {
+  actorStillAuthorized,
+  autopilotActorFromAccess,
+} from "@/lib/autopilot/autopilot-actor";
+import { OwnershipAuthorizationError } from "@/lib/auth/internal-user";
+import {
   actionStatusSchema,
   completionPayloadSchema,
   type ActionStatus,
   type CompletionPayload,
 } from "@/lib/autopilot/action-schemas";
-import { updateAutopilotActionStatus } from "@/lib/autopilot/update-action-status";
+import {
+  isDirectlySettableActionStatus,
+  updateAutopilotActionStatus,
+} from "@/lib/autopilot/update-action-status";
 import {
   approveEntity,
   rejectEntity,
@@ -56,10 +64,18 @@ export async function updateActionStatus(
       error: "Invalid status: completion must go through completeAutopilotAction",
     };
   }
+  if (!isDirectlySettableActionStatus(parsed.data)) {
+    return { success: false, error: "Invalid status" };
+  }
 
   try {
-    const { action } = await authorizeAutopilotActionWrite(actionId);
-    await updateAutopilotActionStatus(db, action.id, parsed.data);
+    const { action, access } = await authorizeAutopilotActionWrite(actionId);
+    await updateAutopilotActionStatus(
+      db,
+      autopilotActorFromAccess(access),
+      action.id,
+      parsed.data,
+    );
     revalidatePath("/dashboard");
     revalidatePath("/dashboard/autopilot");
     return { success: true };
@@ -81,7 +97,7 @@ export async function completeAction(
   }
 
   try {
-    const { action } = await authorizeAutopilotActionWrite(actionId);
+    const { action, access } = await authorizeAutopilotActionWrite(actionId);
     /*
      * Completing an already-completed action is a replay, not an error: report
      * success without recording the work twice.
@@ -89,7 +105,12 @@ export async function completeAction(
     if (action.status === "completed") {
       return { success: true as const, alreadyCompleted: true as const };
     }
-    const result = await completeAutopilotAction(db, action.id, parsed.data);
+    const result = await completeAutopilotAction(
+      db,
+      autopilotActorFromAccess(access),
+      action.id,
+      parsed.data,
+    );
     revalidatePath("/dashboard");
     revalidatePath("/dashboard/autopilot");
     return { success: true as const, ...result };
@@ -111,19 +132,29 @@ export async function submitActionForReview(
   }
 
   try {
-    const { action } = await authorizeAutopilotActionWrite(actionId);
+    const { action, access } = await authorizeAutopilotActionWrite(actionId);
+    const actor = autopilotActorFromAccess(access);
 
-    await db
+    const updated = await db
       .update(autopilotActions)
       .set({
         metadata: { ...(action.metadata ?? {}), ...parsed.data },
         updatedAt: new Date(),
       })
-      .where(eq(autopilotActions.id, action.id));
+      .where(
+        and(
+          eq(autopilotActions.id, action.id),
+          eq(autopilotActions.athleteId, actor.athleteId),
+          actorStillAuthorized(actor),
+        ),
+      )
+      .returning({ id: autopilotActions.id });
+    if (updated.length === 0) throw new OwnershipAuthorizationError();
 
     await submitForReview(db, "autopilot_action", action.id, {
       athleteId: action.athleteId,
       metadata: parsed.data,
+      actor,
     });
 
     revalidatePath("/dashboard");
@@ -136,10 +167,11 @@ export async function submitActionForReview(
 
 export async function approveAction(actionId: string) {
   try {
-    const { action } = await authorizeAutopilotActionReview(actionId);
+    const { action, access } = await authorizeAutopilotActionReview(actionId);
 
     await approveEntity(db, "autopilot_action", action.id, undefined, {
       athleteId: action.athleteId,
+      actor: autopilotActorFromAccess(access),
       metadata: { previousApprovalStatus: action.approvalStatus },
     });
 
@@ -158,10 +190,11 @@ export async function rejectAction(actionId: string, reason: string) {
   }
 
   try {
-    const { action } = await authorizeAutopilotActionReview(actionId);
+    const { action, access } = await authorizeAutopilotActionReview(actionId);
 
     await rejectEntity(db, "autopilot_action", action.id, trimmedReason, undefined, {
       athleteId: action.athleteId,
+      actor: autopilotActorFromAccess(access),
       metadata: { previousApprovalStatus: action.approvalStatus },
     });
 
@@ -175,10 +208,11 @@ export async function rejectAction(actionId: string, reason: string) {
 
 export async function approveAgentRun(runId: string) {
   try {
-    const { run } = await authorizeAgentRunReview(runId);
+    const { run, access } = await authorizeAgentRunReview(runId);
 
     await approveEntity(db, "agent_run", run.id, undefined, {
       athleteId: run.athleteId,
+      actor: autopilotActorFromAccess(access),
       metadata: { agentId: run.agentId },
     });
 
@@ -196,10 +230,11 @@ export async function rejectAgentRun(runId: string, reason: string) {
   }
 
   try {
-    const { run } = await authorizeAgentRunReview(runId);
+    const { run, access } = await authorizeAgentRunReview(runId);
 
     await rejectEntity(db, "agent_run", run.id, trimmedReason, undefined, {
       athleteId: run.athleteId,
+      actor: autopilotActorFromAccess(access),
       metadata: { agentId: run.agentId },
     });
 
@@ -212,10 +247,11 @@ export async function rejectAgentRun(runId: string, reason: string) {
 
 export async function approveAutopilotPlan(planId: string) {
   try {
-    const { plan } = await authorizeAutopilotPlanReview(planId);
+    const { plan, access } = await authorizeAutopilotPlanReview(planId);
 
     await approveEntity(db, "autopilot_plan", plan.id, undefined, {
       athleteId: plan.athleteId,
+      actor: autopilotActorFromAccess(access),
     });
 
     revalidatePath("/dashboard");
@@ -233,10 +269,11 @@ export async function rejectAutopilotPlan(planId: string, reason: string) {
   }
 
   try {
-    const { plan } = await authorizeAutopilotPlanReview(planId);
+    const { plan, access } = await authorizeAutopilotPlanReview(planId);
 
     await rejectEntity(db, "autopilot_plan", plan.id, trimmedReason, undefined, {
       athleteId: plan.athleteId,
+      actor: autopilotActorFromAccess(access),
     });
 
     revalidatePath("/dashboard");
