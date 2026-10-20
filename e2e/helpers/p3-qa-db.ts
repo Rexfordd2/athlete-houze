@@ -120,8 +120,19 @@ export async function countRows(
 }
 
 export async function observations(athleteId: string, attributeKey: string) {
-  return sql()<{ value_number: string | null; value_text: string | null; source: string }[]>`
-    select o.value_number::text as value_number, o.value_text, o.source
+  return sql()<
+    {
+      value_number: string | null;
+      value_text: string | null;
+      source: string;
+      source_system: string | null;
+      unit: string | null;
+      observed_at: Date;
+      recorded_at: Date;
+    }[]
+  >`
+    select o.value_number::text as value_number, o.value_text, o.source, o.source_system,
+      o.unit, o.observed_at, o.recorded_at
     from athlete_observations o
     join athlete_graph_attribute_definitions d on d.id = o.attribute_definition_id
     where o.athlete_id = ${athleteId} and d.attribute_key = ${attributeKey}
