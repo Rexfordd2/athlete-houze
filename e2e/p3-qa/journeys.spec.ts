@@ -788,6 +788,7 @@ test.describe("P3 QA 14-journey acceptance", () => {
       await expect(coach.page.getByRole("button", { name: /create secure invite/i })).toHaveCount(0);
       await expect(coach.page.getByRole("button", { name: "Apply role" })).toHaveCount(0);
       await expect(coach.page.getByRole("button", { name: "Remove" })).toHaveCount(0);
+      await coach.page.screenshot({ path: `${ARTIFACT_DIR}/coach-support-team-read-only.png` });
 
       // Withheld pages fail closed when typed directly.
       for (const path of ["/dashboard/athlete-graph", "/dashboard/intelligence", "/dashboard/autopilot", "/dashboard/passport"]) {
@@ -1110,7 +1111,18 @@ test.describe("P3 QA 14-journey acceptance", () => {
         });
         await expect(guardian.page.getByText("Football recruiting is supported today.")).toHaveCount(0);
         await expect(guardian.page.getByRole("heading", { name: "Best 25 Board" })).toHaveCount(0);
+        await expect(guardian.page.getByText(/football type/i)).toHaveCount(0);
         expect(guardian.page.url()).not.toContain("session=");
+        await guardian.page.screenshot({ path: `${ARTIFACT_DIR}/guardian-recruiting-board-basketball.png` });
+
+        // Home and Intelligence do not steer a basketball athlete toward a football board.
+        for (const path of ["/dashboard", "/dashboard/intelligence"]) {
+          await guardian.page.goto(path, { waitUntil: "domcontentloaded" });
+          await waitForPageContent(guardian.page, path);
+          await expectNoLoadOrDenial(guardian.page, `basketball ${path}`);
+          await expect(guardian.page.getByText(/football type/i), `${path} next step`).toHaveCount(0);
+        }
+        await guardian.page.screenshot({ path: `${ARTIFACT_DIR}/guardian-intelligence-basketball.png` });
 
         await guardian.page.goto("/dashboard/recruiting-fitmap/colleges", { waitUntil: "domcontentloaded" });
         await expectNoLoadOrDenial(guardian.page, "basketball FitMap colleges");
@@ -1807,6 +1819,7 @@ test.describe("P3 QA 14-journey acceptance", () => {
       await disconnect.click();
       await expect(nilCard.getByText("Disconnected", { exact: true })).toBeVisible({ timeout: 30_000 });
       await expect(nilCard.getByText(/Existing private evidence stays stored/)).toBeVisible();
+      await nilCard.screenshot({ path: `${ARTIFACT_DIR}/athlete-nil-roster-disconnected.png` });
       await expect(disconnect).toBeDisabled();
       expect(await qaDb.externalIdentities(footballId, "nil_roster")).toEqual([
         expect.objectContaining({ external_athlete_id: externalAthleteId, status: "disconnected" }),
