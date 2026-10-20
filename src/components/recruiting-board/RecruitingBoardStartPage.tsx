@@ -6,7 +6,13 @@ import { BuildProgressPanel } from "@/components/recruiting-board/BuildProgressP
 import { ContinueRecruitingBoardCard } from "@/components/recruiting-board/ContinueRecruitingBoardCard";
 import { DevRecruitingBoardSeedPanel } from "@/components/recruiting-board/DevRecruitingBoardSeedPanel";
 import { GuidancePanel } from "@/components/recruiting-board/GuidancePanel";
+import Link from "next/link";
 import { RecruitingIntakeForm } from "@/components/recruiting-board/RecruitingIntakeForm";
+import { loadActiveAthleteScope } from "@/lib/college-universe/research-saves-client";
+import {
+  RECRUITING_BOARD_SPORT_UNSUPPORTED_MESSAGE,
+  recruitingBoardSupportsSport,
+} from "@/lib/recruiting-board/sport-support";
 import { RecruitingBoardNav } from "@/components/recruiting-board/RecruitingBoardNav";
 import { SafetyBanner } from "@/components/recruiting-board/SafetyBanner";
 import { WhatYouShouldDoNext } from "@/components/recruiting-board/WhatYouShouldDoNext";
@@ -90,6 +96,19 @@ function RecruitingBoardStartContent() {
   const [resumeAttempt, setResumeAttempt] = useState(0);
 
   const resumeTargetId = sessionId || startFresh ? null : storedSessionId;
+  const [activeSport, setActiveSport] = useState<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadActiveAthleteScope().then((scope) => {
+      if (!cancelled) setActiveSport(scope.ok ? scope.primarySport : null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const sportUnsupported =
+    typeof activeSport === "string" && !recruitingBoardSupportsSport(activeSport);
 
   useEffect(() => {
     if (sessionId || startFresh || storedSessionId) return;
@@ -305,7 +324,9 @@ function RecruitingBoardStartContent() {
         <DevRecruitingBoardSeedPanel onSeeded={setResumeSummary} />
       ) : null}
 
-      {showIntake && <GuidancePanel>{RECRUITING_GUIDANCE.intake}</GuidancePanel>}
+      {showIntake && !sportUnsupported ? (
+        <GuidancePanel>{RECRUITING_GUIDANCE.intake}</GuidancePanel>
+      ) : null}
 
       {showResumeChecking && <ResumeCheckingSkeleton />}
 
@@ -414,7 +435,26 @@ function RecruitingBoardStartContent() {
         </p>
       ) : null}
 
-      {showIntake && <RecruitingIntakeForm onBuilt={handleBuilt} />}
+      {showIntake && sportUnsupported ? (
+        <GlassPanel>
+          <div role="status" data-testid="recruiting-board-sport-unsupported" className="space-y-3">
+            <p className="text-sm text-amber-200">{RECRUITING_BOARD_SPORT_UNSUPPORTED_MESSAGE}</p>
+            <p className="text-xs text-muted">
+              Recruiting FitMap research and the shortlist still work for every sport. They save
+              colleges to look into; they are not matches.
+            </p>
+            <Link
+              href="/dashboard/recruiting-fitmap/colleges?scope=all"
+              className="inline-flex min-h-11 items-center rounded-sm bg-electric/20 px-4 font-hud text-xs uppercase tracking-wider text-electric focus:outline-none focus-visible:ring-2 focus-visible:ring-electric/60"
+            >
+              Research all colleges
+            </Link>
+          </div>
+        </GlassPanel>
+      ) : null}
+      {showIntake && activeSport !== undefined && !sportUnsupported ? (
+        <RecruitingIntakeForm onBuilt={handleBuilt} />
+      ) : null}
     </div>
   );
 }

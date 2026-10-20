@@ -92,7 +92,13 @@ export function BrowseAllCollegesClient() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const query = readParam(searchParams, "q");
-  const scope = readParam(searchParams, "scope", "football");
+  const [sportCode, setSportCode] = useState<string | null>(null);
+  // Football program status is evidence for football only; other sports start on all colleges.
+  const scope = readParam(
+    searchParams,
+    "scope",
+    sportCode && sportCode !== "football" ? "all" : "football",
+  );
   const state = readParam(searchParams, "state");
   const statesParam = readParam(searchParams, "states");
   const levelsParam = readParam(searchParams, "levels");
@@ -111,7 +117,6 @@ export function BrowseAllCollegesClient() {
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [savedKeys, setSavedKeys] = useState<Record<string, "research" | "shortlist">>({});
   const [athleteId, setAthleteId] = useState<string | null>(null);
-  const [sportCode, setSportCode] = useState<string | null>(null);
   const pageSize = 25;
 
   const replaceFilters = useCallback(
@@ -683,7 +688,7 @@ export function BrowseAllCollegesClient() {
                           {pendingAction === shortlistKey
                             ? "Saving…"
                             : shortlistSaved
-                              ? "On football shortlist"
+                              ? `On ${shortlistTitle(sportCode).toLowerCase()}`
                               : "Add to shortlist"}
                         </button>
                       ) : scope === "football" ? (

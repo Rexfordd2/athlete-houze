@@ -35,6 +35,10 @@ import {
 } from "@/lib/auth";
 import { toClientBuildFailure } from "@/lib/recruiting-board/build-failure";
 import { validateClaimLimitedIntake } from "@/lib/recruiting-board/limited-claim-board";
+import {
+  RECRUITING_BOARD_SPORT_UNSUPPORTED_MESSAGE,
+  recruitingBoardSupportsSport,
+} from "@/lib/recruiting-board/sport-support";
 
 const bodySchema = recruitingIntakeSchema;
 
@@ -91,6 +95,18 @@ export async function POST(request: Request) {
     }
 
     const owner = await resolveAuthenticatedBoardOwner();
+    if (owner) {
+      const athlete = await getOwnershipStore().findAthleteById(owner.athleteId);
+      if (!recruitingBoardSupportsSport(athlete?.primarySport)) {
+        return NextResponse.json(
+          {
+            error: RECRUITING_BOARD_SPORT_UNSUPPORTED_MESSAGE,
+            code: "SPORT_NOT_SUPPORTED",
+          },
+          { status: 409 },
+        );
+      }
+    }
     const signedInUserId = owner?.userId ?? (await resolveSignedInUserId());
     const athleteId = owner?.athleteId ?? buildAthleteIdFromIntake();
     const intake = toRecruitingIntakeInput(body, athleteId);
