@@ -163,10 +163,14 @@ export async function completeNilRosterConnect(
     })
     .where(eq(athleteSourceConnectIntents.id, intent.id));
 
-  const reattachedCount = await reattachUnresolvedNilRosterReports(db, {
-    athleteId: intent.athleteId,
-    externalAthleteId: input.externalAthleteId,
-  });
+  // Deliveries held before pairing or while sharing was withdrawn are past
+  // data; only an explicit backfill consent attaches them.
+  const reattachedCount = input.backfillConsented
+    ? await reattachUnresolvedNilRosterReports(db, {
+        athleteId: intent.athleteId,
+        externalAthleteId: input.externalAthleteId,
+      })
+    : 0;
 
   return {
     ok: true,
