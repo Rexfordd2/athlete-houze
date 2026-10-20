@@ -59,4 +59,13 @@ describe("Message Studio UI contracts", () => {
     expect(src).toMatch(/VERSION_CONFLICT|conflict/);
     expect(src).toMatch(/AI_UNAVAILABLE_PUBLIC/);
   });
+
+  it("shows a loading state, not the starter buttons, while a school's saved message opens", () => {
+    const src = read("MessageComposer.tsx");
+    const loadingGuard = src.indexOf("detailLoading && selectedQueueItem.messageId && !messageIsForSchool");
+    const starter = src.indexOf("Open starter message");
+    expect(loadingGuard).toBeGreaterThan(-1);
+    expect(loadingGuard).toBeLessThan(starter);
+    expect(src).toMatch(/!message \|\| !draft \|\| !messageIsForSchool/);
+  });
 });

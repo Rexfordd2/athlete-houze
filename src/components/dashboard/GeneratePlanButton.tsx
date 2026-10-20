@@ -32,11 +32,16 @@ export function GeneratePlanButton({
         onClick={() =>
           startTransition(async () => {
             setError(null);
-            const result = await generateAutopilotPlanAction(undefined, {
-              forceRegenerate,
-            });
-            if (!result.success) {
-              setError(result.error ?? "Plan generation failed. Try again shortly.");
+            try {
+              const result = await generateAutopilotPlanAction(undefined, {
+                forceRegenerate,
+              });
+              if (!result.success) {
+                setError(result.error ?? "Plan generation failed. Try again shortly.");
+                return;
+              }
+            } catch {
+              setError("Plan generation failed. Try again shortly.");
               return;
             }
             router.refresh();

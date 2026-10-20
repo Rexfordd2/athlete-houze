@@ -91,7 +91,22 @@ export function MessageComposer({ studio, onReloadConflict }: MessageComposerPro
     );
   }
 
-  if (!message || !draft) {
+  const messageIsForSchool = message?.targetId === selectedQueueItem.targetId;
+
+  // A school with a saved message opens it on selection; offering a starter
+  // (or the previous school's message) while it loads only flickers.
+  if (detailLoading && selectedQueueItem.messageId && !messageIsForSchool) {
+    return (
+      <GlassPanel className="space-y-2" aria-busy="true">
+        <h2 className="font-display text-lg text-white">{selectedQueueItem.organizationName}</h2>
+        <p role="status" className="text-sm text-muted">
+          Opening your saved message…
+        </p>
+      </GlassPanel>
+    );
+  }
+
+  if (!message || !draft || !messageIsForSchool) {
     return (
       <GlassPanel className="space-y-4">
         <div>

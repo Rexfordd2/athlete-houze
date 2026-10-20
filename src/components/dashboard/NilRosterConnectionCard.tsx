@@ -51,8 +51,18 @@ export function NilRosterConnectionCard({
     setConnection(initial);
   }
 
-  function refresh() {
+  function guarded(failure: string, work: () => Promise<void>) {
     startTransition(async () => {
+      try {
+        await work();
+      } catch {
+        setMessage(failure);
+      }
+    });
+  }
+
+  function refresh() {
+    guarded("Could not refresh NIL Roster status.", async () => {
       const res = await fetch(
         `/api/integrations/nil-roster/status?athleteId=${encodeURIComponent(athleteId)}`,
       );
@@ -67,7 +77,7 @@ export function NilRosterConnectionCard({
 
   function createCode() {
     setMessage(null);
-    startTransition(async () => {
+    guarded("Could not create a pairing code.", async () => {
       const res = await fetch("/api/integrations/nil-roster/connect-intent", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -86,7 +96,7 @@ export function NilRosterConnectionCard({
 
   function disconnect() {
     setMessage(null);
-    startTransition(async () => {
+    guarded("Could not disconnect NIL Roster.", async () => {
       const res = await fetch("/api/integrations/nil-roster/disconnect", {
         method: "POST",
         headers: { "content-type": "application/json" },

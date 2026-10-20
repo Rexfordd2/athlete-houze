@@ -1,12 +1,14 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { GlowButton } from "@/components/ui/GlowButton";
 import { runManualOrchestrationAction } from "@/app/actions/orchestration-actions";
 import { ReviewBadge } from "@/components/dashboard/ReviewBadge";
 import { DemoMutationNotice } from "@/components/deployment/DemoMutationNotice";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import type { OrchestrationRunRow } from "@/lib/orchestration/types";
+
+const ORCHESTRATION_FAILED = "The run did not finish. Try again shortly.";
 
 interface OrchestrationPanelProps {
   latestRun: OrchestrationRunRow | null;
@@ -18,6 +20,7 @@ export function OrchestrationPanel({
   mutationsEnabled = true,
 }: OrchestrationPanelProps) {
   const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
 
   const gmRecommendation = latestRun?.gmRecommendation as
     | {
@@ -103,12 +106,23 @@ export function OrchestrationPanel({
           disabled={pending || !mutationsEnabled}
           onClick={() =>
             startTransition(async () => {
-              await runManualOrchestrationAction();
+              setError(null);
+              try {
+                const result = await runManualOrchestrationAction();
+                if (!result.success) setError(result.error ?? ORCHESTRATION_FAILED);
+              } catch {
+                setError(ORCHESTRATION_FAILED);
+              }
             })
           }
         >
           {pending ? "Running…" : "Run AI Growth Staff"}
         </GlowButton>
+        {error ? (
+          <p role="status" className="text-xs text-rose-300">
+            {error}
+          </p>
+        ) : null}
       </div>
     </GlassPanel>
   );

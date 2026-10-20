@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { GlowButton } from "@/components/ui/GlowButton";
 import { DemoMutationNotice } from "@/components/deployment/DemoMutationNotice";
 import { generateAutopilotPlanAction } from "@/app/actions/generate-autopilot-plan";
@@ -10,8 +10,23 @@ interface DashboardActionsProps {
   mutationsEnabled?: boolean;
 }
 
+type ActionResult = { success: boolean; error?: string };
+
 export function DashboardActions({ mutationsEnabled = true }: DashboardActionsProps) {
   const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  function run(action: () => Promise<ActionResult>, fallback: string) {
+    startTransition(async () => {
+      setError(null);
+      try {
+        const result = await action();
+        if (!result.success) setError(result.error ?? fallback);
+      } catch {
+        setError(fallback);
+      }
+    });
+  }
 
   return (
     <div className="space-y-3">
@@ -20,9 +35,10 @@ export function DashboardActions({ mutationsEnabled = true }: DashboardActionsPr
         <GlowButton
           disabled={pending || !mutationsEnabled}
           onClick={() =>
-            startTransition(async () => {
-              await generateAutopilotPlanAction();
-            })
+            run(
+              () => generateAutopilotPlanAction(),
+              "Plan generation failed. Try again shortly.",
+            )
           }
         >
           {pending ? "Generating…" : "Generate Autopilot Plan"}
@@ -31,14 +47,20 @@ export function DashboardActions({ mutationsEnabled = true }: DashboardActionsPr
           variant="ghost"
           disabled={pending || !mutationsEnabled}
           onClick={() =>
-            startTransition(async () => {
-              await generateWeeklyReportAction();
-            })
+            run(
+              () => generateWeeklyReportAction(),
+              "Report generation failed. Try again shortly.",
+            )
           }
         >
           Generate Weekly Report
         </GlowButton>
       </div>
+      {error ? (
+        <p role="status" className="text-xs text-rose-300">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
