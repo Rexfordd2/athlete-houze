@@ -2,6 +2,7 @@ import "server-only";
 
 import { db } from "@/db/client";
 import { findLatestSessionIdForAthlete } from "@/lib/auth/authenticated-session-owner";
+import { getOwnershipStore } from "@/lib/auth/ownership-store";
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
 import { readOpenAutopilotActions, readRecentCompletedAutopilotActions } from "@/lib/autopilot/read-actions";
 import { primaryEligibleHandoff, type EcosystemHandoffPlan } from "@/lib/ecosystem-handoff";
@@ -80,7 +81,11 @@ export async function loadNextStep(input: {
     sessionUnavailable = true;
   }
 
-  const decisionInput: DecideRecruitingNextActionInput = { sessionId };
+  const sport = await getOwnershipStore()
+    .findAthleteById(input.athleteId)
+    .then((athlete) => athlete?.primarySport ?? null)
+    .catch(() => undefined);
+  const decisionInput: DecideRecruitingNextActionInput = { sessionId, sport };
 
   if (sessionId && !sessionUnavailable) {
     try {

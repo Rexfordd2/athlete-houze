@@ -8,6 +8,7 @@ import { buildCollegeFitShortlist } from "./college-fit-shortlist";
 import { countTop5VerificationProgress } from "./next-recruiting-action";
 import { buildProofChecklist } from "./proof-checklist";
 import { assessProofLinkReadiness } from "./proof-readiness";
+import { recruitingBoardSupportsSport } from "./sport-support";
 import { isDoNotUseTarget } from "./target-board";
 import type {
   AthleteFacingWeeklyPackage,
@@ -23,6 +24,7 @@ export type NextActionEffort = "2 minutes" | "5 minutes" | "15 minutes";
 
 export type RecruitingPrimaryActionKey =
   | "invalid_session"
+  | "sport_not_supported"
   | "incomplete_profile"
   | "board_not_built"
   | "board_empty"
@@ -93,6 +95,8 @@ export interface DecideRecruitingNextActionInput {
    */
   draftCount?: number | null;
   failure?: ClientBuildFailure | null;
+  /** The athlete's primary sport. Omitted when the caller does not know it. */
+  sport?: string | null;
 }
 
 function sessionQuery(sessionId: string): string {
@@ -173,6 +177,20 @@ export function decideRecruitingNextAction(
     typeof input.sessionId === "string" && input.sessionId.trim()
       ? input.sessionId.trim()
       : null;
+
+  // 0. The board is football-only; other sports get research, not a board ladder.
+  if (input.sport !== undefined && !recruitingBoardSupportsSport(input.sport)) {
+    return action({
+      actionKey: "sport_not_supported",
+      title: "Research colleges for your sport",
+      whyItMatters:
+        "The Recruiting Board builds football boards only. Save colleges for research while support for your sport is built.",
+      estimatedEffort: "15 minutes",
+      destinationRoute: "/dashboard/recruiting-fitmap/colleges?scope=all",
+      ctaLabel: "Browse colleges",
+      blocking: false,
+    });
+  }
 
   // 1. Invalid or unavailable session
   if (input.sessionUnavailable === true) {
@@ -542,12 +560,14 @@ export function decideRecruitingNextActionFromClientPackage(
     intake?: Partial<RecruitingIntakeInput> | null;
     personalizationComplete?: boolean | null;
     parentOrCoachReviewed?: boolean | null;
+    sport?: string | null;
   },
 ): RecruitingPrimaryAction {
   if (options?.sessionUnavailable) {
     return decideRecruitingNextAction({
       sessionId,
       sessionUnavailable: true,
+      sport: options.sport,
     });
   }
 
@@ -564,5 +584,6 @@ export function decideRecruitingNextActionFromClientPackage(
     intake: options?.intake,
     personalizationComplete: options?.personalizationComplete,
     parentOrCoachReviewed: options?.parentOrCoachReviewed,
+    sport: options?.sport,
   });
 }

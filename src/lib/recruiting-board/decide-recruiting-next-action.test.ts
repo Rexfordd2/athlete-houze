@@ -520,3 +520,27 @@ describe("ready to act checklist", () => {
     expect(READY_TO_ACT_DISCLAIMER).toMatch(/does not guarantee/i);
   });
 });
+
+describe("sport gating", () => {
+  it("sends a non-football athlete to college research, never the football board ladder", () => {
+    for (const sport of ["basketball", "soccer", "track_and_field", "volleyball"]) {
+      for (const input of [
+        { sessionId: null },
+        { sessionId: "session-1", intake: makeIntake({ footballType: "" }) },
+        { sessionId: "session-1", status: "running" as const },
+      ]) {
+        const next = decideRecruitingNextAction({ ...input, sport });
+        expect(next.actionKey).toBe("sport_not_supported");
+        expect(next.destinationRoute).toBe("/dashboard/recruiting-fitmap/colleges?scope=all");
+        expect(next.blocking).toBe(false);
+        expect(`${next.title} ${next.whyItMatters}`).not.toMatch(/football type|Best 25/i);
+      }
+    }
+  });
+
+  it("keeps the football ladder for football, a missing sport, or an unknown caller", () => {
+    for (const sport of ["football", "", null, undefined]) {
+      expect(decideRecruitingNextAction({ sessionId: null, sport }).actionKey).toBe("incomplete_profile");
+    }
+  });
+});

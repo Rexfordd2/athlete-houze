@@ -318,7 +318,9 @@ function RecruitingBoardStartContent() {
       <SafetyBanner />
       <RecruitingBoardNav />
 
-      <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
+      {activeSport !== undefined && !sportUnsupported ? (
+        <WhatYouShouldDoNext action={primaryAction} readyChecklist={readyChecklist} />
+      ) : null}
 
       {!sessionId && !showResumeChecking && !resumeSummary ? (
         <DevRecruitingBoardSeedPanel onSeeded={setResumeSummary} />
