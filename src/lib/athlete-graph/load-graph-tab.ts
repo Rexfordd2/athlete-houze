@@ -15,6 +15,7 @@ import {
   athleteGraphEvidence,
   athleteObservations,
 } from "@/db/schema/athlete-graph";
+import { listAthleteAdditionalSports } from "@/lib/athlete-houze/additional-sports";
 import type { GraphAccessContext } from "./progressive-repository";
 import { scopesForAudience } from "./visibility";
 
@@ -35,6 +36,7 @@ export type GraphIdentity = {
   homeState: string | null;
   classification: string | null;
   primarySport: string | null;
+  additionalSports: string[];
   archetype: string | null;
   brandLane: string | null;
   goals: string[];
@@ -159,6 +161,8 @@ export async function loadGraphProfileTab(
     .orderBy(desc(recruitingTargets.createdAt))
     .limit(TARGET_SCHOOL_LIMIT);
 
+  const additionalSports = await listAthleteAdditionalSports(athleteId);
+
   return {
     displayName: athlete.displayName,
     gradYear: athlete.gradYear ?? null,
@@ -166,6 +170,7 @@ export async function loadGraphProfileTab(
     homeState: athlete.homeState ?? null,
     classification: athlete.classification ?? null,
     primarySport: athlete.primarySport ?? null,
+    additionalSports,
     archetype: profile?.archetype ?? null,
     brandLane: profile?.brandLane ?? null,
     goals: profile?.goals ?? [],

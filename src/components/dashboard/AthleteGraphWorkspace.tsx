@@ -125,6 +125,12 @@ function ProfileTab({
                 ? sportDisplayName(identity.primarySport)
                 : null,
             },
+            {
+              label: "Other sports",
+              value: identity.additionalSports.length
+                ? identity.additionalSports.map((code) => sportDisplayName(code)).join(", ")
+                : null,
+            },
           ]}
         />
         {/*
@@ -249,6 +255,8 @@ function SourcesTab({
           {integrations.map((item) => (
             <li
               key={item.source}
+              data-graph-source={item.source}
+              data-graph-source-status={item.currentStatus}
               className="rounded-sm border border-white/10 bg-black/20 p-4"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -280,6 +288,8 @@ function SourcesTab({
           {domains.map((node) => (
             <li
               key={node.id}
+              data-graph-domain={node.domain}
+              data-graph-domain-sources={node.sources.join(" ")}
               className="rounded-sm border border-white/10 px-4 py-3"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">

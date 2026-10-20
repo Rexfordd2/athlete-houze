@@ -437,6 +437,9 @@ function EvidenceTab({
             {bundle.reports.slice(0, 25).map((report) => (
               <li
                 key={report.eventId}
+                data-source-record={report.eventId}
+                data-source-record-app={report.sourceApp}
+                data-source-record-occurred-at={report.occurredAt}
                 className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/10 pb-2 text-sm"
               >
                 <span className="text-white">{report.eventType}</span>
