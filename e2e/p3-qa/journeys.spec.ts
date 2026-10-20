@@ -186,7 +186,8 @@ async function tabTo(page: Page, name: string): Promise<void> {
   for (let presses = 0; presses < 25; presses += 1) {
     const current = await page.evaluate(() => {
       const element = document.activeElement as HTMLElement | null;
-      return element?.tagName === "BUTTON" ? element.innerText.trim() : null;
+      // textContent, not innerText: innerText applies CSS text-transform ("SAVE").
+      return element?.tagName === "BUTTON" ? (element.textContent ?? "").trim() : null;
     });
     if (current === name) {
       await expect(page.getByRole("button", { name, exact: true }).filter({ visible: true }).first()).toBeFocused();
