@@ -216,16 +216,18 @@ export function buildSourceConnectivity(opts: {
           connection.enrollmentKind === "production" &&
           Boolean(connection.consentedAt));
       if (!productionLinked || productionCount === 0) {
+        const linkState = productionLinked
+          ? "Accounts are linked with consent, but no production nil.opportunity.updated delivery has been stored yet. Canary-only results do not count."
+          : "No consented NIL Roster production account is linked. A claimed Houze athlete ID is not ownership proof.";
+        const testOnly = productionCount === 0 && reportCount > 0;
+        const shownCount = testOnly ? reportCount : productionCount;
         return {
           ...def,
           status: "Not connected",
-          reportCount: productionCount,
-          lastSuccessAt: productionCount > 0 ? lastSuccessAt : null,
+          reportCount: shownCount,
+          lastSuccessAt: shownCount > 0 ? lastSuccessAt : null,
           stale: true,
-          reason:
-            productionLinked
-              ? "Accounts are linked with consent, but no production nil.opportunity.updated delivery has been stored yet. Canary-only results do not count."
-              : "No consented NIL Roster production account is linked. A claimed Houze athlete ID is not ownership proof.",
+          reason: testOnly ? `${nonproductionReason} ${linkState}` : linkState,
         };
       }
       return {

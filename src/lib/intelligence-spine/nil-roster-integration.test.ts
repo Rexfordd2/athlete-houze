@@ -334,6 +334,29 @@ describe("NIL Roster CONNECTED honesty", () => {
     );
   });
 
+  it("counts a linked account's test deliveries as evidence without marking Connected", () => {
+    const row = buildSourceConnectivity({
+      credentialsConfigured: true,
+      nilRosterConfigured: true,
+      sync: [{ sourceApp: "nil_roster", reportCount: 2, lastSuccessAt: new Date().toISOString(), stale: false }],
+      connections: [
+        {
+          sourceApp: "nil_roster",
+          status: "linked",
+          enrollmentKind: "production",
+          consentedAt: new Date().toISOString(),
+          productionReportCount: 0,
+          canaryReportCount: 2,
+        },
+      ],
+    }).find((c) => c.sourceApp === "nil_roster")!;
+    expect(row.status).toBe("Not connected");
+    expect(row.reportCount).toBe(2);
+    expect(row.lastSuccessAt).not.toBeNull();
+    expect(row.reason).toMatch(/^2 test deliveries received, latest \d{4}-\d{2}-\d{2}\./);
+    expect(row.reason).toMatch(/linked with consent, but no production/);
+  });
+
   it("stays Not connected for pending mapping, missing consent, and disconnect", () => {
     const pending = buildSourceConnectivity({
       credentialsConfigured: true,
