@@ -5,9 +5,9 @@
  * holds the `Vanta` and `nil-biz-matcher` checkouts. Without it the spec is
  * blocked, not passed.
  *
- * NIL Roster pairs through the supported flow: the athlete's connect intent,
- * then a signed complete-link from the NIL Roster server. Vanta has no pairing
- * flow in Athlete Houze, so its delivery can only be held for review.
+ * Both pair through the supported flow: the athlete creates a one-time code in
+ * Athlete Houze, then the sender server redeems it with a signed complete-link
+ * carrying the athlete's consent. Only then does a delivery attach.
  */
 import { createHmac, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -25,6 +25,8 @@ import {
 import { createFreshAuthenticatedContextForExistingUser } from "../helpers/fresh-authenticated-context";
 import * as qaDb from "../helpers/p3-qa-db";
 import { p3QaBaseUrlFailure } from "../../src/lib/ops/p3-qa-fixtures";
+
+const ARTIFACT_DIR = process.env.P3_QA_ARTIFACT_DIR?.trim() || "test-results/p3-qa-artifacts";
 
 type DeliveryResult =
   | { ok: true; status: number; body: unknown; attempts: number }
@@ -46,6 +48,10 @@ type NilReporter = {
 type VantaReporter = {
   buildVantaAssessmentReport(input: Record<string, unknown>): Record<string, unknown> & { eventId: string };
   sendAthleteHouzeReport(report: Record<string, unknown>, config: Record<string, unknown>): Promise<DeliveryResult>;
+  completeAthleteHouzeLink(
+    input: { connectCode: string; vantaAthleteId: string; athleteConsent: true; backfillConsented?: boolean },
+    config: Record<string, unknown>,
+  ): Promise<{ ok: true; status: number; reattachedCount: number } | { ok: false; status: number | null; error: string }>;
 };
 
 function senderRepos(): string | null {
@@ -132,7 +138,7 @@ test.describe("P3 QA real sender modules", () => {
     await qaDb.closeP3QaDb();
   });
 
-  test("NIL Roster pairs and delivers; Vanta is held for review", async ({ browser }) => {
+  test("NIL Roster and Vanta pair and deliver; unpaired deliveries are held", async ({ browser }) => {
     const { nil, vanta } = await loadReporters(senderRepos()!);
     const [football] = await qaDb.athletesByName("QA Football Lane");
     const [basketball] = await qaDb.athletesByName("QA Basketball Lane");
@@ -223,24 +229,100 @@ test.describe("P3 QA real sender modules", () => {
       ).json()) as { reports?: unknown[] };
       expect(other.reports ?? []).toEqual([]);
 
-      // The Vanta module's delivery authenticates and is held: no pairing flow exists.
-      const vantaExternalId = `vanta-p3qa-${randomUUID()}`;
-      const vantaReport = vanta.buildVantaAssessmentReport({
-        sourceRecordId: `p3qa-rep-${randomUUID()}`,
-        repCaptureId: `p3qa-capture-${randomUUID()}`,
-        sourceAthleteId: vantaExternalId,
-        externalAthleteId: vantaExternalId,
-        occurredAt: new Date().toISOString(),
-        movementId: "squat",
-        totalScore: 78,
-        confidenceScore: 82,
-        analysisStatus: "complete",
-        manualReviewRequired: false,
-        environment: "test",
+      // Before pairing, the Vanta module's delivery authenticates and is held.
+      const vantaExternalId = randomUUID();
+      const vantaAssessment = () =>
+        vanta.buildVantaAssessmentReport({
+          sourceRecordId: `p3qa-rep-${randomUUID()}`,
+          repCaptureId: `p3qa-capture-${randomUUID()}`,
+          sourceAthleteId: vantaExternalId,
+          externalAthleteId: vantaExternalId,
+          occurredAt: new Date().toISOString(),
+          movementId: "squat",
+          totalScore: 78,
+          confidenceScore: 82,
+          analysisStatus: "complete",
+          manualReviewRequired: false,
+          environment: "test",
+        });
+      const heldVanta = vantaAssessment();
+      const vantaHeld = await vanta.sendAthleteHouzeReport(heldVanta, senderConfig(vantaExternalId));
+      expect(vantaHeld, "unpaired Vanta delivery").toMatchObject({ ok: true, status: 202 });
+      expect(await qaDb.appReportsByEvent(heldVanta.eventId)).toEqual([
+        expect.objectContaining({ athlete_id: null, identity_status: "unresolved" }),
+      ]);
+
+      // The guardian cannot issue a code for an athlete outside their family.
+      const foreignIntent = await guardian.page.request.post("/api/integrations/vanta/connect-intent", {
+        data: { athleteId: football!.id },
       });
+      expect([401, 403, 404], "Vanta code for another family's athlete").toContain(foreignIntent.status());
+
+      // The athlete creates the code in Intelligence; the Vanta module redeems it.
+      await athlete.page.goto("/dashboard/intelligence?tab=evidence", { waitUntil: "domcontentloaded" });
+      await expectNoLoadOrDenial(athlete.page, "Intelligence evidence (Vanta pairing)");
+      const vantaCard = athlete.page.locator("section[data-vanta-connection]");
+      await expect(vantaCard).toHaveAttribute("data-vanta-connection", "not_connected", { timeout: 30_000 });
+      await vantaCard.getByRole("button", { name: "Create Vanta pairing code" }).click();
+      const vantaCode = (await athlete.page.getByTestId("vanta-pairing-code").textContent())?.trim() ?? "";
+      expect(vantaCode).toMatch(/^AHVA-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+      const vantaLinkConfig = {
+        endpoint: senderConfig(vantaExternalId).endpoint,
+        hmacSecret: process.env.APP_REPORT_HMAC_SECRET!.trim(),
+        fetchImpl: protectedFetch,
+      };
+      const vantaLinked = await vanta.completeAthleteHouzeLink(
+        { connectCode: vantaCode, vantaAthleteId: vantaExternalId, athleteConsent: true },
+        vantaLinkConfig,
+      );
+      expect(vantaLinked, "Vanta module redeems the code").toEqual({ ok: true, status: 200, reattachedCount: 0 });
+      const reused = await vanta.completeAthleteHouzeLink(
+        { connectCode: vantaCode, vantaAthleteId: randomUUID(), athleteConsent: true },
+        vantaLinkConfig,
+      );
+      expect(reused, "a used code links nothing").toEqual({ ok: false, status: 400, error: "CONNECT_CODE_INVALID" });
+      expect((await qaDb.externalIdentities(football!.id, "vanta")).map((row) => row.status)).toEqual(["linked"]);
+      expect(await qaDb.appReportsByEvent(heldVanta.eventId), "no backfill without consent").toEqual([
+        expect.objectContaining({ athlete_id: null, identity_status: "unresolved" }),
+      ]);
+      await vantaCard.getByRole("button", { name: "Check Vanta status" }).click();
+      await expect(vantaCard).toHaveAttribute("data-vanta-connection", "connected");
+
+      // After pairing, the Vanta module's delivery attaches to this athlete only.
+      const vantaReport = vantaAssessment();
       const vantaDelivered = await vanta.sendAthleteHouzeReport(vantaReport, senderConfig(vantaExternalId));
-      expect(vantaDelivered, "Vanta delivery").toMatchObject({ ok: true, status: 202 });
+      expect(vantaDelivered, "paired Vanta delivery").toMatchObject({ ok: true, status: 201 });
+      expect((vantaDelivered as { body: { athleteId?: string } }).body.athleteId).toBe(football!.id);
       expect(await qaDb.appReportsByEvent(vantaReport.eventId)).toEqual([
+        expect.objectContaining({ athlete_id: football!.id, identity_status: "linked" }),
+      ]);
+      expect(await qaDb.appReports(basketball!.id, "vanta")).toEqual([]);
+      await athlete.page.goto("/dashboard/intelligence?tab=evidence", { waitUntil: "domcontentloaded" });
+      await expect(athlete.page.locator(`[data-source-record="${vantaReport.eventId}"]`)).toHaveCount(1, {
+        timeout: 30_000,
+      });
+      await expect(athlete.page.locator(`[data-source-record="${heldVanta.eventId}"]`)).toHaveCount(0);
+      await athlete.page.goto("/dashboard/athlete-graph?tab=sources", { waitUntil: "domcontentloaded" });
+      const vantaSource = athlete.page.locator('[data-graph-source="vanta"]');
+      await expect(vantaSource).toHaveCount(1, { timeout: 30_000 });
+      expect(
+        await vantaSource.getAttribute("data-graph-source-status"),
+        "a test-environment sender never marks Vanta Connected",
+      ).toBe("Not connected");
+      expect(Number(await vantaSource.getAttribute("data-graph-source-reports"))).toBeGreaterThan(0);
+      await athlete.page.screenshot({ path: `${ARTIFACT_DIR}/athlete-graph-vanta-paired.png` });
+
+      // Disconnecting stops attachment: the next delivery is held again.
+      await athlete.page.goto("/dashboard/intelligence?tab=evidence", { waitUntil: "domcontentloaded" });
+      await expect(vantaCard).toHaveAttribute("data-vanta-connection", "connected", { timeout: 30_000 });
+      await vantaCard.getByRole("button", { name: "Disconnect Vanta" }).click();
+      await expect(vantaCard).toHaveAttribute("data-vanta-connection", "disconnected");
+      const afterDisconnect = vantaAssessment();
+      expect(
+        await vanta.sendAthleteHouzeReport(afterDisconnect, senderConfig(vantaExternalId)),
+        "delivery after disconnect",
+      ).toMatchObject({ ok: true, status: 202 });
+      expect(await qaDb.appReportsByEvent(afterDisconnect.eventId)).toEqual([
         expect.objectContaining({ athlete_id: null, identity_status: "unresolved" }),
       ]);
 

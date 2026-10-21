@@ -13,6 +13,7 @@ import {
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
 import type { NextStepModel } from "@/lib/next-step/types";
 import { NilRosterConnectionCard } from "@/components/dashboard/NilRosterConnectionCard";
+import { VantaConnectionCard } from "@/components/dashboard/VantaConnectionCard";
 import { MESSAGE_STUDIO_PATH } from "@/lib/recruiting-board/message-studio/studio-href";
 
 const ROLE_LABELS: Record<StakeholderRole, string> = {
@@ -351,18 +352,21 @@ function EvidenceTab({
   bundle: ProjectedIntelligenceBundle;
   canWrite?: boolean;
 }) {
-  const showNilConnection =
+  const showSourceConnections =
     bundle.projection.viewerRole === "athlete" ||
     bundle.projection.viewerRole === "parent" ||
     bundle.projection.viewerRole === "administrator";
   return (
     <div className="space-y-8">
-      {showNilConnection && bundle.nilRosterConnection ? (
+      {showSourceConnections && bundle.nilRosterConnection ? (
         <NilRosterConnectionCard
           athleteId={bundle.athleteId}
           canManage={canWrite}
           initial={bundle.nilRosterConnection}
         />
+      ) : null}
+      {showSourceConnections ? (
+        <VantaConnectionCard athleteId={bundle.athleteId} canManage={canWrite} />
       ) : null}
       <section aria-labelledby="graph-heading" className="space-y-3">
         <SectionHeading id="graph-heading">Evidence areas</SectionHeading>
