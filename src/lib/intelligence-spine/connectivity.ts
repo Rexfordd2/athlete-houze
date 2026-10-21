@@ -16,6 +16,9 @@ export type CapabilityLabel =
   | "Planned"
   | "Disabled";
 
+/** Identity link, separate from the production Connected badge. */
+export type SourcePairing = "paired" | "disconnected" | "pending" | "conflict";
+
 export type SourceConnectivity = {
   sourceApp: "vanta" | "nil_roster" | "athlete_houze" | "gamespeed" | "secrets_to_athleticism";
   label: string;
@@ -24,7 +27,25 @@ export type SourceConnectivity = {
   lastSuccessAt: string | null;
   stale: boolean;
   reason: string;
+  pairing?: SourcePairing;
 };
+
+function pairingFor(connection: SourceConnectionHint | undefined): SourcePairing | undefined {
+  switch (connection?.status) {
+    case "connected":
+    case "linked":
+      return "paired";
+    case "disconnected":
+    case "revoked":
+      return "disconnected";
+    case "pending":
+      return "pending";
+    case "conflict":
+      return "conflict";
+    default:
+      return undefined;
+  }
+}
 
 const LIVE_STALE_MS = 14 * 24 * 60 * 60 * 1000;
 
@@ -95,7 +116,7 @@ export function buildSourceConnectivity(opts: {
     { sourceApp: "secrets_to_athleticism", label: "Secrets of Athleticism" },
   ];
 
-  return defs.map((def) => {
+  const rows = defs.map((def): SourceConnectivity => {
     const sync = opts.sync.find((s) => s.sourceApp === def.sourceApp);
     const reportCount = sync?.reportCount ?? 0;
     const lastSuccessAt = sync?.lastSuccessAt ?? null;
@@ -289,6 +310,13 @@ export function buildSourceConnectivity(opts: {
         ? "Source previously delivered evidence, but the freshest linked report is older than the stale window."
         : "Linked reports present for this athlete.",
     };
+  });
+
+  return rows.map((row): SourceConnectivity => {
+    const pairing = pairingFor(
+      opts.connections?.find((connection) => connection.sourceApp === row.sourceApp),
+    );
+    return pairing ? { ...row, pairing } : row;
   });
 }
 

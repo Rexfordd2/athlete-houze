@@ -6,6 +6,7 @@ import {
   buildSyncStatus,
   listReportsForAthlete,
   loadNilRosterConnectionView,
+  loadVantaConnectionView,
   buildAthleteGraphFromReports,
 } from "@/lib/intelligence-spine";
 import {
@@ -38,26 +39,45 @@ export async function loadGraphSourcesTab(
   const sync = buildSyncStatus(reports);
   let nilConnection: Awaited<ReturnType<typeof loadNilRosterConnectionView>> | null =
     null;
+  let vantaConnection: Awaited<ReturnType<typeof loadVantaConnectionView>> | null =
+    null;
   try {
     nilConnection = await loadNilRosterConnectionView(db, athleteId);
   } catch {
     nilConnection = null;
   }
+  try {
+    vantaConnection = await loadVantaConnectionView(db, athleteId);
+  } catch {
+    vantaConnection = null;
+  }
   const connectivity = buildSourceConnectivity({
     sync,
-    connections: nilConnection
-      ? [
-          {
-            sourceApp: "nil_roster",
-            status: nilConnection.status,
-            enrollmentKind: nilConnection.enrollmentKind,
-            consentedAt: nilConnection.consentedAt,
-            lastSyncAt: nilConnection.lastSyncAt,
-            productionReportCount: nilConnection.productionReportCount,
-            canaryReportCount: nilConnection.canaryReportCount,
-          },
-        ]
-      : [],
+    connections: [
+      ...(nilConnection
+        ? [
+            {
+              sourceApp: "nil_roster",
+              status: nilConnection.status,
+              enrollmentKind: nilConnection.enrollmentKind,
+              consentedAt: nilConnection.consentedAt,
+              lastSyncAt: nilConnection.lastSyncAt,
+              productionReportCount: nilConnection.productionReportCount,
+              canaryReportCount: nilConnection.canaryReportCount,
+            },
+          ]
+        : []),
+      ...(vantaConnection
+        ? [
+            {
+              sourceApp: "vanta",
+              status: vantaConnection.status,
+              consentedAt: vantaConnection.consentedAt,
+              lastSyncAt: vantaConnection.lastSyncAt,
+            },
+          ]
+        : []),
+    ],
   });
   const graph = buildAthleteGraphFromReports(reports);
   return {

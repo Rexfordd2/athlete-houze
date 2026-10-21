@@ -16,6 +16,7 @@ import type {
   GraphTrendRow,
 } from "@/lib/athlete-graph/load-graph-tab";
 import type { GraphSourcesTab } from "@/lib/athlete-graph/load-graph-sources";
+import { graphConnectionPhrase } from "@/lib/integrations/inventory";
 import { sportDisplayName } from "@/lib/athlete-houze/customer-sports";
 
 const DOMAIN_LABELS: Record<string, string> = {
@@ -267,7 +268,7 @@ function SourcesTab({
                 </p>
               </div>
               <p className="mt-1 text-xs text-muted">
-                {item.lifecycle.replaceAll("_", " ")}
+                {graphConnectionPhrase(item)}
                 {item.lastSyncAt
                   ? ` · last sync ${formatDate(item.lastSyncAt)}`
                   : " · never synced"}

@@ -21,6 +21,6 @@ export {
   FRESHNESS_WINDOW_MS,
 } from "./freshness";
 export type { SourceLifecycle, FreshnessState } from "./freshness";
-export { buildIntegrationInventory } from "./inventory";
+export { buildIntegrationInventory, graphConnectionPhrase } from "./inventory";
 export type { IntegrationInventoryItem } from "./inventory";
 export { persistAthleteSignals } from "./persist";
