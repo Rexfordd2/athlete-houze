@@ -56,6 +56,8 @@ export interface AthleteNavItem {
   requiresCapability?: AthleteNavCapability;
   /** Acts only on a Recruiting Board, which exists only for supported sports. */
   boardSportOnly?: boolean;
+  /** Public football film. Hidden when the active athlete's sport is not football. */
+  footballFilmOnly?: boolean;
   /**
    * The athlete resource this destination's page guard checks, or `null` when
    * it needs no athlete record.
@@ -196,6 +198,7 @@ export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
     subtitle: "Curated football film from public sources",
     detail: "Curated public football highlights you can watch.",
     requiresCapability: "highlights",
+    footballFilmOnly: true,
   },
 ] as const;
 
@@ -293,19 +296,22 @@ export function visibleAthleteTools(
 }
 
 /**
- * Drop board-only destinations when the active athlete's sport has no board.
- * The Recruiting Board entry stays: its page explains the limit and links to
- * college research.
+ * Drop football-only destinations when the active athlete's sport is not
+ * football. The Recruiting Board entry stays: its page explains the limit and
+ * links to college research. A missing sport stays treated as football, which
+ * is the only sport older profiles could hold.
  */
 export function toolIdsForSport(
   toolIds: readonly string[],
   primarySport: string | null | undefined,
 ): string[] {
   if (recruitingBoardSupportsSport(primarySport)) return [...toolIds];
-  const boardOnly = new Set(
-    ATHLETE_TOOL_NAV.filter((item) => item.boardSportOnly).map((item) => item.id),
+  const footballOnly = new Set(
+    ATHLETE_TOOL_NAV.filter((item) => item.boardSportOnly || item.footballFilmOnly).map(
+      (item) => item.id,
+    ),
   );
-  return toolIds.filter((id) => !boardOnly.has(id));
+  return toolIds.filter((id) => !footballOnly.has(id));
 }
 
 /** Live customer tool list after capability filtering. */

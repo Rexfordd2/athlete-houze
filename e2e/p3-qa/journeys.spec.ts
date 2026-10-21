@@ -1130,6 +1130,7 @@ test.describe("P3 QA 14-journey acceptance", () => {
         const workspaceNav = guardian.page.getByRole("navigation", { name: "Athlete tools" }).filter({ visible: true });
         await expect(workspaceNav.getByRole("link", { name: "Recruiting FitMap" })).toBeVisible();
         await expect(workspaceNav.getByRole("link", { name: "Message Studio" })).toHaveCount(0);
+        await expect(workspaceNav.getByRole("link", { name: "Highlight Library" })).toHaveCount(0);
         expect(guardian.page.url()).not.toContain("session=");
         await guardian.page.screenshot({ path: `${ARTIFACT_DIR}/guardian-recruiting-board-basketball.png` });
 
@@ -1177,6 +1178,9 @@ test.describe("P3 QA 14-journey acceptance", () => {
       await expectBoardNavAccess(page, "supported");
       await expect(
         page.getByRole("navigation", { name: "Athlete tools" }).filter({ visible: true }).getByRole("link", { name: "Message Studio" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("navigation", { name: "Athlete tools" }).filter({ visible: true }).getByRole("link", { name: "Highlight Library" }),
       ).toBeVisible();
       await expect(page.getByText(/athlete houze never sends recruiting messages/i).first()).toBeVisible({
         timeout: 60_000,

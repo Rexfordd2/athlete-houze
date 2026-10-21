@@ -498,14 +498,16 @@ describe("sport-scoped navigation", () => {
     expect(toolIdsForSport(ids, null)).toEqual(ids);
   });
 
-  it("drops Message Studio for sports without a board, keeping the board's explanation and FitMap", () => {
+  it("drops Message Studio and the football film library for other sports", () => {
+    const withFilm = [...ids, "highlights"];
     for (const sport of ["basketball", "soccer", "volleyball", "track-and-field"]) {
-      expect(toolIdsForSport(ids, sport)).toEqual([
+      expect(toolIdsForSport(withFilm, sport)).toEqual([
         "home",
         "recruiting-board",
         "fitmap",
         "support-team",
       ]);
     }
+    expect(toolIdsForSport(withFilm, "football")).toEqual(withFilm);
   });
 });
