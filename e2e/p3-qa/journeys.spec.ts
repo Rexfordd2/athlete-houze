@@ -213,9 +213,13 @@ async function expectBoardNavAccess(page: Page, access: "supported" | "unsupport
 }
 
 /** Removes exactly one console entry the journey caused on purpose. */
-async function consumeExpectedProblem(session: Session, problem: string): Promise<void> {
-  await expect.poll(() => session.problems.includes(problem), { message: `expected "${problem}"` }).toBe(true);
-  session.problems.splice(session.problems.indexOf(problem), 1);
+async function consumeExpectedProblem(session: Session, problem: string | RegExp): Promise<void> {
+  const matches = (entry: string) =>
+    typeof problem === "string" ? entry === problem : problem.test(entry);
+  await expect
+    .poll(() => session.problems.some(matches), { message: `expected ${problem}` })
+    .toBe(true);
+  session.problems.splice(session.problems.findIndex(matches), 1);
 }
 
 function expectCleanSession(session: Session, label: string): void {
@@ -1468,9 +1472,10 @@ test.describe("P3 QA 14-journey acceptance", () => {
       release();
       expect((await delayedResponse).status(), "the delayed save is refused as stale").toBe(409);
       await expect(tabA.getByText(/Nothing was marked saved/i).first()).toBeVisible();
+      // Chromium logs the status code and may omit the reason phrase: "409 ()".
       await consumeExpectedProblem(
         session,
-        "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+        /^console: Failed to load resource: the server responded with a status of 409\b/,
       );
       await tabA.unroute("**/api/college-universe/research-saves");
       expect(await qaDb.researchSaves(basketballId)).toEqual(savesBefore.basketball);
