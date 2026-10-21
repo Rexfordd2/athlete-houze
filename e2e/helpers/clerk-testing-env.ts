@@ -28,12 +28,28 @@ export const CLERK_TESTING_ENV_LEGACY = path.join(
 
 let loaded = false;
 
+/**
+ * CLERK_TESTING_ENV_FILE names the only file to read. Hosted runs set it so the
+ * local file's localhost URL, keyless Clerk key and local DATABASE_URL can never
+ * override the hosted target. A named file that does not exist is an error.
+ */
+function testingEnvFile(): string {
+  const explicit = process.env.CLERK_TESTING_ENV_FILE?.trim();
+  if (explicit) {
+    if (!existsSync(explicit)) {
+      throw new Error("CLERK_TESTING_ENV_FILE does not exist; refusing to fall back to the local file.");
+    }
+    return explicit;
+  }
+  return existsSync(CLERK_TESTING_ENV_CANONICAL)
+    ? CLERK_TESTING_ENV_CANONICAL
+    : CLERK_TESTING_ENV_LEGACY;
+}
+
 export function loadClerkTestingEnv(): void {
   if (loaded) return;
   loaded = true;
-  const file = existsSync(CLERK_TESTING_ENV_CANONICAL)
-    ? CLERK_TESTING_ENV_CANONICAL
-    : CLERK_TESTING_ENV_LEGACY;
+  const file = testingEnvFile();
   if (existsSync(file)) {
     dotenv.config({ path: file, override: false, quiet: true });
     const saved = dotenv.parse(readFileSync(file));
