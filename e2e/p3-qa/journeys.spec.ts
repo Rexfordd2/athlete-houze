@@ -1430,7 +1430,12 @@ test.describe("P3 QA 14-journey acceptance", () => {
 
       await tabA.reload({ waitUntil: "domcontentloaded" });
       expect(await activeAthleteName(tabA)).toBe(BASKETBALL.displayName);
-      await tabA.getByLabel("Value", { exact: true }).fill("67");
+      // Reload can paint the value box before React hydrates it. Filling in
+      // that gap leaves the controlled state empty, so Save stays disabled.
+      const height = tabA.getByLabel("Value", { exact: true });
+      await waitForReactHydration(height);
+      await height.fill("67");
+      await expect(tabA.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
       await tabA.getByRole("button", { name: "Save", exact: true }).click();
       await expect(tabA.getByText(/is now on the Evidence tab as self-reported/i)).toBeVisible();
       expect((await qaDb.observations(basketballId, "height_in")).map((row) => Number(row.value_number))).toContain(67);
@@ -1610,9 +1615,13 @@ test.describe("P3 QA 14-journey acceptance", () => {
 
         // Navigation works by keyboard: reach Athlete Graph from the tool menu.
         if (viewport.width < 1024) {
-          const menu = page.getByRole("button", { name: /menu|tools|navigation/i }).first();
+          // The header also has Clerk's user menu. Open the tools drawer by
+          // its own name, and only after its click handler is attached.
+          const menu = page.getByRole("button", { name: "Open tools menu", exact: true });
+          await waitForReactHydration(menu);
           await menu.focus();
           await page.keyboard.press("Enter");
+          await expect(page.getByRole("dialog", { name: "Athlete tools" })).toBeVisible();
         }
         const graphLink = page
           .getByRole("link", { name: "Athlete Graph", exact: true })
