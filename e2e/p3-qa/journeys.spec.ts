@@ -198,6 +198,20 @@ async function tabTo(page: Page, name: string): Promise<void> {
   throw new Error(`Tab never reached the ${name} button.`);
 }
 
+const FOOTBALL_BOARD_NAV_LINKS = ["Build board", "Best 25 Board", "Message Studio", "Weekly Plan"];
+
+/** The board section nav offers football-only destinations to football athletes only. */
+async function expectBoardNavAccess(page: Page, access: "supported" | "unsupported"): Promise<void> {
+  const nav = page.getByRole("navigation", { name: "Recruiting board sections" });
+  await expect(nav).toHaveAttribute("data-board-access", access, { timeout: 30_000 });
+  await expect(nav.getByRole("link", { name: "Recruiting FitMap", exact: true })).toBeVisible();
+  for (const name of FOOTBALL_BOARD_NAV_LINKS) {
+    await expect(nav.getByRole("link", { name, exact: true }), `${name} in board nav`).toHaveCount(
+      access === "supported" ? 1 : 0,
+    );
+  }
+}
+
 /** Removes exactly one console entry the journey caused on purpose. */
 async function consumeExpectedProblem(session: Session, problem: string): Promise<void> {
   await expect.poll(() => session.problems.includes(problem), { message: `expected "${problem}"` }).toBe(true);
@@ -1112,6 +1126,7 @@ test.describe("P3 QA 14-journey acceptance", () => {
         await expect(guardian.page.getByText("Football recruiting is supported today.")).toHaveCount(0);
         await expect(guardian.page.getByRole("heading", { name: "Best 25 Board" })).toHaveCount(0);
         await expect(guardian.page.getByText(/football type/i)).toHaveCount(0);
+        await expectBoardNavAccess(guardian.page, "unsupported");
         expect(guardian.page.url()).not.toContain("session=");
         await guardian.page.screenshot({ path: `${ARTIFACT_DIR}/guardian-recruiting-board-basketball.png` });
 
@@ -1156,6 +1171,7 @@ test.describe("P3 QA 14-journey acceptance", () => {
         waitUntil: "domcontentloaded",
       });
       await expect(page.getByRole("heading", { name: "Recruiting Message Studio" })).toBeVisible();
+      await expectBoardNavAccess(page, "supported");
       await expect(page.getByText(/athlete houze never sends recruiting messages/i).first()).toBeVisible({
         timeout: 60_000,
       }).catch(() => undefined);
