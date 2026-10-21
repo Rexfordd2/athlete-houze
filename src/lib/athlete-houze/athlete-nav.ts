@@ -1,4 +1,5 @@
 import type { SurfaceStatus } from "./types";
+import { recruitingBoardSupportsSport } from "@/lib/recruiting-board/sport-support";
 
 export const RECRUITING_BOARD_START_PATH = "/dashboard/recruiting-board";
 /** Public Recruiting Board surface (anonymous browse + progressive intake). */
@@ -53,6 +54,8 @@ export interface AthleteNavItem {
    */
   excludePrefixes?: readonly string[];
   requiresCapability?: AthleteNavCapability;
+  /** Acts only on a Recruiting Board, which exists only for supported sports. */
+  boardSportOnly?: boolean;
   /**
    * The athlete resource this destination's page guard checks, or `null` when
    * it needs no athlete record.
@@ -152,6 +155,7 @@ export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
     href: "/dashboard/recruiting-board/drafts",
     status: "live_beta",
     sessionAware: true,
+    boardSportOnly: true,
     title: "Message Studio",
     subtitle: "Write, review, and copy one school message at a time",
     detail: "Write and copy one school message at a time. Draft only.",
@@ -286,6 +290,22 @@ export function visibleAthleteTools(
   return ATHLETE_TOOL_NAV.filter(
     (item) => !item.requiresCapability || enabled.has(item.requiresCapability),
   );
+}
+
+/**
+ * Drop board-only destinations when the active athlete's sport has no board.
+ * The Recruiting Board entry stays: its page explains the limit and links to
+ * college research.
+ */
+export function toolIdsForSport(
+  toolIds: readonly string[],
+  primarySport: string | null | undefined,
+): string[] {
+  if (recruitingBoardSupportsSport(primarySport)) return [...toolIds];
+  const boardOnly = new Set(
+    ATHLETE_TOOL_NAV.filter((item) => item.boardSportOnly).map((item) => item.id),
+  );
+  return toolIds.filter((id) => !boardOnly.has(id));
 }
 
 /** Live customer tool list after capability filtering. */

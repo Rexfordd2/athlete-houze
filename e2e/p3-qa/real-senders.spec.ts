@@ -252,11 +252,13 @@ test.describe("P3 QA real sender modules", () => {
         expect.objectContaining({ athlete_id: null, identity_status: "unresolved" }),
       ]);
 
-      // The guardian cannot issue a code for an athlete outside their family.
+      // The guardian reviews the football athlete (Journey 9) but was never invited to soccer.
+      const [soccer] = await qaDb.athletesByName("QA Soccer Lane");
+      expect(soccer, "soccer athlete from Journey 1").toBeTruthy();
       const foreignIntent = await guardian.page.request.post("/api/integrations/vanta/connect-intent", {
-        data: { athleteId: football!.id },
+        data: { athleteId: soccer!.id },
       });
-      expect([401, 403, 404], "Vanta code for another family's athlete").toContain(foreignIntent.status());
+      expect([401, 403, 404], "Vanta code for an athlete the guardian was never invited to").toContain(foreignIntent.status());
 
       // The athlete creates the code in Intelligence; the Vanta module redeems it.
       await athlete.page.goto("/dashboard/intelligence?tab=evidence", { waitUntil: "domcontentloaded" });

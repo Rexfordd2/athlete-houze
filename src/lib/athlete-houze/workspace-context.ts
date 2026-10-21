@@ -10,7 +10,7 @@ import {
   WORKSPACE_PATH_HEADER,
   isBoardDocumentPathname,
 } from "@/lib/navigation/workspace-path-header";
-import { ATHLETE_TOOL_NAV, navResourceForItem } from "./athlete-nav";
+import { ATHLETE_TOOL_NAV, navResourceForItem, toolIdsForSport } from "./athlete-nav";
 import type {
   WorkspaceAthleteOption,
   WorkspaceContext,
@@ -127,9 +127,11 @@ export async function resolveWorkspaceContext(): Promise<WorkspaceContext> {
   }
 
   const relationship = context.relationship;
-  const allowedToolIds = allowedToolIdsFor(
-    relationship.relationshipType,
-    (resource) => canReadAthleteResource(relationship, resource),
+  const allowedToolIds = toolIdsForSport(
+    allowedToolIdsFor(relationship.relationshipType, (resource) =>
+      canReadAthleteResource(relationship, resource),
+    ),
+    context.athlete?.primarySport,
   );
 
   const store = getOwnershipStore();

@@ -17,6 +17,7 @@ import {
   isAthleteNavPathActive,
   projectAthleteNavGroups,
   projectAthleteTools,
+  toolIdsForSport,
 } from "./athlete-nav";
 
 const rootDir = process.cwd();
@@ -486,5 +487,25 @@ describe("athlete recruiting navigation", () => {
     expect(middleware).toContain("/dashboard/athlete-graph");
     expect(middleware).toContain("/dashboard/autopilot");
     expect(middleware).toContain("/dashboard/settings");
+  });
+});
+
+describe("sport-scoped navigation", () => {
+  const ids = ["home", "recruiting-board", "message-studio", "fitmap", "support-team"];
+
+  it("keeps Message Studio for football and for profiles without a sport", () => {
+    expect(toolIdsForSport(ids, "football")).toEqual(ids);
+    expect(toolIdsForSport(ids, null)).toEqual(ids);
+  });
+
+  it("drops Message Studio for sports without a board, keeping the board's explanation and FitMap", () => {
+    for (const sport of ["basketball", "soccer", "volleyball", "track-and-field"]) {
+      expect(toolIdsForSport(ids, sport)).toEqual([
+        "home",
+        "recruiting-board",
+        "fitmap",
+        "support-team",
+      ]);
+    }
   });
 });
