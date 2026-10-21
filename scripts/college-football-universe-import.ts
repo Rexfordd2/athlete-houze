@@ -14,17 +14,12 @@ import dotenv from "dotenv";
 const moduleLoad = Module as unknown as { _load: (...args: unknown[]) => unknown };
 const originalLoad = moduleLoad._load;
 moduleLoad._load = function (...args: unknown[]) {
-  if (args[0] === "server-only") return {};
+  const request = String(args[0] ?? "");
+  if (request === "server-only" || request.includes("/server-only/") || request.endsWith("/server-only")) {
+    return {};
+  }
   return originalLoad.apply(this, args);
 };
-
-import { isDbConfigured } from "../src/lib/deployment";
-import { parseSearchableFootballUniverse, ingestSearchableFootballUniverse } from "../src/lib/college-universe/searchable-football-universe";
-import {
-  inventoryFootballUniverse,
-  assertFootballSourceGates,
-  SEARCHABLE_FOOTBALL_SNAPSHOT_SOURCE_RECORDS,
-} from "../src/lib/college-universe/football-import-gates";
 
 dotenv.config({ path: ".env.local" });
 dotenv.config();
@@ -38,7 +33,40 @@ const SNAPSHOT_PATH = path.join(
   "college-football-programs-2026-09-03.json",
 );
 
+function assertP3QaCatalogTarget(url: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error("REFUSE: college catalog target is not a URL");
+  }
+  const database = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
+  const refused =
+    parsed.hostname.includes("ep-rough-shadow-adoal8x9") ||
+    parsed.hostname.includes("-pooler") ||
+    database === "neondb" ||
+    parsed.hostname !== "ep-rapid-moon-b8fiiy1m.c-14.us-east-1.aws.neon.tech" ||
+    database !== "athlete_houze_p3_qa" ||
+    process.env.P3_QA_DATABASE_ASSERTION?.trim() !== "confirmed_p3_qa_nonproduction" ||
+    process.env.P3_QA_PROJECT_ID?.trim() !== "empty-mountain-92760238" ||
+    process.env.P3_QA_BRANCH_ID?.trim() !== "br-jolly-king-b85xxdhs";
+  if (refused) {
+    throw new Error(
+      `REFUSE: football catalog import is not the isolated QA database (${parsed.hostname.split(".")[0]}/${database || "none"})`,
+    );
+  }
+}
+
 async function main() {
+  const { isDbConfigured } = await import("../src/lib/deployment");
+  const { parseSearchableFootballUniverse, ingestSearchableFootballUniverse } = await import(
+    "../src/lib/college-universe/searchable-football-universe"
+  );
+  const {
+    inventoryFootballUniverse,
+    assertFootballSourceGates,
+    SEARCHABLE_FOOTBALL_SNAPSHOT_SOURCE_RECORDS,
+  } = await import("../src/lib/college-universe/football-import-gates");
   const payload = JSON.parse(readFileSync(SNAPSHOT_PATH, "utf8")) as unknown;
   const parsed = parseSearchableFootballUniverse(payload);
   if (!parsed.ok) throw new Error(parsed.error);
@@ -60,6 +88,9 @@ async function main() {
 
   if (!process.argv.includes("--import")) return;
   if (!isDbConfigured()) throw new Error("DATABASE_URL missing");
+  if (process.argv.includes("--p3-qa")) {
+    assertP3QaCatalogTarget(process.env.DATABASE_URL!.trim());
+  }
 
   const { createDrizzleCollegeUniverseStore } = await import(
     "../src/lib/college-universe/store-drizzle"

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { SignOutButton, UserButton } from "@clerk/nextjs";
+import { SignOutButton, useClerk, UserButton } from "@clerk/nextjs";
 import { AHMonogram } from "@/components/brand/Logo";
 import { isClerkPublishableKeyConfigured } from "@/lib/auth/clerk-configured";
 import { athleteNavRouteTitle } from "@/lib/athlete-houze/athlete-nav";
@@ -15,6 +15,22 @@ import { AthleteToolDrawer } from "./AthleteToolNav";
 
 /** Matches AppClerkProvider — never mount Clerk UI without a publishable key. */
 const CLERK_CONFIGURED = isClerkPublishableKeyConfigured();
+
+function HeaderSignOut() {
+  const clerk = useClerk();
+  const canSignOut = clerk.loaded && Boolean(clerk.session);
+  return (
+    <SignOutButton redirectUrl="/">
+      <button
+        type="button"
+        disabled={!canSignOut}
+        className="hidden min-h-11 items-center font-hud text-[10px] uppercase tracking-wider text-muted transition hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:cursor-wait disabled:opacity-60 sm:inline-flex"
+      >
+        Sign out
+      </button>
+    </SignOutButton>
+  );
+}
 
 /**
  * Titles for nested workflows and utility routes. Primary tool titles come
@@ -184,14 +200,7 @@ export function DashboardHeader({
                   },
                 }}
               />
-              <SignOutButton redirectUrl="/">
-                <button
-                  type="button"
-                  className="hidden min-h-11 items-center font-hud text-[10px] uppercase tracking-wider text-muted transition hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 sm:inline-flex"
-                >
-                  Sign out
-                </button>
-              </SignOutButton>
+              <HeaderSignOut />
             </>
           ) : null}
         </div>

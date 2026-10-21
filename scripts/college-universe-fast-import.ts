@@ -164,9 +164,42 @@ async function writeManifest(
   `;
 }
 
+const P3_QA_CATALOG_HOST = "ep-rapid-moon-b8fiiy1m.c-14.us-east-1.aws.neon.tech";
+const P3_QA_CATALOG_DATABASE = "athlete_houze_p3_qa";
+
+/**
+ * Writes are allowed only for the isolated QA database. Production, the
+ * pooler, and any other Neon branch are refused before a connection opens.
+ */
+function assertP3QaCatalogTarget(url: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error("REFUSE: college catalog target is not a URL");
+  }
+  const database = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
+  const refused =
+    parsed.hostname.includes("ep-rough-shadow-adoal8x9") ||
+    parsed.hostname.includes("-pooler") ||
+    database === "neondb" ||
+    parsed.hostname !== P3_QA_CATALOG_HOST ||
+    database !== P3_QA_CATALOG_DATABASE ||
+    process.env.P3_QA_DATABASE_ASSERTION?.trim() !== "confirmed_p3_qa_nonproduction" ||
+    process.env.P3_QA_PROJECT_ID?.trim() !== "empty-mountain-92760238" ||
+    process.env.P3_QA_BRANCH_ID?.trim() !== "br-jolly-king-b85xxdhs";
+  if (refused) {
+    throw new Error(
+      `REFUSE: college catalog import is not the isolated QA database (${parsed.hostname.split(".")[0]}/${database || "none"})`,
+    );
+  }
+}
+
 async function main() {
   const url = process.env.DATABASE_URL?.trim();
   if (!url) throw new Error("DATABASE_URL missing");
+  const guarded = process.argv.includes("--p3-qa");
+  if (guarded) assertP3QaCatalogTarget(url);
   if (process.argv.includes("--report-only")) {
     const { createDrizzleCollegeUniverseStore } = await import(
       "../src/lib/college-universe/store-drizzle"
@@ -175,8 +208,20 @@ async function main() {
     console.log(JSON.stringify(report));
     return;
   }
+  if (guarded) assertP3QaCatalogTarget(url);
   const sql = postgres(url, { max: 2, ssl: "require", connect_timeout: 30 });
   const now = new Date();
+  const preserved = guarded
+    ? await sql<{ users: number; athletes: number; journal: number }[]>`
+        select
+          (select count(*)::int from users) as users,
+          (select count(*)::int from athletes) as athletes,
+          (select count(*)::int from drizzle.__drizzle_migrations) as journal
+      `
+    : null;
+  if (preserved?.[0]) {
+    console.log(JSON.stringify({ preservedBefore: preserved[0] }));
+  }
   try {
     const scorecardCsv = path.join(DOWNLOAD, "Most-Recent-Cohorts-Institution.csv");
     const scorecardZip = path.join(DOWNLOAD, "Most-Recent-Cohorts-Institution_06102026.zip");
@@ -295,15 +340,21 @@ async function main() {
       `;
       if (!inst[0]) continue;
       const progKey = programPublicKey(inst[0].public_key, draft);
+      if (!draft.governingBody) continue;
+      const programName = row.officialName.trim();
       const inserted = await sql`
         insert into college_universe_athletic_programs (
-          public_key, institution_id, sport, gender_category, designation, governing_body,
+          public_key, institution_id, program_name, normalized_program_name, source_provider,
+          sport, gender_category, designation, governing_body,
           division, subdivision, program_status, verification_status, is_published, last_verified_at
         ) values (
-          ${progKey}, ${inst[0].id}, 'football', 'men', 'varsity', ${draft.governingBody},
+          ${progKey}, ${inst[0].id}, ${programName}, ${normalizeInstitutionName(programName)}, 'eada',
+          'football', 'men', 'varsity', ${draft.governingBody},
           ${draft.division ?? null}, ${draft.subdivision ?? null}, 'active', 'verified', true, ${now}
         )
         on conflict (public_key) do update set
+          program_name = excluded.program_name,
+          normalized_program_name = excluded.normalized_program_name,
           governing_body = excluded.governing_body,
           division = coalesce(college_universe_athletic_programs.division, excluded.division),
           last_verified_at = excluded.last_verified_at,
@@ -333,6 +384,20 @@ async function main() {
       },
     });
     console.log(JSON.stringify({ eadaDone: { institutions: eadaRows.length, football: football.length, programsCreated } }));
+    if (preserved?.[0]) {
+      const after = await sql<{ users: number; athletes: number; journal: number }[]>`
+        select
+          (select count(*)::int from users) as users,
+          (select count(*)::int from athletes) as athletes,
+          (select count(*)::int from drizzle.__drizzle_migrations) as journal
+      `;
+      const same =
+        after[0]?.users === preserved[0].users &&
+        after[0]?.athletes === preserved[0].athletes &&
+        after[0]?.journal === preserved[0].journal;
+      console.log(JSON.stringify({ preservedAfter: after[0], preserved: same }));
+      if (!same) throw new Error("REFUSE: catalog import changed QA users, athletes, or migration history");
+    }
   } finally {
     await sql.end({ timeout: 5 });
   }
