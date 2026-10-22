@@ -425,6 +425,9 @@ export async function selectFixtureAthleteIfNeeded(
     return;
   }
 
+  // selectOption before hydration changes the DOM and never reaches onChange.
+  await waitForReactHydration(selector);
+
   const option = selector.locator("option", { hasText: displayName }).first();
   if (!(await option.count().catch(() => 0))) {
     throw new Error(
