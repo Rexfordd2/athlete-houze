@@ -23,5 +23,6 @@ export * from "./nil-roster-privacy";
 export * from "./nil-roster-revisions";
 export * from "./nil-roster-connect";
 export * from "./vanta-connect";
+export * from "./gamespeed-connect";
 export * from "./cross-source";
 export * from "./promote-actions";

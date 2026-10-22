@@ -139,6 +139,8 @@ export const INTEGRATION_REGISTRY: readonly IntegrationDefinition[] = [
     entitlementKeys: ["integrations.connect"],
     blockers: [
       "Practice-round evidence is source-attested, not independently verified football performance.",
+      "Reaction times are in-app drill measurements, not on-field ability or neurological function.",
+      "An AHGS pairing code is redeemed by the GameSpeed server for its signed-in account. A round is attached only after Houze accepts it for that athlete.",
       "Coach-facing use requires a separate athlete share choice.",
     ],
     eventPrefixes: ["gamespeed."],
