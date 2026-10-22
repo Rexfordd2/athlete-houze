@@ -579,6 +579,21 @@ export function createMemoryCollegeUniverseStore(): CollegeUniverseStore {
       db.exceptions.set(record.id, record);
       return clone(record);
     },
+    async updateException(id, patch) {
+      const current = db.exceptions.get(id);
+      if (!current) return null;
+      const next: CollegeReconciliationExceptionRecord = {
+        ...current,
+        status: patch.status ?? current.status,
+        detail: patch.detail ?? current.detail,
+        institutionId:
+          patch.institutionId === undefined ? current.institutionId : patch.institutionId,
+        programId: patch.programId === undefined ? current.programId : patch.programId,
+        payload: patch.payload ?? current.payload,
+      };
+      db.exceptions.set(id, next);
+      return clone(next);
+    },
     async createJob(input) {
       const record: CollegeImportJobRecord = {
         id: randomUUID(),

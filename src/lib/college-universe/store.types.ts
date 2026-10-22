@@ -169,6 +169,16 @@ export type CollegeUniverseStore = {
   insertException(
     input: InsertExceptionInput,
   ): Promise<CollegeReconciliationExceptionRecord>;
+  updateException(
+    id: string,
+    patch: {
+      status?: string;
+      detail?: string;
+      institutionId?: string | null;
+      programId?: string | null;
+      payload?: Record<string, unknown>;
+    },
+  ): Promise<CollegeReconciliationExceptionRecord | null>;
   createJob(input: {
     provider: CollegeUniverseProvider;
     sourceVersion: string;

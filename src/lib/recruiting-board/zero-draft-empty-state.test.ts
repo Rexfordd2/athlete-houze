@@ -74,11 +74,15 @@ describe("zero-draft empty state", () => {
     });
     expect(model).not.toBeNull();
     expect(model!.headline).toBe(ZERO_DRAFT_HEADLINE);
+    expect(ZERO_DRAFT_HEADLINE).toMatch(/no verified recruiting contact was eligible/i);
+    expect(ZERO_DRAFT_HEADLINE).not.toMatch(/still being prepared/i);
     expect(model!.body).toMatch(/staff directories/i);
     expect(model!.counts.draftCount).toBe(0);
     expect(model!.counts.bestTargetCount).toBe(25);
     expect(model!.safetyLines.join(" ")).toMatch(/did not invent/i);
     expect(model!.safetyLines.join(" ")).toMatch(/No recruiting message was sent/i);
+    expect(model!.safetyLines.join(" ")).toMatch(/only after a verified recruiting contact is eligible/i);
+    expect(model!.safetyLines.join(" ")).not.toMatch(/when they become available/i);
     expect(model!.showStaffDirectoryCta).toBe(true);
     expect(model!.targetActions[0]?.actionLabel).toMatch(/staff directory/i);
     expect(model!.targetActions[0]?.destinationUrl).toContain("https://");

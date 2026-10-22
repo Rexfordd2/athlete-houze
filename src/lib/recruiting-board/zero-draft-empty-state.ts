@@ -11,7 +11,7 @@ import { formatTargetLevel } from "./target-board";
 import type { RecruitingTarget } from "./types";
 
 export const ZERO_DRAFT_HEADLINE =
-  "Your recruiting board is ready. Outreach drafts are still being prepared safely.";
+  "Your recruiting board is ready. No outreach draft was exported because no verified recruiting contact was eligible.";
 
 export type ZeroDraftBodyKey = Exclude<
   AthleteRecruitingActionState,
@@ -122,7 +122,7 @@ export function buildZeroDraftEmptyStateModel(input: {
     counts: input.counts,
     safetyLines: [
       "Athlete Houze did not invent a coach, email address, phone number, or contact role.",
-      "No recruiting message was sent. Drafts stay copy-only when they become available.",
+      "No recruiting message was sent. A draft is created only after a verified recruiting contact is eligible, and drafts stay copy-only.",
     ],
     targetActions: buildZeroDraftTargetActions(input.bestTargets, 5),
     showQuestionnaireCta: input.counts.questionnaireCount > 0,

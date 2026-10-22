@@ -1554,6 +1554,37 @@ export function createDrizzleCollegeUniverseStore(): CollegeUniverseStore {
         };
       }, "collegeUniverse.insertException");
     },
+    async updateException(id, patch) {
+      return withSchemaReadiness(async () => {
+        const db = getDb();
+        const [row] = await db
+          .update(collegeUniverseReconciliationExceptions)
+          .set({
+            ...(patch.status !== undefined ? { status: patch.status } : {}),
+            ...(patch.detail !== undefined ? { detail: patch.detail } : {}),
+            ...(patch.institutionId !== undefined ? { institutionId: patch.institutionId } : {}),
+            ...(patch.programId !== undefined ? { programId: patch.programId } : {}),
+            ...(patch.payload !== undefined ? { payloadJson: patch.payload } : {}),
+            updatedAt: new Date(),
+          })
+          .where(eq(collegeUniverseReconciliationExceptions.id, id))
+          .returning();
+        if (!row) return null;
+        return {
+          id: row.id,
+          exceptionKind: row.exceptionKind as CollegeReconciliationExceptionRecord["exceptionKind"],
+          title: row.title,
+          detail: row.detail,
+          provider: row.provider,
+          sourceUrl: row.sourceUrl,
+          institutionId: row.institutionId,
+          programId: row.programId,
+          payload: row.payloadJson ?? {},
+          status: row.status,
+          ingestionJobId: row.ingestionJobId,
+        };
+      }, "collegeUniverse.updateException");
+    },
     async createJob(input) {
       return withSchemaReadiness(async () => {
         const db = getDb();
