@@ -368,6 +368,7 @@ export async function recordBlockedAssociationSources(
   store: CollegeUniverseStore,
   sources: Array<{ provider: string; sourceUrl: string; reason: string }>,
 ): Promise<void> {
+  const existing = await store.listExceptions();
   for (const source of sources) {
     await store.upsertCoverageManifest({
       provider: source.provider,
@@ -380,10 +381,16 @@ export async function recordBlockedAssociationSources(
       unresolvedRecords: 1,
       summary: { reason: source.reason, accessBlocked: false, ingestion: "public_unparsed" },
     });
+    const alreadyRecorded = existing.some(
+      (row) =>
+        row.exceptionKind === "governing_body_source_blocked" &&
+        row.provider === source.provider,
+    );
+    if (alreadyRecorded) continue;
     await store.insertException({
       exceptionKind: "governing_body_source_blocked",
       title: `${source.provider} membership directory was not parsed`,
-      detail: `${source.reason} Public access is available. Membership rows are not parsed, and membership is not football sponsorship. This is not an access restriction.`,
+      detail: `${source.reason} Public access is available. Membership is not football sponsorship. This is not an access restriction.`,
       provider: source.provider,
       sourceUrl: source.sourceUrl,
     });

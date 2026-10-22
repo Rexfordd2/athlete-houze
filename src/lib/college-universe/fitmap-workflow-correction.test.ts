@@ -199,6 +199,57 @@ describe("college readiness semantics", () => {
     expect(ready.athleticsCoverageReady).toBe(false);
   });
 
+  it("ignores a newer membership catalog when judging football readiness", () => {
+    const manifest = (
+      provider: string,
+      status: string,
+      datasetName: string,
+      finishedAt: string,
+      summary: Record<string, unknown> = {},
+    ) => ({
+      id: `${provider}-${datasetName}`,
+      provider,
+      datasetName,
+      releaseVersion: "v",
+      sourceUrl: "https://example.edu",
+      sourceRole: "official_directory" as const,
+      checksum: null,
+      importedRowCount: 0,
+      canonicalMatches: 0,
+      createdRecords: 0,
+      updatedRecords: 0,
+      unchangedRecords: 0,
+      rejectedRecords: 0,
+      unresolvedRecords: 0,
+      startedAt: null,
+      finishedAt,
+      importerVersion: "test",
+      status,
+      summary,
+    });
+    const ready = evaluateCollegeReadiness({
+      manifests: [
+        manifest("ncaa", "completed", "projected-sports-sponsorship", "2026-09-03T00:00:00.000Z"),
+        manifest("ncaa", "membership_parsed", "ncaa-membership", "2026-10-22T00:00:00.000Z", {
+          scope: "membership",
+        }),
+        manifest("naia", "public_unparsed", "naia-directory", "2026-10-22T00:00:00.000Z"),
+        manifest("njcaa", "public_unparsed", "njcaa-directory", "2026-10-22T00:00:00.000Z"),
+        manifest("cccaa", "public_unparsed", "cccaa-directory", "2026-10-22T00:00:00.000Z"),
+      ],
+      canonicalInstitutionTotal: 6622,
+      duplicateUnitids: 0,
+      sourceRowsAccounted: true,
+      footballAttachedOrQueued: true,
+      candidatePoolCollapsed: false,
+      footballDuplicates: 0,
+      sampleOnly: false,
+      unresolvedProgramExceptions: 13,
+    });
+    expect(ready.footballUniverseStatus).toBe("partial");
+    expect(ready.footballUniverseReady).toBe(false);
+  });
+
   it("keeps authenticated workflow readiness fail-closed until QA approval", () => {
     expect(authenticatedWorkflowReadyFromEnvironment(undefined)).toBe(false);
     expect(authenticatedWorkflowReadyFromEnvironment("false")).toBe(false);

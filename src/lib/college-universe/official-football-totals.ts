@@ -39,7 +39,7 @@ export const OFFICIAL_FOOTBALL_TOTALS: OfficialFootballTotalRecord[] = [
     metric: "active_football_programs",
     expectedCount: null,
     status: "public_unparsed",
-    notes: "The 2026-2027 NAIA institutions PDF is publicly reachable. It is a membership list, not a parsed football sponsorship file. EADA football rows stay source-reported and are not NAIA membership authority.",
+    notes: "The 2026-2027 NAIA institutions PDF is a public membership list. Membership rows can be stored without creating football programs. Football sponsorship stays public_unparsed. EADA football rows stay source-reported.",
   },
   {
     provider: "njcaa",
@@ -61,7 +61,7 @@ export const OFFICIAL_FOOTBALL_TOTALS: OfficialFootballTotalRecord[] = [
     metric: "active_football_programs",
     expectedCount: null,
     status: "public_unparsed",
-    notes: "The 3C2A directory PDF is public. It is a membership directory, not a parsed football sponsorship file. EADA football rows stay source-reported and are not 3C2A membership authority.",
+    notes: "The 3C2A directory PDF is a public membership directory. Membership rows can be stored without creating football programs. Football sponsorship stays public_unparsed. EADA football rows stay source-reported.",
   },
 ];
 

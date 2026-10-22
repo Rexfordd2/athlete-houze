@@ -15,12 +15,20 @@ export type CollegeReadinessEvaluation = {
   blockers: string[];
 };
 
+function isMembershipCatalogManifest(row: CoverageManifestRecord): boolean {
+  return (
+    row.summary?.scope === "membership" ||
+    row.datasetName.endsWith("-membership") ||
+    row.status === "membership_parsed"
+  );
+}
+
 function manifestStatusForReadiness(
   manifests: CoverageManifestRecord[],
   provider: string,
 ): string | undefined {
   const rows = manifests
-    .filter((row) => row.provider === provider)
+    .filter((row) => row.provider === provider && !isMembershipCatalogManifest(row))
     .sort((a, b) => (b.finishedAt ?? "").localeCompare(a.finishedAt ?? ""));
   const latest = rows[0];
   if (!latest) return undefined;
