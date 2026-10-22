@@ -1042,10 +1042,20 @@ test.describe("P3 QA 14-journey acceptance", () => {
       expect(legacyBefore).toEqual([
         { institution_public_key: publicKey, list_kind: "shortlist", athlete_id: null },
       ]);
-      const beforeSave = await json<{ saves?: unknown[] }>(
+      const priorSaves = await qaDb.researchSaves(athleteId);
+      expect(
+        priorSaves.some(
+          (row) => row.institution_public_key === publicKey && row.list_kind === "shortlist",
+        ),
+        "the chosen program is not already on this athlete's shortlist",
+      ).toBe(false);
+      const beforeSave = await json<{ saves?: { athleteId?: string | null }[] }>(
         await page.request.get(`/api/college-universe/research-saves?athleteId=${athleteId}`),
       );
-      expect(beforeSave.saves ?? [], "a legacy row is never returned for the active athlete").toEqual([]);
+      expect(
+        (beforeSave.saves ?? []).filter((row) => row.athleteId !== athleteId),
+        "a legacy row is never returned for the active athlete",
+      ).toEqual([]);
       await page.reload({ waitUntil: "domcontentloaded" });
       await expect(page.locator('[data-college-directory="ready"]')).toBeVisible({ timeout: 60_000 });
       const row = page.locator(`[data-institution-public-key="${publicKey}"]`).first();
@@ -1057,6 +1067,7 @@ test.describe("P3 QA 14-journey acceptance", () => {
       await row.getByRole("button", { name: "Add to shortlist", exact: true }).click();
       await expect(page.getByText(/added to football shortlist/i).first()).toBeVisible();
       expect(await qaDb.researchSaves(athleteId)).toEqual([
+        ...priorSaves,
         { institution_public_key: publicKey, list_kind: "shortlist" },
       ]);
       expect(
@@ -1070,17 +1081,19 @@ test.describe("P3 QA 14-journey acceptance", () => {
       });
       expect(repeat.status()).toBe(200);
       expect((await json<{ created?: boolean }>(repeat)).created).toBe(false);
-      expect(await qaDb.researchSaves(athleteId)).toHaveLength(1);
+      expect(await qaDb.researchSaves(athleteId)).toHaveLength(priorSaves.length + 1);
 
       // Research list is a separate list for the same program.
       const research = await page.request.post("/api/college-universe/research-saves", {
         data: { athleteId, institutionPublicKey: publicKey, listKind: "research" },
       });
       expect(research.status()).toBe(200);
-      expect((await qaDb.researchSaves(athleteId)).map((row) => row.list_kind).sort()).toEqual([
-        "research",
-        "shortlist",
-      ]);
+      expect(
+        (await qaDb.researchSaves(athleteId))
+          .filter((row) => row.institution_public_key === publicKey)
+          .map((row) => row.list_kind)
+          .sort(),
+      ).toEqual(["research", "shortlist"]);
 
       // Writing for an athlete this account does not hold is refused.
       const basketballSavesBefore = await qaDb.researchSaves(basketballId);
@@ -1102,7 +1115,7 @@ test.describe("P3 QA 14-journey acceptance", () => {
       const listed = await json<{ saves?: { athleteId: string; institutionPublicKey?: string }[] }>(
         await page.request.get(`/api/college-universe/research-saves?athleteId=${athleteId}`),
       );
-      expect(listed.saves?.length).toBe(2);
+      expect(listed.saves?.some((row) => row.institutionPublicKey === publicKey)).toBe(true);
       expect(
         new Set(listed.saves?.map((row) => row.athleteId)),
         "only this athlete's saves are returned",
@@ -1117,9 +1130,17 @@ test.describe("P3 QA 14-journey acceptance", () => {
         data: { athleteId, institutionPublicKey: publicKey, listKind: "shortlist", remove: true },
       });
       expect(removed.status()).toBe(200);
-      expect(await qaDb.researchSaves(athleteId)).toEqual([
-        { institution_public_key: publicKey, list_kind: "research" },
-      ]);
+      const remainingSaves = await qaDb.researchSaves(athleteId);
+      expect(
+        remainingSaves.some(
+          (row) => row.institution_public_key === publicKey && row.list_kind === "shortlist",
+        ),
+      ).toBe(false);
+      expect(
+        remainingSaves.some(
+          (row) => row.institution_public_key === publicKey && row.list_kind === "research",
+        ),
+      ).toBe(true);
       await page.goto(`/dashboard/recruiting-fitmap/shortlist?session=${encodeURIComponent(sessionId)}`, {
         waitUntil: "domcontentloaded",
       });
@@ -1207,13 +1228,18 @@ test.describe("P3 QA 14-journey acceptance", () => {
         await second.context.close();
       }
 
-      const guardian = await signIn(browser, guardianEmail());
+      const outsider = await signIn(browser, personaEmail(SOCCER));
       try {
-        const foreign = await guardian.page.request.get(
+        const foreign = await outsider.page.request.get(
           `/api/recruiting-board/${encodeURIComponent(sessionId)}`,
         );
         expect([403, 404], "another family cannot read this board").toContain(foreign.status());
+      } finally {
+        await outsider.context.close();
+      }
 
+      const guardian = await signIn(browser, guardianEmail());
+      try {
         // Football is the only sport the board matcher covers. A basketball
         // athlete gets no board, Best 25, or football program status as matches.
         const basketballId = await idFor(BASKETBALL.displayName);
