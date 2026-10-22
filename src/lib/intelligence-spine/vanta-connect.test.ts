@@ -50,8 +50,13 @@ function fakeDb() {
     update: () => ({
       set: (values: Record<string, unknown>) => ({
         where: () => {
-          updates.push(values);
-          return Promise.resolve();
+          return { returning: () => {
+            const intent = intents.find(row => !row.consumedAt);
+            if (!intent) return Promise.resolve([]);
+            intent.consumedAt = values.consumedAt as Date;
+            updates.push(values);
+            return Promise.resolve([{ id: intent.id }]);
+          } };
         },
       }),
     }),
@@ -135,7 +140,7 @@ describe("Vanta pairing", () => {
     expect(upsertConsentedIdentity).not.toHaveBeenCalled();
   });
 
-  it("leaves the code unused when the Vanta id is already linked to another athlete", async () => {
+  it("consumes a claimed code even when identity linking is refused", async () => {
     upsertConsentedIdentity.mockResolvedValue({ ok: false, reason: "athlete_id_mismatch" });
     const { db, updates } = fakeDb();
     const { code } = await createVantaConnectIntent(db, { athleteId: ATHLETE, createdByUserId: null, now: NOW });
@@ -146,6 +151,29 @@ describe("Vanta pairing", () => {
       now: NOW,
     });
     expect(result).toEqual({ ok: false, errorCode: "IDENTITY_CONFLICT" });
-    expect(updates).toEqual([]);
+    expect(updates).toHaveLength(1);
   });
+  it("allows only one concurrent redemption to reach identity linking", async () => {
+    const { db } = fakeDb();
+    const { code } = await createVantaConnectIntent(db, { athleteId: ATHLETE, createdByUserId: null, now: NOW });
+    const input = { connectCode: code, externalAthleteId: VANTA_USER, backfillConsented: false, now: NOW };
+    const results = await Promise.all([
+      completeVantaConnect(db, input),
+      completeVantaConnect(db, { ...input, externalAthleteId: "other-source-user" }),
+    ]);
+    expect(results.filter(result => result.ok)).toHaveLength(1);
+    expect(upsertConsentedIdentity).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not reopen a code after an uncertain database failure", async () => {
+    const { db } = fakeDb();
+    const { code } = await createVantaConnectIntent(db, { athleteId: ATHLETE, createdByUserId: null, now: NOW });
+    const input = { connectCode: code, externalAthleteId: VANTA_USER, backfillConsented: false, now: NOW };
+    upsertConsentedIdentity.mockRejectedValueOnce(new Error("database unavailable"));
+    await expect(completeVantaConnect(db, input)).rejects.toThrow("database unavailable");
+    expect(await completeVantaConnect(db, input)).toEqual({ ok: false, errorCode: "CONNECT_CODE_INVALID" });
+    expect(upsertConsentedIdentity).toHaveBeenCalledTimes(1);
+  });
+
 });
+

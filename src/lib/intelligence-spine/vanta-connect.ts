@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, isNull } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import {
   appReports,
@@ -100,11 +100,12 @@ export async function completeVantaConnect(
     .where(
       and(
         eq(athleteSourceConnectIntents.sourceApp, VANTA_SOURCE_APP),
+        eq(athleteSourceConnectIntents.codeHash, presentedHash),
         isNull(athleteSourceConnectIntents.consumedAt),
       ),
     )
     .orderBy(desc(athleteSourceConnectIntents.createdAt))
-    .limit(50);
+    .limit(1);
 
   const intent = intents.find((row) => safeEqualHex(row.codeHash, presentedHash));
   if (!intent) {
@@ -112,6 +113,22 @@ export async function completeVantaConnect(
   }
   if (intent.expiresAt.getTime() < now.getTime()) {
     return { ok: false, errorCode: "CONNECT_CODE_EXPIRED" };
+  }
+
+  // Atomically claim before linking. This also works on Neon HTTP, where
+  // interactive Drizzle transactions are unavailable. A failed link consumes
+  // the code deliberately; a fresh code is required rather than reopening it.
+  const claimed = await db
+    .update(athleteSourceConnectIntents)
+    .set({ consumedAt: now, consumedByExternalId: input.externalAthleteId })
+    .where(and(
+      eq(athleteSourceConnectIntents.id, intent.id),
+      isNull(athleteSourceConnectIntents.consumedAt),
+      gte(athleteSourceConnectIntents.expiresAt, now),
+    ))
+    .returning({ id: athleteSourceConnectIntents.id });
+  if (claimed.length !== 1) {
+    return { ok: false, errorCode: "CONNECT_CODE_INVALID" };
   }
 
   const linked = await upsertConsentedIdentity(db, {
@@ -125,10 +142,6 @@ export async function completeVantaConnect(
     return { ok: false, errorCode: "IDENTITY_CONFLICT" };
   }
 
-  await db
-    .update(athleteSourceConnectIntents)
-    .set({ consumedAt: now, consumedByExternalId: input.externalAthleteId })
-    .where(eq(athleteSourceConnectIntents.id, intent.id));
 
   // Reports held before pairing are past data; only backfill consent attaches them.
   const reattachedCount = input.backfillConsented
@@ -225,3 +238,4 @@ export async function loadVantaConnectionView(
     linkedReportCount: linkedReports.length,
   };
 }
+
