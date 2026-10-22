@@ -372,18 +372,18 @@ export async function recordBlockedAssociationSources(
     await store.upsertCoverageManifest({
       provider: source.provider,
       datasetName: `${source.provider}-directory`,
-      releaseVersion: "blocked-no-bulk-file",
+      releaseVersion: "public-unparsed",
       sourceUrl: source.sourceUrl,
       sourceRole: "official_directory",
       importerVersion: COLLEGE_UNIVERSE_IMPORTER_VERSION,
-      status: "blocked",
+      status: "public_unparsed",
       unresolvedRecords: 1,
-      summary: { reason: source.reason },
+      summary: { reason: source.reason, accessBlocked: false, ingestion: "public_unparsed" },
     });
     await store.insertException({
       exceptionKind: "governing_body_source_blocked",
-      title: `${source.provider} membership directory was not imported`,
-      detail: source.reason,
+      title: `${source.provider} membership directory was not parsed`,
+      detail: `${source.reason} Public access is available. Membership rows are not parsed, and membership is not football sponsorship. This is not an access restriction.`,
       provider: source.provider,
       sourceUrl: source.sourceUrl,
     });

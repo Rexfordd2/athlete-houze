@@ -1,3 +1,4 @@
+import { enforceVerifiedRecommendationPackage } from "./recommendation-eligibility";
 import {
   assertRecruitingEngineReady,
   getRecruitingEngineAdapter,
@@ -190,12 +191,21 @@ async function runLocalOrDevSeedBuild(sessionId: string): Promise<void> {
 
   await updateSessionStage(sessionId, "parsing_outputs", "running");
 
-  // Zero valid targets is a successful empty board — not a failure.
-  await markSessionCompleted(sessionId, outcome.package);
+  const enforced =
+    mode === "dev_seed"
+      ? { ok: true as const, package: outcome.package }
+      : await enforceVerifiedRecommendationPackage(outcome.package);
+  if (!enforced.ok) {
+    await failBuild(sessionId, enforced.publicError, enforced.code);
+    return;
+  }
+
+  // Zero verified targets is a successful empty board — not a failure.
+  await markSessionCompleted(sessionId, enforced.package);
   await log(
-    outcome.package.best25Targets.length === 0
-      ? "Done. No matching targets for this profile yet."
-      : `Done. ${outcome.package.best25Targets.length} top targets ready for review.`,
+    enforced.package.best25Targets.length === 0
+      ? "Done. No verified football programs matched this profile yet."
+      : `Done. ${enforced.package.best25Targets.length} verified targets ready for review.`,
   );
 }
 
@@ -230,13 +240,18 @@ async function runLimitedClaimBoardBuild(sessionId: string): Promise<void> {
   }
 
   await updateSessionStage(sessionId, "parsing_outputs", "running");
-  await markSessionCompleted(sessionId, outcome.package);
+  const enforced = await enforceVerifiedRecommendationPackage(outcome.package);
+  if (!enforced.ok) {
+    await failBuild(sessionId, enforced.publicError, enforced.code);
+    return;
+  }
+  await markSessionCompleted(sessionId, enforced.package);
   await appendJobLog(
     sessionId,
     sanitizeRecruitingJobLogLine(
-      outcome.empty
-        ? "Done. No matching public-registry targets for this limited board yet."
-        : `Done. ${outcome.package.best25Targets.length} limited public-registry targets ready for review.`,
+      outcome.empty || enforced.package.best25Targets.length === 0
+        ? "Done. No verified public-registry targets for this limited board yet."
+        : `Done. ${enforced.package.best25Targets.length} verified public-registry targets ready for review.`,
     ),
   );
 }

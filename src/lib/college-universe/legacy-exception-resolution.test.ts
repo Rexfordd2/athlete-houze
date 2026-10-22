@@ -322,4 +322,39 @@ describe("legacy football exception resolution", () => {
       ).outcome,
     ).toBe("no_authoritative_match");
   });
+
+  it("maps Montana Tech to Montana Technological University and not Highlands", () => {
+    const resolution = classifyLegacyFootballException(
+      { title: "Montana Tech (MT)", state: "MT", athleticsUrl: null },
+      [
+        institution({
+          id: "highlands",
+          officialName: "Highlands College of Montana Tech",
+          normalizedName: "highlands college montana tech",
+          state: "MT",
+        }),
+        institution({
+          id: "tech",
+          officialName: "Montana Technological University",
+          normalizedName: "montana technological university",
+          state: "MT",
+        }),
+      ],
+      [
+        program({
+          id: "tech-football",
+          institutionId: "tech",
+          sourceProviders: ["eada"],
+        }),
+      ],
+    );
+    expect(resolution).toMatchObject({
+      outcome: "covered_by_official_program",
+      institutionId: "tech",
+      programId: "tech-football",
+      method: "reviewed_alias",
+      officialSources: ["eada"],
+    });
+    expect(legacyExclusionReason(resolution)).toBeNull();
+  });
 });

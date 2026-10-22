@@ -104,6 +104,37 @@ def _readiness_from_org_notes(org) -> str:
     return ""
 
 
+def outreach_draft_decision(target: dict) -> str:
+    """Return ``export`` or a skip reason.
+
+    A verified recruiting contact can produce a copy-only draft. A fallback
+    path, a missing contact, or a source-reported program cannot. This does
+    not create a contact or send a message.
+    """
+    status = (target.get("verification_status") or "").lower()
+    path_type = (target.get("best_contact_path_type") or "").lower()
+    warnings = (target.get("warnings") or "").lower()
+    catalog_verification = (target.get("catalog_verification") or "").lower()
+    if catalog_verification == "source_reported":
+        return "source_reported_unverified"
+    if "needs_contact_enrichment" in warnings:
+        return "needs_contact_enrichment"
+    if (
+        status == "fallback_only"
+        and path_type in {"general_athletics", "unknown", "staff_directory"}
+        and not target.get("best_contact_id")
+        and path_type != "recruiting_questionnaire"
+        and not target.get("best_email")
+    ):
+        return "fallback_without_verified_contact"
+    if status == "fallback_only" and path_type == "general_athletics":
+        return "general_athletics_fallback"
+    if not target.get("best_contact_id") and status not in {"verified_current", "verified_recent"}:
+        if path_type != "recruiting_questionnaire":
+            return "missing_verified_contact"
+    return "export"
+
+
 def draft_safe_next_action_from_org(org) -> str:
     if org.recruiting_url:
         return "Complete official recruiting questionnaire"

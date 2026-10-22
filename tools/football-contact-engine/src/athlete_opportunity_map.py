@@ -26,6 +26,7 @@ from .athlete_target_expansion import (
     summarize_expansion_tiers,
 )
 from .best_contact_path import select_best_contact_path_for_organization
+from .program_registry.eligibility import outreach_draft_decision
 from .config import (
     OUTPUT_ATHLETE_ADDITIONAL_75_TARGETS,
     OUTPUT_ATHLETE_BEST_25_TARGETS,
@@ -302,23 +303,8 @@ def build_athlete_opportunity_map(
         # Athletics-page-only / football-page-only targets are recommendation-eligible
         # but never auto-drafted.
         for t in athlete_best[: min(15, len(athlete_best))]:
-            status = (t.get("verification_status") or "").lower()
-            path_type = (t.get("best_contact_path_type") or "").lower()
-            warnings_l = (t.get("warnings") or "").lower()
-            if "needs_contact_enrichment" in warnings_l:
+            if outreach_draft_decision(t) != "export":
                 continue
-            if status == "fallback_only" and path_type in {
-                "general_athletics", "unknown", "staff_directory",
-            } and not t.get("best_contact_id"):
-                # Staff directory without a verified named contact still should not
-                # invent a personalized coach draft unless questionnaire/contact id exists.
-                if path_type != "recruiting_questionnaire" and not t.get("best_email"):
-                    continue
-            if status == "fallback_only" and path_type == "general_athletics":
-                continue
-            if not t.get("best_contact_id") and status not in ("verified_current", "verified_recent"):
-                if path_type != "recruiting_questionnaire":
-                    continue
             subj, body = _draft_outreach(athlete, t["organization_name"], t["best_contact_path_type"])
             draft_rows.append({
                 "athlete_id": aid,

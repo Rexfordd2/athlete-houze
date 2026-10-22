@@ -162,22 +162,22 @@ async function main() {
       {
         provider: "ncaa",
         sourceUrl: NCAA_MEMBERSHIP_PAGE,
-        reason: "NCAA membership directory is HTML-only; no official bulk machine-readable file was imported. Sport sponsorship page: " + NCAA_SPONSORSHIP_PAGE,
+        reason: "NCAA membership directory HTML is public and unparsed. Sport sponsorship workbook: " + NCAA_SPONSORSHIP_PAGE,
       },
       {
         provider: "naia",
         sourceUrl: NAIA_INSTITUTIONS_PDF,
-        reason: "NAIA published a PDF directory; PDF text extraction is not imported automatically.",
+        reason: "NAIA published a public PDF directory; membership rows were not parsed.",
       },
       {
         provider: "njcaa",
         sourceUrl: NJCAA_MEMBERS_PAGE,
-        reason: "NJCAA member directory is HTML-only; no official bulk file was imported.",
+        reason: "NJCAA member directory is a public JavaScript shell; member rows were not parsed.",
       },
       {
         provider: "cccaa",
         sourceUrl: CCCAA_PAGE,
-        reason: "3C2A/CCCAA site has no official bulk membership file; membership was not scraped.",
+        reason: "3C2A/CCCAA publishes a public PDF directory; membership rows were not parsed.",
       },
     ]);
     const legacy = await reconcileLegacyFootballPrograms(store);

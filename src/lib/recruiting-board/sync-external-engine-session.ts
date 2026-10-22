@@ -6,6 +6,7 @@ import {
   type ExternalRecruitingEngineClient,
 } from "./recruiting-engine-external-adapter";
 import { resolveRecruitingEngineMode } from "./recruiting-engine-mode";
+import { enforceVerifiedRecommendationPackage } from "./recommendation-eligibility";
 import {
   sanitizePackageForClient,
   sanitizeRecruitingJobLogLine,
@@ -210,9 +211,13 @@ export async function syncExternalEngineSessionIfNeeded(
       );
     }
     const safePackage = toStoredWeeklyPackage(clientSafe);
+    const enforced = await enforceVerifiedRecommendationPackage(safePackage);
+    if (!enforced.ok) {
+      return failExternalSession(sessionId, enforced.publicError, enforced.code);
+    }
 
     await updateSessionStage(sessionId, "parsing_outputs", "running");
-    const completed = await markSessionCompleted(sessionId, safePackage);
+    const completed = await markSessionCompleted(sessionId, enforced.package);
     if (completed) {
       completed.engineMode = "external";
       completed.engineStatus = "completed";
@@ -225,9 +230,9 @@ export async function syncExternalEngineSessionIfNeeded(
     await appendJobLog(
       sessionId,
       sanitizeRecruitingJobLogLine(
-        safePackage.best25Targets.length === 0
-          ? "Done. No matching targets for this profile yet."
-          : `Done. ${safePackage.best25Targets.length} top targets ready for review.`,
+        enforced.package.best25Targets.length === 0
+          ? "Done. No verified football programs matched this profile yet."
+          : `Done. ${enforced.package.best25Targets.length} verified targets ready for review.`,
       ),
     );
     return loadSession(sessionId);

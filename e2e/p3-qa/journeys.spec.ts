@@ -330,9 +330,15 @@ async function ensureBoard(page: Page): Promise<string> {
  * polls; the first-paint GET never advances a running session.
  */
 async function waitForBoardReady(page: Page, sessionId: string): Promise<{
-  best25Targets: { id: string; organizationName?: string }[];
+  best25Targets: { id: string; organizationName?: string; canonicalProgramId?: string }[];
+  additional75Targets?: { id: string; organizationName?: string; canonicalProgramId?: string }[];
+  pathwaySummary?: { verifiedRecommendationCount?: number; eligibilityNote?: string } | null;
 }> {
-  let pkg: { best25Targets: { id: string; organizationName?: string }[] } | null = null;
+  let pkg: {
+    best25Targets: { id: string; organizationName?: string; canonicalProgramId?: string }[];
+    additional75Targets?: { id: string; organizationName?: string; canonicalProgramId?: string }[];
+    pathwaySummary?: { verifiedRecommendationCount?: number; eligibilityNote?: string } | null;
+  } | null = null;
   await expect
     .poll(
       async () => {
@@ -357,7 +363,19 @@ async function waitForBoardReady(page: Page, sessionId: string): Promise<{
   });
   expect(board.status(), "board first paint after the build").toBe(200);
   expect((await json<{ state?: string }>(board)).state).toBe("ready");
-  return pkg!;
+  const ready = pkg!;
+  const recommended = [...ready.best25Targets, ...(ready.additional75Targets ?? [])];
+  expect(recommended.length, "verified recommendations").toBeGreaterThan(0);
+  expect(ready.best25Targets.length).toBeLessThanOrEqual(25);
+  expect(ready.additional75Targets?.length ?? 0).toBeLessThanOrEqual(75);
+  for (const target of recommended) {
+    expect(target.canonicalProgramId, target.organizationName ?? target.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    );
+  }
+  expect(ready.pathwaySummary?.verifiedRecommendationCount).toBe(recommended.length);
+  expect(ready.pathwaySummary?.eligibilityNote ?? "").toMatch(/verified football program/i);
+  return ready;
 }
 
 function signReport(body: string): Record<string, string> {

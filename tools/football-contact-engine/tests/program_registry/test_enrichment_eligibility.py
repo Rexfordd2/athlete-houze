@@ -9,11 +9,13 @@ TOOL_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(TOOL_ROOT))
 
 from src.best_contact_path import select_best_contact_path_for_organization
+from src.athlete_board import _draft_outreach
 from src.program_registry.eligibility import (
     is_draft_eligible,
     is_outreach_ready,
     is_recommendation_eligible,
     next_action_for_program,
+    outreach_draft_decision,
 )
 from src.program_registry.identity import normalize_institution_name
 from src.program_registry.merge import program_to_organization
@@ -93,6 +95,53 @@ def test_all_active_canonical_programs_have_paths():
     assert missing == []
     from src.program_registry.eligibility import is_recommendation_eligible
     assert sum(1 for p in programs if is_recommendation_eligible(p)) == 889
+
+
+def test_synthetic_verified_contact_exports_a_copy_only_draft():
+    eligible = {
+        "organization_name": "Synthetic Eligible College",
+        "verification_status": "verified_current",
+        "best_contact_path_type": "recruiting_questionnaire",
+        "best_contact_id": "synthetic-contact-1",
+        "best_email": "",
+        "warnings": "",
+        "catalog_verification": "verified",
+    }
+    assert outreach_draft_decision(eligible) == "export"
+    subject, body = _draft_outreach(
+        {
+            "athlete_name_optional": "Synthetic Athlete",
+            "position": "WR",
+            "grad_year": "2028",
+            "film_link_optional": "https://example.test/film",
+        },
+        "Synthetic Eligible College",
+        "recruiting questionnaire",
+    )
+    assert "Synthetic Eligible College" in subject
+    assert "Draft only" in body
+    assert "No email is sent" in body
+    assert "@" not in body
+
+    fallback = {
+        "organization_name": "Synthetic Eligible College",
+        "verification_status": "fallback_only",
+        "best_contact_path_type": "general_athletics",
+        "best_contact_id": "",
+        "best_email": "",
+        "warnings": "needs_contact_enrichment",
+    }
+    assert outreach_draft_decision(fallback) == "needs_contact_enrichment"
+    source_reported = {**eligible, "catalog_verification": "source_reported", "best_contact_id": ""}
+    assert outreach_draft_decision(source_reported) == "source_reported_unverified"
+    missing_contact = {
+        "organization_name": "Synthetic Eligible College",
+        "verification_status": "verified_athletics_page",
+        "best_contact_path_type": "program_page",
+        "best_contact_id": "",
+        "warnings": "",
+    }
+    assert outreach_draft_decision(missing_contact) == "missing_verified_contact"
 
 
 def test_program_to_org_marks_eligibility_flags():

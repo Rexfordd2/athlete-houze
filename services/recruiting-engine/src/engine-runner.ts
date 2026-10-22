@@ -112,6 +112,8 @@ export async function runWeeklyPackageWorkflow(
     csvArg,
     "--max-targets",
     "100",
+    // Fallback rows are proposals. The app drops any target that is not one
+    // verified canonical program before the board is saved.
     "--include-fallbacks",
   ]);
 

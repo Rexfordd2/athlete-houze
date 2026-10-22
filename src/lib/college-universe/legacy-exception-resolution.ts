@@ -1,5 +1,6 @@
 import { athleticsHost } from "./candidate-pool";
 import { normalizeInstitutionName, normalizeState } from "./identity";
+import { REVIEWED_FOOTBALL_ALIASES } from "./reviewed-football-aliases";
 
 /**
  * Public sources already imported into the college universe. A legacy catalog
@@ -115,7 +116,12 @@ export type LegacyResolution =
       outcome: "covered_by_official_program";
       institutionId: string;
       programId: string;
-      method: "exact_name_state" | "campus_suffix" | "unique_official_name" | "athletics_host";
+      method:
+        | "exact_name_state"
+        | "campus_suffix"
+        | "unique_official_name"
+        | "athletics_host"
+        | "reviewed_alias";
       officialSources: string[];
     }
   | {
@@ -184,14 +190,12 @@ export function legacyMatchSubject(
   return { name, state: ownState ?? embedded };
 }
 
-function orderedTokenSubsequence(needle: string[], haystack: string[]): boolean {
-  if (needle.length === 0) return false;
-  let index = 0;
-  for (const token of haystack) {
-    if (token === needle[index]) index += 1;
-    if (index === needle.length) return true;
-  }
-  return false;
+function tokenPrefix(needle: string[], tokens: string[]): boolean {
+  return (
+    needle.length > 1 &&
+    needle.length <= tokens.length &&
+    needle.every((token, index) => tokens[index] === token)
+  );
 }
 
 function nameMethod(
@@ -232,7 +236,12 @@ function isDirectoryHost(host: string | null): boolean {
 function decideInstitution(
   institution: LegacyResolutionInstitution,
   programs: readonly LegacyResolutionProgram[],
-  method: "exact_name_state" | "campus_suffix" | "unique_official_name" | "athletics_host",
+  method:
+    | "exact_name_state"
+    | "campus_suffix"
+    | "unique_official_name"
+    | "athletics_host"
+    | "reviewed_alias",
 ): LegacyResolution {
   const official = officialProgramsFor(institution.id, programs);
   if (official.length === 1) {
@@ -282,13 +291,27 @@ export function classifyLegacyFootballException(
     };
   }
 
+  const alias = REVIEWED_FOOTBALL_ALIASES.find(
+    (row) =>
+      normalizeInstitutionName(row.alias) === legacyName &&
+      (!subjectMatch.state || sameState(row.state, subjectMatch.state)),
+  );
+  if (alias) {
+    const canonical = institutions.find(
+      (institution) =>
+        institution.normalizedName === normalizeInstitutionName(alias.officialName) &&
+        sameState(institution.state, alias.state),
+    );
+    if (canonical) return decideInstitution(canonical, programs, "reviewed_alias");
+  }
+
   const needle = legacyName.split(" ").filter(Boolean);
   const inState = institutions.filter((institution) => sameState(institution.state, subjectMatch.state));
   const scoped = inState.length > 0 || !normalizeState(subject.state) ? (inState.length > 0 ? inState : institutions) : inState;
   const loose = scoped.filter((institution) => {
     const tokens = institution.normalizedName.split(" ").filter(Boolean);
     if (needle.length === 1) return tokens.includes(needle[0] ?? "");
-    return orderedTokenSubsequence(needle, tokens);
+    return tokenPrefix(needle, tokens);
   });
   if (loose.length === 1) {
     return decideInstitution(loose[0]!, programs, "unique_official_name");
@@ -339,7 +362,7 @@ export function legacyExclusionReason(resolution: LegacyResolution): string | nu
         ? "More than one public institution matches this legacy name. It stays excluded from recommendations until a single school is confirmed."
         : "The matched institution has more than one official football program. It stays excluded until the program is confirmed.";
     case "institution_without_official_football":
-      return "A public institution matches this name, but no NCAA workbook, EADA, or reviewed official football program is published for it. Sponsorship stays uncertain, so no program was created.";
+      return "A public institution matches this name, but no NCAA workbook, EADA, or reviewed official football program is published for it. The program is missing from our catalog. This is not a finding that the institution does not sponsor football, so no program was created.";
     case "no_authoritative_match":
       return "No Scorecard, IPEDS, NCAA workbook, or EADA record matches this legacy catalog name. The legacy list is not sponsorship evidence, so the school stays excluded.";
   }

@@ -70,6 +70,8 @@ export interface RecruitingTarget {
   whyRecommended: string;
   riskWarning: string;
   reviewFlags: TargetReviewFlag[];
+  /** College-universe program id. Present only on a verified recommendation. */
+  canonicalProgramId?: string;
 }
 
 export type TargetReviewFlag = "fallback_only" | "stale" | "needs_manual_review";
@@ -105,6 +107,12 @@ export interface PathwaySummary {
   collegeAlternatives: number;
   proofGaps: string;
   summary: string;
+  /** Targets kept after the verified-program gate. */
+  verifiedRecommendationCount?: number;
+  /** Engine targets dropped before the board was saved. */
+  withheldCount?: number;
+  /** Athlete-facing explanation when the board is shorter than the engine list. */
+  eligibilityNote?: string;
 }
 
 export interface ParsedWeeklyPackage {

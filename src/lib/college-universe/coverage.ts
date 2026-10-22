@@ -352,7 +352,10 @@ export async function buildCollegeCoverageReport(
   const associationBodiesResolved = ["ncaa", "naia", "njcaa", "cccaa"].every((body) =>
     manifests.some(
       (row) =>
-        row.provider === body && (row.status === "completed" || row.status === "blocked"),
+        row.provider === body &&
+        (row.status === "completed" ||
+          row.status === "blocked" ||
+          row.status === "public_unparsed"),
     ),
   );
   const footballAttachedOrQueued =

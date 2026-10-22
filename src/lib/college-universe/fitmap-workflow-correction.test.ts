@@ -152,6 +152,53 @@ describe("college readiness semantics", () => {
     expect(ready.authenticatedWorkflowReady).toBe(false);
   });
 
+  it("treats a public unparsed association feed as incomplete ingestion", () => {
+    const manifest = (
+      provider: string,
+      status: string,
+      datasetName = "dir",
+    ) => ({
+      id: `${provider}-${status}`,
+      provider,
+      datasetName,
+      releaseVersion: "v",
+      sourceUrl: "https://example.edu",
+      sourceRole: "official_directory" as const,
+      checksum: null,
+      importedRowCount: 0,
+      canonicalMatches: 0,
+      createdRecords: 0,
+      updatedRecords: 0,
+      unchangedRecords: 0,
+      rejectedRecords: 0,
+      unresolvedRecords: 0,
+      startedAt: null,
+      finishedAt: "2026-10-22T00:00:00.000Z",
+      importerVersion: "test",
+      status,
+      summary: {},
+    });
+    const ready = evaluateCollegeReadiness({
+      manifests: [
+        manifest("ncaa", "completed", "projected-sports-sponsorship"),
+        manifest("naia", "public_unparsed"),
+        manifest("njcaa", "public_unparsed"),
+        manifest("cccaa", "public_unparsed"),
+      ],
+      canonicalInstitutionTotal: 6622,
+      duplicateUnitids: 0,
+      sourceRowsAccounted: true,
+      footballAttachedOrQueued: true,
+      candidatePoolCollapsed: false,
+      footballDuplicates: 0,
+      sampleOnly: false,
+      unresolvedProgramExceptions: 4,
+    });
+    expect(ready.footballUniverseStatus).toBe("partial");
+    expect(ready.footballUniverseReady).toBe(false);
+    expect(ready.athleticsCoverageReady).toBe(false);
+  });
+
   it("keeps authenticated workflow readiness fail-closed until QA approval", () => {
     expect(authenticatedWorkflowReadyFromEnvironment(undefined)).toBe(false);
     expect(authenticatedWorkflowReadyFromEnvironment("false")).toBe(false);
@@ -163,7 +210,8 @@ describe("college readiness semantics", () => {
     const expectation = officialCoverageExpectation(OFFICIAL_FOOTBALL_TOTALS);
     expect(expectation.version).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(expectation.expectedWhenKnown).toBeNull();
-    expect(expectation.blockedProviders).toEqual(["naia", "njcaa", "cccaa"]);
+    expect(expectation.blockedProviders).toEqual([]);
+    expect(expectation.publicUnparsedProviders).toEqual(["naia", "njcaa", "cccaa"]);
     expect(expectation.completedProviders).toEqual(["ncaa"]);
     expect(() =>
       assertOfficialCoverageDidNotCollapse({

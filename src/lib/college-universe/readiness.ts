@@ -15,25 +15,38 @@ export type CollegeReadinessEvaluation = {
   blockers: string[];
 };
 
-function latestManifest(
+function manifestStatusForReadiness(
   manifests: CoverageManifestRecord[],
   provider: string,
-): CoverageManifestRecord | undefined {
-  return manifests
+): string | undefined {
+  const rows = manifests
     .filter((row) => row.provider === provider)
-    .sort((a, b) => (b.finishedAt ?? "").localeCompare(a.finishedAt ?? ""))[0];
+    .sort((a, b) => (b.finishedAt ?? "").localeCompare(a.finishedAt ?? ""));
+  const latest = rows[0];
+  if (!latest) return undefined;
+  // A later public directory note must not hide an imported sponsorship file.
+  if (
+    (latest.status === "public_unparsed" || latest.status === "blocked") &&
+    rows.some(
+      (row) => row.status === "completed" && row.datasetName.toLowerCase().includes("sponsor"),
+    )
+  ) {
+    return "completed";
+  }
+  return latest.status;
 }
 
 export function footballUniverseStatusFromManifests(
   manifests: CoverageManifestRecord[],
 ): FootballUniverseStatus {
-  const rows = ASSOCIATION_BODIES.map((body) => latestManifest(manifests, body));
-  if (rows.some((row) => row?.status === "blocked")) return "blocked";
-  if (rows.some((row) => !row || row.status === "queued" || row.status === "failed")) {
+  const rows = ASSOCIATION_BODIES.map((body) => manifestStatusForReadiness(manifests, body));
+  if (rows.some((status) => status === "blocked")) return "blocked";
+  if (rows.some((status) => !status || status === "queued" || status === "failed")) {
     return "partial";
   }
-  if (rows.some((row) => row?.status === "stale")) return "stale";
-  if (rows.every((row) => row?.status === "completed")) return "complete";
+  if (rows.some((status) => status === "stale")) return "stale";
+  if (rows.some((status) => status === "public_unparsed")) return "partial";
+  if (rows.every((status) => status === "completed")) return "complete";
   return "partial";
 }
 

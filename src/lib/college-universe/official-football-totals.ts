@@ -12,7 +12,7 @@ export type OfficialFootballTotalRecord = {
   retrievedAt: string;
   metric: "active_football_programs";
   expectedCount: number | null;
-  status: "blocked" | "completed" | "partial" | "stale";
+  status: "blocked" | "completed" | "partial" | "stale" | "public_unparsed";
   notes: string;
 };
 
@@ -35,33 +35,33 @@ export const OFFICIAL_FOOTBALL_TOTALS: OfficialFootballTotalRecord[] = [
     datasetName: "institutions-pdf",
     releaseVersion: "2026-2027",
     sourceUrl: "https://www.naia.org/wp-content/uploads/2026/07/2026-2027_NAIA_Institutions.pdf",
-    retrievedAt: "2026-09-03T00:00:00.000Z",
+    retrievedAt: "2026-10-22T04:40:00.000Z",
     metric: "active_football_programs",
     expectedCount: null,
-    status: "blocked",
-    notes: "NAIA directory reconciliation remains blocked. EADA football rows are searchable as federal source-reported sponsorship, not treated as NAIA membership authority.",
+    status: "public_unparsed",
+    notes: "The 2026-2027 NAIA institutions PDF is publicly reachable. It is a membership list, not a parsed football sponsorship file. EADA football rows stay source-reported and are not NAIA membership authority.",
   },
   {
     provider: "njcaa",
     datasetName: "member-directory",
     releaseVersion: OFFICIAL_FOOTBALL_TOTALS_VERSION,
     sourceUrl: "https://www.njcaa.org/member_colleges/directory/members",
-    retrievedAt: "2026-09-03T00:00:00.000Z",
+    retrievedAt: "2026-10-22T04:40:00.000Z",
     metric: "active_football_programs",
     expectedCount: null,
-    status: "blocked",
-    notes: "NJCAA directory reconciliation remains blocked. EADA football rows are searchable as federal source-reported sponsorship, not treated as NJCAA membership authority.",
+    status: "public_unparsed",
+    notes: "The NJCAA member directory URL returns a public JavaScript shell. Member rows are client-rendered and have not been parsed. This is not an access restriction. EADA football rows stay source-reported.",
   },
   {
     provider: "cccaa",
     datasetName: "3c2a-directory",
     releaseVersion: OFFICIAL_FOOTBALL_TOTALS_VERSION,
-    sourceUrl: "https://www.cccaasports.org/",
-    retrievedAt: "2026-09-03T00:00:00.000Z",
+    sourceUrl: "https://www.cccaasports.org/about/directory/2026-27_3C2A_Directory_Updated_09012026.pdf",
+    retrievedAt: "2026-10-22T04:40:00.000Z",
     metric: "active_football_programs",
     expectedCount: null,
-    status: "blocked",
-    notes: "3C2A/CCCAA directory reconciliation remains blocked. EADA football rows are searchable as federal source-reported sponsorship, not treated as 3C2A membership authority.",
+    status: "public_unparsed",
+    notes: "The 3C2A directory PDF is public. It is a membership directory, not a parsed football sponsorship file. EADA football rows stay source-reported and are not 3C2A membership authority.",
   },
 ];
 
@@ -69,6 +69,7 @@ export type OfficialCoverageExpectation = {
   version: string;
   expectedWhenKnown: number | null;
   blockedProviders: string[];
+  publicUnparsedProviders: string[];
   completedProviders: string[];
   notes: string[];
 };
@@ -85,6 +86,9 @@ export function officialCoverageExpectation(
       ? known.reduce((sum, value) => sum + value, 0)
       : null,
     blockedProviders: rows.filter((row) => row.status === "blocked").map((row) => row.provider),
+    publicUnparsedProviders: rows
+      .filter((row) => row.status === "public_unparsed")
+      .map((row) => row.provider),
     completedProviders: rows.filter((row) => row.status === "completed").map((row) => row.provider),
     notes: rows.map((row) => `${row.provider}: ${row.notes}`),
   };
