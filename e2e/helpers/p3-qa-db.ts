@@ -7,6 +7,17 @@
  * branch database. It never writes; every mutation goes through the app.
  */
 import postgres from "postgres";
+import { isEligibleTop25Program } from "../../src/lib/college-universe/matcher-adapter";
+import {
+  GOVERNING_BODIES,
+  INSTITUTION_STATUSES,
+  PROGRAM_STATUSES,
+  type CollegeAthleticProgramRecord,
+  type CollegeInstitutionRecord,
+  type GoverningBody,
+  type InstitutionStatus,
+  type ProgramStatus,
+} from "../../src/lib/college-universe/types";
 import { classifyMigrationTarget } from "../../src/lib/deployment/migration-target";
 import { loadTestingEnv } from "./authenticated-acceptance";
 
@@ -225,6 +236,169 @@ export async function appReportsByEvent(eventId: string) {
       provenance->>'claimedSourceEnvironment' as claimed_source_environment
     from app_reports where event_id = ${eventId}
   `;
+}
+
+export type PersistedBoardTarget = {
+  id: string;
+  rank: number;
+  board_type: string;
+  organization_name: string;
+  canonical_program_id: string | null;
+};
+
+export async function persistedBoardTargets(sessionId: string): Promise<PersistedBoardTarget[]> {
+  return sql()<PersistedBoardTarget[]>`
+    select id, rank, board_type, organization_name,
+      raw_safe_json->>'canonicalProgramId' as canonical_program_id
+    from recruiting_board_targets
+    where session_id = ${sessionId}
+    order by case board_type when 'best_25' then 0 else 1 end, rank
+  `;
+}
+
+type RecommendationPolicyRow = {
+  program_id: string;
+  program_public_key: string;
+  program_name: string;
+  normalized_program_name: string;
+  institution_id: string;
+  sport: string;
+  gender_category: string;
+  designation: string;
+  governing_body: string;
+  division: string | null;
+  subdivision: string | null;
+  conference: string | null;
+  program_status: string;
+  verification_status: string;
+  program_published: boolean;
+  program_verified_at: Date | null;
+  institution_public_key: string;
+  official_name: string;
+  normalized_name: string;
+  institution_status: string;
+  country: string;
+  state: string | null;
+  institution_published: boolean;
+};
+
+function oneOf<T extends string>(values: readonly T[], value: string, fallback: T): T {
+  return (values as readonly string[]).includes(value) ? (value as T) : fallback;
+}
+
+function programFromPolicyRow(row: RecommendationPolicyRow): CollegeAthleticProgramRecord {
+  return {
+    id: row.program_id,
+    publicKey: row.program_public_key,
+    programName: row.program_name,
+    normalizedProgramName: row.normalized_program_name,
+    institutionId: row.institution_id,
+    sport: row.sport,
+    genderCategory: row.gender_category,
+    designation: row.designation,
+    governingBody: oneOf<GoverningBody>(GOVERNING_BODIES, row.governing_body, "unknown"),
+    division: row.division,
+    subdivision: row.subdivision,
+    conference: row.conference,
+    programStatus: oneOf<ProgramStatus>(PROGRAM_STATUSES, row.program_status, "inactive"),
+    announcedStartSeason: null,
+    lastCompetitionSeason: null,
+    officialAthleticsUrl: null,
+    sportPageUrl: null,
+    staffPageUrl: null,
+    rosterPageUrl: null,
+    schedulePageUrl: null,
+    recruitingQuestionnaireUrl: null,
+    verificationStatus: row.verification_status,
+    isPublished: row.program_published,
+    lastVerifiedAt: row.program_verified_at ? row.program_verified_at.toISOString() : null,
+  };
+}
+
+function institutionFromPolicyRow(row: RecommendationPolicyRow): CollegeInstitutionRecord {
+  return {
+    id: row.institution_id,
+    publicKey: row.institution_public_key,
+    ipedsUnitid: null,
+    scorecardId: null,
+    opeid: null,
+    federalSchoolCode: null,
+    officialName: row.official_name,
+    normalizedName: row.normalized_name,
+    institutionType: null,
+    ownershipControl: null,
+    degreeLevels: [],
+    accreditationStatus: null,
+    city: null,
+    state: row.state,
+    zipCode: null,
+    country: row.country,
+    latitude: null,
+    longitude: null,
+    officialWebsite: null,
+    admissionsUrl: null,
+    financialAidUrl: null,
+    academicProgramUrl: null,
+    institutionStatus: oneOf<InstitutionStatus>(
+      INSTITUTION_STATUSES,
+      row.institution_status,
+      "unknown",
+    ),
+    studentPopulation: null,
+    campusEnvironment: null,
+    predominantDegree: null,
+    avgNetPrice: null,
+    completionRate: null,
+    retentionRate: null,
+    intendedMajors: [],
+    legacySchoolId: null,
+    isPublished: row.institution_published,
+    lastVerifiedAt: null,
+  };
+}
+
+/**
+ * Program ids that exist in the QA catalog and currently pass
+ * `isEligibleTop25Program`. A stored id that is missing or ineligible is omitted.
+ */
+export async function canonicalProgramsMeetingRecommendationPolicy(
+  programIds: readonly string[],
+): Promise<string[]> {
+  const unique = [...new Set(programIds.map((id) => id.trim()).filter(Boolean))];
+  if (unique.length === 0) return [];
+  const db = sql();
+  const rows = await db<RecommendationPolicyRow[]>`
+    select
+      p.id as program_id,
+      p.public_key as program_public_key,
+      p.program_name,
+      p.normalized_program_name,
+      p.institution_id,
+      p.sport,
+      p.gender_category,
+      p.designation,
+      p.governing_body,
+      p.division,
+      p.subdivision,
+      p.conference,
+      p.program_status,
+      p.verification_status,
+      p.is_published as program_published,
+      p.last_verified_at as program_verified_at,
+      i.public_key as institution_public_key,
+      i.official_name,
+      i.normalized_name,
+      i.institution_status,
+      i.country,
+      i.state,
+      i.is_published as institution_published
+    from college_universe_athletic_programs p
+    join college_universe_institutions i on i.id = p.institution_id
+    where p.id in ${db(unique)}
+  `;
+  return rows
+    .filter((row) => isEligibleTop25Program(programFromPolicyRow(row), institutionFromPolicyRow(row)))
+    .map((row) => row.program_id);
 }
 
 export async function externalIdentities(athleteId: string, sourceApp: string) {

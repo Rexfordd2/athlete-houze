@@ -18,7 +18,10 @@ import {
   decideRecruitingNextActionFromClientPackage,
 } from "@/lib/recruiting-board/decide-recruiting-next-action";
 import { deriveAthleteRecruitingActionState } from "@/lib/recruiting-board/athlete-action-state";
-import { buildZeroDraftEmptyStateModel } from "@/lib/recruiting-board/zero-draft-empty-state";
+import {
+  buildZeroDraftEmptyStateModel,
+  ZERO_DRAFT_HEADLINE,
+} from "@/lib/recruiting-board/zero-draft-empty-state";
 import { ZeroDraftEmptyState } from "@/components/recruiting-board/ZeroDraftEmptyState";
 import {
   canCreateMessageWorkspace,
@@ -203,6 +206,11 @@ function DraftsContent({
         <p className="mt-1 text-xs text-muted" data-outreach-guarantee="no-bulk">
           Work one school at a time. There is no bulk send, mail-merge, or spam tool.
         </p>
+        {engineDraftCount === 0 ? (
+          <p className="mt-2 text-sm text-white/90" data-testid="outreach-empty-export">
+            {ZERO_DRAFT_HEADLINE}
+          </p>
+        ) : null}
       </header>
 
       {showPrimaryAction && (

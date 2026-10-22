@@ -303,15 +303,11 @@ function footballBoardPayload() {
   });
 }
 
-/** Resume this athlete's board, or build one through the authenticated route. */
-async function ensureBoard(page: Page): Promise<string> {
-  const resume = await page.request.get("/api/recruiting-board/resume", {
-    headers: { Accept: "application/json" },
-  });
-  if (resume.status() === 200) {
-    const body = await json<{ sessionId?: string }>(resume);
-    if (body.sessionId) return body.sessionId;
-  }
+const HISTORICAL_BOARD_SESSION_ID = "a9998e08-4088-446a-8323-204994477e54";
+const AUDIT_BOARD_SESSION_ID = "d7f73448-073c-4b0b-b63a-13f858499a30";
+
+/** Start a new authenticated build. Never resumes the historical or audit board. */
+async function buildFreshBoard(page: Page): Promise<string> {
   const build = await page.request.post("/api/recruiting-board/build", {
     data: footballBoardPayload(),
     headers: { Accept: "application/json" },
@@ -322,21 +318,69 @@ async function ensureBoard(page: Page): Promise<string> {
   );
   expect(built.authenticatedOwner).toBe(true);
   expect(built.claimToken).toBeUndefined();
-  return String(built.sessionId);
+  const sessionId = String(built.sessionId);
+  expect(sessionId).not.toBe(HISTORICAL_BOARD_SESSION_ID);
+  expect(sessionId).not.toBe(AUDIT_BOARD_SESSION_ID);
+  return sessionId;
+}
+
+async function resumedBoardPassesRecommendationPolicy(page: Page, sessionId: string): Promise<boolean> {
+  if (sessionId === HISTORICAL_BOARD_SESSION_ID || sessionId === AUDIT_BOARD_SESSION_ID) return false;
+  const response = await page.request.get(`/api/recruiting-board/${encodeURIComponent(sessionId)}`, {
+    headers: { Accept: "application/json" },
+  });
+  if (response.status() !== 200) return false;
+  const body = await json<{
+    state?: string;
+    package?: {
+      best25Targets?: { canonicalProgramId?: string }[];
+      additional75Targets?: { canonicalProgramId?: string }[];
+    };
+  }>(response);
+  if (body.state !== "ready" || !body.package) return false;
+  const ids = [...(body.package.best25Targets ?? []), ...(body.package.additional75Targets ?? [])].map(
+    (target) => target.canonicalProgramId ?? "",
+  );
+  if (ids.length === 0 || ids.some((id) => !/^[0-9a-f-]{36}$/i.test(id))) return false;
+  const passing = await qaDb.canonicalProgramsMeetingRecommendationPolicy(ids);
+  return ids.every((id) => passing.includes(id));
+}
+
+/** Resume an already eligible board, or build one through the authenticated route. */
+async function ensureBoard(page: Page): Promise<string> {
+  const resume = await page.request.get("/api/recruiting-board/resume", {
+    headers: { Accept: "application/json" },
+  });
+  if (resume.status() === 200) {
+    const body = await json<{ sessionId?: string }>(resume);
+    if (body.sessionId && (await resumedBoardPassesRecommendationPolicy(page, body.sessionId))) {
+      return body.sessionId;
+    }
+  }
+  return buildFreshBoard(page);
 }
 
 /**
  * Engine completion is persisted only by the build-status sync the board page
  * polls; the first-paint GET never advances a running session.
  */
+type ReadyBoardTarget = {
+  id: string;
+  organizationName?: string;
+  canonicalProgramId?: string;
+  targetRank?: number;
+};
+
 async function waitForBoardReady(page: Page, sessionId: string): Promise<{
-  best25Targets: { id: string; organizationName?: string; canonicalProgramId?: string }[];
-  additional75Targets?: { id: string; organizationName?: string; canonicalProgramId?: string }[];
+  best25Targets: ReadyBoardTarget[];
+  additional75Targets?: ReadyBoardTarget[];
+  outreachDrafts?: unknown[];
   pathwaySummary?: { verifiedRecommendationCount?: number; eligibilityNote?: string } | null;
 }> {
   let pkg: {
-    best25Targets: { id: string; organizationName?: string; canonicalProgramId?: string }[];
-    additional75Targets?: { id: string; organizationName?: string; canonicalProgramId?: string }[];
+    best25Targets: ReadyBoardTarget[];
+    additional75Targets?: ReadyBoardTarget[];
+    outreachDrafts?: unknown[];
     pathwaySummary?: { verifiedRecommendationCount?: number; eligibilityNote?: string } | null;
   } | null = null;
   await expect
@@ -368,13 +412,39 @@ async function waitForBoardReady(page: Page, sessionId: string): Promise<{
   expect(recommended.length, "verified recommendations").toBeGreaterThan(0);
   expect(ready.best25Targets.length).toBeLessThanOrEqual(25);
   expect(ready.additional75Targets?.length ?? 0).toBeLessThanOrEqual(75);
+  expect(ready.best25Targets.map((target) => target.targetRank)).toEqual(
+    ready.best25Targets.map((_, index) => index + 1),
+  );
+  expect((ready.additional75Targets ?? []).map((target) => target.targetRank)).toEqual(
+    (ready.additional75Targets ?? []).map((_, index) => index + 1),
+  );
+  const programIds = recommended.map((target) => target.canonicalProgramId ?? "");
+  expect(new Set(programIds).size, "each canonical program appears once").toBe(programIds.length);
+  const persisted = await qaDb.persistedBoardTargets(sessionId);
+  expect(persisted.map((row) => row.canonical_program_id)).toEqual(programIds);
+  for (const boardType of ["best_25", "additional"] as const) {
+    const tier = persisted.filter((row) => row.board_type === boardType);
+    expect(tier.map((row) => row.rank), `${boardType} ranks`).toEqual(tier.map((_, index) => index + 1));
+  }
+  const passing = await qaDb.canonicalProgramsMeetingRecommendationPolicy(programIds);
   for (const target of recommended) {
-    expect(target.canonicalProgramId, target.organizationName ?? target.id).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-    );
+    expect(passing, target.organizationName ?? target.id).toContain(target.canonicalProgramId);
   }
   expect(ready.pathwaySummary?.verifiedRecommendationCount).toBe(recommended.length);
   expect(ready.pathwaySummary?.eligibilityNote ?? "").toMatch(/verified football program/i);
+  expect(ready.pathwaySummary?.eligibilityNote ?? "").toMatch(/not filled out to 100/i);
+  const reloaded = await page.request.get(`/api/recruiting-board/${encodeURIComponent(sessionId)}`, {
+    headers: { Accept: "application/json" },
+  });
+  expect(reloaded.status(), "board persists after the build").toBe(200);
+  const stored = await json<{
+    package?: { best25Targets?: ReadyBoardTarget[]; additional75Targets?: ReadyBoardTarget[] };
+  }>(reloaded);
+  const storedIds = [
+    ...(stored.package?.best25Targets ?? []),
+    ...(stored.package?.additional75Targets ?? []),
+  ].map((target) => target.canonicalProgramId);
+  expect(storedIds).toEqual(programIds);
   return ready;
 }
 
@@ -1076,16 +1146,29 @@ test.describe("P3 QA 14-journey acceptance", () => {
     const { page } = session;
     try {
       await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
-      const sessionId = await ensureBoard(page);
+      const sessionsBefore = await qaDb.boardSessions(athleteId);
+      const sessionId = await buildFreshBoard(page);
       const pkg = await waitForBoardReady(page, sessionId);
       const sessions = await qaDb.boardSessions(athleteId);
-      expect(sessions.map((row) => row.id)).toEqual([sessionId]);
-      expect(sessions[0]!.authenticated_owner_user_id).toBe(await userIdFor(athleteEmail()));
+      expect(sessions.map((row) => row.id)).toContain(sessionId);
+      expect(sessions).toHaveLength(sessionsBefore.length + 1);
+      expect(sessions.find((row) => row.id === sessionId)?.authenticated_owner_user_id).toBe(
+        await userIdFor(athleteEmail()),
+      );
+      if (sessionsBefore.some((row) => row.id === HISTORICAL_BOARD_SESSION_ID)) {
+        expect(sessions.map((row) => row.id)).toContain(HISTORICAL_BOARD_SESSION_ID);
+      }
+      expect(sessions.map((row) => row.id)).not.toContain(AUDIT_BOARD_SESSION_ID);
 
       await page.goto(`/dashboard/recruiting-board/board?session=${encodeURIComponent(sessionId)}`, {
         waitUntil: "domcontentloaded",
       });
       await expectNoLoadOrDenial(page, "Best 25 board");
+      await expect(page.getByTestId("recommendation-eligibility-note")).toContainText(
+        /not filled out to 100/i,
+      );
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(page.getByTestId("recommendation-eligibility-note")).toBeVisible();
 
       const target = pkg.best25Targets[0]!;
       const update = await page.request.patch(
@@ -1111,7 +1194,7 @@ test.describe("P3 QA 14-journey acceptance", () => {
           { waitUntil: "domcontentloaded" },
         );
         await expectNoLoadOrDenial(second.page, "resumed board");
-        expect(await qaDb.boardSessions(athleteId)).toHaveLength(1);
+        expect(await qaDb.boardSessions(athleteId)).toHaveLength(sessionsBefore.length + 1);
         expectCleanSession(second, "board resume");
       } finally {
         await second.context.close();
@@ -1197,6 +1280,18 @@ test.describe("P3 QA 14-journey acceptance", () => {
         waitUntil: "domcontentloaded",
       });
       await expect(page.getByRole("heading", { name: "Recruiting Message Studio" })).toBeVisible();
+      const studio = await json<{ package?: { outreachDrafts?: unknown[] } }>(
+        await page.request.get(`/api/recruiting-board/${encodeURIComponent(sessionId)}`, {
+          headers: { Accept: "application/json" },
+        }),
+      );
+      expect(studio.package?.outreachDrafts ?? [], "the engine exported no outreach drafts").toEqual(
+        [],
+      );
+      await expect(page.getByTestId("outreach-empty-export")).toContainText(
+        /no outreach draft was exported because no verified recruiting contact was eligible/i,
+        { timeout: 60_000 },
+      );
       await expectBoardNavAccess(page, "supported");
       await expect(
         page.getByRole("navigation", { name: "Athlete tools" }).filter({ visible: true }).getByRole("link", { name: "Message Studio" }),

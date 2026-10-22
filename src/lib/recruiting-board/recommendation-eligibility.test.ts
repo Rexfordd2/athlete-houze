@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizeInstitutionName } from "@/lib/college-universe/identity";
 import type {
   CollegeAthleticProgramRecord,
@@ -8,9 +8,30 @@ import type { OutreachDraft, ParsedWeeklyPackage, RecruitingTarget } from "./typ
 import {
   applyVerifiedRecommendationPolicy,
   classifyRecommendationTarget,
+  enforceVerifiedRecommendationPackage,
   recommendationCatalogEnforcementEnabled,
+  RECOMMENDATION_ELIGIBILITY_UNAVAILABLE,
   type RecommendationCatalogRow,
 } from "./recommendation-eligibility";
+
+const catalogDouble = vi.hoisted(() => ({
+  pairs: [] as RecommendationCatalogRow[],
+  institutions: [] as CollegeInstitutionRecord[],
+  error: null as Error | null,
+  exposePairs: true,
+}));
+
+vi.mock("@/lib/college-universe/get-store", () => ({
+  getCollegeUniverseStore: () => {
+    if (catalogDouble.error) throw catalogDouble.error;
+    return {
+      listInstitutions: async () => catalogDouble.institutions,
+      listFootballProgramInstitutionPairs: catalogDouble.exposePairs
+        ? async () => catalogDouble.pairs
+        : undefined,
+    };
+  },
+}));
 
 function institution(
   partial: Partial<CollegeInstitutionRecord> & Pick<CollegeInstitutionRecord, "id" | "officialName" | "state">,
@@ -374,29 +395,130 @@ describe("verified recommendation eligibility", () => {
     expect(applied.decisions).toHaveLength(5);
   });
 
-  it("does not filter fictional unit-test packages", () => {
-    const previous = {
-      NODE_ENV: process.env.NODE_ENV,
-      store: process.env.RECRUITING_BOARD_SESSION_STORE,
-      database: process.env.DATABASE_URL,
-      enforce: process.env.RECOMMENDATION_ELIGIBILITY_ENFORCE,
+  it("keeps the first canonical program and drops a later duplicate", () => {
+    const pkg: ParsedWeeklyPackage = {
+      parsedAt: "2026-10-22T00:00:00.000Z",
+      best25Targets: [
+        target("University of Texas at Austin", 4),
+        target("University of Texas at Austin", 9),
+      ],
+      additional75Targets: [target("University of Texas at Austin", 2, "additional_75")],
+      outreachDrafts: [draft("University of Texas at Austin")],
+      missingProof: [],
+      pathwaySummary: null,
+      targetExpansionReportMd: "",
+      readmeWeeklyUseMd: "",
     };
-    try {
-      process.env.NODE_ENV = "test";
-      delete process.env.RECOMMENDATION_ELIGIBILITY_ENFORCE;
-      expect(recommendationCatalogEnforcementEnabled()).toBe(false);
-      process.env.NODE_ENV = "production";
-      process.env.RECRUITING_BOARD_SESSION_STORE = "db";
-      process.env.DATABASE_URL = "postgres://example.test/athlete_houze_p3_qa";
-      expect(recommendationCatalogEnforcementEnabled()).toBe(true);
-    } finally {
-      process.env.NODE_ENV = previous.NODE_ENV;
-      if (previous.store === undefined) delete process.env.RECRUITING_BOARD_SESSION_STORE;
-      else process.env.RECRUITING_BOARD_SESSION_STORE = previous.store;
-      if (previous.database === undefined) delete process.env.DATABASE_URL;
-      else process.env.DATABASE_URL = previous.database;
-      if (previous.enforce === undefined) delete process.env.RECOMMENDATION_ELIGIBILITY_ENFORCE;
-      else process.env.RECOMMENDATION_ELIGIBILITY_ENFORCE = previous.enforce;
+    const applied = applyVerifiedRecommendationPolicy(pkg, rows, institutions);
+    expect(applied.package.best25Targets).toHaveLength(1);
+    expect(applied.package.best25Targets[0]?.targetRank).toBe(1);
+    expect(applied.package.best25Targets[0]?.canonicalProgramId).toBe(texasProgram.id);
+    expect(applied.package.additional75Targets).toEqual([]);
+    expect(applied.package.pathwaySummary?.withheldCount).toBe(0);
+    expect(applied.package.pathwaySummary?.eligibilityNote).toMatch(
+      /2 duplicate program matches were kept once/,
+    );
+  });
+});
+
+describe("verified recommendation enforcement", () => {
+  const databaseUrl = "postgres://example.test/athlete_houze_p3_qa";
+
+  function mixedPackage(): ParsedWeeklyPackage {
+    return {
+      parsedAt: "2026-10-22T00:00:00.000Z",
+      best25Targets: [
+        target("University of Texas at Austin", 1),
+        target("Andrew College", 2),
+        target("Schreiner University", 3),
+        target("University of Texas at Austin", 4),
+      ],
+      additional75Targets: [],
+      outreachDrafts: [draft("Andrew College"), draft("University of Texas at Austin")],
+      missingProof: [],
+      pathwaySummary: null,
+      targetExpansionReportMd: "",
+      readmeWeeklyUseMd: "",
+    };
+  }
+
+  beforeEach(() => {
+    catalogDouble.pairs = rows;
+    catalogDouble.institutions = institutions;
+    catalogDouble.error = null;
+    catalogDouble.exposePairs = true;
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("RECRUITING_BOARD_SESSION_STORE", "db");
+    vi.stubEnv("DATABASE_URL", databaseUrl);
+    vi.stubEnv("RECRUITING_ENGINE_MODE", "external");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("runs the catalog gate when NODE_ENV is test and the session store is the database", async () => {
+    expect(process.env.NODE_ENV).toBe("test");
+    expect(recommendationCatalogEnforcementEnabled()).toBe(true);
+    const enforced = await enforceVerifiedRecommendationPackage(mixedPackage());
+    expect(enforced.ok).toBe(true);
+    if (!enforced.ok) return;
+    expect(enforced.package.best25Targets.map((item) => item.organizationName)).toEqual([
+      "University of Texas at Austin",
+    ]);
+    expect(enforced.package.best25Targets[0]?.canonicalProgramId).toBe(texasProgram.id);
+    expect(enforced.package.best25Targets[0]?.targetRank).toBe(1);
+    expect(enforced.package.best25Targets[0]?.verificationStatus).toBe("fallback_only");
+    expect(enforced.package.outreachDrafts.map((item) => item.organizationName)).toEqual([
+      "University of Texas at Austin",
+    ]);
+    expect(enforced.package.pathwaySummary?.eligibilityNote).toMatch(/not filled out to 100/i);
+    expect(enforced.package.pathwaySummary?.eligibilityNote).toMatch(
+      /1 duplicate program matches were kept once/,
+    );
+  });
+
+  it("still filters a dev-seed package when the database catalog is in use", async () => {
+    vi.stubEnv("RECRUITING_ENGINE_MODE", "dev_seed");
+    expect(recommendationCatalogEnforcementEnabled()).toBe(true);
+    const enforced = await enforceVerifiedRecommendationPackage(mixedPackage());
+    expect(enforced.ok).toBe(true);
+    if (!enforced.ok) return;
+    expect(enforced.package.best25Targets).toHaveLength(1);
+    expect(enforced.package.best25Targets[0]?.canonicalProgramId).toBe(texasProgram.id);
+  });
+
+  it("does not filter when session storage is JSON and there is no catalog to check", async () => {
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("RECRUITING_BOARD_SESSION_STORE", "json");
+    expect(recommendationCatalogEnforcementEnabled()).toBe(false);
+    const enforced = await enforceVerifiedRecommendationPackage(mixedPackage());
+    expect(enforced.ok).toBe(true);
+    if (!enforced.ok) return;
+    expect(enforced.package.best25Targets).toHaveLength(4);
+    expect(enforced.package.best25Targets[1]?.canonicalProgramId).toBeUndefined();
+  });
+
+  it("fails closed when the catalog is empty or cannot be loaded", async () => {
+    catalogDouble.pairs = [];
+    const empty = await enforceVerifiedRecommendationPackage(mixedPackage());
+    expect(empty).toEqual({
+      ok: false,
+      publicError: RECOMMENDATION_ELIGIBILITY_UNAVAILABLE,
+      code: "RECOMMENDATION_ELIGIBILITY_UNAVAILABLE",
+    });
+
+    catalogDouble.pairs = rows;
+    catalogDouble.exposePairs = false;
+    const missing = await enforceVerifiedRecommendationPackage(mixedPackage());
+    expect(missing.ok).toBe(false);
+
+    catalogDouble.exposePairs = true;
+    catalogDouble.error = new Error("catalog unavailable");
+    const thrown = await enforceVerifiedRecommendationPackage(mixedPackage());
+    expect(thrown.ok).toBe(false);
+    if (!thrown.ok) {
+      expect(thrown.publicError).toBe(RECOMMENDATION_ELIGIBILITY_UNAVAILABLE);
     }
   });
 });

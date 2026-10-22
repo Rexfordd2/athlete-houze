@@ -18,7 +18,9 @@ export function ZeroDraftEmptyState({
   return (
     <div className="space-y-6" data-empty-state="zero-drafts">
       <GlassPanel className="space-y-4">
-        <h2 className="font-display text-xl text-white md:text-2xl">{model.headline}</h2>
+        <h2 className="font-display text-xl text-white md:text-2xl" data-testid="outreach-empty-export">
+          {model.headline}
+        </h2>
         <p className="text-sm leading-relaxed text-white/90">{model.body}</p>
 
         <dl className="grid gap-2 text-sm text-white/85 sm:grid-cols-2">

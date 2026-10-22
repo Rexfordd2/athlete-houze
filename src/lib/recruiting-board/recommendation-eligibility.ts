@@ -58,12 +58,11 @@ export type RecommendationTargetDecision = {
   decision: RecommendationDecision;
 };
 
-export function recommendationCatalogEnforcementEnabled(
-  env: NodeJS.ProcessEnv = process.env,
-): boolean {
-  if (env.NODE_ENV === "test" && env.RECOMMENDATION_ELIGIBILITY_ENFORCE !== "1") {
-    return false;
-  }
+/**
+ * Enforcement follows the database catalog, including when NODE_ENV is test.
+ * JSON session storage has no catalog to check. Dev-seed packages are not exempt.
+ */
+export function recommendationCatalogEnforcementEnabled(): boolean {
   return resolveRecruitingBoardSessionStoreMode() === "db";
 }
 
@@ -270,15 +269,41 @@ function emptyPathway(pkg: ParsedWeeklyPackage): PathwaySummary {
   };
 }
 
-function eligibilityNote(withheld: number, kept: number): string {
+function eligibilityNote(withheld: number, kept: number, duplicates: number): string {
   const countText =
     withheld === 0
       ? `All ${kept} recommended targets match one verified football program.`
       : `${kept} verified recommendations are shown. ${withheld} engine targets were withheld because they are not a unique verified football program.`;
+  const duplicateText =
+    duplicates > 0
+      ? ` ${duplicates} duplicate program matches were kept once.`
+      : "";
   return (
-    `${countText} The board is not filled out to 100. ` +
+    `${countText}${duplicateText} The board is not filled out to 100. ` +
     "Program eligibility is separate from contact availability: a verified program can stay on the board when no outreach draft is exported."
   );
+}
+
+function withoutDuplicatePrograms(
+  best: RecruitingTarget[],
+  additional: RecruitingTarget[],
+): { best: RecruitingTarget[]; additional: RecruitingTarget[]; duplicates: number } {
+  const seen = new Set<string>();
+  let duplicates = 0;
+  const take = (targets: RecruitingTarget[]) => {
+    const kept: RecruitingTarget[] = [];
+    for (const target of targets) {
+      const programId = target.canonicalProgramId;
+      if (!programId || seen.has(programId)) {
+        duplicates += 1;
+        continue;
+      }
+      seen.add(programId);
+      kept.push(target);
+    }
+    return kept;
+  };
+  return { best: take(best), additional: take(additional), duplicates };
 }
 
 function rerank(targets: RecruitingTarget[]): RecruitingTarget[] {
@@ -313,8 +338,12 @@ export function applyVerifiedRecommendationPolicy(
     return rerank(kept);
   };
 
-  const best25Targets = keep(pkg.best25Targets, "best_25");
-  const additional75Targets = keep(pkg.additional75Targets, "additional");
+  const unique = withoutDuplicatePrograms(
+    keep(pkg.best25Targets, "best_25"),
+    keep(pkg.additional75Targets, "additional"),
+  );
+  const best25Targets = rerank(unique.best);
+  const additional75Targets = rerank(unique.additional);
   const withheld = decisions.filter((row) => row.decision.outcome === "withheld").length;
   const kept = best25Targets.length + additional75Targets.length;
   const pathway = pkg.pathwaySummary ?? emptyPathway(pkg);
@@ -332,7 +361,7 @@ export function applyVerifiedRecommendationPolicy(
         additional75Count: additional75Targets.length,
         verifiedRecommendationCount: kept,
         withheldCount: withheld,
-        eligibilityNote: eligibilityNote(withheld, kept),
+        eligibilityNote: eligibilityNote(withheld, kept, unique.duplicates),
       },
     },
   };

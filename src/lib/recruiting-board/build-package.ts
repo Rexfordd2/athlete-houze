@@ -191,10 +191,7 @@ async function runLocalOrDevSeedBuild(sessionId: string): Promise<void> {
 
   await updateSessionStage(sessionId, "parsing_outputs", "running");
 
-  const enforced =
-    mode === "dev_seed"
-      ? { ok: true as const, package: outcome.package }
-      : await enforceVerifiedRecommendationPackage(outcome.package);
+  const enforced = await enforceVerifiedRecommendationPackage(outcome.package);
   if (!enforced.ok) {
     await failBuild(sessionId, enforced.publicError, enforced.code);
     return;

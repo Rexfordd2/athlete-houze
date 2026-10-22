@@ -474,6 +474,14 @@ function BoardContent() {
             ? ` Source: ${userFacingSourceCopy(data.sourceMode)}. Board order is stored on this session.`
             : ""}
         </p>
+        {boardPackage.pathwaySummary?.eligibilityNote ? (
+          <p
+            className="max-w-3xl text-sm text-muted"
+            data-testid="recommendation-eligibility-note"
+          >
+            {boardPackage.pathwaySummary.eligibilityNote}
+          </p>
+        ) : null}
       </header>
 
       {data.isDevDemo ? <DevDemoRecruitingBanner /> : null}
