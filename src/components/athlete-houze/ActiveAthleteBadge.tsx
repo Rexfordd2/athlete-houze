@@ -76,11 +76,9 @@ export function ActiveAthleteBadge({
               setError(result.error);
               return;
             }
-            // Hard navigation so every surface reloads under the new athlete.
-            // Soft refresh alone left stale badge props in Playwright runs.
-            window.location.assign(
-              `${window.location.pathname}${window.location.search}`,
-            );
+            // Full reload so every surface reads the new athlete. A client
+            // refresh left stale badge props in Playwright runs.
+            window.location.reload();
           });
         }}
       >
