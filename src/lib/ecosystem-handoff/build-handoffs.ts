@@ -361,8 +361,8 @@ export function buildEcosystemHandoffs(
   }
 
   // ---- Secrets to Athleticism -------------------------------------------
-  // An external tool. It has no ingest contract, identity mapping, or sender in
-  // this repository, so it is never described as an integration.
+  // Pairing-ready learning completions. A lesson card is still not proof that
+  // a result arrived, and private coaching material is never the payload.
   if (!context.secretsLesson) {
     suppressed.push({
       provider: "secrets_to_athleticism",
@@ -375,17 +375,21 @@ export function buildEcosystemHandoffs(
       "secrets_to_athleticism",
       context.connectivity,
     );
+    const backed = reportBackedSyncExplanation(
+      "Secrets of Athleticism",
+      "Only a consented learning completion",
+      secrets,
+    );
     handoffs.push(
       assemble(
         {
           provider: "secrets_to_athleticism",
           taskType: "lesson_flow",
           activity: context.secretsLesson,
-          syncExplanation:
-            "No. Secrets to Athleticism is an external tool, not a connected source — Athlete Houze cannot see what you did there. If you want it recorded here, note it yourself when you get back.",
-          completionEvidence: "athlete_self_report_only",
+          syncExplanation: `${backed.syncExplanation} Coaching conversations, journals, and camera media stay in Secrets of Athleticism.`,
+          completionEvidence: backed.completionEvidence,
           manualFallback:
-            "Open Secrets to Athleticism on your own device and work through this lesson there, then come back to this page.",
+            "Open Secrets of Athleticism on your own device, finish this lesson, and confirm sharing if you want the completion recorded here.",
         },
         secrets,
         launchUrls.secrets_to_athleticism ?? null,

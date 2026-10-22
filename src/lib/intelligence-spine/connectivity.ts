@@ -139,14 +139,51 @@ export function buildSourceConnectivity(opts: {
     }
 
     if (def.sourceApp === "secrets_to_athleticism") {
+      if (!credentialsConfigured) {
+        return {
+          ...def,
+          status: "Not connected",
+          reportCount,
+          lastSuccessAt,
+          stale: true,
+          reason:
+            "Secrets of Athleticism is disabled until ingest credentials and a consented account binding exist. A local completion check is not a live sender.",
+        };
+      }
+      if (reportCount === 0) {
+        return {
+          ...def,
+          status: "Not connected",
+          reportCount: 0,
+          lastSuccessAt: null,
+          stale: true,
+          reason:
+            "No linked learning completion for this athlete. Coaching conversations, journals, and camera media are not imported.",
+        };
+      }
+      if (nonproductionOnly) {
+        return {
+          ...def,
+          status: "Not connected",
+          reportCount,
+          lastSuccessAt,
+          stale: true,
+          reason: nonproductionReason,
+        };
+      }
+      const liveLastSuccessAt = sync?.liveLastSuccessAt ?? lastSuccessAt;
+      const liveStale =
+        !liveLastSuccessAt ||
+        Date.now() - new Date(liveLastSuccessAt).getTime() > LIVE_STALE_MS;
       return {
         ...def,
-        status: "Not connected",
-        reportCount: 0,
-        lastSuccessAt: null,
-        stale: true,
-        reason:
-          "No live sender. A completion-only handoff can be checked locally, and health details are rejected. Status stays Not connected until a permitted source delivery is stored.",
+        status: "Connected",
+        reportCount: liveReportCount,
+        lastSuccessAt: liveLastSuccessAt,
+        stale: liveStale,
+        reason: liveStale
+          ? "A learning completion was stored, but the freshest linked report is older than the stale window. Conversations, journals, and camera media are not part of this summary."
+          : "A consented learning completion is stored. Coaching conversations, journals, and camera media are not part of this summary.",
       };
     }
 

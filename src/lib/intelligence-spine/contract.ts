@@ -11,7 +11,13 @@ export const INTELLIGENCE_SPINE_SCHEMA_VERSION = "1.0.0" as const;
 
 export const SUPPORTED_SCHEMA_VERSIONS = ["1.0.0"] as const;
 
-export const SOURCE_APPS = ["vanta", "nil_roster", "athlete_houze", "gamespeed"] as const;
+export const SOURCE_APPS = [
+  "vanta",
+  "nil_roster",
+  "athlete_houze",
+  "gamespeed",
+  "secrets_to_athleticism",
+] as const;
 export type SourceApp = (typeof SOURCE_APPS)[number];
 
 export const SOURCE_ENVIRONMENTS = [
@@ -51,11 +57,28 @@ export const ATHLETE_HOUZE_EVENT_TYPES = [
 /** App-recorded GameSpeed practice rounds — not independently verified football performance. */
 export const GAMESPEED_EVENT_TYPES = ["gamespeed.round.completed"] as const;
 
+/**
+ * Consented Secrets learning completions only. Conversations, journals,
+ * health details, and camera media are not events on this contract.
+ */
+export const SECRETS_EVENT_TYPES = ["learning.activity.completed"] as const;
+
+export const SECRETS_ACTIVITY_OUTCOMES = [
+  "none",
+  "monitor",
+  "stop",
+  "completed",
+] as const;
+
+const SECRETS_PRIVATE_KEY =
+  /health|injury|medical|diagnosis|illness|phi|body.?comp|journal|conversation|transcript|message|camera|media|video|image|raw_|universalAthleticism/i;
+
 export const ALL_EVENT_TYPES = [
   ...VANTA_EVENT_TYPES,
   ...NIL_ROSTER_EVENT_TYPES,
   ...ATHLETE_HOUZE_EVENT_TYPES,
   ...GAMESPEED_EVENT_TYPES,
+  ...SECRETS_EVENT_TYPES,
 ] as const;
 
 export { EVIDENCE_CATEGORIES, VERIFICATION_STATUSES };
@@ -237,6 +260,69 @@ export const appReportSchema = z
         });
       }
     }
+    if (data.sourceApp === "secrets_to_athleticism") {
+      if (
+        !(SECRETS_EVENT_TYPES as readonly string[]).includes(data.eventType)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message:
+            "eventType is not valid for sourceApp=secrets_to_athleticism",
+          path: ["eventType"],
+        });
+      }
+      const attributes = data.payload.attributes ?? {};
+      const activityId = attributes.activity_id;
+      const activityKind = attributes.activity_kind;
+      const outcome = attributes.outcome;
+      const title =
+        typeof data.payload.title === "string"
+          ? data.payload.title
+          : attributes.title;
+      if (typeof activityId !== "string" || activityId.length < 1) {
+        ctx.addIssue({
+          code: "custom",
+          message:
+            "learning.activity.completed requires payload.attributes.activity_id",
+          path: ["payload", "attributes", "activity_id"],
+        });
+      }
+      if (typeof activityKind !== "string" || activityKind.length < 1) {
+        ctx.addIssue({
+          code: "custom",
+          message:
+            "learning.activity.completed requires payload.attributes.activity_kind",
+          path: ["payload", "attributes", "activity_kind"],
+        });
+      }
+      if (typeof title !== "string" || title.trim().length < 1) {
+        ctx.addIssue({
+          code: "custom",
+          message: "learning.activity.completed requires a short title",
+          path: ["payload", "title"],
+        });
+      }
+      if (
+        typeof outcome !== "string" ||
+        !(SECRETS_ACTIVITY_OUTCOMES as readonly string[]).includes(outcome)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message:
+            "learning.activity.completed requires payload.attributes.outcome of none, monitor, stop, or completed",
+          path: ["payload", "attributes", "outcome"],
+        });
+      }
+      if ((data.payload.summary?.length ?? 0) > 280) {
+        ctx.addIssue({
+          code: "custom",
+          message:
+            "Secrets summaries stay within 280 characters and cannot carry a conversation",
+          path: ["payload", "summary"],
+        });
+      }
+      rejectPrivateSecretsFields(data.payload, ["payload"], ctx);
+    }
     const occurred = Date.parse(data.occurredAt);
     const reported = Date.parse(data.reportedAt);
     if (occurred > reported + 60_000) {
@@ -247,6 +333,31 @@ export const appReportSchema = z
       });
     }
   });
+
+function rejectPrivateSecretsFields(
+  value: unknown,
+  path: string[],
+  ctx: z.RefinementCtx,
+) {
+  if (!value || typeof value !== "object") return;
+  if (Array.isArray(value)) {
+    value.forEach((item, index) =>
+      rejectPrivateSecretsFields(item, [...path, String(index)], ctx),
+    );
+    return;
+  }
+  for (const [key, child] of Object.entries(value)) {
+    if (SECRETS_PRIVATE_KEY.test(key)) {
+      ctx.addIssue({
+        code: "custom",
+        message:
+          "Secrets deliveries cannot include coaching conversations, journals, health details, or camera media",
+        path: [...path, key],
+      });
+    }
+    rejectPrivateSecretsFields(child, [...path, key], ctx);
+  }
+}
 
 export type AppReportInput = z.infer<typeof appReportSchema>;
 
@@ -302,6 +413,7 @@ export function getPublicContractDocument() {
       nil_roster: [...NIL_ROSTER_EVENT_TYPES],
       athlete_houze: [...ATHLETE_HOUZE_EVENT_TYPES],
       gamespeed: [...GAMESPEED_EVENT_TYPES],
+      secrets_to_athleticism: [...SECRETS_EVENT_TYPES],
     },
     canonicalFields: [
       "eventId",
@@ -371,6 +483,8 @@ export function getPublicContractDocument() {
         "Each status/revision change needs a distinct eventId and idempotencyKey derived from the stable source record plus an immutable sourceRevision. Hashing opportunity+status without a source revision can suppress a later legitimate return to an earlier state. Synthetic canary delivery never marks Connected. Production Connected requires consented account ownership plus an actual production nil.opportunity.updated delivery. Private deal amounts, contracts, and business contacts stay out of public Passports and college drafts. Opportunity activity is not athletic merit or guaranteed earnings.",
       gamespeed_round_completed:
         "Import only saved round fields. This is app-recorded practice evidence, not independently verified football performance. Coach-facing use requires a separate athlete share choice.",
+      secrets_learning_activity_completed:
+        "Import only a consented learning completion: activity id, kind, title, time, sport, and outcome (none, monitor, stop, or completed). Do not import coaching conversations, journals, health details, or camera media.",
     },
     maxPayloadBytes: APP_REPORT_MAX_BYTES,
     auth: {

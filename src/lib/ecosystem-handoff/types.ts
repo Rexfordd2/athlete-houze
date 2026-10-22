@@ -47,9 +47,9 @@ export type HandoffProvider = (typeof HANDOFF_PROVIDERS)[number];
 /**
  * Providers that exist in the canonical integration registry.
  *
- * `secrets_to_athleticism` is deliberately absent from that registry: it has no
- * ingest contract, no identity mapping, and no sender. It is an external tool,
- * so it is excluded here rather than added to the registry to make a type fit.
+ * `secrets_to_athleticism` is registered as pairing-ready completion delivery.
+ * The handoff still must not claim a result arrived until connectivity reports
+ * a stored completion for this athlete.
  */
 export type RegisteredHandoffProvider = Extract<
   HandoffProvider,

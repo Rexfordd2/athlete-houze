@@ -72,7 +72,12 @@ export function parseSourceScopeHeader(
   const raw = header?.trim().toLowerCase();
   if (!raw) return "shared";
   if (raw === "nil_roster") return "nil_roster";
-  if (raw === "vanta" || raw === "athlete_houze" || raw === "gamespeed") {
+  if (
+    raw === "vanta" ||
+    raw === "athlete_houze" ||
+    raw === "gamespeed" ||
+    raw === "secrets_to_athleticism"
+  ) {
     return "shared";
   }
   return null;

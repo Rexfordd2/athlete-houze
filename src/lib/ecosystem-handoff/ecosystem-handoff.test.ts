@@ -352,23 +352,26 @@ describe("Secrets to Athleticism is treated as an external tool", () => {
     expect(secrets.launchUrl).toBe("https://secrets.example.com/today/leverage-1");
   });
 
-  it("never claims anything comes back, because no integration exists", () => {
+  it("does not claim a completion arrived before one is stored", () => {
     const secrets = byProvider(
       build({ secretsLesson: ACTIVITY }).handoffs,
       "secrets_to_athleticism",
     )!;
     expect(secrets.connectionStatus).toBe("not_connected");
-    expect(secrets.syncExplanation).toMatch(/^No\./);
+    expect(secrets.syncExplanation).toMatch(/nothing comes back automatically/i);
+    expect(secrets.syncExplanation).toMatch(/conversations, journals, and camera media/i);
     expect(secrets.completionEvidence).toBe("athlete_self_report_only");
   });
 
-  it("is absent from the canonical integration registry", () => {
-    // It has no ingest contract, identity mapping, or sender. Adding it to the
-    // registry to make a type fit would be the dishonest fix.
-    // Compared as strings: the registry's union not containing it is the point,
-    // so a narrowed comparison would assert the type rather than the data.
-    const registered = INTEGRATION_REGISTRY.map((def) => def.provider as string);
-    expect(registered).not.toContain("secrets_to_athleticism");
+  it("is registered as pairing-ready completion delivery", () => {
+    const secrets = INTEGRATION_REGISTRY.find(
+      (def) => def.provider === "secrets_to_athleticism",
+    );
+    expect(secrets?.status).toBe("pairing_ready");
+    expect(secrets?.connectionType).toBe("pairing_code");
+    expect(secrets?.availableData.join(" ")).not.toMatch(
+      /conversation|journal|camera/i,
+    );
   });
 });
 
@@ -561,7 +564,6 @@ describe("the contract reuses the canonical integration registry", () => {
       INTEGRATION_REGISTRY.map((def) => def.provider as string),
     );
     for (const provider of HANDOFF_PROVIDERS) {
-      if (provider === "secrets_to_athleticism") continue;
       expect(registryProviders.has(provider), provider).toBe(true);
     }
   });
