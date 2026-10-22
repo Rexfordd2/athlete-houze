@@ -135,8 +135,25 @@ describe("gateBoardSummaryForClient", () => {
       1, 2, 3,
     ]);
     expect(gated.package?.additional75Targets).toEqual([]);
+    expect(gated.package?.pathwaySummary).toBeNull();
     expect(gated.package?.outreachDrafts).toEqual([]);
     expect(gated.draftCount).toBe(5);
+
+    const withNote = gateBoardSummaryForClient(
+      makeSummary({
+        eligibilityNote:
+          "83 verified football programs were saved. The board was not filled out to 100.",
+        verifiedRecommendationCount: 83,
+        withheldCount: 17,
+        pathwayBest25Count: 25,
+        pathwayAdditionalCount: 58,
+      }),
+    );
+    expect(withNote.package?.additional75Targets).toEqual([]);
+    expect(withNote.package?.pathwaySummary?.eligibilityNote).toMatch(/not filled out to 100/i);
+    expect(withNote.package?.pathwaySummary?.verifiedRecommendationCount).toBe(83);
+    expect(withNote.package?.pathwaySummary?.additional75Count).toBe(58);
+    expect(JSON.stringify(withNote)).not.toContain("targetExpansionReportMd");
     expect(JSON.stringify(gated)).not.toContain("intake");
     expect(JSON.stringify(gated)).not.toContain("targetExpansionReportMd");
   });

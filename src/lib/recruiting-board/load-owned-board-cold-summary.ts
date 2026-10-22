@@ -18,6 +18,7 @@ import type {
   TargetStatusMap,
   TargetWorkflowStatus,
 } from "./types";
+import { parseStoredCount } from "./client-eligibility-pathway";
 import { mergeMissingPublicLinkProof } from "./proof-readiness";
 
 /** Soft cap for cold first-paint Best 25 rows. */
@@ -33,6 +34,11 @@ export type OwnedBoardColdSummary = {
   best25Targets: RecruitingTarget[];
   missingProof: MissingProofItem[];
   targetStatuses: TargetStatusMap;
+  eligibilityNote?: string | null;
+  verifiedRecommendationCount?: number | null;
+  withheldCount?: number | null;
+  pathwayBest25Count?: number | null;
+  pathwayAdditionalCount?: number | null;
 };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -143,6 +149,11 @@ async function loadSlimSessionCold(sessionId: string) {
         error_public,
         output_counts_json,
         package_summary_json->>'stage' as stage,
+        package_summary_json->'pathwaySummary'->>'eligibilityNote' as eligibility_note,
+        package_summary_json->'pathwaySummary'->>'verifiedRecommendationCount' as verified_recommendation_count,
+        package_summary_json->'pathwaySummary'->>'withheldCount' as withheld_count,
+        package_summary_json->'pathwaySummary'->>'best25Count' as pathway_best25_count,
+        package_summary_json->'pathwaySummary'->>'additional75Count' as pathway_additional_count,
         intake_snapshot_json->>'filmLinkOptional' as film_link_optional,
         intake_snapshot_json->>'profileLinkOptional' as profile_link_optional
       from recruiting_board_sessions
@@ -164,6 +175,12 @@ async function loadSlimSessionCold(sessionId: string) {
         row.film_link_optional == null ? null : String(row.film_link_optional),
       profileLinkOptional:
         row.profile_link_optional == null ? null : String(row.profile_link_optional),
+      eligibilityNote:
+        row.eligibility_note == null ? null : String(row.eligibility_note),
+      verifiedRecommendationCount: parseStoredCount(row.verified_recommendation_count),
+      withheldCount: parseStoredCount(row.withheld_count),
+      pathwayBest25Count: parseStoredCount(row.pathway_best25_count),
+      pathwayAdditionalCount: parseStoredCount(row.pathway_additional_count),
     };
   }
 
@@ -176,6 +193,11 @@ async function loadSlimSessionCold(sessionId: string) {
       errorPublic: recruitingBoardSessions.errorPublic,
       outputCountsJson: recruitingBoardSessions.outputCountsJson,
       stage: sql<string | null>`${recruitingBoardSessions.packageSummaryJson}->>'stage'`,
+      eligibilityNote: sql<string | null>`${recruitingBoardSessions.packageSummaryJson}->'pathwaySummary'->>'eligibilityNote'`,
+      verifiedRecommendationCount: sql<string | null>`${recruitingBoardSessions.packageSummaryJson}->'pathwaySummary'->>'verifiedRecommendationCount'`,
+      withheldCount: sql<string | null>`${recruitingBoardSessions.packageSummaryJson}->'pathwaySummary'->>'withheldCount'`,
+      pathwayBest25Count: sql<string | null>`${recruitingBoardSessions.packageSummaryJson}->'pathwaySummary'->>'best25Count'`,
+      pathwayAdditionalCount: sql<string | null>`${recruitingBoardSessions.packageSummaryJson}->'pathwaySummary'->>'additional75Count'`,
       filmLinkOptional: sql<string | null>`${recruitingBoardSessions.intakeSnapshotJson}->>'filmLinkOptional'`,
       profileLinkOptional: sql<string | null>`${recruitingBoardSessions.intakeSnapshotJson}->>'profileLinkOptional'`,
     })
@@ -193,6 +215,11 @@ async function loadSlimSessionCold(sessionId: string) {
     stage: row.stage,
     filmLinkOptional: row.filmLinkOptional,
     profileLinkOptional: row.profileLinkOptional,
+    eligibilityNote: row.eligibilityNote,
+    verifiedRecommendationCount: parseStoredCount(row.verifiedRecommendationCount),
+    withheldCount: parseStoredCount(row.withheldCount),
+    pathwayBest25Count: parseStoredCount(row.pathwayBest25Count),
+    pathwayAdditionalCount: parseStoredCount(row.pathwayAdditionalCount),
   };
 }
 
@@ -266,7 +293,8 @@ async function loadBest25Cold(sessionId: string) {
 
 /**
  * Board-surface-only cold projection: slim session + ≤25 Best targets.
- * No proof gaps, verifications, drafts, weekly plans, or package JSON parse.
+ * No proof gaps, verifications, drafts, weekly plans, or full package JSON.
+ * The stored eligibility note is a scalar projection so a shorter board can explain itself.
  */
 export async function loadOwnedBoardColdSummary(
   sessionId: string,
@@ -297,5 +325,10 @@ export async function loadOwnedBoardColdSummary(
       athleteId: best25Targets[0]?.athleteId ?? null,
     }),
     targetStatuses: mapTargetStatuses(rows),
+    eligibilityNote: session.eligibilityNote,
+    verifiedRecommendationCount: session.verifiedRecommendationCount,
+    withheldCount: session.withheldCount,
+    pathwayBest25Count: session.pathwayBest25Count,
+    pathwayAdditionalCount: session.pathwayAdditionalCount,
   };
 }

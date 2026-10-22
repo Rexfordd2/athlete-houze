@@ -15,6 +15,10 @@ import {
   recruitingBoardWeeklyTasks,
 } from "@/db/schema/recruiting-board";
 import { gatePackageForClient } from "./safety-gates";
+import {
+  clientEligibilityPathway,
+  parseStoredCount,
+} from "./client-eligibility-pathway";
 import { mergeMissingPublicLinkProof } from "./proof-readiness";
 import { resolveOwnedBoardReadiness } from "./owned-board-readiness";
 import {
@@ -64,6 +68,11 @@ export type OwnedBoardSummary = {
   optionalDegraded: boolean;
   sourceType: string | null;
   athleteId: string | null;
+  eligibilityNote?: string | null;
+  verifiedRecommendationCount?: number | null;
+  withheldCount?: number | null;
+  pathwayBest25Count?: number | null;
+  pathwayAdditionalCount?: number | null;
 };
 
 type SlimSessionRow = {
@@ -76,6 +85,11 @@ type SlimSessionRow = {
   stage: string | null;
   filmLinkOptional: string | null;
   profileLinkOptional: string | null;
+  eligibilityNote: string | null;
+  verifiedRecommendationCount: number | null;
+  withheldCount: number | null;
+  pathwayBest25Count: number | null;
+  pathwayAdditionalCount: number | null;
 };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -145,6 +159,11 @@ async function loadSlimSession(sessionId: string): Promise<SlimSessionRow | null
         error_public,
         output_counts_json,
         package_summary_json->>'stage' as stage,
+        package_summary_json->'pathwaySummary'->>'eligibilityNote' as eligibility_note,
+        package_summary_json->'pathwaySummary'->>'verifiedRecommendationCount' as verified_recommendation_count,
+        package_summary_json->'pathwaySummary'->>'withheldCount' as withheld_count,
+        package_summary_json->'pathwaySummary'->>'best25Count' as pathway_best25_count,
+        package_summary_json->'pathwaySummary'->>'additional75Count' as pathway_additional_count,
         intake_snapshot_json->>'filmLinkOptional' as film_link_optional,
         intake_snapshot_json->>'profileLinkOptional' as profile_link_optional
       from recruiting_board_sessions
@@ -166,6 +185,12 @@ async function loadSlimSession(sessionId: string): Promise<SlimSessionRow | null
         row.film_link_optional == null ? null : String(row.film_link_optional),
       profileLinkOptional:
         row.profile_link_optional == null ? null : String(row.profile_link_optional),
+      eligibilityNote:
+        row.eligibility_note == null ? null : String(row.eligibility_note),
+      verifiedRecommendationCount: parseStoredCount(row.verified_recommendation_count),
+      withheldCount: parseStoredCount(row.withheld_count),
+      pathwayBest25Count: parseStoredCount(row.pathway_best25_count),
+      pathwayAdditionalCount: parseStoredCount(row.pathway_additional_count),
     };
   }
 
@@ -178,6 +203,11 @@ async function loadSlimSession(sessionId: string): Promise<SlimSessionRow | null
       errorPublic: recruitingBoardSessions.errorPublic,
       outputCountsJson: recruitingBoardSessions.outputCountsJson,
       stage: sql<string | null>`${recruitingBoardSessions.packageSummaryJson}->>'stage'`,
+      eligibilityNote: sql<string | null>`${recruitingBoardSessions.packageSummaryJson}->'pathwaySummary'->>'eligibilityNote'`,
+      verifiedRecommendationCount: sql<string | null>`${recruitingBoardSessions.packageSummaryJson}->'pathwaySummary'->>'verifiedRecommendationCount'`,
+      withheldCount: sql<string | null>`${recruitingBoardSessions.packageSummaryJson}->'pathwaySummary'->>'withheldCount'`,
+      pathwayBest25Count: sql<string | null>`${recruitingBoardSessions.packageSummaryJson}->'pathwaySummary'->>'best25Count'`,
+      pathwayAdditionalCount: sql<string | null>`${recruitingBoardSessions.packageSummaryJson}->'pathwaySummary'->>'additional75Count'`,
       filmLinkOptional: sql<string | null>`${recruitingBoardSessions.intakeSnapshotJson}->>'filmLinkOptional'`,
       profileLinkOptional: sql<string | null>`${recruitingBoardSessions.intakeSnapshotJson}->>'profileLinkOptional'`,
     })
@@ -195,6 +225,11 @@ async function loadSlimSession(sessionId: string): Promise<SlimSessionRow | null
     stage: row.stage,
     filmLinkOptional: row.filmLinkOptional,
     profileLinkOptional: row.profileLinkOptional,
+    eligibilityNote: row.eligibilityNote,
+    verifiedRecommendationCount: parseStoredCount(row.verifiedRecommendationCount),
+    withheldCount: parseStoredCount(row.withheldCount),
+    pathwayBest25Count: parseStoredCount(row.pathwayBest25Count),
+    pathwayAdditionalCount: parseStoredCount(row.pathwayAdditionalCount),
   };
 }
 
@@ -534,6 +569,11 @@ export async function loadOwnedBoardSummary(
     optionalDegraded,
     sourceType: session.sourceType,
     athleteId: best25Targets[0]?.athleteId ?? null,
+    eligibilityNote: session.eligibilityNote,
+    verifiedRecommendationCount: session.verifiedRecommendationCount,
+    withheldCount: session.withheldCount,
+    pathwayBest25Count: session.pathwayBest25Count,
+    pathwayAdditionalCount: session.pathwayAdditionalCount,
   };
 }
 
@@ -563,7 +603,13 @@ export function gateBoardSummaryForClient(
           additional75Targets: [],
           outreachDrafts: summary.outreachDrafts,
           missingProof: summary.missingProof,
-          pathwaySummary: null,
+          pathwaySummary: clientEligibilityPathway({
+            eligibilityNote: summary.eligibilityNote,
+            verifiedRecommendationCount: summary.verifiedRecommendationCount,
+            withheldCount: summary.withheldCount,
+            best25Count: summary.pathwayBest25Count ?? best25.length,
+            additional75Count: summary.pathwayAdditionalCount,
+          }),
         }
       : null;
 

@@ -22,6 +22,7 @@ import {
   getWorkerNeonSql,
 } from "@/db/client";
 import type { PermissionScopeBundle } from "@/lib/auth/ownership-types";
+import { parseStoredCount } from "./client-eligibility-pathway";
 import { mergeMissingPublicLinkProof } from "./proof-readiness";
 import {
   InvalidRecruitingSessionIdError,
@@ -136,6 +137,11 @@ type CombinedColdRow = {
   stage: string | null;
   filmLinkOptional: string | null;
   profileLinkOptional: string | null;
+  eligibilityNote: string | null;
+  verifiedRecommendationCount: number | null;
+  withheldCount: number | null;
+  pathwayBest25Count: number | null;
+  pathwayAdditionalCount: number | null;
   targets: unknown;
 };
 
@@ -162,6 +168,11 @@ async function loadColdBundleOnNeon(
       s.error_public,
       s.output_counts_json,
       s.package_summary_json->>'stage' as stage,
+      s.package_summary_json->'pathwaySummary'->>'eligibilityNote' as eligibility_note,
+      s.package_summary_json->'pathwaySummary'->>'verifiedRecommendationCount' as verified_recommendation_count,
+      s.package_summary_json->'pathwaySummary'->>'withheldCount' as withheld_count,
+      s.package_summary_json->'pathwaySummary'->>'best25Count' as pathway_best25_count,
+      s.package_summary_json->'pathwaySummary'->>'additional75Count' as pathway_additional_count,
       s.intake_snapshot_json->>'filmLinkOptional' as film_link_optional,
       s.intake_snapshot_json->>'profileLinkOptional' as profile_link_optional,
       (
@@ -226,6 +237,11 @@ async function loadColdBundleOnNeon(
       row.film_link_optional == null ? null : String(row.film_link_optional),
     profileLinkOptional:
       row.profile_link_optional == null ? null : String(row.profile_link_optional),
+    eligibilityNote: row.eligibility_note == null ? null : String(row.eligibility_note),
+    verifiedRecommendationCount: parseStoredCount(row.verified_recommendation_count),
+    withheldCount: parseStoredCount(row.withheld_count),
+    pathwayBest25Count: parseStoredCount(row.pathway_best25_count),
+    pathwayAdditionalCount: parseStoredCount(row.pathway_additional_count),
     targets: row.targets,
   };
 }
@@ -298,6 +314,11 @@ function summaryFromCombined(row: CombinedColdRow, sessionId: string): OwnedBoar
       athleteId: row.athleteId,
     }),
     targetStatuses,
+    eligibilityNote: row.eligibilityNote,
+    verifiedRecommendationCount: row.verifiedRecommendationCount,
+    withheldCount: row.withheldCount,
+    pathwayBest25Count: row.pathwayBest25Count,
+    pathwayAdditionalCount: row.pathwayAdditionalCount,
   };
 }
 

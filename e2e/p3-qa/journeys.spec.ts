@@ -438,13 +438,20 @@ async function waitForBoardReady(page: Page, sessionId: string): Promise<{
   });
   expect(reloaded.status(), "board persists after the build").toBe(200);
   const stored = await json<{
-    package?: { best25Targets?: ReadyBoardTarget[]; additional75Targets?: ReadyBoardTarget[] };
+    package?: {
+      best25Targets?: ReadyBoardTarget[];
+      additional75Targets?: ReadyBoardTarget[];
+      pathwaySummary?: { eligibilityNote?: string } | null;
+    };
   }>(reloaded);
-  const storedIds = [
-    ...(stored.package?.best25Targets ?? []),
-    ...(stored.package?.additional75Targets ?? []),
-  ].map((target) => target.canonicalProgramId);
-  expect(storedIds).toEqual(programIds);
+  // Cold first paint returns Best 25 only. Additional targets stay in the database.
+  expect((stored.package?.best25Targets ?? []).map((target) => target.canonicalProgramId)).toEqual(
+    ready.best25Targets.map((target) => target.canonicalProgramId),
+  );
+  expect(stored.package?.additional75Targets ?? []).toEqual([]);
+  expect(stored.package?.pathwaySummary?.eligibilityNote ?? "").toMatch(/not filled out to 100/i);
+  const persistedAfterReload = await qaDb.persistedBoardTargets(sessionId);
+  expect(persistedAfterReload.map((row) => row.canonical_program_id)).toEqual(programIds);
   return ready;
 }
 
@@ -1281,9 +1288,10 @@ test.describe("P3 QA 14-journey acceptance", () => {
       });
       await expect(page.getByRole("heading", { name: "Recruiting Message Studio" })).toBeVisible();
       const studio = await json<{ package?: { outreachDrafts?: unknown[] } }>(
-        await page.request.get(`/api/recruiting-board/${encodeURIComponent(sessionId)}`, {
-          headers: { Accept: "application/json" },
-        }),
+        await page.request.get(
+          `/api/recruiting-board/${encodeURIComponent(sessionId)}?surface=drafts`,
+          { headers: { Accept: "application/json" } },
+        ),
       );
       expect(studio.package?.outreachDrafts ?? [], "the engine exported no outreach drafts").toEqual(
         [],

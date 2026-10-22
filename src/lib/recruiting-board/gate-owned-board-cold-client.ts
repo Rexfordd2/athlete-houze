@@ -13,6 +13,7 @@ import type {
 } from "./types";
 import { resolveOwnedBoardReadiness } from "./owned-board-readiness";
 import { operatorSourceModeForBuild } from "./source-mode";
+import { clientEligibilityPathway } from "./client-eligibility-pathway";
 import { createDefaultWeeklyTracker } from "./weekly-tracker";
 
 const PRIVATE_FIELD_KEYS = new Set([
@@ -67,6 +68,11 @@ export type OwnedBoardColdGateInput = {
   athleteId?: string | null;
   internalErrorCode?: string | null;
   occurredAt?: string | null;
+  eligibilityNote?: string | null;
+  verifiedRecommendationCount?: number | null;
+  withheldCount?: number | null;
+  pathwayBest25Count?: number | null;
+  pathwayAdditionalCount?: number | null;
 };
 
 /**
@@ -99,7 +105,13 @@ export function gateOwnedBoardColdClient(
           additional75Targets: [],
           outreachDrafts: [],
           missingProof,
-          pathwaySummary: null,
+          pathwaySummary: clientEligibilityPathway({
+            eligibilityNote: input.eligibilityNote,
+            verifiedRecommendationCount: input.verifiedRecommendationCount,
+            withheldCount: input.withheldCount,
+            best25Count: input.pathwayBest25Count ?? best25.length,
+            additional75Count: input.pathwayAdditionalCount,
+          }),
         }
       : null;
 
