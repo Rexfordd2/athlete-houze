@@ -250,6 +250,10 @@ export async function loadNilRosterConnectionView(
         eq(athleteExternalIdentities.sourceApp, NIL_ROSTER_SOURCE_APP),
       ),
     )
+    .orderBy(
+      desc(athleteExternalIdentities.updatedAt),
+      desc(athleteExternalIdentities.createdAt),
+    )
     .limit(1);
 
   const linkedReports = await db
