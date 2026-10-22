@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { normalizeInstitutionName } from "./identity";
 import { evaluateCollegeReadiness } from "./readiness";
 import { recordBlockedAssociationSources } from "./ingest-bulk";
+import type { CollegeInstitutionRecord } from "./types";
 import {
   createMemoryCollegeUniverseStore,
   resetMemoryCollegeUniverseStoreForTests,
@@ -13,7 +15,62 @@ import {
   parseNaiaInstitutionDirectory,
   parseNcaaMemberList,
   reorderDirectoryName,
+  stripTrailingStateDisambiguator,
+  type PublicMembershipRow,
 } from "./public-membership";
+
+function currentInstitution(officialName: string, state: string): CollegeInstitutionRecord {
+  return {
+    id: `${officialName}-${state}`,
+    publicKey: `${officialName}-${state}`,
+    ipedsUnitid: null,
+    scorecardId: null,
+    opeid: null,
+    federalSchoolCode: null,
+    officialName,
+    normalizedName: normalizeInstitutionName(officialName),
+    institutionType: null,
+    ownershipControl: null,
+    degreeLevels: [],
+    accreditationStatus: null,
+    city: null,
+    state,
+    zipCode: null,
+    country: "US",
+    latitude: null,
+    longitude: null,
+    officialWebsite: null,
+    admissionsUrl: null,
+    financialAidUrl: null,
+    academicProgramUrl: null,
+    institutionStatus: "current",
+    studentPopulation: null,
+    campusEnvironment: null,
+    predominantDegree: null,
+    avgNetPrice: null,
+    completionRate: null,
+    retentionRate: null,
+    intendedMajors: [],
+    legacySchoolId: null,
+    isPublished: true,
+    lastVerifiedAt: null,
+  };
+}
+
+function membershipRow(officialName: string, state: string): PublicMembershipRow {
+  return {
+    officialName,
+    state,
+    city: "Directory City",
+    governingBody: "ncaa",
+    division: "II",
+    subdivision: null,
+    conference: null,
+    membershipStatus: "active",
+    provisionalOrReclassifying: false,
+    source: "ncaa",
+  };
+}
 
 describe("public membership parsers", () => {
   it("keeps active NCAA members and skips inactive rows", () => {
@@ -98,6 +155,47 @@ Columbia  . . . . . . 42
     expect(parsed.rows.every((row) => row.state === "CA" && row.governingBody === "cccaa")).toBe(
       true,
     );
+  });
+
+  it("matches a trailing state disambiguator only to that state's exact institution", () => {
+    expect(stripTrailingStateDisambiguator("Albany State University (Georgia)", "GA")).toBe(
+      "Albany State University",
+    );
+    expect(stripTrailingStateDisambiguator("Columbia College (Chicago)", "IL")).toBeNull();
+    const institutions = [
+      currentInstitution("Anderson University", "IN"),
+      currentInstitution("Anderson University", "SC"),
+      currentInstitution("University of Akron Main Campus", "OH"),
+      currentInstitution("University of Akron Wayne College", "OH"),
+    ];
+    expect(
+      matchPublicMembershipInstitution(
+        membershipRow("Anderson University (Indiana)", "IN"),
+        institutions,
+        [],
+      ),
+    ).toMatchObject({ method: "state_disambiguator", institution: { state: "IN" } });
+    expect(
+      matchPublicMembershipInstitution(
+        membershipRow("Anderson University (South Carolina)", "SC"),
+        institutions,
+        [],
+      )?.institution.state,
+    ).toBe("SC");
+    expect(
+      matchPublicMembershipInstitution(membershipRow("University of Akron", "OH"), institutions, []),
+    ).toBeNull();
+    const duplicate = [
+      currentInstitution("Anderson University", "IN"),
+      { ...currentInstitution("Anderson University", "IN"), id: "anderson-in-2", publicKey: "anderson-in-2" },
+    ];
+    expect(
+      matchPublicMembershipInstitution(
+        membershipRow("Anderson University (Indiana)", "IN"),
+        duplicate,
+        [],
+      ),
+    ).toBeNull();
   });
 
   it("treats the NJCAA directory shell as unparsed", () => {

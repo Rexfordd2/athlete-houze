@@ -190,9 +190,78 @@ export function njcaaDirectoryIsUnparsedShell(html: string): boolean {
   return shell && !(mentionsMembers && tableRows > 5);
 }
 
+const STATE_NAME_BY_ABBR: Record<string, string> = {
+  AL: "alabama",
+  AK: "alaska",
+  AZ: "arizona",
+  AR: "arkansas",
+  CA: "california",
+  CO: "colorado",
+  CT: "connecticut",
+  DE: "delaware",
+  DC: "district of columbia",
+  FL: "florida",
+  GA: "georgia",
+  HI: "hawaii",
+  ID: "idaho",
+  IL: "illinois",
+  IN: "indiana",
+  IA: "iowa",
+  KS: "kansas",
+  KY: "kentucky",
+  LA: "louisiana",
+  ME: "maine",
+  MD: "maryland",
+  MA: "massachusetts",
+  MI: "michigan",
+  MN: "minnesota",
+  MS: "mississippi",
+  MO: "missouri",
+  MT: "montana",
+  NE: "nebraska",
+  NV: "nevada",
+  NH: "new hampshire",
+  NJ: "new jersey",
+  NM: "new mexico",
+  NY: "new york",
+  NC: "north carolina",
+  ND: "north dakota",
+  OH: "ohio",
+  OK: "oklahoma",
+  OR: "oregon",
+  PA: "pennsylvania",
+  RI: "rhode island",
+  SC: "south carolina",
+  SD: "south dakota",
+  TN: "tennessee",
+  TX: "texas",
+  UT: "utah",
+  VT: "vermont",
+  VA: "virginia",
+  WA: "washington",
+  WV: "west virginia",
+  WI: "wisconsin",
+  WY: "wyoming",
+};
+
+/** Drop a trailing "(Indiana)" only when it repeats this row's state. */
+export function stripTrailingStateDisambiguator(
+  name: string,
+  state: string | null,
+): string | null {
+  const abbreviation = normalizeState(state);
+  const stateName = abbreviation ? STATE_NAME_BY_ABBR[abbreviation] : null;
+  if (!abbreviation || !stateName) return null;
+  const match = name.trim().match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+  const base = match?.[1]?.trim() ?? "";
+  const inner = match?.[2]?.trim().toLowerCase() ?? "";
+  if (!base || (inner !== stateName && inner !== abbreviation.toLowerCase())) return null;
+  return base;
+}
+
 export type MembershipMatch = {
   institution: CollegeInstitutionRecord;
-  method: "name_state" | "reordered_name" | "unique_prefix";
+  method: "name_state" | "reordered_name" | "unique_prefix" | "state_disambiguator";
 };
 
 export function matchPublicMembershipInstitution(
@@ -231,7 +300,26 @@ function matchAgainstIndex(
   }
   const prefix = uniqueCurrentPrefix(reordered ?? row.officialName, row.state, institutions);
   if (prefix) return { institution: prefix, method: "unique_prefix" };
+  const disambiguated = uniqueStateDisambiguator(row, institutions);
+  if (disambiguated) return { institution: disambiguated, method: "state_disambiguator" };
   return null;
+}
+
+function uniqueStateDisambiguator(
+  row: PublicMembershipRow,
+  institutions: readonly CollegeInstitutionRecord[],
+): CollegeInstitutionRecord | null {
+  const stripped = stripTrailingStateDisambiguator(row.officialName, row.state);
+  const normalized = stripped ? normalizeInstitutionName(stripped) : "";
+  const stateKey = normalizeState(row.state);
+  if (!normalized || !stateKey) return null;
+  const hits = institutions.filter(
+    (institution) =>
+      institution.institutionStatus === "current" &&
+      normalizeState(institution.state) === stateKey &&
+      institution.normalizedName === normalized,
+  );
+  return hits.length === 1 ? hits[0]! : null;
 }
 
 function uniqueCurrentPrefix(
