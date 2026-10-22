@@ -1768,11 +1768,14 @@ test.describe("P3 QA 14-journey acceptance", () => {
       let offlineHeight = 60;
       while (usedHeights.has(offlineHeight) && offlineHeight <= 96) offlineHeight += 1;
       const value = page.getByLabel("Value", { exact: true });
+      const save = page.getByRole("button", { name: "Save", exact: true });
+      await waitForReactHydration(value);
       await value.fill(String(offlineHeight));
+      await expect(save).toBeEnabled();
 
       session.network = "offline";
       await context.setOffline(true);
-      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await save.click();
       await expect(
         page.getByRole("status").filter({ hasText: /could not reach athlete houze, so nothing was saved/i }),
         "an offline save says it did not save",
@@ -1783,7 +1786,8 @@ test.describe("P3 QA 14-journey acceptance", () => {
 
       await context.setOffline(false);
       session.network = "reconnecting";
-      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(save).toBeEnabled();
+      await save.click();
       await expect(page.getByText(/is now on the Evidence tab as self-reported/i)).toBeVisible();
       const after = await qaDb.observations(athleteId, "height_in");
       expect(after).toHaveLength(before.length + 1);
