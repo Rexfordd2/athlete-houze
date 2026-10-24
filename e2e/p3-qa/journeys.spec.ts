@@ -1014,7 +1014,7 @@ test.describe("P3 QA 14-journey acceptance", () => {
         (await qaDb.observations(athleteId, "height_in")).map((row) => Number(row.value_number)),
       );
       const heights: string[] = [];
-      for (let inches = 60; heights.length < 2 && inches <= 84; inches += 1) {
+      for (let inches = 48; heights.length < 2 && inches <= 90; inches += 1) {
         if (!usedHeights.has(inches)) heights.push(String(inches));
       }
       expect(heights, "two unused height readings").toHaveLength(2);
