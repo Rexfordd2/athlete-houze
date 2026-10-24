@@ -81,8 +81,9 @@ describe("delayed hydration text", () => {
       client = hydrateRoot(root, createElement(Page));
     });
     if (!client) throw new Error("missing client root");
+    const hydrated = client;
     await act(async () => {
-      client.render(createElement(Page));
+      hydrated.render(createElement(Page));
     });
 
     const controlled = root.querySelector('[data-kind="controlled"]');
