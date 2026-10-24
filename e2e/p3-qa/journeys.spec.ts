@@ -941,7 +941,13 @@ test.describe("P3 QA 14-journey acceptance", () => {
       await coach.page.goto("/dashboard/support-team", { waitUntil: "domcontentloaded" });
       await expect(coach.page.getByRole("heading", { name: "Coach verification" })).toBeVisible();
       for (const label of ["Attendance or intent", "Current strength", "Limiting factor", "Recommendation"]) {
-        await coach.page.getByLabel(label).fill(`P3 QA synthetic note: ${label.toLowerCase()}.`);
+        const note = `P3 QA synthetic note: ${label.toLowerCase()}.`;
+        const field = coach.page.getByLabel(label);
+        // Hydration can clear a fill that lands on the server HTML. Retry until React keeps it.
+        await expect(async () => {
+          await field.fill(note);
+          await expect(field).toHaveValue(note);
+        }).toPass({ timeout: 15_000 });
       }
       await coach.page.getByRole("button", { name: /submit check-in/i }).click();
       await expect(coach.page.getByText(/check-in submitted/i)).toBeVisible();
