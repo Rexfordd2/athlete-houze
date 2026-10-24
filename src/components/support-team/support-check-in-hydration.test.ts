@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { createElement, useEffect, useState } from "react";
+import { createElement, useState } from "react";
 import { act } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
@@ -24,11 +24,10 @@ import { SupportCheckInPanel } from "@/components/support-team/SupportCheckInPan
 
 const PRE_HYDRATION = "typed before hydration and never rewritten";
 
-function ControlledWipe({ tick }: { tick: number }) {
+function ControlledWipe() {
   const [value, setValue] = useState("");
   return createElement("textarea", {
     "data-kind": "controlled",
-    "data-tick": String(tick),
     value,
     onChange: (event: { target: { value: string } }) => setValue(event.target.value),
   });
@@ -46,11 +45,11 @@ function SafeField({ onValue }: { onValue: (next: string) => void }) {
   });
 }
 
-function CheckInHarness({ tick }: { tick: number }) {
+function Page() {
   return createElement(
     "div",
     null,
-    createElement(ControlledWipe, { tick }),
+    createElement(ControlledWipe),
     createElement(SafeField, { onValue: () => {} }),
     createElement(SupportCheckInPanel, {
       kind: "coach_verification",
@@ -61,14 +60,6 @@ function CheckInHarness({ tick }: { tick: number }) {
   );
 }
 
-function RerenderAfterHydration() {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    setTick(1);
-  }, []);
-  return createElement(CheckInHarness, { tick });
-}
-
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
@@ -76,7 +67,7 @@ beforeAll(() => {
 describe("delayed hydration text", () => {
   it("keeps check-in text typed before hydration and submits it once", async () => {
     submitCoachVerificationAction.mockClear();
-    const html = renderToString(createElement(RerenderAfterHydration));
+    const html = renderToString(createElement(Page));
     document.body.innerHTML = `<div id="root">${html}</div>`;
     const root = document.getElementById("root");
     if (!root) throw new Error("missing root");
@@ -85,8 +76,13 @@ describe("delayed hydration text", () => {
     expect(areas.length).toBeGreaterThan(4);
     for (const area of areas) area.value = PRE_HYDRATION;
 
+    let client: ReturnType<typeof hydrateRoot> | undefined;
     await act(async () => {
-      hydrateRoot(root, createElement(RerenderAfterHydration));
+      client = hydrateRoot(root, createElement(Page));
+    });
+    if (!client) throw new Error("missing client root");
+    await act(async () => {
+      client.render(createElement(Page));
     });
 
     const controlled = root.querySelector('[data-kind="controlled"]');

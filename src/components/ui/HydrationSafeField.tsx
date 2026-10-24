@@ -1,7 +1,8 @@
 "use client";
 
 import {
-  useLayoutEffect,
+  useCallback,
+  useEffect,
   useRef,
   useState,
   type InputHTMLAttributes,
@@ -11,22 +12,25 @@ import {
 /**
  * A controlled field commits `value` on the client render after hydration.
  * Text typed into the server HTML is not in that state, so React clears it.
- * The field stays uncontrolled until that DOM text is copied into state.
+ * The field stays uncontrolled until the attached DOM node copies its text.
  */
 function usePreservedValue<T extends HTMLInputElement | HTMLTextAreaElement>(
   value: string,
   onValue: (next: string) => void,
 ) {
   const [hydrated, setHydrated] = useState(false);
-  const ref = useRef<T>(null);
-  const valueRef = useRef(value);
-  const onValueRef = useRef(onValue);
-  valueRef.current = value;
-  onValueRef.current = onValue;
+  const latest = useRef({ value, onValue });
+  const adopted = useRef(false);
 
-  useLayoutEffect(() => {
-    const current = ref.current?.value ?? "";
-    if (current !== valueRef.current) onValueRef.current(current);
+  useEffect(() => {
+    latest.current = { value, onValue };
+  });
+
+  const ref = useCallback((node: T | null) => {
+    if (!node || adopted.current) return;
+    adopted.current = true;
+    const current = node.value ?? "";
+    if (current !== latest.current.value) latest.current.onValue(current);
     setHydrated(true);
   }, []);
 
@@ -42,12 +46,12 @@ type SafeTextareaProps = Omit<
 };
 
 export function HydrationSafeTextarea({ value, onValue, ...rest }: SafeTextareaProps) {
-  const field = usePreservedValue<HTMLTextAreaElement>(value, onValue);
-  if (!field.hydrated) {
+  const { hydrated, ref } = usePreservedValue<HTMLTextAreaElement>(value, onValue);
+  if (!hydrated) {
     return (
       <textarea
         {...rest}
-        ref={field.ref}
+        ref={ref}
         defaultValue={value}
         onChange={(event) => onValue(event.target.value)}
       />
@@ -56,7 +60,7 @@ export function HydrationSafeTextarea({ value, onValue, ...rest }: SafeTextareaP
   return (
     <textarea
       {...rest}
-      ref={field.ref}
+      ref={ref}
       value={value}
       onChange={(event) => onValue(event.target.value)}
     />
@@ -72,12 +76,12 @@ type SafeInputProps = Omit<
 };
 
 export function HydrationSafeInput({ value, onValue, ...rest }: SafeInputProps) {
-  const field = usePreservedValue<HTMLInputElement>(value, onValue);
-  if (!field.hydrated) {
+  const { hydrated, ref } = usePreservedValue<HTMLInputElement>(value, onValue);
+  if (!hydrated) {
     return (
       <input
         {...rest}
-        ref={field.ref}
+        ref={ref}
         defaultValue={value}
         onChange={(event) => onValue(event.target.value)}
       />
@@ -86,7 +90,7 @@ export function HydrationSafeInput({ value, onValue, ...rest }: SafeInputProps) 
   return (
     <input
       {...rest}
-      ref={field.ref}
+      ref={ref}
       value={value}
       onChange={(event) => onValue(event.target.value)}
     />
