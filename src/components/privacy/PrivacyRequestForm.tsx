@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { HydrationSafeInput, HydrationSafeTextarea } from "@/components/ui/HydrationSafeField";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { GlowButton } from "@/components/ui/GlowButton";
 import { submitDataSubjectRequestAction } from "@/app/actions/privacy-actions";
@@ -60,40 +61,40 @@ export function PrivacyRequestForm() {
         </label>
         <label className="block space-y-1 text-sm">
           <span className="text-muted">Contact email</span>
-          <input
+          <HydrationSafeInput
             required
             type="email"
             className="w-full rounded-sm border border-white/15 bg-carbon px-3 py-2 text-white"
             value={contactEmail}
-            onChange={(e) => setContactEmail(e.target.value)}
+            onValue={setContactEmail}
             autoComplete="email"
           />
         </label>
         <label className="block space-y-1 text-sm">
           <span className="text-muted">Athlete reference (optional)</span>
-          <input
+          <HydrationSafeInput
             type="text"
             className="w-full rounded-sm border border-white/15 bg-carbon px-3 py-2 text-white"
             value={athleteRef}
-            onChange={(e) => setAthleteRef(e.target.value)}
+            onValue={setAthleteRef}
             placeholder="Name or demo label"
           />
         </label>
         <label className="block space-y-1 text-sm">
           <span className="text-muted">Session id (optional)</span>
-          <input
+          <HydrationSafeInput
             type="text"
             className="w-full rounded-sm border border-white/15 bg-carbon px-3 py-2 text-white"
             value={sessionId}
-            onChange={(e) => setSessionId(e.target.value)}
+            onValue={setSessionId}
           />
         </label>
         <label className="block space-y-1 text-sm">
           <span className="text-muted">Notes (optional — avoid sharing unnecessary PII)</span>
-          <textarea
+          <HydrationSafeTextarea
             className="min-h-[88px] w-full rounded-sm border border-white/15 bg-carbon px-3 py-2 text-white"
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onValue={setNotes}
             maxLength={2000}
           />
         </label>

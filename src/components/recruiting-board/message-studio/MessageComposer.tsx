@@ -1,6 +1,7 @@
 "use client";
 
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { HydrationSafeInput, HydrationSafeTextarea } from "@/components/ui/HydrationSafeField";
 import { cn } from "@/lib/cn";
 import {
   MESSAGE_OUTCOMES,
@@ -217,17 +218,17 @@ export function MessageComposer({ studio, onReloadConflict }: MessageComposerPro
       <div className="grid gap-3">
         <label className="block space-y-1">
           <span className="text-xs font-medium uppercase tracking-wider text-muted">Subject</span>
-          <input
+          <HydrationSafeInput
             value={draft.subject}
-            onChange={(e) => updateDraft({ subject: e.target.value })}
+            onValue={(subject) => updateDraft({ subject })}
             className="min-h-11 w-full rounded-sm border border-white/15 bg-black/30 px-3 text-sm text-white outline-none focus:border-gold/40 focus-visible:ring-2 focus-visible:ring-gold/60"
           />
         </label>
         <label className="block space-y-1">
           <span className="text-xs font-medium uppercase tracking-wider text-muted">Greeting</span>
-          <input
+          <HydrationSafeInput
             value={draft.greeting}
-            onChange={(e) => updateDraft({ greeting: e.target.value })}
+            onValue={(greeting) => updateDraft({ greeting })}
             placeholder="Coach last name or recruiting staff"
             className="min-h-11 w-full rounded-sm border border-white/15 bg-black/30 px-3 text-sm text-white outline-none focus:border-gold/40 focus-visible:ring-2 focus-visible:ring-gold/60"
           />
@@ -236,18 +237,18 @@ export function MessageComposer({ studio, onReloadConflict }: MessageComposerPro
           <span className="text-xs font-medium uppercase tracking-wider text-muted">
             Message body
           </span>
-          <textarea
+          <HydrationSafeTextarea
             value={draft.body}
-            onChange={(e) => updateDraft({ body: e.target.value })}
+            onValue={(body) => updateDraft({ body })}
             rows={12}
             className="min-h-[12rem] w-full rounded-sm border border-white/15 bg-black/30 p-3 text-base leading-relaxed text-white/90 outline-none focus:border-gold/40 focus-visible:ring-2 focus-visible:ring-gold/60 sm:text-sm"
           />
         </label>
         <label className="block space-y-1">
           <span className="text-xs font-medium uppercase tracking-wider text-muted">Closing</span>
-          <textarea
+          <HydrationSafeTextarea
             value={draft.closing}
-            onChange={(e) => updateDraft({ closing: e.target.value })}
+            onValue={(closing) => updateDraft({ closing })}
             rows={3}
             className="min-h-[4rem] w-full rounded-sm border border-white/15 bg-black/30 p-3 text-sm leading-relaxed text-white/90 outline-none focus:border-gold/40 focus-visible:ring-2 focus-visible:ring-gold/60"
           />

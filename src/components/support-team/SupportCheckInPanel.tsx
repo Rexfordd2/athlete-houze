@@ -98,7 +98,6 @@ export function SupportCheckInPanel({
   athleteId: string;
 }) {
   const [pending, startTransition] = useTransition();
-  const [values, setValues] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -156,19 +155,25 @@ export function SupportCheckInPanel({
             className="mt-4 space-y-3"
             onSubmit={(event) => {
               event.preventDefault();
+              const formEl = event.currentTarget;
+              const data = new FormData(formEl);
+              const payload: Record<string, string> = {};
+              for (const field of form.fields) {
+                payload[field.name] = String(data.get(field.name) ?? "");
+              }
               setNotice(null);
               setError(null);
               startTransition(async () => {
                 const result = await submit({
                   requestId: matchingRequest?.id,
-                  payload: values,
+                  payload,
                   expectedAthleteId: athleteId,
                 });
                 if (!result.success) {
                   setError(result.error ?? "Nothing was saved. Try again.");
                   return;
                 }
-                setValues({});
+                formEl.reset();
                 setNotice("Check-in submitted.");
               });
             }}
@@ -177,16 +182,11 @@ export function SupportCheckInPanel({
               <label key={field.name} className="block text-sm text-muted">
                 {field.label}
                 <textarea
+                  name={field.name}
                   className="mt-1 min-h-20 w-full rounded-sm border border-white/15 bg-black/40 px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-                  value={values[field.name] ?? ""}
+                  defaultValue=""
                   disabled={pending}
                   required={!field.optional}
-                  onChange={(event) =>
-                    setValues((prev) => ({
-                      ...prev,
-                      [field.name]: event.target.value,
-                    }))
-                  }
                 />
               </label>
             ))}

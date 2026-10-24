@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { HydrationSafeTextarea } from "@/components/ui/HydrationSafeField";
 import { authorizedRecruitingBoardFetch } from "@/lib/recruiting-board/authorized-board-fetch";
 import {
   FAMILY_QUESTION_GROUPS,
@@ -163,16 +164,16 @@ export function FamilyDecisionPanel({
         <div className="grid gap-4 lg:grid-cols-2">
           <label className="block text-sm text-white/60">
             Athlete priorities
-            <textarea
+            <HydrationSafeTextarea
               className={fieldClassName}
               rows={4}
               value={workspace.athletePriorities}
               disabled={actor === "guardian"}
               placeholder="Playing opportunity, academic goals, development environment…"
-              onChange={(event) =>
+              onValue={(athletePriorities) =>
                 setWorkspace((current) => ({
                   ...current,
-                  athletePriorities: event.target.value,
+                  athletePriorities,
                 }))
               }
             />
@@ -185,16 +186,16 @@ export function FamilyDecisionPanel({
 
           <label className="block text-sm text-white/60">
             Parent or guardian priorities
-            <textarea
+            <HydrationSafeTextarea
               className={fieldClassName}
               rows={4}
               value={workspace.parentPriorities}
               disabled={actor === "athlete"}
               placeholder="Cost, support, distance, academics, safety…"
-              onChange={(event) =>
+              onValue={(parentPriorities) =>
                 setWorkspace((current) => ({
                   ...current,
-                  parentPriorities: event.target.value,
+                  parentPriorities,
                 }))
               }
             />
@@ -208,13 +209,13 @@ export function FamilyDecisionPanel({
 
         <label className="block text-sm text-white/60">
           Shared notes
-          <textarea
+          <HydrationSafeTextarea
             className={fieldClassName}
             rows={4}
             value={workspace.sharedNotes}
             placeholder="What does the family agree on? What needs another conversation?"
-            onChange={(event) =>
-              setWorkspace((current) => ({ ...current, sharedNotes: event.target.value }))
+            onValue={(sharedNotes) =>
+              setWorkspace((current) => ({ ...current, sharedNotes }))
             }
           />
         </label>
@@ -223,15 +224,15 @@ export function FamilyDecisionPanel({
           {actor === "athlete" ? (
             <label className="block text-sm text-white/60">
               Private athlete notes
-              <textarea
+              <HydrationSafeTextarea
                 className={fieldClassName}
                 rows={4}
                 value={workspace.athletePrivateNotes}
                 placeholder="Private thoughts for your athlete workspace"
-                onChange={(event) =>
+                onValue={(athletePrivateNotes) =>
                   setWorkspace((current) => ({
                     ...current,
-                    athletePrivateNotes: event.target.value,
+                    athletePrivateNotes,
                   }))
                 }
               />
@@ -239,15 +240,15 @@ export function FamilyDecisionPanel({
           ) : (
             <label className="block text-sm text-white/60">
               Private guardian notes
-              <textarea
+              <HydrationSafeTextarea
                 className={fieldClassName}
                 rows={4}
                 value={workspace.guardianPrivateNotes}
                 placeholder="Private thoughts for your guardian workspace"
-                onChange={(event) =>
+                onValue={(guardianPrivateNotes) =>
                   setWorkspace((current) => ({
                     ...current,
-                    guardianPrivateNotes: event.target.value,
+                    guardianPrivateNotes,
                   }))
                 }
               />
@@ -256,15 +257,15 @@ export function FamilyDecisionPanel({
 
           <label className="block text-sm text-white/60">
             Unresolved concerns
-            <textarea
+            <HydrationSafeTextarea
               className={fieldClassName}
               rows={4}
               value={workspace.unresolvedConcerns}
               placeholder="What still needs proof, a visit, or a direct question?"
-              onChange={(event) =>
+              onValue={(unresolvedConcerns) =>
                 setWorkspace((current) => ({
                   ...current,
-                  unresolvedConcerns: event.target.value,
+                  unresolvedConcerns,
                 }))
               }
             />
@@ -344,15 +345,15 @@ export function FamilyDecisionPanel({
               <span className="mt-1 block text-xs normal-case leading-relaxed text-white/35">
                 {FAMILY_QUESTION_TEMPLATES[group][0]}
               </span>
-              <textarea
+              <HydrationSafeTextarea
                 className={fieldClassName}
                 rows={3}
                 value={workspace.questions[group]}
                 placeholder="Add the questions your family wants answered"
-                onChange={(event) =>
+                onValue={(next) =>
                   setWorkspace((current) => ({
                     ...current,
-                    questions: { ...current.questions, [group]: event.target.value },
+                    questions: { ...current.questions, [group]: next },
                   }))
                 }
               />

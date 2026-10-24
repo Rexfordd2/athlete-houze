@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { HydrationSafeInput, HydrationSafeTextarea } from "@/components/ui/HydrationSafeField";
 import { NextBestActionBar } from "@/components/recruiting-board/NextBestActionBar";
 import { GlowButton } from "@/components/ui/GlowButton";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -427,9 +428,9 @@ export function RecruitingIntakeForm({
 
             <label className="block space-y-1.5">
               <span className="text-sm text-white">Position</span>
-              <input
+              <HydrationSafeInput
                 value={values.position}
-                onChange={(e) => updateField("position", e.target.value)}
+                onValue={(next) => updateField("position", next)}
                 list="position-suggestions"
                 className={inputClassName}
                 placeholder="WR"
@@ -446,9 +447,9 @@ export function RecruitingIntakeForm({
 
             <label className="block space-y-1.5">
               <span className="text-sm text-white">Graduation year</span>
-              <input
+              <HydrationSafeInput
                 value={values.gradYear}
-                onChange={(e) => updateField("gradYear", e.target.value)}
+                onValue={(next) => updateField("gradYear", next)}
                 inputMode="numeric"
                 maxLength={4}
                 className={inputClassName}
@@ -669,10 +670,10 @@ export function RecruitingIntakeForm({
             {extras.filmStatus !== "no-film" ? (
               <label className="block space-y-1.5 sm:col-span-2">
                 <span className="text-sm text-white">Public film link (optional)</span>
-                <input
+                <HydrationSafeInput
                   type="url"
-                  value={values.filmLinkOptional}
-                  onChange={(e) => updateField("filmLinkOptional", e.target.value)}
+                  value={values.filmLinkOptional ?? ""}
+                  onValue={(next) => updateField("filmLinkOptional", next)}
                   className={inputClassName}
                   placeholder="https://www.hudl.com/..."
                 />
@@ -685,10 +686,10 @@ export function RecruitingIntakeForm({
 
             <label className="block space-y-1.5 sm:col-span-2">
               <span className="text-sm text-white">Public profile or resume link</span>
-              <input
+              <HydrationSafeInput
                 type="url"
-                value={values.profileLinkOptional}
-                onChange={(e) => updateField("profileLinkOptional", e.target.value)}
+                value={values.profileLinkOptional ?? ""}
+                onValue={(next) => updateField("profileLinkOptional", next)}
                 className={inputClassName}
                 placeholder="https://www.maxpreps.com/..."
               />
@@ -745,7 +746,7 @@ export function RecruitingIntakeForm({
                   </PresetChip>
                 ))}
               </div>
-              <input
+              <HydrationSafeInput
                 value={
                   PRIMARY_GOAL_OPTIONS.includes(
                     extras.primaryGoal as (typeof PRIMARY_GOAL_OPTIONS)[number],
@@ -753,7 +754,7 @@ export function RecruitingIntakeForm({
                     ? ""
                     : extras.primaryGoal
                 }
-                onChange={(e) => updateExtra("primaryGoal", e.target.value)}
+                onValue={(next) => updateExtra("primaryGoal", next)}
                 className={inputClassName}
                 placeholder="Or write one short goal"
                 maxLength={120}
@@ -804,9 +805,9 @@ export function RecruitingIntakeForm({
 
             <label className="block space-y-1.5">
               <span className="sr-only">Notes and playing style</span>
-              <textarea
-                value={values.notes}
-                onChange={(e) => updateField("notes", e.target.value)}
+              <HydrationSafeTextarea
+                value={values.notes ?? ""}
+                onValue={(next) => updateField("notes", next)}
                 rows={4}
                 className={cn(inputClassName, "min-h-[7rem] resize-y")}
                 placeholder="Example: 4.5 forty, team captain, open to walk-on paths."
