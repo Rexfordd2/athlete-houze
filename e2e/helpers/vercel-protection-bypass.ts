@@ -33,8 +33,9 @@ export async function installVercelProtectionBypass(
     .filter((cookie): cookie is NonNullable<typeof cookie> => cookie !== null);
   if (cookies.length > 0) await context.addCookies(cookies);
 
-  // API calls from this context do not always resend that cookie on the first
-  // request. Add the headers only when the URL is the preview origin.
+  // The document cookie covers browser navigations. API calls send only the
+  // bypass secret: asking Vercel to set the cookie again turns those calls
+  // into redirects and can leave Playwright waiting until the action timeout.
   patchApiRequests(context.request);
 }
 

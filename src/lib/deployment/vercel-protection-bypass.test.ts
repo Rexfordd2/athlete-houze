@@ -15,7 +15,8 @@ describe("Vercel protection bypass headers", () => {
     };
     const sameOrigin = vercelProtectionBypassHeaders(`${BASE}/api/healthz`, env);
     expect(sameOrigin?.["x-vercel-protection-bypass"]).toBe(SECRET);
-    expect(sameOrigin?.["x-vercel-set-bypass-cookie"]).toBe("true");
+    expect(sameOrigin?.["x-vercel-set-bypass-cookie"]).toBeUndefined();
+    expect(Object.keys(sameOrigin ?? {})).toEqual(["x-vercel-protection-bypass"]);
     expect(
       vercelProtectionBypassHeaders("https://clerk.accounts.dev/v1/client", env),
     ).toBeUndefined();

@@ -4,9 +4,16 @@
  * The secret is attached only when the request origin is the configured
  * Playwright base URL. Other hosts, including Clerk, never receive it.
  * The secret is never included in error text.
+ *
+ * These headers are for API calls. They deliberately omit
+ * `x-vercel-set-bypass-cookie`. That header tells Vercel to redirect and
+ * plant a document cookie; the browser installer sends it once. Repeating it
+ * on APIRequestContext calls turns the response into a redirect, and a client
+ * that keeps the header on the followed request can wait until its action
+ * timeout without a completed response. The drafts read itself is a short
+ * database query.
  */
 const BYPASS_HEADER = "x-vercel-protection-bypass";
-const BYPASS_COOKIE_HEADER = "x-vercel-set-bypass-cookie";
 
 export function vercelProtectionBypassHeaders(
   requestUrl: string,
@@ -26,7 +33,6 @@ export function vercelProtectionBypassHeaders(
   if (request.origin !== target.origin) return undefined;
   return {
     [BYPASS_HEADER]: secret,
-    [BYPASS_COOKIE_HEADER]: "true",
   };
 }
 
