@@ -65,18 +65,31 @@ export function resolveListenPort(): number {
   return Number.isFinite(port) ? port : 8787;
 }
 
-export function resolveServiceBuildInfo(): {
+const FULL_GIT_SHA = /^[0-9a-f]{40}$/;
+
+/** A release identity is a full Git commit. Placeholders such as "unknown" are absent. */
+export function normalizeBuildSha(value: string | null | undefined): string | null {
+  const trimmed = value?.trim().toLowerCase() ?? "";
+  return FULL_GIT_SHA.test(trimmed) ? trimmed : null;
+}
+
+export function resolveServiceBuildInfo(
+  env: NodeJS.ProcessEnv = process.env,
+): {
   version: string;
   buildSha: string | null;
   buildTime: string | null;
 } {
+  const buildTime = env.RECRUITING_ENGINE_BUILD_TIME?.trim() || null;
   return {
     version:
-      process.env.RECRUITING_ENGINE_VERSION?.trim() ||
-      process.env.npm_package_version?.trim() ||
+      env.RECRUITING_ENGINE_VERSION?.trim() ||
+      env.npm_package_version?.trim() ||
       "0.1.0",
-    buildSha: process.env.RECRUITING_ENGINE_BUILD_SHA?.trim() || null,
-    buildTime: process.env.RECRUITING_ENGINE_BUILD_TIME?.trim() || null,
+    buildSha:
+      normalizeBuildSha(env.RECRUITING_ENGINE_BUILD_SHA) ??
+      normalizeBuildSha(env.RENDER_GIT_COMMIT),
+    buildTime: buildTime && buildTime.toLowerCase() !== "unknown" ? buildTime : null,
   };
 }
 
@@ -102,8 +115,11 @@ export function buildHealthResponse(config?: {
     service: "recruiting-engine",
     version: info.version,
     build: {
-      sha: info.buildSha,
-      time: info.buildTime,
+      sha: normalizeBuildSha(info.buildSha),
+      time:
+        info.buildTime && info.buildTime.toLowerCase() !== "unknown"
+          ? info.buildTime
+          : null,
     },
   };
 }

@@ -20,7 +20,11 @@ export function normalizeReleaseSha(value: unknown): string | null {
 export function resolveReleaseShaFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): string | null {
-  return normalizeReleaseSha(env.RELEASE_SHA ?? env.NEXT_PUBLIC_RELEASE_SHA);
+  return normalizeReleaseSha(
+    env.RELEASE_SHA ??
+      env.NEXT_PUBLIC_RELEASE_SHA ??
+      env.VERCEL_GIT_COMMIT_SHA,
+  );
 }
 
 /**

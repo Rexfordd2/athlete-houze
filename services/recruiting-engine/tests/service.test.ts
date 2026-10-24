@@ -7,7 +7,7 @@ import path from "node:path";
 import type { RecruitingEngineBuildRequest } from "@/lib/recruiting-board/recruiting-engine-contract";
 import { parsedWeeklyPackageToEngineResult } from "@/lib/recruiting-board/recruiting-engine-contract";
 import { buildDevSeedWeeklyPackage } from "@/lib/recruiting-board/dev-seed-session";
-import { loadServiceConfig } from "../src/config.js";
+import { buildHealthResponse, loadServiceConfig, normalizeBuildSha } from "../src/config.js";
 import { InMemoryJobQueue } from "../src/job-queue.js";
 import { createRequestHandler } from "../src/request-handler.js";
 
@@ -66,7 +66,7 @@ describe("recruiting engine service", () => {
       serviceToken,
       jobQueue,
       version: "0.1.0-test",
-      buildSha: "test-sha",
+      buildSha: "33bb7bc351348590096c7070cffa5fd07ddf0c2b",
       buildTime: "2026-07-10T00:00:00.000Z",
       isReady: () => jobQueue.isAcceptingJobs(),
     });
@@ -81,6 +81,30 @@ describe("recruiting engine service", () => {
       server!.on("error", reject);
     });
   }
+
+  it("reports a full commit and omits an unknown build placeholder", () => {
+    expect(normalizeBuildSha("unknown")).toBeNull();
+    expect(normalizeBuildSha("ABCDEFAB1234567890ABCDEFAB1234567890ABCD")).toBe(
+      "abcdefab1234567890abcdefab1234567890abcd",
+    );
+    expect(
+      buildHealthResponse({
+        buildSha: "unknown",
+        buildTime: "unknown",
+      }).build,
+    ).toEqual({ sha: null, time: null });
+    const previous = process.env.RECRUITING_ENGINE_BUILD_SHA;
+    const render = process.env.RENDER_GIT_COMMIT;
+    process.env.RECRUITING_ENGINE_BUILD_SHA = "unknown";
+    process.env.RENDER_GIT_COMMIT = "33bb7bc351348590096c7070cffa5fd07ddf0c2b";
+    expect(buildHealthResponse().build.sha).toBe(
+      "33bb7bc351348590096c7070cffa5fd07ddf0c2b",
+    );
+    if (previous === undefined) delete process.env.RECRUITING_ENGINE_BUILD_SHA;
+    else process.env.RECRUITING_ENGINE_BUILD_SHA = previous;
+    if (render === undefined) delete process.env.RENDER_GIT_COMMIT;
+    else process.env.RENDER_GIT_COMMIT = render;
+  });
 
   it("exposes public /health and /healthz without secrets", async () => {
     const port = await startTestServer(new InMemoryJobQueue(await buildTestConfig()));
@@ -97,7 +121,7 @@ describe("recruiting engine service", () => {
       expect(body.status).toBe("ok");
       expect(body.service).toBe("recruiting-engine");
       expect(body.version).toBe("0.1.0-test");
-      expect(body.build?.sha).toBe("test-sha");
+      expect(body.build?.sha).toBe("33bb7bc351348590096c7070cffa5fd07ddf0c2b");
       expect(JSON.stringify(body)).not.toMatch(
         /token|SECRET|workRoot|engineRoot|football-contact-engine|stack|traceback/i,
       );
@@ -119,7 +143,7 @@ describe("recruiting engine service", () => {
     expect(body.status).toBe("ok");
     expect(body.service).toBe("recruiting-engine");
     expect(body.version).toBe("0.1.0-test");
-    expect(body.build?.sha).toBe("test-sha");
+    expect(body.build?.sha).toBe("33bb7bc351348590096c7070cffa5fd07ddf0c2b");
     expect(JSON.stringify(body)).not.toMatch(
       /token|SECRET|workRoot|engineRoot|football-contact-engine|stack|traceback/i,
     );

@@ -59,6 +59,19 @@ describe("release SHA normalization", () => {
       } as unknown as NodeJS.ProcessEnv),
     ).toBeNull();
   });
+
+  it("reads the Vercel commit and rejects an unknown placeholder", () => {
+    expect(
+      resolveReleaseShaFromEnv({
+        VERCEL_GIT_COMMIT_SHA: SAMPLE_SHA,
+      } as unknown as NodeJS.ProcessEnv),
+    ).toBe(SAMPLE_SHA);
+    expect(
+      resolveReleaseShaFromEnv({
+        VERCEL_GIT_COMMIT_SHA: "unknown",
+      } as unknown as NodeJS.ProcessEnv),
+    ).toBeNull();
+  });
 });
 
 describe("healthz releaseSha field", () => {
