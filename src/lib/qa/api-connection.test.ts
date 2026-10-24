@@ -69,5 +69,7 @@ describe("acceptance API connections", () => {
     const { readFileSync } = await import("node:fs");
     const source = readFileSync("e2e/helpers/fresh-authenticated-context.ts", "utf8");
     expect(source).toContain("closeApiConnectionAfterEachResponse(context.request)");
+    expect(source).toContain("page.evaluate");
+    expect(source).not.toContain("page.request.get(");
   });
 });

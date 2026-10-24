@@ -59,13 +59,19 @@ export async function createFreshAuthenticatedContextForExistingUser(
   // Does not drive the client-trust OTP UI.
   await clerk.signIn({ page, emailAddress });
 
-  const auth = await page.request.get(`${PREVIEW_BASE}/api/auth/check`);
-  if (auth.status() !== 200) {
+  // The browser fetch uses the same path that rendered the page. The Node
+  // API client has stalled for 30s with no response on this check while the
+  // page itself loaded, so sign-in does not depend on that client.
+  const auth = await page.evaluate(async (url) => {
+    const response = await fetch(url, { headers: { accept: "application/json" } });
+    const body = (await response.json().catch(() => null)) as { authenticated?: boolean } | null;
+    return { status: response.status, authenticated: body?.authenticated === true };
+  }, `${PREVIEW_BASE}/api/auth/check`);
+  if (auth.status !== 200) {
     await context.close().catch(() => undefined);
-    throw new Error(`fresh-context auth/check expected 200, got ${auth.status()}`);
+    throw new Error(`fresh-context auth/check expected 200, got ${auth.status}`);
   }
-  const body = (await auth.json()) as { authenticated?: boolean };
-  if (!body.authenticated) {
+  if (!auth.authenticated) {
     await context.close().catch(() => undefined);
     throw new Error("fresh-context auth/check not authenticated");
   }
