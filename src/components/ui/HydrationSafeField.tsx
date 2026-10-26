@@ -31,6 +31,12 @@ function usePreservedValue<T extends HTMLInputElement | HTMLTextAreaElement>(
     adopted.current = true;
     const current = node.value ?? "";
     if (current !== latest.current.value) latest.current.onValue(current);
+  }, []);
+
+  // After hydration, not during it. Switching to a controlled value in the
+  // ref callback re-renders while React is still hydrating and reports
+  // error 418 once a later update, such as copying a draft, commits.
+  useEffect(() => {
     setHydrated(true);
   }, []);
 

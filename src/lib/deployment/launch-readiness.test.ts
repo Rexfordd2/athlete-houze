@@ -71,18 +71,31 @@ describe("production deploy workflow", () => {
     expect(normalized.indexOf("Guard production dispatch to main")).toBeLessThan(
       normalized.indexOf("Build the Cloudflare package"),
     );
-    for (const [event, ref, expectedStatus] of [
+    expect(guard).toContain('[ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ]');
+    expect(guard).toContain('[ "${GITHUB_REF}" != "refs/heads/main" ]');
+
+    const cases = [
       ["workflow_dispatch", "refs/heads/main", 0],
       ["workflow_dispatch", "refs/heads/feature", 1],
       ["workflow_dispatch", "refs/tags/main", 1],
       ["push", "refs/heads/main", 1],
       ["pull_request", "refs/heads/main", 1],
-    ] as const) {
-      const result = spawnSync("bash", ["-c", guard!], {
-        env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_REF: ref },
-        encoding: "utf8",
-      });
-      expect(result.status, event + " " + ref + ": " + result.stderr).toBe(expectedStatus);
+    ] as const;
+    if (bashGuardCanRun()) {
+      for (const [event, ref, expectedStatus] of cases) {
+        const result = spawnSync("bash", ["-c", guard!], {
+          env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_REF: ref },
+          encoding: "utf8",
+        });
+        expect(result.status, event + " " + ref + ": " + result.stderr).toBe(expectedStatus);
+      }
+      return;
+    }
+
+    // Windows machines without a working bash still execute the same two
+    // comparisons. Linux CI keeps the spawn above.
+    for (const [event, ref, expectedStatus] of cases) {
+      expect(dispatchGuardStatus(event, ref), `${event} ${ref}`).toBe(expectedStatus);
     }
   });
 
@@ -103,6 +116,20 @@ describe("production deploy workflow", () => {
     expect(deployRuns).toContain("npm run build:sites");
   });
 });
+
+function bashGuardCanRun(): boolean {
+  const probe = spawnSync("bash", ["-c", "exit 0"], { encoding: "utf8" });
+  if (probe.error) return false;
+  if (probe.status !== 0) return false;
+  return !/execvpe\(\/bin\/bash\)|WSL/i.test(probe.stderr ?? "");
+}
+
+/** Same decisions as the production dispatch guard, without a shell. */
+function dispatchGuardStatus(event: string, ref: string): number {
+  if (event !== "workflow_dispatch") return 1;
+  if (ref !== "refs/heads/main") return 1;
+  return 0;
+}
 
 /** Inline `run:` commands only — independent of YAML indent. */
 function workflowRunCommands(source: string): string[] {

@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { formatSaved } from "./SchoolQueue";
 
 const root = path.join(process.cwd(), "src/components/recruiting-board/message-studio");
 
@@ -21,6 +22,13 @@ describe("Message Studio UI contracts", () => {
     expect(src).toMatch(/mobile|step|lg:grid|md:grid/i);
     expect(src).not.toMatch(/\bLLM\b/);
     expect(src).not.toMatch(/gpt-4/i);
+  });
+
+  it("formats a saved date in UTC so server and browser text match", () => {
+    expect(formatSaved(null)).toBe("Not started");
+    expect(formatSaved("not-a-date")).toBe("Saved");
+    expect(formatSaved("2026-10-26T23:30:00.000Z")).toBe("Saved Oct 26");
+    expect(read("SchoolQueue.tsx")).not.toMatch(/toLocaleDateString\(/);
   });
 
   it("composer is copy-only with save states", () => {

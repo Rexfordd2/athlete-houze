@@ -20,14 +20,17 @@ const FILTERS: Array<{
   { id: "copied", label: "Copied" },
 ];
 
-function formatSaved(iso: string | null): string {
+const SAVED_MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+] as const;
+
+/** UTC calendar date. A locale date follows different timezones on server and browser. */
+export function formatSaved(iso: string | null): string {
   if (!iso) return "Not started";
-  try {
-    const d = new Date(iso);
-    return `Saved ${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
-  } catch {
-    return "Saved";
-  }
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "Saved";
+  return `Saved ${SAVED_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 
 interface SchoolQueueProps {

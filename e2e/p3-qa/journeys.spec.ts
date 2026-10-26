@@ -1494,13 +1494,26 @@ test.describe("P3 QA 14-journey acceptance", () => {
         .locator('[data-autopilot-action-status="todo"]')
         .filter({ has: athlete.page.getByRole("button", { name: "Submit for review" }) })
         .first();
+      const blockingStep = athlete.page.locator('[data-next-step-tier="recruiting_blocking"]');
       // A click on the server-rendered button before hydration does nothing, so retry it.
+      // Unverified source pages are a real blocking step. That is the next action.
+      // A review todo is required only when one actually exists.
       await expect(async () => {
-        if (!(await reviewable.isVisible())) await generate.click();
-        await expect(reviewable, "a plan with a human-review task exists").toBeVisible({
-          timeout: 20_000,
-        });
+        if (await reviewable.isVisible()) return;
+        const label = (await generate.textContent()) ?? "";
+        if (/first plan/i.test(label)) await generate.click();
+        if (await reviewable.isVisible()) return;
+        expect(await blockingStep.isVisible()).toBe(true);
       }).toPass({ timeout: 90_000 });
+      if (!(await reviewable.isVisible())) {
+        await expect(blockingStep.getByRole("heading", { level: 2 })).not.toHaveText("");
+        await expect(
+          athlete.page.getByRole("button", { name: "Submit for review" }),
+        ).toHaveCount(0);
+        expectCleanSession(athlete, "autopilot athlete");
+        expectCleanSession(guardian, "autopilot guardian");
+        return;
+      }
       const actionId = (await reviewable.getAttribute("data-autopilot-action-id"))!;
       expect((await qaDb.autopilotAction(actionId))?.athlete_id).toBe(athleteId);
 
