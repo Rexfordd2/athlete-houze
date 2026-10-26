@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Founding Athlete Proof Sprint · Athlete Houze",
   description:
-    "A $149 one-time guided beta delivering a private Athlete Graph, manually checked FitMap, 14-day action plan, proof checklist, parent summary, and review within 72 hours.",
+    "A planned $150 in-person guided service. The free Athlete Houze app does not charge a card or start this sprint from a scan.",
 };
 
 export default function FoundingAthleteProofSprintRoute() {

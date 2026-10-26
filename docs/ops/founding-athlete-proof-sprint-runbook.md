@@ -4,7 +4,7 @@
 
 - Free entry: Athlete Opportunity Scan, 3–5 minutes.
 - First-team access: complimentary Proof Sprint using existing ownership plus `paymentStatus: comped`. Payment does not block that approved cohort.
-- Future commercial offer: Founding Athlete Proof Sprint, $149 one-time, preserved separately and not the first-team onboarding path.
+- Planned guided service: Founding Athlete Proof Sprint, $150 one-time, collected in person. Additional consulting is $65/hour. A free scan does not create this case. Premium companion access is not active.
 - Delivery promise: within 72 hours after required intake and consent are complete **and** an operator accepts the case into available capacity.
 - Operating label: **guided beta**. The customer experience is partially manual and human checked.
 - Do not promise scholarships, roster spots, coach contact, NIL deals, athletic improvement, or income.
@@ -82,7 +82,7 @@ Do not use the existing pilot dashboard as the price-gate source of truth while 
 
 ## Price gate
 
-Keep the public price at $149. Test $199 only when all conditions are simultaneously true:
+Keep the public planned price at $150 in person. Test $199 only when all conditions are simultaneously true:
 
 - at least 25 paid athletes have reached a due date;
 - refund rate is below 7%;

@@ -18,25 +18,13 @@ import {
   type InstitutionStatus,
   type ProgramStatus,
 } from "../../src/lib/college-universe/types";
-import { classifyMigrationTarget } from "../../src/lib/deployment/migration-target";
+import { p3QaDatabaseUrlFailure } from "../../src/lib/ops/p3-qa-upgrade";
 import { loadTestingEnv } from "./authenticated-acceptance";
-
-const P3_QA_ENDPOINT = "ep-rapid-moon-b8fiiy1m";
-const P3_QA_DATABASE = "athlete_houze_p3_qa";
 
 let client: postgres.Sql | null = null;
 
 export function p3QaDatabaseFailure(databaseUrl: string | undefined): string | null {
-  const url = databaseUrl?.trim();
-  if (!url) return "DATABASE_URL is not set for persistence probes";
-  const target = classifyMigrationTarget(url);
-  if (!target) return "DATABASE_URL could not be classified";
-  if (target.classification === "production") return "DATABASE_URL is production";
-  if (target.classification === "local") return null;
-  if (target.endpointId === P3_QA_ENDPOINT && target.database === P3_QA_DATABASE) {
-    return null;
-  }
-  return "DATABASE_URL is neither a local database nor the verified P3 QA branch";
+  return p3QaDatabaseUrlFailure(databaseUrl);
 }
 
 function sql(): postgres.Sql {

@@ -19,6 +19,7 @@ describe("Save Board claim boundary", () => {
     expect(core).not.toMatch(/from ["']node:fs["']/);
     expect(core).toContain("claimAnonymousAthleteBoard");
     expect(core).toContain("loadSessionIntakeForClaim");
+    expect(core).not.toContain("ensureComplimentaryProofSprintCase");
   });
 
   it("claim API route stays ownership-only", () => {

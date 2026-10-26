@@ -53,9 +53,9 @@ export function ProductHero() {
             </h1>
 
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-muted md:text-base">
-              Start with a free 3–5 minute Athlete Opportunity Scan. The founder’s current team
-              and participating parents use a complimentary guided Proof Sprint. Payment does not
-              block that approved cohort.
+              Start with a free 3–5 minute Athlete Opportunity Scan. The scan, Athlete Graph,
+              FitMap, and Recruiting Board stay free. A planned $150 in-person Proof Sprint is a
+              separate guided service and is not included or started by the scan.
             </p>
 
             <div className="mt-4">
@@ -73,7 +73,7 @@ export function ProductHero() {
                 href="/proof-sprint"
                 className="rounded-lg border border-electric/40 bg-electric/10 px-6 py-2.5 font-hud text-xs uppercase tracking-wider text-electric transition hover:bg-electric/20 focus-ring"
               >
-                See the complimentary Proof Sprint
+                See the planned Proof Sprint
               </PrefetchSafeLink>
             </div>
 

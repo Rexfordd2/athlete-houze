@@ -83,8 +83,8 @@ export function OpportunityScanPage({ onStart }: OpportunityScanPageProps) {
           <p className="text-sm leading-relaxed text-muted">
             The free scan is session-based until you create an account and complete the required
             adult or guardian acknowledgements. After that, eligible answers transfer into one
-            persistent Athlete Graph. Approved first-team cases are complimentary — payment is
-            not required to save.
+            persistent Athlete Graph. Saving the scan does not start a Proof Sprint or any paid
+            entitlement. Payment is not required to save.
           </p>
           <ul className="space-y-3 text-sm text-white/90">
             {SCAN_OUTPUTS.map((item) => (

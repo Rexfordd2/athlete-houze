@@ -6,6 +6,7 @@
  * refusal, and it does not open production or the archived football-beta
  * preview project. Calling the decision function does not open a connection.
  */
+import { classifyMigrationTarget } from "@/lib/deployment/migration-target";
 import {
   WALL_CLOCK_CREATED_AT,
   planCandidateUpgrade,
@@ -20,6 +21,8 @@ export const P3_QA_BRANCH_ID = "br-jolly-king-b85xxdhs";
 /** Earlier empty branch. It is not the authorized target. */
 export const SUPERSEDED_P3_QA_BRANCH_ID = "br-snowy-mountain-b8n7w79a";
 export const P3_QA_DATABASE = "athlete_houze_p3_qa";
+/** Neon endpoint for athlete_houze_p3_qa. The pooler host reduces to this id. */
+export const P3_QA_ENDPOINT_ID = "ep-rapid-moon-b8fiiy1m";
 export const P3_QA_EXPECTED_JOURNAL_ROWS = 39;
 export const P3_QA_EXPECTED_PRIOR_HEAD = "0038_unified_operating_system";
 export const P3_QA_NON_PRODUCTION_ASSERTION = "confirmed_p3_qa_nonproduction";
@@ -32,6 +35,30 @@ export const P3_QA_UPGRADE_APPLY_AUTHORIZATION = "authorized_p3_qa_0039_0042";
 export const ARCHIVED_PREVIEW_PROJECT_ID = "broad-smoke-50912630";
 export const ARCHIVED_PREVIEW_DATABASE = "athlete_houze_football_beta_preview";
 export const ARCHIVED_PREVIEW_HOST_FAMILY = "ep-spring-base-atxgcqmq";
+/**
+ * Fail closed before a browser writes. A local disposable database is allowed.
+ * The archived football-beta preview and any other hosted database are not.
+ * Connection strings are never included in the reason.
+ */
+export function p3QaDatabaseUrlFailure(databaseUrl: string | undefined): string | null {
+  const url = databaseUrl?.trim();
+  if (!url) return "DATABASE_URL is not set for persistence probes";
+  const target = classifyMigrationTarget(url);
+  if (!target) return "DATABASE_URL could not be classified";
+  if (target.classification === "production") return "DATABASE_URL is production";
+  if (target.classification === "local") return null;
+  if (target.endpointId === P3_QA_ENDPOINT_ID && target.database === P3_QA_DATABASE) {
+    return null;
+  }
+  if (
+    target.endpointId === ARCHIVED_PREVIEW_HOST_FAMILY ||
+    target.database === ARCHIVED_PREVIEW_DATABASE
+  ) {
+    return "DATABASE_URL is the archived football-beta preview";
+  }
+  return "DATABASE_URL is neither a local database nor the verified P3 QA branch";
+}
+
 const PRODUCTION_HOST_MARKERS = ["ep-rough-shadow-adoal8x9"];
 const PRODUCTION_DATABASE_NAME = "neondb";
 

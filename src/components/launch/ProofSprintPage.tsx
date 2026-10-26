@@ -3,6 +3,7 @@ import { PrefetchSafeLink } from "@/components/navigation/PrefetchSafeLink";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import {
   COMPLIMENTARY_TEAM_ACCESS,
+  CONSULTING,
   GUIDED_BETA_LABEL,
   OPPORTUNITY_SCAN,
   PRICE_TEST_GATE,
@@ -27,10 +28,10 @@ export function ProofSprintPage({
   reservationHref,
   complimentaryHref,
 }: ProofSprintPageProps) {
-  const primaryHref = complimentaryHref ?? reservationHref;
-  const primaryLabel = complimentaryHref
-    ? "Request a complimentary team case"
-    : "Request a founding slot";
+  const primaryHref = reservationHref ?? complimentaryHref;
+  const primaryLabel = reservationHref
+    ? "Arrange an in-person conversation"
+    : "Request an approved team case";
 
   return (
     <ProductChrome>
@@ -54,11 +55,11 @@ export function ProofSprintPage({
             {PROOF_SPRINT.name}
           </h1>
           <p className="max-w-3xl text-base leading-relaxed text-muted md:text-lg">
-            A focused, partially manual sprint that turns recruiting information into checked proof,
-            a practical shortlist, and the next 14 days of action. It is not an automated recruiting
-            service and does not promise results. The founder’s current team and
-            participating parents use the complimentary access path. Payment does not block saving
-            or deliverables for that approved cohort.
+            A planned, partially manual service. It is separate from the free Athlete Houze app
+            and does not promise results. The free Opportunity Scan does not start this sprint.
+            Payment, when a family is accepted, is {PROOF_SPRINT.priceLabel}. Nothing on this page
+            charges a card. Additional consulting is {CONSULTING.priceLabel} and is not part of
+            the included 20-minute review. Premium companion access is not available.
           </p>
           <div className="flex flex-wrap gap-3">
             {primaryHref ? (
@@ -83,9 +84,9 @@ export function ProofSprintPage({
           </div>
           <p className="max-w-3xl text-xs leading-relaxed text-white/65">
             For athletes ages 13–17, a parent or legal guardian must initiate and participate.
-            The current sprint is unavailable for athletes under 13. Hosted checkout stays off for
-            this release. The {PROOF_SPRINT.priceLabel} commercial offer remains available later
-            and is not the first-team onboarding path.
+            The current sprint is unavailable for athletes under 13. This page does not collect
+            payment. An already approved first-team cohort can still request {COMPLIMENTARY_TEAM_ACCESS.label.toLowerCase()} access.
+            A new free scan does not create that case.
           </p>
         </header>
 
@@ -131,16 +132,12 @@ export function ProofSprintPage({
         <GlassPanel className="space-y-4 p-6">
           <h2 className="font-display text-2xl text-white">Future commercial offer</h2>
           <p className="max-w-3xl text-sm leading-relaxed text-muted">
-            The later paid price remains {PROOF_SPRINT.priceLabel}. Athlete Houze will test $199
+            The planned in-person price is {PROOF_SPRINT.priceLabel}. A later $199 test happens
             only after at least {PRICE_TEST_GATE.minimumPaidAthletes} paid athletes, a refund rate
-            below 7%, and 100% on-time delivery. That commercial path is preserved separately and
-            is not required for the approved first-team cohort.
+            below 7%, and 100% on-time delivery. That path is not active in the app, and it is
+            not included with a free account.
           </p>
-          {checkoutHref ? (
-            <a href={checkoutHref} className="inline-flex min-h-11 items-center font-hud text-xs uppercase tracking-wider text-gold">
-              Open hosted checkout
-            </a>
-          ) : reservationHref && complimentaryHref ? (
+          {reservationHref && complimentaryHref ? (
             <a href={reservationHref} className="inline-flex min-h-11 items-center font-hud text-xs uppercase tracking-wider text-white/70 hover:text-gold">
               Request the future paid slot instead
             </a>

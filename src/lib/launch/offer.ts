@@ -15,8 +15,8 @@ export const OPPORTUNITY_SCAN = {
 
 export const PROOF_SPRINT = {
   name: "Founding Athlete Proof Sprint",
-  priceCents: 14_900,
-  priceLabel: "$149 one-time",
+  priceCents: 15_000,
+  priceLabel: "$150 one-time · in person",
   deliveryHours: 72,
   route: "/proof-sprint",
   packageKey: "founding-athlete-proof-sprint",
@@ -48,8 +48,16 @@ export const PROHIBITED_PROMISES = [
   "Income",
 ] as const;
 
+/** Planned consulting. It is not included in the free product or the 20-minute review. */
+export const CONSULTING = {
+  priceCentsPerHour: 6_500,
+  priceLabel: "$65/hour",
+  paymentCollection: "in_person",
+  includedWithProofSprint: false,
+} as const;
+
 export const PRICE_TEST_GATE = {
-  currentPriceCents: 14_900,
+  currentPriceCents: 15_000,
   nextPriceCents: 19_900,
   minimumPaidAthletes: 25,
   refundRateMustBeBelow: 0.07,

@@ -9,12 +9,14 @@ import {
   P3_QA_BRANCH_ID,
   type P3QaAccessInput,
   P3_QA_DATABASE,
+  P3_QA_ENDPOINT_ID,
   P3_QA_NON_PRODUCTION_ASSERTION,
   P3_QA_PROJECT_ID,
   P3_QA_UPGRADE_APPLY_AUTHORIZATION,
   SUPERSEDED_P3_QA_BRANCH_ID,
   assessP3QaUpgrade,
   decideP3QaAccess,
+  p3QaDatabaseUrlFailure,
 } from "./p3-qa-upgrade";
 import {
   VERCEL_PREVIEW_QA_DATABASE,
@@ -249,6 +251,23 @@ describe("P3 QA acceptance fixtures", () => {
     expect(p3QaBaseUrlFailure(undefined)).toMatch(/not set/);
     expect(p3QaBaseUrlFailure("https://beta.athletehouze.com")).toMatch(/archived|production/);
     expect(p3QaBaseUrlFailure("https://athletehouze.com")).toMatch(/archived|production/);
+    expect(p3QaDatabaseUrlFailure(undefined)).toMatch(/not set/);
+    expect(
+      p3QaDatabaseUrlFailure(
+        "postgresql://qa:pw@ep-spring-base-atxgcqmq-pooler.c-1.us-east-1.aws.neon.tech/athlete_houze_football_beta_preview",
+      ),
+    ).toMatch(/archived/);
+    expect(
+      p3QaDatabaseUrlFailure(
+        "postgresql://qa:pw@ep-rough-shadow-adoal8x9-pooler.c-1.us-east-1.aws.neon.tech/neondb",
+      ),
+    ).toMatch(/production/);
+    expect(
+      p3QaDatabaseUrlFailure(
+        `postgresql://qa:pw@${P3_QA_ENDPOINT_ID}-pooler.c-14.us-east-1.aws.neon.tech/${P3_QA_DATABASE}`,
+      ),
+    ).toBeNull();
+    expect(p3QaDatabaseUrlFailure("postgresql://qa:pw@127.0.0.1:5432/athlete_houze_test")).toBeNull();
 
     const senders = certifyP3QaSenders({});
     expect(senders.find((sender) => sender.source === "nil_base")?.status).toBe("planned");

@@ -3,6 +3,10 @@ import { loadClerkTestingEnv } from "./e2e/helpers/clerk-testing-env";
 import { enforceAuthenticatedE2ePreviewSafety } from "./src/lib/deployment/authenticated-e2e-safety";
 import { assertVercelAutomationBypassPresent } from "./src/lib/deployment/vercel-protection-bypass";
 import { p3QaBaseUrlFailure } from "./src/lib/ops/p3-qa-fixtures";
+import {
+  P3_QA_NON_PRODUCTION_ASSERTION,
+  p3QaDatabaseUrlFailure,
+} from "./src/lib/ops/p3-qa-upgrade";
 
 /**
  * Authenticated P3 QA acceptance. There is no default host: the archived
@@ -12,6 +16,15 @@ loadClerkTestingEnv();
 const baseFailure = p3QaBaseUrlFailure(process.env.PLAYWRIGHT_BASE_URL);
 if (baseFailure) {
   throw new Error(`P3 QA acceptance refused: ${baseFailure}`);
+}
+const databaseFailure = p3QaDatabaseUrlFailure(process.env.DATABASE_URL);
+if (databaseFailure) {
+  throw new Error(`P3 QA acceptance refused: ${databaseFailure}`);
+}
+if (process.env.P3_QA_DATABASE_ASSERTION?.trim() !== P3_QA_NON_PRODUCTION_ASSERTION) {
+  throw new Error(
+    "P3 QA acceptance refused: P3_QA_DATABASE_ASSERTION is not confirmed_p3_qa_nonproduction",
+  );
 }
 enforceAuthenticatedE2ePreviewSafety(process.env);
 assertVercelAutomationBypassPresent(process.env);
