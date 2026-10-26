@@ -4,10 +4,14 @@ import {
   useCallback,
   useEffect,
   useRef,
-  useState,
+  useSyncExternalStore,
   type InputHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
+
+function subscribeToHydration() {
+  return () => {};
+}
 
 /**
  * A controlled field commits `value` on the client render after hydration.
@@ -18,7 +22,7 @@ function usePreservedValue<T extends HTMLInputElement | HTMLTextAreaElement>(
   value: string,
   onValue: (next: string) => void,
 ) {
-  const [hydrated, setHydrated] = useState(false);
+  const hydrated = useSyncExternalStore(subscribeToHydration, () => true, () => false);
   const latest = useRef({ value, onValue });
   const adopted = useRef(false);
 
@@ -33,13 +37,9 @@ function usePreservedValue<T extends HTMLInputElement | HTMLTextAreaElement>(
     if (current !== latest.current.value) latest.current.onValue(current);
   }, []);
 
-  // After hydration, not during it. Switching to a controlled value in the
-  // ref callback re-renders while React is still hydrating and reports
-  // error 418 once a later update, such as copying a draft, commits.
-  useEffect(() => {
-    setHydrated(true);
-  }, []);
-
+  // The server snapshot stays uncontrolled through hydration. The client
+  // snapshot becomes controlled only on the render after hydration, so a
+  // later update such as copying a draft does not report error 418.
   return { hydrated, ref };
 }
 
