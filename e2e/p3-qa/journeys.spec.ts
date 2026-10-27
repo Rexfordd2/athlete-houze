@@ -1780,13 +1780,15 @@ test.describe("P3 QA 14-journey acceptance", () => {
       await page.goto("/dashboard/athlete-graph?tab=profile", { waitUntil: "domcontentloaded" });
       await expectNoLoadOrDenial(page, "Athlete Graph before offline");
       const before = await qaDb.observations(athleteId, "height_in");
-      const usedHeights = new Set(before.map((row) => Number(row.value_number)));
-      let offlineHeight = 60;
-      while (usedHeights.has(offlineHeight) && offlineHeight <= 96) offlineHeight += 1;
+      const usedCents = new Set(before.map((row) => Math.round(Number(row.value_number) * 100)));
+      let cents = 4801;
+      while (usedCents.has(cents) && cents < 9000) cents += 1;
+      expect(usedCents.has(cents), "an unused height from 48.01 to 90.00 inches").toBe(false);
+      const offlineHeight = (cents / 100).toFixed(2);
       const value = page.getByLabel("Value", { exact: true });
       const save = page.getByRole("button", { name: "Save", exact: true });
       await waitForReactHydration(value);
-      await value.fill(String(offlineHeight));
+      await value.fill(offlineHeight);
       await expect(save).toBeEnabled();
 
       session.network = "offline";
@@ -1797,7 +1799,7 @@ test.describe("P3 QA 14-journey acceptance", () => {
         "an offline save says it did not save",
       ).toBeVisible({ timeout: 30_000 });
       await expect(page.getByRole("heading", { name: "This page could not load" })).toHaveCount(0);
-      await expect(value, "the unsaved value is kept for retry").toHaveValue(String(offlineHeight));
+      await expect(value, "the unsaved value is kept for retry").toHaveValue(offlineHeight);
       expect(await qaDb.observations(athleteId, "height_in")).toHaveLength(before.length);
 
       await context.setOffline(false);
@@ -1807,7 +1809,7 @@ test.describe("P3 QA 14-journey acceptance", () => {
       await expect(page.getByText(/is now on the Evidence tab as self-reported/i)).toBeVisible();
       const after = await qaDb.observations(athleteId, "height_in");
       expect(after).toHaveLength(before.length + 1);
-      expect(after.filter((row) => Number(row.value_number) === offlineHeight)).toHaveLength(1);
+      expect(after.filter((row) => Math.round(Number(row.value_number) * 100) === cents)).toHaveLength(1);
 
       // Anything that broke while offline must be gone after a reload online.
       await page.reload({ waitUntil: "domcontentloaded" });
