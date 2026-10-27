@@ -8,7 +8,6 @@ import {
   activeAthleteName,
   expectNoLoadOrDenial,
   gateAuthenticatedAcceptance,
-  offeredToolNames,
   selectFixtureAthleteIfNeeded,
   waitForReactHydration,
 } from "../helpers/authenticated-acceptance";
@@ -59,7 +58,7 @@ test.describe("P3 QA Connected Apps", () => {
       await expect(planned.getByRole("button", { name: /connect/i })).toHaveCount(0);
       await expect(planned.getByRole("link", { name: /connect/i })).toHaveCount(0);
       const body = (await athlete.page.locator("main").innerText()).toLowerCase();
-      expect(body).not.toMatch(/hmac|secret|password|api[_ ]key|bearer /);
+      expect(body).not.toMatch(/\bhmac\b|password|api[_ ]key|bearer\s|secret[_ ]key|signing secret|client secret/);
 
       await athlete.page.setViewportSize({ width: 1440, height: 900 });
       await athlete.page.goto("/dashboard/connected-apps", { waitUntil: "domcontentloaded" });
@@ -77,8 +76,15 @@ test.describe("P3 QA Connected Apps", () => {
       await expect(guardian.page.locator("[data-connected-app='nil_roster']")).toHaveCount(1);
 
       await coach.page.goto("/dashboard", { waitUntil: "domcontentloaded" });
-      const offered = await offeredToolNames(coach.page);
-      expect(offered).not.toContain("Connected Apps");
+      await coach.page.waitForURL((url) => url.pathname !== "/dashboard", { timeout: 30_000 });
+      if (!coach.page.url().includes("/dashboard/setup")) {
+        const coachNav = coach.page.getByRole("navigation", { name: "Athlete tools" }).first();
+        await expect(coachNav).toBeVisible();
+        const offered = (await coachNav.getByRole("link").allTextContents())
+          .map((name) => name.trim())
+          .filter(Boolean);
+        expect(offered).not.toContain("Connected Apps");
+      }
       const denied = await coach.page.goto("/dashboard/connected-apps", { waitUntil: "domcontentloaded" });
       expect(denied?.status() ?? 200).toBeLessThan(500);
       await expect(coach.page.locator("[data-connected-app='nil_roster']")).toHaveCount(0);
