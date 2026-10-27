@@ -107,6 +107,17 @@ export const ATHLETE_TOOL_NAV: readonly AthleteNavItem[] = [
     activePrefixes: ["/dashboard/profile", "/dashboard/progress"],
   },
   {
+    id: "connected-apps",
+    readResource: "journey",
+    label: "Connected Apps",
+    href: "/dashboard/connected-apps",
+    status: "live_beta",
+    title: "Connected Apps",
+    subtitle: "Source connections for the selected athlete",
+    detail: "Which apps are paired, connected, or still planned.",
+    activePrefixes: ["/dashboard/connected-apps"],
+  },
+  {
     id: "intelligence",
     readResource: "journey",
     label: "Intelligence",
@@ -220,8 +231,8 @@ export const ATHLETE_UTILITY_NAV: readonly AthleteNavItem[] = [
 
 /**
  * Working surfaces that stay live for bookmarks and as nested workflows of a
- * retained tool. Kept out of the primary tool list so the customer sees eight
- * tools, not eighteen. Never deleted, never redirected away from.
+ * retained tool. Kept out of the primary tool list. Never deleted, never
+ * redirected away from.
  */
 export const ATHLETE_NAV_COMPAT: readonly AthleteNavItem[] = [
   {
@@ -253,13 +264,6 @@ export const ATHLETE_NAV_COMPAT: readonly AthleteNavItem[] = [
     href: "/dashboard/progress",
     status: "live_beta",
     detail: "Progress now lives in the Athlete Graph.",
-  },
-  {
-    id: "connected-apps",
-    label: "Connected Apps",
-    href: "/dashboard/connected-apps",
-    status: "live_beta",
-    detail: "See source connections and planned partner categories.",
   },
   {
     id: "parent-summary",
@@ -382,6 +386,7 @@ export const ATHLETE_NAV_GROUPS: readonly AthleteNavGroup[] = [
     items: [
       navItemById("home"),
       navItemById("athlete-graph"),
+      navItemById("connected-apps"),
       navItemById("intelligence"),
       navItemById("autopilot"),
       navItemById("passport"),
