@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import {
   acceptSupportInviteAction,
   selectInvitedAthleteFromInviteAction,
@@ -38,6 +38,33 @@ const CLOSED_COPY: Record<string, { title: string; body: string }> = {
 };
 
 const SUPPORT_TEAM_PATH = "/dashboard/support-team";
+
+function subscribeToHydration() {
+  return () => {};
+}
+
+/**
+ * The server renders in UTC, so a browser west of UTC can see a different
+ * calendar day for the same instant. Hydration uses the UTC date and the
+ * render after it switches to the viewer's local date.
+ */
+export function InviteExpiryDate({ expiresAt }: { expiresAt: string }) {
+  const hydrated = useSyncExternalStore(subscribeToHydration, () => true, () => false);
+  const instant = new Date(expiresAt);
+  if (Number.isNaN(instant.getTime())) return <span>soon</span>;
+  if (!hydrated) {
+    return (
+      <time dateTime={expiresAt}>
+        {instant.toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" })} UTC
+      </time>
+    );
+  }
+  return (
+    <time dateTime={expiresAt}>
+      {instant.toLocaleDateString(undefined, { dateStyle: "medium" })}
+    </time>
+  );
+}
 
 export function InviteAcceptClient({
   token,
@@ -140,7 +167,7 @@ export function InviteAcceptClient({
       <h1 className="mt-2 font-display text-3xl text-white">{title}</h1>
       <p className="mt-3 text-sm text-muted">
         Role: <span className="text-white">{named.roleLabel}</span> · expires{" "}
-        {new Date(named.expiresAt).toLocaleDateString()}
+        <InviteExpiryDate expiresAt={named.expiresAt} />
       </p>
       <p className="mt-2 text-sm text-muted">{body}</p>
 
