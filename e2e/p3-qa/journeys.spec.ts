@@ -59,6 +59,7 @@ const WITHHELD_FROM_COACH = [
   "Intelligence",
   "Athlete Passport",
   "AI Autopilot",
+  "Connected Apps",
 ];
 
 function athleteByKey(key: string): P3QaAthleteFixture {

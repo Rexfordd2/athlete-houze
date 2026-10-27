@@ -117,7 +117,7 @@ describe("athlete recruiting navigation", () => {
       "Account",
     ]);
     expect(ATHLETE_NAV_GROUPS.find((g) => g.id === "core")?.items.map((i) => i.id)).toEqual(
-      ["home", "athlete-graph", "intelligence", "autopilot", "passport"],
+      ["home", "athlete-graph", "connected-apps", "intelligence", "autopilot", "passport"],
     );
     expect(
       ATHLETE_NAV_GROUPS.find((g) => g.id === "recruiting")?.items.map((i) => i.id),
@@ -369,6 +369,7 @@ describe("athlete recruiting navigation", () => {
     expect(ATHLETE_PRODUCT_NAV.filter((i) => i.id !== "settings").map((i) => i.id)).toEqual([
       "home",
       "athlete-graph",
+      "connected-apps",
       "intelligence",
       "autopilot",
       "passport",
