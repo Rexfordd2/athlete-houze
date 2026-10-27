@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { HydratedTimestamp } from "@/components/ui/HydratedTimestamp";
 
 type NilRosterConnectionView = {
   sourceApp: "nil_roster";
@@ -134,9 +135,14 @@ export function NilRosterConnectionCard({
         {connection.canaryReportCount
           ? ` · ${connection.canaryReportCount} canary (not Connected)`
           : ""}
-        {connection.lastSyncAt
-          ? ` · last sync ${new Date(connection.lastSyncAt).toLocaleString()}`
-          : " · no successful production sync yet"}
+        {connection.lastSyncAt ? (
+          <>
+            {" · last sync "}
+            <HydratedTimestamp instant={connection.lastSyncAt} style="dateTime" />
+          </>
+        ) : (
+          " · no successful production sync yet"
+        )}
       </p>
       <p className="text-xs text-muted">
         Private deal amounts, contracts, and business contacts stay out of public
@@ -147,7 +153,12 @@ export function NilRosterConnectionCard({
         <p className="text-sm text-white">
           Pairing code{" "}
           <span className="font-hud tracking-[0.16em] text-gold">{code}</span>
-          {expiresAt ? ` · expires ${new Date(expiresAt).toLocaleTimeString()}` : ""}
+          {expiresAt ? (
+            <>
+              {" · expires "}
+              <HydratedTimestamp instant={expiresAt} style="time" />
+            </>
+          ) : null}
         </p>
       ) : null}
       {canManage ? (

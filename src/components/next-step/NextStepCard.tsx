@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AutopilotActionButtons } from "@/components/dashboard/AutopilotActionButtons";
 import { EcosystemHandoffCard } from "@/components/ecosystem-handoff/EcosystemHandoffCard";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { HydratedTimestamp } from "@/components/ui/HydratedTimestamp";
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
 import type { AwaitingOthers, NextStep } from "@/lib/next-step/types";
 import {
@@ -37,9 +38,6 @@ export function NextStepCard({
   mutationsEnabled?: boolean;
   canReview?: boolean;
 }) {
-  const dueLabel = step.dueAt
-    ? new Date(step.dueAt).toLocaleDateString()
-    : null;
   const kind = nextStepKind(step);
   const leavesHouze = stepLeavesAthleteHouze(step);
   const doneWhen =
@@ -89,11 +87,13 @@ export function NextStepCard({
           </>
         )}
         <p className="text-xs text-muted">
-          {[
-            dueLabel ? `Due ${dueLabel}` : null,
-            step.estimatedEffort,
-            step.blocking ? "Needed before the next step" : null,
-          ]
+          {step.dueAt ? (
+            <>
+              Due <HydratedTimestamp instant={step.dueAt} style="date" />
+              {step.estimatedEffort || step.blocking ? " · " : null}
+            </>
+          ) : null}
+          {[step.estimatedEffort, step.blocking ? "Needed before the next step" : null]
             .filter(Boolean)
             .join(" · ")}
         </p>

@@ -1,6 +1,7 @@
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { ReviewBadge } from "@/components/dashboard/ReviewBadge";
 import { AutopilotActionButtons } from "@/components/dashboard/AutopilotActionButtons";
+import { HydratedTimestamp } from "@/components/ui/HydratedTimestamp";
 import { cn } from "@/lib/cn";
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
 
@@ -57,7 +58,17 @@ export function AutopilotActionCard({
       <div className="mt-3 flex flex-wrap gap-3 text-[10px] font-hud uppercase tracking-wider text-muted">
         <span>Status: {action.status.replace("_", " ")}</span>
         {action.dueDate ? (
-          <span>Due: {action.dueDate.toLocaleDateString()}</span>
+          <span>
+            Due:{" "}
+            <HydratedTimestamp
+              instant={
+                action.dueDate instanceof Date
+                  ? action.dueDate.toISOString()
+                  : String(action.dueDate)
+              }
+              style="date"
+            />
+          </span>
         ) : null}
       </div>
 

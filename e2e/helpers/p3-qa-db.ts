@@ -50,13 +50,14 @@ export async function closeP3QaDb(): Promise<void> {
 export type UserRow = {
   id: string;
   email: string;
+  full_name: string;
   role: string;
   active_athlete_id: string | null;
 };
 
 export async function userByEmail(email: string): Promise<UserRow | null> {
   const rows = await sql()<UserRow[]>`
-    select id, email, role, active_athlete_id from users where lower(email) = lower(${email})
+    select id, email, full_name, role, active_athlete_id from users where lower(email) = lower(${email})
   `;
   return rows[0] ?? null;
 }
@@ -196,6 +197,35 @@ export async function autopilotAction(actionId: string) {
     from autopilot_actions where id = ${actionId}
   `;
   return rows[0] ?? null;
+}
+
+export async function autopilotActionDetail(actionId: string) {
+  const rows = await sql()<
+    {
+      status: string;
+      approval_status: string | null;
+      human_review_required: boolean;
+      athlete_id: string;
+      reviewed_by: string | null;
+      reviewed_at: Date | null;
+      completed_at: Date | null;
+      action_key: string;
+    }[]
+  >`
+    select status, approval_status, human_review_required, athlete_id,
+      reviewed_by, reviewed_at, completed_at, action_key
+    from autopilot_actions where id = ${actionId}
+  `;
+  return rows[0] ?? null;
+}
+
+export async function reviewEventsFor(entityId: string) {
+  return sql()<{ event_type: string; reviewer_label: string | null; created_at: Date }[]>`
+    select event_type, reviewer_label, created_at
+    from review_events
+    where entity_id = ${entityId}
+    order by created_at
+  `;
 }
 
 export async function appReports(athleteId: string | null, sourceApp: string) {

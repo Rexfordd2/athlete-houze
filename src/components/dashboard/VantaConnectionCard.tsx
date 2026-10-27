@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { HydratedTimestamp } from "@/components/ui/HydratedTimestamp";
 import type { VantaConnectionView } from "@/lib/intelligence-spine/vanta-connect";
 
 const STATUS_LABEL: Record<VantaConnectionView["status"], string> = {
@@ -136,9 +137,14 @@ export function VantaConnectionCard({
         <p className="text-xs text-muted">
           {connection.linkedReportCount} linked assessment
           {connection.linkedReportCount === 1 ? "" : "s"}
-          {connection.lastSyncAt
-            ? ` · last sync ${new Date(connection.lastSyncAt).toLocaleString()}`
-            : " · no assessments received yet"}
+          {connection.lastSyncAt ? (
+            <>
+              {" · last sync "}
+              <HydratedTimestamp instant={connection.lastSyncAt} style="dateTime" />
+            </>
+          ) : (
+            " · no assessments received yet"
+          )}
         </p>
       ) : null}
       {code ? (
@@ -147,7 +153,13 @@ export function VantaConnectionCard({
           <span className="font-hud tracking-[0.16em] text-gold" data-testid="vanta-pairing-code">
             {code}
           </span>
-          {expiresAt ? ` · expires ${new Date(expiresAt).toLocaleTimeString()}` : ""}. Enter it in
+          {expiresAt ? (
+            <>
+              {" · expires "}
+              <HydratedTimestamp instant={expiresAt} style="time" />
+            </>
+          ) : null}
+          . Enter it in
           Vanta and confirm sharing there.
         </p>
       ) : null}

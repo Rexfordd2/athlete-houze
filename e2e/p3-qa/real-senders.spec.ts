@@ -107,6 +107,29 @@ function senderConfig(externalAthleteId: string): Record<string, unknown> {
   };
 }
 
+type IdentityRow = { external_athlete_id: string; status: string };
+
+/**
+ * Pairing history accumulates. Assertions name the identity this run created
+ * and leave older disconnected rows in place.
+ */
+async function expectCurrentPairing(
+  athleteId: string,
+  sourceApp: string,
+  externalAthleteId: string,
+  historicalDisconnectedIds: readonly string[],
+) {
+  const rows = (await qaDb.externalIdentities(athleteId, sourceApp)) as IdentityRow[];
+  const linked = rows.filter((row) => row.status === "linked");
+  expect(linked.map((row) => row.external_athlete_id)).toEqual([externalAthleteId]);
+  for (const id of historicalDisconnectedIds) {
+    expect(rows.find((row) => row.external_athlete_id === id)?.status).toBe("disconnected");
+  }
+  expect(rows.some((row) => row.external_athlete_id === externalAthleteId && row.status !== "linked")).toBe(
+    false,
+  );
+}
+
 async function signedCompleteLink(page: Page, nil: NilReporter, body: Record<string, unknown>) {
   const rawBody = JSON.stringify(body);
   const timestamp = Math.floor(Date.now() / 1000);
@@ -146,11 +169,20 @@ test.describe("P3 QA real sender modules", () => {
     const athlete = await createFreshAuthenticatedContextForExistingUser(browser, process.env.E2E_USER_A_EMAIL!.trim());
     const guardian = await createFreshAuthenticatedContextForExistingUser(browser, process.env.E2E_USER_B_EMAIL!.trim());
     try {
-      // Reconnect the same NIL Roster account the journeys disconnected.
-      const [previous] = await qaDb.externalIdentities(football!.id, "nil_roster");
-      const externalAthleteId = previous?.external_athlete_id ?? randomUUID();
-      const heldBefore = (await qaDb.appReports(null, "nil_roster")).length;
       await athlete.page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+      // A fresh external id. The oldest historical row is not this run's identity.
+      const externalAthleteId = randomUUID();
+      const nilBefore = await qaDb.externalIdentities(football!.id, "nil_roster");
+      if (nilBefore.some((row) => row.status === "linked")) {
+        const withdrawn = await athlete.page.request.post("/api/integrations/nil-roster/disconnect", {
+          data: { athleteId: football!.id },
+        });
+        expect(withdrawn.status(), "withdraw the previous NIL Roster link").toBe(200);
+      }
+      const historicalNilDisconnected = (await qaDb.externalIdentities(football!.id, "nil_roster"))
+        .filter((row) => row.status === "disconnected")
+        .map((row) => row.external_athlete_id);
+      const heldBefore = (await qaDb.appReports(null, "nil_roster")).length;
       const intent = await athlete.page.request.post("/api/integrations/nil-roster/connect-intent", {
         data: { athleteId: football!.id },
       });
@@ -164,9 +196,13 @@ test.describe("P3 QA real sender modules", () => {
       });
       expect(linked.status(), "complete link signed by the NIL Roster module").toBe(200);
       expect(await linked.json()).toMatchObject({ athleteId: football!.id, reattachedCount: 0 });
-      expect((await qaDb.externalIdentities(football!.id, "nil_roster")).map((row) => row.status)).toEqual([
-        "linked",
-      ]);
+      await expectCurrentPairing(football!.id, "nil_roster", externalAthleteId, historicalNilDisconnected);
+      expect(
+        (await qaDb.externalIdentities(basketball!.id, "nil_roster")).some(
+          (row) => row.external_athlete_id === externalAthleteId,
+        ),
+        "the other athlete does not receive this NIL Roster identity",
+      ).toBe(false);
       expect(
         (await qaDb.appReports(null, "nil_roster")).length,
         "deliveries held while disconnected stay held without backfill consent",
@@ -207,6 +243,26 @@ test.describe("P3 QA real sender modules", () => {
         expect.objectContaining({ athlete_id: null, identity_status: "conflict" }),
       ]);
       expect(await qaDb.appReports(basketball!.id, "nil_roster")).toEqual([]);
+
+      const nilWithdrawn = await athlete.page.request.post("/api/integrations/nil-roster/disconnect", {
+        data: { athleteId: football!.id },
+      });
+      expect(nilWithdrawn.status(), "withdraw NIL Roster consent").toBe(200);
+      const afterNilDisconnect = nil.buildNilRosterOpportunityReport({
+        externalAthleteId,
+        sourceRecordId: `p3qa-opp-${randomUUID()}`,
+        occurredAt: new Date().toISOString(),
+        status: "active",
+        category: "appearance",
+        environment: "test",
+      });
+      expect(
+        await nil.sendAthleteHouzeReport(afterNilDisconnect, senderConfig(externalAthleteId)),
+        "NIL Roster delivery after consent withdrawal",
+      ).toMatchObject({ ok: true, status: 202 });
+      expect(await qaDb.appReportsByEvent(afterNilDisconnect.eventId)).toEqual([
+        expect.objectContaining({ athlete_id: null, identity_status: "unresolved" }),
+      ]);
 
       // Intelligence and the Graph show the stored delivery; nothing is Connected.
       await athlete.page.goto("/dashboard/intelligence?tab=evidence", { waitUntil: "domcontentloaded" });
@@ -264,7 +320,14 @@ test.describe("P3 QA real sender modules", () => {
       await athlete.page.goto("/dashboard/intelligence?tab=evidence", { waitUntil: "domcontentloaded" });
       await expectNoLoadOrDenial(athlete.page, "Intelligence evidence (Vanta pairing)");
       const vantaCard = athlete.page.locator("section[data-vanta-connection]");
-      await expect(vantaCard).toHaveAttribute("data-vanta-connection", "not_connected", { timeout: 30_000 });
+      await expect(vantaCard).toBeVisible({ timeout: 30_000 });
+      if ((await vantaCard.getAttribute("data-vanta-connection")) === "connected") {
+        await vantaCard.getByRole("button", { name: "Disconnect Vanta" }).click();
+        await expect(vantaCard).toHaveAttribute("data-vanta-connection", "disconnected");
+      }
+      const historicalVantaDisconnected = (await qaDb.externalIdentities(football!.id, "vanta"))
+        .filter((row) => row.status === "disconnected")
+        .map((row) => row.external_athlete_id);
       await vantaCard.getByRole("button", { name: "Create Vanta pairing code" }).click();
       const vantaCode = (await athlete.page.getByTestId("vanta-pairing-code").textContent())?.trim() ?? "";
       expect(vantaCode).toMatch(/^AHVA-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
@@ -283,7 +346,13 @@ test.describe("P3 QA real sender modules", () => {
         vantaLinkConfig,
       );
       expect(reused, "a used code links nothing").toEqual({ ok: false, status: 400, error: "CONNECT_CODE_INVALID" });
-      expect((await qaDb.externalIdentities(football!.id, "vanta")).map((row) => row.status)).toEqual(["linked"]);
+      await expectCurrentPairing(football!.id, "vanta", vantaExternalId, historicalVantaDisconnected);
+      expect(
+        (await qaDb.externalIdentities(basketball!.id, "vanta")).some(
+          (row) => row.external_athlete_id === vantaExternalId,
+        ),
+        "the other athlete does not receive this Vanta identity",
+      ).toBe(false);
       expect(await qaDb.appReportsByEvent(heldVanta.eventId), "no backfill without consent").toEqual([
         expect.objectContaining({ athlete_id: null, identity_status: "unresolved" }),
       ]);
@@ -295,8 +364,35 @@ test.describe("P3 QA real sender modules", () => {
       const vantaDelivered = await vanta.sendAthleteHouzeReport(vantaReport, senderConfig(vantaExternalId));
       expect(vantaDelivered, "paired Vanta delivery").toMatchObject({ ok: true, status: 201 });
       expect((vantaDelivered as { body: { athleteId?: string } }).body.athleteId).toBe(football!.id);
+      const vantaReplay = await vanta.sendAthleteHouzeReport(vantaReport, senderConfig(vantaExternalId));
+      expect(vantaReplay, "the same Vanta report again is a duplicate").toMatchObject({ ok: true, status: 200 });
+      expect((vantaReplay as { body: { duplicate?: boolean } }).body.duplicate).toBe(true);
       expect(await qaDb.appReportsByEvent(vantaReport.eventId)).toEqual([
         expect.objectContaining({ athlete_id: football!.id, identity_status: "linked" }),
+      ]);
+      const vantaClaimed = {
+        ...vanta.buildVantaAssessmentReport({
+          sourceRecordId: `p3qa-rep-${randomUUID()}`,
+          repCaptureId: `p3qa-capture-${randomUUID()}`,
+          sourceAthleteId: vantaExternalId,
+          externalAthleteId: vantaExternalId,
+          occurredAt: new Date().toISOString(),
+          movementId: "squat",
+          totalScore: 78,
+          confidenceScore: 82,
+          analysisStatus: "complete",
+          manualReviewRequired: false,
+          environment: "test",
+        }),
+        athleteId: basketball!.id,
+      };
+      const vantaConflict = await vanta.sendAthleteHouzeReport(vantaClaimed, senderConfig(vantaExternalId));
+      expect(vantaConflict, "a Vanta report naming another athlete is quarantined").toMatchObject({
+        ok: true,
+        status: 202,
+      });
+      expect(await qaDb.appReportsByEvent(vantaClaimed.eventId)).toEqual([
+        expect.objectContaining({ athlete_id: null, identity_status: "conflict" }),
       ]);
       expect(await qaDb.appReports(basketball!.id, "vanta")).toEqual([]);
       await athlete.page.goto("/dashboard/intelligence?tab=evidence", { waitUntil: "domcontentloaded" });
@@ -304,6 +400,7 @@ test.describe("P3 QA real sender modules", () => {
         timeout: 30_000,
       });
       await expect(athlete.page.locator(`[data-source-record="${heldVanta.eventId}"]`)).toHaveCount(0);
+      await expect(athlete.page.locator(`[data-source-record="${vantaClaimed.eventId}"]`)).toHaveCount(0);
       await athlete.page.goto("/dashboard/athlete-graph?tab=sources", { waitUntil: "domcontentloaded" });
       const vantaSource = athlete.page.locator('[data-graph-source="vanta"]');
       await expect(vantaSource).toHaveCount(1, { timeout: 30_000 });

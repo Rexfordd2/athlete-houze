@@ -14,6 +14,7 @@ import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-pla
 import type { NextStepModel } from "@/lib/next-step/types";
 import { NilRosterConnectionCard } from "@/components/dashboard/NilRosterConnectionCard";
 import { VantaConnectionCard } from "@/components/dashboard/VantaConnectionCard";
+import { HydratedTimestamp } from "@/components/ui/HydratedTimestamp";
 import { MESSAGE_STUDIO_PATH } from "@/lib/recruiting-board/message-studio/studio-href";
 
 const ROLE_LABELS: Record<StakeholderRole, string> = {
@@ -157,7 +158,7 @@ function FindingsTab({ bundle }: { bundle: ProjectedIntelligenceBundle }) {
               </ul>
             </div>
             <p className="text-xs text-muted">
-              Generated {new Date(brief.generatedAt).toLocaleString()} via{" "}
+              Generated <HydratedTimestamp instant={brief.generatedAt} style="dateTime" /> via{" "}
               {brief.generator}
               {bundle.projection.diagnosticsIncluded && bundle.ai.fallbackReason
                 ? ` (AI unavailable — deterministic fallback: ${bundle.ai.fallbackReason})`
@@ -205,9 +206,11 @@ function FindingsTab({ bundle }: { bundle: ProjectedIntelligenceBundle }) {
                       {insight.evidence.map((item) => (
                         <li key={`${insight.id}-${item.eventId}`}>
                           {item.source} · {item.signalType} · {item.summary} ·{" "}
-                          {item.timestamp
-                            ? new Date(item.timestamp).toLocaleDateString()
-                            : "no timestamp"}
+                          {item.timestamp ? (
+                            <HydratedTimestamp instant={item.timestamp} style="date" />
+                          ) : (
+                            "no timestamp"
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -386,7 +389,7 @@ function EvidenceTab({
               </p>
               {node.lastUpdatedAt ? (
                 <p className="mt-1 text-xs text-muted">
-                  Last updated {new Date(node.lastUpdatedAt).toLocaleDateString()}
+                  Last updated <HydratedTimestamp instant={node.lastUpdatedAt} style="date" />
                 </p>
               ) : null}
             </li>
@@ -449,7 +452,7 @@ function EvidenceTab({
                 <span className="text-white">{report.eventType}</span>
                 <span className="text-xs text-muted">
                   {report.sourceApp} ·{" "}
-                  {new Date(report.occurredAt).toLocaleDateString()}
+                  <HydratedTimestamp instant={report.occurredAt} style="date" />
                 </span>
               </li>
             ))}
@@ -522,9 +525,12 @@ function TrendsTab({ bundle }: { bundle: ProjectedIntelligenceBundle }) {
               <span className="text-white">{node.label}</span>
               <span className="text-xs text-muted">
                 {recordFlowLabel(node.trend, node.evidenceCount)}
-                {node.lastUpdatedAt
-                  ? ` · newest ${new Date(node.lastUpdatedAt).toLocaleDateString()}`
-                  : ""}
+                {node.lastUpdatedAt ? (
+                  <>
+                    {" · newest "}
+                    <HydratedTimestamp instant={node.lastUpdatedAt} style="date" />
+                  </>
+                ) : null}
               </span>
             </li>
           ))}
@@ -556,9 +562,12 @@ function TrendsTab({ bundle }: { bundle: ProjectedIntelligenceBundle }) {
                 <p className="mt-2 text-sm text-muted">
                   {source.reportCount} linked report
                   {source.reportCount === 1 ? "" : "s"}
-                  {source.lastSuccessAt
-                    ? ` · last ${new Date(source.lastSuccessAt).toLocaleString()}`
-                    : ""}
+                  {source.lastSuccessAt ? (
+                    <>
+                      {" · last "}
+                      <HydratedTimestamp instant={source.lastSuccessAt} style="dateTime" />
+                    </>
+                  ) : null}
                 </p>
                 <p className="mt-1 text-xs text-muted">{source.reason}</p>
                 {source.stale && source.reportCount > 0 ? (
@@ -569,7 +578,11 @@ function TrendsTab({ bundle }: { bundle: ProjectedIntelligenceBundle }) {
           </ul>
           <p className="text-xs text-muted">
             Computation last succeeded{" "}
-            {new Date(bundle.computation.lastSuccessfulAt).toLocaleString()}. Manual
+            <HydratedTimestamp
+              instant={bundle.computation.lastSuccessfulAt}
+              style="dateTime"
+            />
+            . Manual
             remains: operator identity mapping, guardian-assurance activation, and
             any live sender credentials outside this app.
           </p>
@@ -650,7 +663,11 @@ export function IntelligenceDashboard({
         />
         <span className="text-muted">
           Evidence last updated{" "}
-          {lastUpdated ? new Date(lastUpdated).toLocaleDateString() : "never"}
+          {lastUpdated ? (
+            <HydratedTimestamp instant={lastUpdated} style="date" />
+          ) : (
+            "never"
+          )}
         </span>
         <span className="text-muted">
           Your view: {ROLE_LABELS[bundle.projection.viewerRole]}

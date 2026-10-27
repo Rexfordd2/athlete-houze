@@ -34,10 +34,32 @@ import {
   rejectEntity,
   submitForReview,
 } from "@/lib/reviews/review-entity";
+import type { Reviewer, ReviewerRole } from "@/lib/reviews/types";
+import type { AthleteAccessContext } from "@/lib/auth/athlete-authorization";
 
 /**
  * Autopilot writes are authorized by the caller's real relationship to the
  * athlete that owns the row, resolved server-side from the submitted id.
+ * The review record names that caller. It does not use the demo operator label.
+ */
+function reviewerFromAccess(access: AthleteAccessContext): Reviewer {
+  const relationship = access.relationship.relationshipType;
+  const role: ReviewerRole =
+    relationship === "guardian"
+      ? "parent"
+      : relationship === "coach" || relationship === "trainer"
+        ? "coach"
+        : relationship === "athlete_self"
+          ? "athlete"
+          : "operator";
+  return {
+    id: access.user.id,
+    label: access.user.fullName.trim() || access.user.email,
+    role,
+  };
+}
+
+/**
  * Approve and reject additionally require review authority, so an athlete
  * cannot approve their own material.
  */
@@ -155,6 +177,7 @@ export async function submitActionForReview(
       athleteId: action.athleteId,
       metadata: parsed.data,
       actor,
+      reviewer: reviewerFromAccess(access),
     });
 
     revalidatePath("/dashboard");
@@ -169,7 +192,7 @@ export async function approveAction(actionId: string) {
   try {
     const { action, access } = await authorizeAutopilotActionReview(actionId);
 
-    await approveEntity(db, "autopilot_action", action.id, undefined, {
+    await approveEntity(db, "autopilot_action", action.id, reviewerFromAccess(access), {
       athleteId: action.athleteId,
       actor: autopilotActorFromAccess(access),
       metadata: { previousApprovalStatus: action.approvalStatus },
@@ -192,7 +215,7 @@ export async function rejectAction(actionId: string, reason: string) {
   try {
     const { action, access } = await authorizeAutopilotActionReview(actionId);
 
-    await rejectEntity(db, "autopilot_action", action.id, trimmedReason, undefined, {
+    await rejectEntity(db, "autopilot_action", action.id, trimmedReason, reviewerFromAccess(access), {
       athleteId: action.athleteId,
       actor: autopilotActorFromAccess(access),
       metadata: { previousApprovalStatus: action.approvalStatus },
