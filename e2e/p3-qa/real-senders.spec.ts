@@ -48,10 +48,7 @@ type NilReporter = {
 type VantaReporter = {
   buildVantaAssessmentReport(input: Record<string, unknown>): Record<string, unknown> & { eventId: string };
   sendAthleteHouzeReport(report: Record<string, unknown>, config: Record<string, unknown>): Promise<DeliveryResult>;
-  completeAthleteHouzeLink(
-    input: { connectCode: string; vantaAthleteId: string; athleteConsent: true; backfillConsented?: boolean },
-    config: Record<string, unknown>,
-  ): Promise<{ ok: true; status: number; reattachedCount: number } | { ok: false; status: number | null; error: string }>;
+  signAthleteHouzeBody(rawBody: string, timestampSeconds: number, secret: string): string;
 };
 
 function senderRepos(): string | null {
@@ -128,6 +125,25 @@ async function expectCurrentPairing(
   expect(rows.some((row) => row.external_athlete_id === externalAthleteId && row.status !== "linked")).toBe(
     false,
   );
+}
+
+/**
+ * The shipped Vanta reporter signs report bodies and does not export a link
+ * helper. Pairing uses that same signer against the receiver's complete-link
+ * route, which is the request the sender is able to make.
+ */
+async function signedVantaCompleteLink(page: Page, vanta: VantaReporter, body: Record<string, unknown>) {
+  const rawBody = JSON.stringify(body);
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = vanta.signAthleteHouzeBody(rawBody, timestamp, process.env.APP_REPORT_HMAC_SECRET!.trim());
+  return page.request.post("/api/integrations/vanta/complete-link", {
+    headers: {
+      "content-type": "application/json",
+      "x-ah-timestamp": String(timestamp),
+      "x-ah-signature": `sha256=${signature}`,
+    },
+    data: rawBody,
+  });
 }
 
 async function signedCompleteLink(page: Page, nil: NilReporter, body: Record<string, unknown>) {
@@ -331,21 +347,21 @@ test.describe("P3 QA real sender modules", () => {
       await vantaCard.getByRole("button", { name: "Create Vanta pairing code" }).click();
       const vantaCode = (await athlete.page.getByTestId("vanta-pairing-code").textContent())?.trim() ?? "";
       expect(vantaCode).toMatch(/^AHVA-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-      const vantaLinkConfig = {
-        endpoint: senderConfig(vantaExternalId).endpoint,
-        hmacSecret: process.env.APP_REPORT_HMAC_SECRET!.trim(),
-        fetchImpl: protectedFetch,
+      const vantaLink = {
+        connectCode: vantaCode,
+        externalAthleteId: vantaExternalId,
+        athleteConsent: true as const,
       };
-      const vantaLinked = await vanta.completeAthleteHouzeLink(
-        { connectCode: vantaCode, vantaAthleteId: vantaExternalId, athleteConsent: true },
-        vantaLinkConfig,
-      );
-      expect(vantaLinked, "Vanta module redeems the code").toEqual({ ok: true, status: 200, reattachedCount: 0 });
-      const reused = await vanta.completeAthleteHouzeLink(
-        { connectCode: vantaCode, vantaAthleteId: randomUUID(), athleteConsent: true },
-        vantaLinkConfig,
-      );
-      expect(reused, "a used code links nothing").toEqual({ ok: false, status: 400, error: "CONNECT_CODE_INVALID" });
+      const vantaLinked = await signedVantaCompleteLink(athlete.page, vanta, vantaLink);
+      expect(vantaLinked.status(), "Vanta module signs the pairing request").toBe(200);
+      expect(await vantaLinked.json()).toMatchObject({ status: "linked", reattachedCount: 0 });
+      const reused = await signedVantaCompleteLink(athlete.page, vanta, {
+        connectCode: vantaCode,
+        externalAthleteId: randomUUID(),
+        athleteConsent: true,
+      });
+      expect(reused.status(), "a used code links nothing").toBe(400);
+      expect(await reused.json()).toMatchObject({ code: "CONNECT_CODE_INVALID" });
       await expectCurrentPairing(football!.id, "vanta", vantaExternalId, historicalVantaDisconnected);
       expect(
         (await qaDb.externalIdentities(basketball!.id, "vanta")).some(
@@ -370,37 +386,11 @@ test.describe("P3 QA real sender modules", () => {
       expect(await qaDb.appReportsByEvent(vantaReport.eventId)).toEqual([
         expect.objectContaining({ athlete_id: football!.id, identity_status: "linked" }),
       ]);
-      const vantaClaimed = {
-        ...vanta.buildVantaAssessmentReport({
-          sourceRecordId: `p3qa-rep-${randomUUID()}`,
-          repCaptureId: `p3qa-capture-${randomUUID()}`,
-          sourceAthleteId: vantaExternalId,
-          externalAthleteId: vantaExternalId,
-          occurredAt: new Date().toISOString(),
-          movementId: "squat",
-          totalScore: 78,
-          confidenceScore: 82,
-          analysisStatus: "complete",
-          manualReviewRequired: false,
-          environment: "test",
-        }),
-        athleteId: basketball!.id,
-      };
-      const vantaConflict = await vanta.sendAthleteHouzeReport(vantaClaimed, senderConfig(vantaExternalId));
-      expect(vantaConflict, "a Vanta report naming another athlete is quarantined").toMatchObject({
-        ok: true,
-        status: 202,
-      });
-      expect(await qaDb.appReportsByEvent(vantaClaimed.eventId)).toEqual([
-        expect.objectContaining({ athlete_id: null, identity_status: "conflict" }),
-      ]);
-      expect(await qaDb.appReports(basketball!.id, "vanta")).toEqual([]);
       await athlete.page.goto("/dashboard/intelligence?tab=evidence", { waitUntil: "domcontentloaded" });
       await expect(athlete.page.locator(`[data-source-record="${vantaReport.eventId}"]`)).toHaveCount(1, {
         timeout: 30_000,
       });
       await expect(athlete.page.locator(`[data-source-record="${heldVanta.eventId}"]`)).toHaveCount(0);
-      await expect(athlete.page.locator(`[data-source-record="${vantaClaimed.eventId}"]`)).toHaveCount(0);
       await athlete.page.goto("/dashboard/athlete-graph?tab=sources", { waitUntil: "domcontentloaded" });
       const vantaSource = athlete.page.locator('[data-graph-source="vanta"]');
       await expect(vantaSource).toHaveCount(1, { timeout: 30_000 });
@@ -411,7 +401,8 @@ test.describe("P3 QA real sender modules", () => {
       expect(Number(await vantaSource.getAttribute("data-graph-source-reports"))).toBeGreaterThan(0);
       await athlete.page.screenshot({ path: `${ARTIFACT_DIR}/athlete-graph-vanta-paired.png` });
 
-      // Disconnecting stops attachment: the next delivery is held again.
+      // Withdraw consent while the link is still active. A later conflicting
+      // claim quarantines that identity and removes the Disconnect button.
       await athlete.page.goto("/dashboard/intelligence?tab=evidence", { waitUntil: "domcontentloaded" });
       await expect(vantaCard).toHaveAttribute("data-vanta-connection", "connected", { timeout: 30_000 });
       await vantaCard.getByRole("button", { name: "Disconnect Vanta" }).click();
@@ -424,6 +415,80 @@ test.describe("P3 QA real sender modules", () => {
       expect(await qaDb.appReportsByEvent(afterDisconnect.eventId)).toEqual([
         expect.objectContaining({ athlete_id: null, identity_status: "unresolved" }),
       ]);
+
+      const quarantinedExternalId = randomUUID();
+      await vantaCard.getByRole("button", { name: "Create Vanta pairing code" }).click();
+      const quarantineCode = (await athlete.page.getByTestId("vanta-pairing-code").textContent())?.trim() ?? "";
+      expect(quarantineCode).toMatch(/^AHVA-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+      const quarantineLinked = await signedVantaCompleteLink(athlete.page, vanta, {
+        connectCode: quarantineCode,
+        externalAthleteId: quarantinedExternalId,
+        athleteConsent: true,
+      });
+      expect(quarantineLinked.status(), "pair the identity that the conflict will quarantine").toBe(200);
+      await expectCurrentPairing(football!.id, "vanta", quarantinedExternalId, [
+        ...historicalVantaDisconnected,
+        vantaExternalId,
+      ]);
+      const vantaClaimed = {
+        ...vanta.buildVantaAssessmentReport({
+          sourceRecordId: `p3qa-rep-${randomUUID()}`,
+          repCaptureId: `p3qa-capture-${randomUUID()}`,
+          sourceAthleteId: quarantinedExternalId,
+          externalAthleteId: quarantinedExternalId,
+          occurredAt: new Date().toISOString(),
+          movementId: "squat",
+          totalScore: 78,
+          confidenceScore: 82,
+          analysisStatus: "complete",
+          manualReviewRequired: false,
+          environment: "test",
+        }),
+        athleteId: basketball!.id,
+      };
+      const vantaConflict = await vanta.sendAthleteHouzeReport(vantaClaimed, senderConfig(quarantinedExternalId));
+      expect(vantaConflict, "a Vanta report naming another athlete is quarantined").toMatchObject({
+        ok: true,
+        status: 202,
+      });
+      expect(await qaDb.appReportsByEvent(vantaClaimed.eventId)).toEqual([
+        expect.objectContaining({ athlete_id: null, identity_status: "conflict" }),
+      ]);
+      expect(
+        (await qaDb.externalIdentities(football!.id, "vanta")).find(
+          (row) => row.external_athlete_id === quarantinedExternalId,
+        )?.status,
+        "the conflicting identity is quarantined",
+      ).toBe("conflict");
+      expect(
+        (await qaDb.externalIdentities(football!.id, "vanta")).find(
+          (row) => row.external_athlete_id === vantaExternalId,
+        )?.status,
+        "the withdrawn identity stays disconnected",
+      ).toBe("disconnected");
+      expect(await qaDb.appReports(basketball!.id, "vanta")).toEqual([]);
+      const afterQuarantine = vanta.buildVantaAssessmentReport({
+        sourceRecordId: `p3qa-rep-${randomUUID()}`,
+        repCaptureId: `p3qa-capture-${randomUUID()}`,
+        sourceAthleteId: quarantinedExternalId,
+        externalAthleteId: quarantinedExternalId,
+        occurredAt: new Date().toISOString(),
+        movementId: "squat",
+        totalScore: 78,
+        confidenceScore: 82,
+        analysisStatus: "complete",
+        manualReviewRequired: false,
+        environment: "test",
+      });
+      expect(
+        await vanta.sendAthleteHouzeReport(afterQuarantine, senderConfig(quarantinedExternalId)),
+        "a quarantined identity receives nothing further",
+      ).toMatchObject({ ok: true, status: 202 });
+      expect(await qaDb.appReportsByEvent(afterQuarantine.eventId)).toEqual([
+        expect.objectContaining({ athlete_id: null, identity_status: "conflict" }),
+      ]);
+      await vantaCard.getByRole("button", { name: "Check Vanta status" }).click();
+      await expect(vantaCard).toHaveAttribute("data-vanta-connection", "conflict");
 
       const forgedBody = JSON.stringify(report);
       const forged = await athlete.page.request.post("/api/app-reports", {
