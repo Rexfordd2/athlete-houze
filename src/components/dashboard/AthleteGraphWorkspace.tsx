@@ -240,19 +240,13 @@ function SourcesTab({
             ? `Newest linked record ${formatDate(lastUpdatedAt)}.`
             : "No linked source records yet. Planned products stay labeled Planned — they are not Connected."}
         </p>
+        <Link
+          href="/dashboard/connected-apps"
+          className="mt-2 inline-flex min-h-11 items-center text-sm text-gold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+        >
+          Explore connected apps and partner categories
+        </Link>
         <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-          <li className="rounded-sm border border-white/10 bg-black/20 p-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="text-sm text-white">Secrets of Athleticism</p>
-              <p className="font-hud text-[10px] uppercase tracking-[0.12em] text-gold">
-                Not connected
-              </p>
-            </div>
-            <p className="mt-2 text-xs text-white/70">
-              Completion-only. Health details stay restricted. This card stays
-              Not connected until a permitted source delivery is stored.
-            </p>
-          </li>
           {integrations.map((item) => (
             <li
               key={item.source}

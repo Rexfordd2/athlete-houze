@@ -255,6 +255,13 @@ export const ATHLETE_NAV_COMPAT: readonly AthleteNavItem[] = [
     detail: "Progress now lives in the Athlete Graph.",
   },
   {
+    id: "connected-apps",
+    label: "Connected Apps",
+    href: "/dashboard/connected-apps",
+    status: "live_beta",
+    detail: "See source connections and planned partner categories.",
+  },
+  {
     id: "parent-summary",
     label: "Family summary",
     href: "/dashboard/parent-summary",
