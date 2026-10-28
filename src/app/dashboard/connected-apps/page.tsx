@@ -3,13 +3,14 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, withDbTimeout } from "@/db/client";
 import { RetrySurfaceButton } from "@/components/athlete-houze/RetrySurfaceButton";
-import { PartnerConsentControls } from "@/components/dashboard/PartnerConsentForm";
+import { PartnerConsentControls, DiscardPairingCookie } from "@/components/dashboard/PartnerConsentForm";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import { canWriteAthleteResource } from "@/lib/auth/athlete-authorization";
 import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
 import { loadGraphSourcesTab } from "@/lib/athlete-graph/load-graph-sources";
 import { graphConnectionPhrase } from "@/lib/integrations/inventory";
 import { PARTNER_PAIRING_COOKIE, approvedPartner, type ConsentGrant } from "@/lib/integrations/partner-access";
+import { pairingDisplayKey, readPairingDisplay } from "@/lib/integrations/partner-pairing-display";
 import { readAthletePartnerGrants } from "@/lib/integrations/partner-consent-store";
 import { PARTNER_VERTICALS } from "@/lib/integrations/partner-onboarding";
 
@@ -39,19 +40,6 @@ const CONSENT_NOTES: Record<string, string> = {
   conflict: "Another consent change was saved at the same time. Review the current grant and try again.",
 };
 
-function pairingFromCookie(raw: string | undefined, sourceApp: string): { code: string; expiresAt: string } | null {
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw) as { code?: unknown; sourceApp?: unknown; expiresAt?: unknown };
-    if (parsed.sourceApp !== sourceApp || typeof parsed.code !== "string" || typeof parsed.expiresAt !== "string") {
-      return null;
-    }
-    return { code: parsed.code, expiresAt: parsed.expiresAt };
-  } catch {
-    return null;
-  }
-}
-
 export default async function ConnectedAppsPage({
   searchParams,
 }: {
@@ -71,7 +59,11 @@ export default async function ConnectedAppsPage({
     return consentState.grants.find((grant) => grant.sourceApp === sourceApp) ?? null;
   };
   const jar = await cookies();
-  const pairingRaw = jar.get(PARTNER_PAIRING_COOKIE)?.value;
+  const pairingDecision = readPairingDisplay(jar.get(PARTNER_PAIRING_COOKIE)?.value, {
+    userId: access.user.id,
+    athleteId: access.athleteId,
+    now: new Date(),
+  }, pairingDisplayKey());
 
   const state = await withDbTimeout(
     loadGraphSourcesTab(db, access.athleteId),
@@ -113,6 +105,7 @@ export default async function ConnectedAppsPage({
             Consent grants could not be loaded. No grant is being treated as missing.
           </p>
         ) : null}
+        {!pairingDecision.ok && pairingDecision.clear ? <DiscardPairingCookie /> : null}
         <Link
           href="/dashboard/athlete-graph?tab=sources"
           className="inline-flex min-h-11 items-center text-sm text-gold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
@@ -171,8 +164,16 @@ export default async function ConnectedAppsPage({
                   evidence={approvedPartner(source.source)?.evidence ?? []}
                   grant={grantFor(source.source)}
                   canConsent={canConsent}
-                  pairingCode={pairingFromCookie(pairingRaw, source.source)?.code ?? null}
-                  pairingExpiresAt={pairingFromCookie(pairingRaw, source.source)?.expiresAt ?? null}
+                  pairingCode={
+                    pairingDecision.ok && pairingDecision.sourceApp === source.source
+                      ? pairingDecision.code
+                      : null
+                  }
+                  pairingExpiresAt={
+                    pairingDecision.ok && pairingDecision.sourceApp === source.source
+                      ? pairingDecision.expiresAt
+                      : null
+                  }
                 />
               ) : approvedPartner(source.source) ? null : (
                 <p className="text-xs text-muted">

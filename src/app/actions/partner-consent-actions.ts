@@ -16,6 +16,10 @@ import {
   buildConsentGrant,
 } from "@/lib/integrations/partner-access";
 import {
+  pairingDisplayKey,
+  sealPairingDisplay,
+} from "@/lib/integrations/partner-pairing-display";
+import {
   revokePartnerGrant,
   savePartnerGrant,
 } from "@/lib/integrations/partner-consent-store";
@@ -28,15 +32,29 @@ async function consentActor() {
   return access;
 }
 
-async function rememberPairingCode(code: string, sourceApp: string, expiresAt: string) {
+async function rememberPairingCode(input: {
+  code: string;
+  userId: string;
+  athleteId: string;
+  sourceApp: string;
+  expiresAt: string;
+}) {
+  const key = pairingDisplayKey();
+  if (!key) throw new Error("pairing display is not configured");
   const jar = await cookies();
-  jar.set(PARTNER_PAIRING_COOKIE, JSON.stringify({ code, sourceApp, expiresAt }), {
+  const maxAge = Math.max(1, Math.floor((new Date(input.expiresAt).getTime() - Date.now()) / 1000));
+  jar.set(PARTNER_PAIRING_COOKIE, sealPairingDisplay(input, key), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/dashboard/connected-apps",
-    maxAge: 15 * 60,
+    maxAge,
   });
+}
+
+export async function clearRejectedPairingCookie(): Promise<void> {
+  const jar = await cookies();
+  jar.delete(PARTNER_PAIRING_COOKIE);
 }
 
 async function issuePairingCode(sourceApp: string, athleteId: string, createdByUserId: string) {
@@ -77,8 +95,17 @@ export async function grantPartnerConnection(formData: FormData): Promise<void> 
 
   let pairing: { code: string; expiresAt: string } | null = null;
   try {
+    if (!pairingDisplayKey()) throw new Error("pairing display is not configured");
     pairing = await issuePairingCode(built.grant.sourceApp, access.athleteId, access.user.id);
-    if (pairing) await rememberPairingCode(pairing.code, built.grant.sourceApp, pairing.expiresAt);
+    if (pairing) {
+      await rememberPairingCode({
+        code: pairing.code,
+        userId: access.user.id,
+        athleteId: access.athleteId,
+        sourceApp: built.grant.sourceApp,
+        expiresAt: pairing.expiresAt,
+      });
+    }
   } catch {
     revalidatePath("/dashboard/connected-apps");
     redirect("/dashboard/connected-apps?consent=saved_pairing_failed");
@@ -108,6 +135,7 @@ export async function revokePartnerConnection(formData: FormData): Promise<void>
   }
   if (revoked.ok) {
     try {
+      await clearRejectedPairingCookie();
       await disconnectExternalIdentity(db, { athleteId: access.athleteId, sourceApp });
     } catch {
       revalidatePath("/dashboard/connected-apps");

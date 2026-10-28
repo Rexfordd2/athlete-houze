@@ -49,7 +49,10 @@ describe("migrations 0039 and 0040", () => {
     expect(consent).not.toMatch(/\bUPDATE\b/i);
     expect(consent).not.toMatch(/\bINSERT\b/i);
     expect(consentRollback).toMatch(/DROP TABLE IF EXISTS "partner_consent_grants"/);
+    expect(consentRollback).toMatch(/0043 rollback refused/);
+    expect(consentRollback).toMatch(/RAISE EXCEPTION/);
     expect(consentRollback).not.toMatch(/\bDELETE\b/i);
+    expect(consentRollback).not.toMatch(/\bTRUNCATE\b/i);
     const hardening = read("src/db/migrations/0003_sprint4_hardening.sql");
     expect(hardening).toMatch(/DROP DEFAULT/);
     expect(hardening).toMatch(/data_type = 'text'/);

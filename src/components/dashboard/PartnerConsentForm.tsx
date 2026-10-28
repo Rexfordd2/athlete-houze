@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  clearRejectedPairingCookie,
   grantPartnerConnection,
   revokePartnerConnection,
 } from "@/app/actions/partner-consent-actions";
@@ -15,6 +16,13 @@ const EVIDENCE_LABELS: Record<string, string> = {
   performance_assessment: "Performance assessment",
   team_schedule_summary: "Schedule summary",
 };
+
+export function DiscardPairingCookie() {
+  useEffect(() => {
+    void clearRejectedPairingCookie();
+  }, []);
+  return null;
+}
 
 export function PartnerConsentControls({
   sourceApp,
