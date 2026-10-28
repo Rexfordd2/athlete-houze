@@ -32,6 +32,7 @@ import {
   previewAcceptanceSurfaceEnabled,
 } from "@/lib/ecosystem-handoff/preview-acceptance-route";
 import { applyPrivateNoStoreHeaders } from "@/lib/http/private-no-store";
+import { isPrivateDashboardPath } from "@/lib/auth/clerk-route-policy";
 import { WORKSPACE_PATH_HEADER } from "@/lib/navigation/workspace-path-header";
 
 const APEX_HOST = "athletehouze.com";
@@ -59,6 +60,7 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/dashboard/highlights(.*)",
   "/dashboard/intelligence(.*)",
   "/dashboard/campus-access(.*)",
+  "/dashboard/connected-apps(.*)",
   "/dashboard/proof-sprint(.*)",
   "/dashboard/parent-summary(.*)",
   "/dashboard/acceptance/ecosystem-handoff(.*)",
@@ -213,6 +215,7 @@ function nextForRequest(request: NextRequest): NextResponse {
 function nextWithBetaRobots(request: NextRequest): NextResponse {
   const response = withBetaRobotsTag(request, nextForRequest(request));
   if (
+    isPrivateDashboardPath(request.nextUrl.pathname) ||
     isPrivateAthleteSurface(request) ||
     isRecruitingBoardClaimSave(request) ||
     isAthleteContextApi(request) ||
@@ -239,6 +242,40 @@ function isClerkConfigured(): boolean {
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() &&
       process.env.CLERK_SECRET_KEY?.trim(),
   );
+}
+
+/**
+ * Missing Clerk credentials must never turn athlete-owned routes public.
+ * Anonymous football intake and marketing remain public, as does the
+ * independently operator-gated dashboard demo.
+ */
+function requiresClerkConfiguration(request: NextRequest): boolean {
+  if (
+    isPublicHealthz(request) ||
+    isPublicRecruitingBuild(request) ||
+    isPublicFootballApi(request)
+  ) {
+    return false;
+  }
+  return (
+    isPrivateDashboardPath(request.nextUrl.pathname) ||
+    isPrivateAthleteSurface(request) ||
+    isRecruitingBoardClaimSave(request) ||
+    isAthleteContextApi(request) ||
+    isFitMapResearchOperatorApi(request) ||
+    isCollegeUniverseOperatorApi(request)
+  );
+}
+
+function missingClerkResponse(request: NextRequest): NextResponse {
+  const response = request.nextUrl.pathname.startsWith("/api/")
+    ? NextResponse.json({ error: "AUTH_CONFIGURATION_UNAVAILABLE" }, { status: 503 })
+    : new NextResponse("Authentication temporarily unavailable.", {
+        status: 503,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+  applyPrivateNoStoreHeaders(response.headers);
+  return withBetaRobotsTag(request, response);
 }
 
 /** Surfaces that bypass Clerk entirely to preserve Worker CPU on anonymous polls. */
@@ -292,7 +329,7 @@ const clerkEdgeMiddleware = clerkMiddleware(async (auth, request) => {
     return nextWithBetaRobots(request);
   }
 
-  if (isPrivateAthleteSurface(request)) {
+  if (isPrivateDashboardPath(request.nextUrl.pathname) || isPrivateAthleteSurface(request)) {
     const pathname = request.nextUrl.pathname;
     // Dashboard HTML surfaces must redirect even for HEAD/curl probes that omit
     // Accept: text/html. Clerk's default protect() treats those as non-page and
@@ -324,6 +361,7 @@ function attachPrivateNoStoreIfNeeded(
   response: Response,
 ): Response {
   if (
+    isPrivateDashboardPath(request.nextUrl.pathname) ||
     isPrivateAthleteSurface(request) ||
     isRecruitingBoardClaimSave(request) ||
     isAthleteContextApi(request) ||
@@ -353,6 +391,9 @@ export default function middleware(request: NextRequest, event: NextFetchEvent) 
   }
 
   if (!isClerkConfigured()) {
+    if (requiresClerkConfiguration(request)) {
+      return missingClerkResponse(request);
+    }
     return legacyMiddleware(request);
   }
 

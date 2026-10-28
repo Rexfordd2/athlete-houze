@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { isPrivateDashboardPath } from "./lib/auth/clerk-route-policy";
 
 const repoRoot = process.cwd();
 const middlewarePath = path.join(repoRoot, "src/middleware.ts");
@@ -320,5 +321,62 @@ describe("Clerk middleware coverage for public football flow", () => {
       source.indexOf("isPublicFootballPage"),
     );
     expect(matcherBody).toContain("public-preview");
+  });
+});
+
+
+describe("fail-closed dashboard authentication", () => {
+  const source = readMiddleware();
+  const defaultMiddlewareBody = extractConstCallbackBody(
+    source,
+    "export default function middleware(request: NextRequest, event: NextFetchEvent)",
+  );
+
+  it.each([
+    "/dashboard",
+    "/dashboard/",
+    "/dashboard/connected-apps",
+    "/dashboard/connected-apps/details",
+    "/dashboard/athlete-graph",
+    "/dashboard/college-coverage",
+    "/dashboard/gtm-proof",
+    "/dashboard/proof-sprint",
+  ])("requires Clerk protection for %s", (pathname) => {
+    expect(isPrivateDashboardPath(pathname)).toBe(true);
+  });
+
+  it.each([
+    "/sign-in",
+    "/sign-up",
+    "/football",
+    "/api/healthz",
+    "/dashboard/demo",
+    "/dashboard/demo/details",
+    "/dashboarding",
+  ])("does not treat %s as a private dashboard route", (pathname) => {
+    expect(isPrivateDashboardPath(pathname)).toBe(false);
+  });
+
+  it("covers Connected Apps in configured-Clerk protection", () => {
+    expect(source).toContain('"/dashboard/connected-apps(.*)"');
+    expect(source).toContain(
+      "isPrivateDashboardPath(request.nextUrl.pathname) || isPrivateAthleteSurface(request)",
+    );
+    expect(source).toContain("await auth.protect(");
+  });
+
+  it("returns an uncached 503 instead of legacy pass-through when Clerk is missing", () => {
+    expect(defaultMiddlewareBody).toMatch(
+      /if \(!isClerkConfigured\(\)\)\s*\{\s*if \(requiresClerkConfiguration\(request\)\)/,
+    );
+    expect(defaultMiddlewareBody).toContain("return missingClerkResponse(request)");
+    const missingResponse = extractFunctionBody(source, "missingClerkResponse");
+    expect(missingResponse).toContain("AUTH_CONFIGURATION_UNAVAILABLE");
+    expect(missingResponse).toContain("status: 503");
+    expect(missingResponse).toContain("applyPrivateNoStoreHeaders(response.headers)");
+    const guard = extractFunctionBody(source, "requiresClerkConfiguration");
+    expect(guard).toContain("isPrivateDashboardPath(request.nextUrl.pathname)");
+    expect(guard).toContain("isPrivateAthleteSurface(request)");
+    expect(guard).toContain("isPublicRecruitingBuild(request)");
   });
 });
