@@ -1,11 +1,17 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, withDbTimeout } from "@/db/client";
 import { RetrySurfaceButton } from "@/components/athlete-houze/RetrySurfaceButton";
+import { PartnerConsentControls, DiscardPairingCookie } from "@/components/dashboard/PartnerConsentForm";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
+import { canWriteAthleteResource } from "@/lib/auth/athlete-authorization";
 import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
 import { loadGraphSourcesTab } from "@/lib/athlete-graph/load-graph-sources";
 import { graphConnectionPhrase } from "@/lib/integrations/inventory";
+import { PARTNER_PAIRING_COOKIE, approvedPartner, type ConsentGrant } from "@/lib/integrations/partner-access";
+import { pairingDisplayKey, readPairingDisplay } from "@/lib/integrations/partner-pairing-display";
+import { readAthletePartnerGrants } from "@/lib/integrations/partner-consent-store";
 import { PARTNER_VERTICALS } from "@/lib/integrations/partner-onboarding";
 
 export const dynamic = "force-dynamic";
@@ -22,9 +28,42 @@ const INTERNAL_SOURCES = new Set([
  * as Graph Sources. No generic connect endpoint, token, or raw source record
  * is exposed, and a planned app is never presented as Connected.
  */
-export default async function ConnectedAppsPage() {
+const CONSENT_NOTES: Record<string, string> = {
+  saved: "Consent was saved for this athlete. The pairing code is shown once on that partner. Approval alone does not open an API, and consent alone is not a Connected source.",
+  saved_without_pairing: "Consent was saved. This partner does not have a pairing code on this page.",
+  saved_pairing_failed: "Consent was saved and remains revocable. The pairing code could not be created.",
+  revoked: "Access was revoked. New reports from that partner will not attach to this athlete.",
+  authority: "This account cannot grant consent for the selected athlete.",
+  nothing: "There was no active consent grant to revoke.",
+  unavailable: "Consent could not be loaded or saved. No consent state has been inferred.",
+  confirm_required: "Consent was not saved. Confirm the review before saving.",
+  conflict: "Another consent change was saved at the same time. Review the current grant and try again.",
+};
+
+export default async function ConnectedAppsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ consent?: string }>;
+}) {
   const access = await requirePageAthleteAccess({ resource: "journey" });
   if (access.athleteId === DEMO_ATHLETE_ID) redirect("/dashboard/access-denied");
+  const consentNote = CONSENT_NOTES[(await searchParams).consent ?? ""] ?? null;
+  const canConsent = canWriteAthleteResource(access.relationship, "consent");
+  const consentState = await withDbTimeout(
+    readAthletePartnerGrants(db, access.athleteId),
+    8_000,
+    "connected apps consent",
+  ).catch(() => ({ ok: false as const, reason: "unavailable" as const }));
+  const grantFor = (sourceApp: string): ConsentGrant | null => {
+    if (!consentState.ok) return null;
+    return consentState.grants.find((grant) => grant.sourceApp === sourceApp) ?? null;
+  };
+  const jar = await cookies();
+  const pairingDecision = readPairingDisplay(jar.get(PARTNER_PAIRING_COOKIE)?.value, {
+    userId: access.user.id,
+    athleteId: access.athleteId,
+    now: new Date(),
+  }, pairingDisplayKey());
 
   const state = await withDbTimeout(
     loadGraphSourcesTab(db, access.athleteId),
@@ -58,6 +97,15 @@ export default async function ConnectedAppsPage() {
           training, analytics, and team-management apps do their own work.
           A code integration, pairing alone, or synthetic test never makes a source Connected.
         </p>
+        {consentNote ? (
+          <p role="status" className="text-sm text-white/80">{consentNote}</p>
+        ) : null}
+        {!consentState.ok ? (
+          <p role="alert" className="text-sm text-muted">
+            Consent grants could not be loaded. No grant is being treated as missing.
+          </p>
+        ) : null}
+        {!pairingDecision.ok && pairingDecision.clear ? <DiscardPairingCookie /> : null}
         <Link
           href="/dashboard/athlete-graph?tab=sources"
           className="inline-flex min-h-11 items-center text-sm text-gold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
@@ -108,14 +156,26 @@ export default async function ConnectedAppsPage() {
                   Data scope: {source.availableData.join(", ")}
                 </p>
               ) : null}
-              {source.source === "vanta" || source.source === "nil_roster" ? (
-                <Link
-                  href="/dashboard/intelligence?tab=evidence"
-                  className="inline-flex min-h-11 items-center text-sm text-gold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-                >
-                  Review pairing and consent
-                </Link>
-              ) : (
+              {approvedPartner(source.source) && consentState.ok ? (
+                <PartnerConsentControls
+                  sourceApp={source.source}
+                  product={source.product}
+                  athleteId={access.athleteId}
+                  evidence={approvedPartner(source.source)?.evidence ?? []}
+                  grant={grantFor(source.source)}
+                  canConsent={canConsent}
+                  pairingCode={
+                    pairingDecision.ok && pairingDecision.sourceApp === source.source
+                      ? pairingDecision.code
+                      : null
+                  }
+                  pairingExpiresAt={
+                    pairingDecision.ok && pairingDecision.sourceApp === source.source
+                      ? pairingDecision.expiresAt
+                      : null
+                  }
+                />
+              ) : approvedPartner(source.source) ? null : (
                 <p className="text-xs text-muted">
                   No self-service connection is available here yet.
                 </p>

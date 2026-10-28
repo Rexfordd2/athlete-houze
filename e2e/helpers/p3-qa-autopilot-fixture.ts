@@ -20,7 +20,10 @@ const FIXTURE_REASON = "P3 QA synthetic parent-review fixture. Not produced by p
 
 function assertQaDatabase(): void {
   loadClerkTestingEnv();
-  const failure = p3QaDatabaseUrlFailure(process.env.DATABASE_URL);
+  const failure = p3QaDatabaseUrlFailure(process.env.DATABASE_URL, {
+    projectId: process.env.P3_QA_PROJECT_ID,
+    branchId: process.env.P3_QA_BRANCH_ID,
+  });
   if (failure) throw new Error(`P3 QA autopilot fixture refused: ${failure}.`);
   if (process.env.P3_QA_DATABASE_ASSERTION?.trim() !== P3_QA_NON_PRODUCTION_ASSERTION) {
     throw new Error("P3 QA autopilot fixture refused: database assertion is not confirmed.");

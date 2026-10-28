@@ -64,7 +64,11 @@ export function nilRosterIngestConfigured(): boolean {
   );
 }
 
-export type AppReportSourceScope = "nil_roster" | "shared";
+export function getVantaAppReportHmacSecret(): string | null {
+  return process.env.APP_REPORT_HMAC_SECRET_VANTA?.trim() || null;
+}
+
+export type AppReportSourceScope = "nil_roster" | "vanta" | "shared";
 
 export function parseSourceScopeHeader(
   header: string | null | undefined,
@@ -72,8 +76,8 @@ export function parseSourceScopeHeader(
   const raw = header?.trim().toLowerCase();
   if (!raw) return "shared";
   if (raw === "nil_roster") return "nil_roster";
+  if (raw === "vanta") return "vanta";
   if (
-    raw === "vanta" ||
     raw === "athlete_houze" ||
     raw === "gamespeed" ||
     raw === "secrets_to_athleticism"
@@ -181,14 +185,19 @@ export function authenticateAppReportRequest(opts: {
     process.env.APP_REPORT_TOKEN_NIL_ROSTER?.trim() ||
       process.env.APP_REPORT_HMAC_SECRET_NIL_ROSTER?.trim(),
   );
+  const vantaSecretConfigured = Boolean(getVantaAppReportHmacSecret());
   const token =
     sourceScope === "nil_roster" && scopedNilSecretsConfigured
       ? getNilRosterAppReportToken()
-      : getAppReportToken();
+      : sourceScope === "vanta" && vantaSecretConfigured
+        ? null
+        : getAppReportToken();
   const hmacSecret =
     sourceScope === "nil_roster"
       ? getNilRosterAppReportHmacSecret()
-      : getAppReportHmacSecret();
+      : sourceScope === "vanta" && vantaSecretConfigured
+        ? getVantaAppReportHmacSecret()
+        : getAppReportHmacSecret();
 
   const hasHmacHeaders =
     Boolean(opts.signatureHeader?.trim()) ||
@@ -222,6 +231,9 @@ export function assertSourceScopeMatchesPayload(opts: {
   payloadSourceApp: string;
 }): { ok: true } | { ok: false; errorCode: AuthFailureCode } {
   if (opts.sourceScope === "nil_roster" && opts.payloadSourceApp !== "nil_roster") {
+    return { ok: false, errorCode: "AUTH_INVALID" };
+  }
+  if (opts.sourceScope === "vanta" && opts.payloadSourceApp !== "vanta") {
     return { ok: false, errorCode: "AUTH_INVALID" };
   }
   return { ok: true };

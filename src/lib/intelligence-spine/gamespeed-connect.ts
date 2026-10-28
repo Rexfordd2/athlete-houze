@@ -85,7 +85,8 @@ export async function completeGameSpeedConnect(
       errorCode:
         | "CONNECT_CODE_INVALID"
         | "CONNECT_CODE_EXPIRED"
-        | "IDENTITY_CONFLICT";
+        | "IDENTITY_CONFLICT"
+        | "CONSENT_STORE_UNAVAILABLE";
     }
 > {
   if (!GAMESPEED_PAIRING_CODE_RE.test(input.connectCode.trim().toUpperCase())) {
@@ -138,7 +139,13 @@ export async function completeGameSpeedConnect(
     backfillConsented: input.backfillConsented,
   });
   if (!linked.ok) {
-    return { ok: false, errorCode: "IDENTITY_CONFLICT" };
+    return {
+      ok: false,
+      errorCode:
+        linked.reason === "consent_store_unavailable"
+          ? "CONSENT_STORE_UNAVAILABLE"
+          : "IDENTITY_CONFLICT",
+    };
   }
 
 

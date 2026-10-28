@@ -32,8 +32,9 @@ export type CandidateUpgradeTag = (typeof CANDIDATE_UPGRADE_TAGS)[number];
 export const CANDIDATE_UPGRADE_LOCK_KEY = 8390042;
 
 /**
- * Journal `when` values in this repo stop at 1784000000042. A stamp above
- * this threshold was written with a wall clock, not the journal timestamp.
+ * Journal `when` values in this repo use the synthetic series through
+ * 1784000000043. A stamp above this threshold was written with a wall clock,
+ * not the journal timestamp.
  */
 export const WALL_CLOCK_CREATED_AT = 1_784_100_000_000;
 

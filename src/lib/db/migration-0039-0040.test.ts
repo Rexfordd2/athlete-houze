@@ -27,7 +27,10 @@ describe("migrations 0039 and 0040", () => {
     expect(journal.entries.find((entry) => entry.idx === 42)?.tag).toBe(
       "0042_additional_sport_catalog",
     );
-    expect(journal.entries.at(-1)?.idx).toBe(42);
+    expect(journal.entries.find((entry) => entry.idx === 43)?.tag).toBe(
+      "0043_partner_consent_grants",
+    );
+    expect(journal.entries.at(-1)?.idx).toBe(43);
   });
 
   it("does not backfill athlete scope or additional sports", () => {
@@ -40,6 +43,16 @@ describe("migrations 0039 and 0040", () => {
     expect(sports).not.toMatch(/\bINSERT\b/i);
     expect(sports).toMatch(/athlete_additional_sports/);
     expect(sports).not.toMatch(/\bUPDATE\b|\bSET\s+primary_sport\b/i);
+    const consent = read("src/db/migrations/0043_partner_consent_grants.sql");
+    const consentRollback = read("src/db/rollbacks/0043_partner_consent_grants.rollback.sql");
+    expect(consent).toMatch(/CREATE TABLE IF NOT EXISTS "partner_consent_grants"/);
+    expect(consent).not.toMatch(/\bUPDATE\b/i);
+    expect(consent).not.toMatch(/\bINSERT\b/i);
+    expect(consentRollback).toMatch(/DROP TABLE IF EXISTS "partner_consent_grants"/);
+    expect(consentRollback).toMatch(/0043 rollback refused/);
+    expect(consentRollback).toMatch(/RAISE EXCEPTION/);
+    expect(consentRollback).not.toMatch(/\bDELETE\b/i);
+    expect(consentRollback).not.toMatch(/\bTRUNCATE\b/i);
     const hardening = read("src/db/migrations/0003_sprint4_hardening.sql");
     expect(hardening).toMatch(/DROP DEFAULT/);
     expect(hardening).toMatch(/data_type = 'text'/);
@@ -59,4 +72,21 @@ describe("migrations 0039 and 0040", () => {
     expect(rollback).not.toMatch(/\bTRUNCATE\b/i);
     expect(rollback).not.toMatch(/\bUPDATE\b/i);
   });
+
+  it("refuses 0043 rollback after ANY partner-consent history is recorded", () => {
+    const rollback = read("src/db/rollbacks/0043_partner_consent_grants.rollback.sql");
+    const raiseAt = rollback.indexOf("RAISE EXCEPTION");
+    const dropAt = rollback.indexOf('DROP TABLE IF EXISTS "partner_consent_grants"');
+    const endAt = rollback.lastIndexOf("END $$");
+    expect(rollback).toMatch(/to_regclass\('public\.partner_consent_grants'\)/);
+    expect(rollback).toMatch(/LOCK TABLE "partner_consent_grants" IN ACCESS EXCLUSIVE MODE/);
+    expect(rollback).toMatch(/grant_count > 0/);
+    expect(rollback).toMatch(/including revoked grants/);
+    expect(rollback).toMatch(/0043 rollback refused/);
+    expect(raiseAt).toBeGreaterThan(-1);
+    expect(dropAt).toBeGreaterThan(raiseAt);
+    expect(endAt).toBeGreaterThan(dropAt);
+    expect(rollback).not.toMatch(/\bDELETE\b|\bTRUNCATE\b|\bUPDATE\b/);
+  });
+
 });

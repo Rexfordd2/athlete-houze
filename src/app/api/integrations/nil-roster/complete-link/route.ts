@@ -68,7 +68,9 @@ export async function POST(request: Request) {
         ? 409
         : result.errorCode === "CONNECT_CODE_EXPIRED"
           ? 410
-          : 400;
+          : result.errorCode === "CONSENT_STORE_UNAVAILABLE"
+            ? 503
+            : 400;
     return NextResponse.json({ error: result.errorCode, code: result.errorCode }, { status });
   }
 

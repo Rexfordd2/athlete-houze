@@ -24,7 +24,10 @@ import { loadTestingEnv } from "./authenticated-acceptance";
 let client: postgres.Sql | null = null;
 
 export function p3QaDatabaseFailure(databaseUrl: string | undefined): string | null {
-  return p3QaDatabaseUrlFailure(databaseUrl);
+  return p3QaDatabaseUrlFailure(databaseUrl, {
+    projectId: process.env.P3_QA_PROJECT_ID,
+    branchId: process.env.P3_QA_BRANCH_ID,
+  });
 }
 
 function sql(): postgres.Sql {

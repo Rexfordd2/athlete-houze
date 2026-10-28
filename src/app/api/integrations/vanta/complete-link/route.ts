@@ -37,7 +37,7 @@ export async function POST(request: Request) {
       { status: 401 },
     );
   }
-  if (auth.sourceScope !== "shared") {
+  if (auth.sourceScope !== "shared" && auth.sourceScope !== "vanta") {
     return NextResponse.json(
       { error: publicErrorMessage("AUTH_INVALID"), code: "AUTH_INVALID" },
       { status: 401 },
@@ -62,7 +62,9 @@ export async function POST(request: Request) {
         ? 409
         : result.errorCode === "CONNECT_CODE_EXPIRED"
           ? 410
-          : 400;
+          : result.errorCode === "CONSENT_STORE_UNAVAILABLE"
+            ? 503
+            : 400;
     return NextResponse.json({ error: result.errorCode, code: result.errorCode }, { status });
   }
 

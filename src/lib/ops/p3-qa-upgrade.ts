@@ -20,8 +20,15 @@ export const P3_QA_PROJECT_ID = "empty-mountain-92760238";
 export const P3_QA_BRANCH_ID = "br-jolly-king-b85xxdhs";
 /** Earlier empty branch. It is not the authorized target. */
 export const SUPERSEDED_P3_QA_BRANCH_ID = "br-snowy-mountain-b8n7w79a";
+/**
+ * Disposable child of the P3 QA branch. Migration 0043 was applied here.
+ * This identity is accepted by the browser-test gate only. It does not open
+ * the 0039–0042 upgrade applier.
+ */
+export const P3_QA_CONSENT_BRANCH_ID = "br-winter-moon-b8xptr0l";
+export const P3_QA_CONSENT_ENDPOINT_ID = "ep-little-breeze-b8agqznx";
 export const P3_QA_DATABASE = "athlete_houze_p3_qa";
-/** Neon endpoint for athlete_houze_p3_qa. The pooler host reduces to this id. */
+/** Neon endpoint for the parent athlete_houze_p3_qa branch. The pooler host reduces to this id. */
 export const P3_QA_ENDPOINT_ID = "ep-rapid-moon-b8fiiy1m";
 export const P3_QA_EXPECTED_JOURNAL_ROWS = 39;
 export const P3_QA_EXPECTED_PRIOR_HEAD = "0038_unified_operating_system";
@@ -35,12 +42,22 @@ export const P3_QA_UPGRADE_APPLY_AUTHORIZATION = "authorized_p3_qa_0039_0042";
 export const ARCHIVED_PREVIEW_PROJECT_ID = "broad-smoke-50912630";
 export const ARCHIVED_PREVIEW_DATABASE = "athlete_houze_football_beta_preview";
 export const ARCHIVED_PREVIEW_HOST_FAMILY = "ep-spring-base-atxgcqmq";
+
+export interface P3QaDatabaseIdentity {
+  projectId?: string | null;
+  branchId?: string | null;
+}
+
 /**
  * Fail closed before a browser writes. A local disposable database is allowed.
- * The archived football-beta preview and any other hosted database are not.
- * Connection strings are never included in the reason.
+ * Hosted acceptance allows the original P3 QA parent endpoint and the exact
+ * disposable consent child. Production, the archived preview, and every other
+ * Neon endpoint are refused. Connection strings are never included in the reason.
  */
-export function p3QaDatabaseUrlFailure(databaseUrl: string | undefined): string | null {
+export function p3QaDatabaseUrlFailure(
+  databaseUrl: string | undefined,
+  identity?: P3QaDatabaseIdentity,
+): string | null {
   const url = databaseUrl?.trim();
   if (!url) return "DATABASE_URL is not set for persistence probes";
   const target = classifyMigrationTarget(url);
@@ -48,6 +65,17 @@ export function p3QaDatabaseUrlFailure(databaseUrl: string | undefined): string 
   if (target.classification === "production") return "DATABASE_URL is production";
   if (target.classification === "local") return null;
   if (target.endpointId === P3_QA_ENDPOINT_ID && target.database === P3_QA_DATABASE) {
+    return null;
+  }
+  if (target.endpointId === P3_QA_CONSENT_ENDPOINT_ID) {
+    if (target.database !== P3_QA_DATABASE) {
+      return "DATABASE_URL database is not athlete_houze_p3_qa";
+    }
+    const projectId = identity?.projectId?.trim() ?? "";
+    const branchId = identity?.branchId?.trim() ?? "";
+    if (projectId !== P3_QA_PROJECT_ID || branchId !== P3_QA_CONSENT_BRANCH_ID) {
+      return "DATABASE_URL project or branch does not match empty-mountain-92760238 / br-winter-moon-b8xptr0l";
+    }
     return null;
   }
   if (

@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { loadClerkTestingEnv } from "./e2e/helpers/clerk-testing-env";
+import { loadClerkTestingEnv, loadPartnerConsentSigningEnv } from "./e2e/helpers/clerk-testing-env";
 import { enforceAuthenticatedE2ePreviewSafety } from "./src/lib/deployment/authenticated-e2e-safety";
 import { assertVercelAutomationBypassPresent } from "./src/lib/deployment/vercel-protection-bypass";
 import { p3QaBaseUrlFailure } from "./src/lib/ops/p3-qa-fixtures";
@@ -13,11 +13,15 @@ import {
  * football-beta worker and production apex are refused before a browser starts.
  */
 loadClerkTestingEnv();
+loadPartnerConsentSigningEnv();
 const baseFailure = p3QaBaseUrlFailure(process.env.PLAYWRIGHT_BASE_URL);
 if (baseFailure) {
   throw new Error(`P3 QA acceptance refused: ${baseFailure}`);
 }
-const databaseFailure = p3QaDatabaseUrlFailure(process.env.DATABASE_URL);
+const databaseFailure = p3QaDatabaseUrlFailure(process.env.DATABASE_URL, {
+  projectId: process.env.P3_QA_PROJECT_ID,
+  branchId: process.env.P3_QA_BRANCH_ID,
+});
 if (databaseFailure) {
   throw new Error(`P3 QA acceptance refused: ${databaseFailure}`);
 }

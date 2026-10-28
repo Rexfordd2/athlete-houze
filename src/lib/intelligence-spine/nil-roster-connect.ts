@@ -111,6 +111,7 @@ export async function completeNilRosterConnect(
         | "CONNECT_CODE_EXPIRED"
         | "CONNECT_CODE_USED"
         | "IDENTITY_CONFLICT"
+        | "CONSENT_STORE_UNAVAILABLE"
         | "CANARY_ID_NOT_ALLOWED";
     }
 > {
@@ -152,7 +153,13 @@ export async function completeNilRosterConnect(
     metadata: { enrollmentKind: "production" },
   });
   if (!linked.ok) {
-    return { ok: false, errorCode: "IDENTITY_CONFLICT" };
+    return {
+      ok: false,
+      errorCode:
+        linked.reason === "consent_store_unavailable"
+          ? "CONSENT_STORE_UNAVAILABLE"
+          : "IDENTITY_CONFLICT",
+    };
   }
 
   await db

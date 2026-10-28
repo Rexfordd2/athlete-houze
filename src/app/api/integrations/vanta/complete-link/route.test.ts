@@ -45,6 +45,7 @@ describe("POST /api/integrations/vanta/complete-link", () => {
     });
     process.env.APP_REPORT_HMAC_SECRET = SECRET;
     delete process.env.APP_REPORT_TOKEN;
+    delete process.env.APP_REPORT_HMAC_SECRET_VANTA;
   });
 
   afterEach(() => {

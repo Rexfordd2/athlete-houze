@@ -64,3 +64,25 @@ export function loadClerkTestingEnv(): void {
 export function clerkTestingEnvPathForDocs(): string {
   return "e2e/.env.clerk.testing.local";
 }
+
+/** Feature-branch signing only. Absent file keeps the original QA sender secret. */
+export const PARTNER_CONSENT_SIGNING_FILE = path.join(
+  REPO_ROOT,
+  "e2e",
+  ".env.partner-consent-signing.local",
+);
+
+const PARTNER_CONSENT_SIGNING_KEYS = ["APP_REPORT_HMAC_SECRET", "PARTNER_PAIRING_DISPLAY_KEY"] as const;
+
+/**
+ * Overrides only the feature Preview signing keys. The original QA file and
+ * Production credentials are not read or written here. Values are never logged.
+ */
+export function loadPartnerConsentSigningEnv(): void {
+  if (!existsSync(PARTNER_CONSENT_SIGNING_FILE)) return;
+  const saved = dotenv.parse(readFileSync(PARTNER_CONSENT_SIGNING_FILE));
+  for (const key of PARTNER_CONSENT_SIGNING_KEYS) {
+    const value = saved[key]?.trim();
+    if (value) process.env[key] = value;
+  }
+}

@@ -1,9 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
+import { athleteExternalIdentities, athletes } from "@/db/schema";
+import { readAuthoritativePartnerGrant } from "@/lib/integrations/partner-consent-store";
 import {
-  athleteExternalIdentities,
-  athletes,
-} from "@/db/schema";
+  readConsentGrant,
+  reconnectWouldResurrectRevokedGrant,
+} from "@/lib/integrations/partner-access";
 import type { SourceApp } from "./contract";
 
 export type IdentityResolution =
@@ -165,6 +167,21 @@ export async function linkExternalIdentity(
   return row ?? null;
 }
 
+/** A disconnected external id stays with its athlete. Moving it requires a separate transfer. */
+export function externalIdentityTransferAllowed(
+  existingAthleteId: string,
+  requestedAthleteId: string,
+): boolean {
+  return existingAthleteId === requestedAthleteId;
+}
+
+function metadataGrantBlocksReconnect(metadata: unknown, now: Date): boolean {
+  if (reconnectWouldResurrectRevokedGrant(metadata)) return true;
+  const grant = readConsentGrant(metadata);
+  if (!grant || grant.status !== "active") return false;
+  return new Date(grant.expiresAt).getTime() <= now.getTime();
+}
+
 export async function upsertConsentedIdentity(
   db: DbExecutor,
   input: {
@@ -178,7 +195,7 @@ export async function upsertConsentedIdentity(
   },
 ): Promise<
   | { ok: true; identityId: string; reconnected: boolean }
-  | { ok: false; reason: "athlete_id_mismatch" }
+  | { ok: false; reason: "athlete_id_mismatch" | "revoked_grant" | "consent_store_unavailable" }
 > {
   const existing = await db
     .select()
@@ -196,30 +213,35 @@ export async function upsertConsentedIdentity(
 
   const now = new Date();
   const backfillConsentedAt = input.backfillConsented ? now : null;
+  const lookup = await readAuthoritativePartnerGrant(db, input.athleteId, input.sourceApp);
+  if (!lookup.ok) return { ok: false, reason: "consent_store_unavailable" };
+  const grantBlocks =
+    lookup.recorded &&
+    (lookup.grant.status !== "active" ||
+      new Date(lookup.grant.expiresAt).getTime() <= now.getTime());
 
   if (existing[0]) {
-    const previouslyDisconnected =
-      existing[0].status === "disconnected" || existing[0].status === "revoked";
-    if (existing[0].athleteId !== input.athleteId) {
-      if (!previouslyDisconnected) {
-        await db
-          .update(athleteExternalIdentities)
-          .set({
-            status: "conflict",
-            conflictNote: `Connect attempt for athlete ${input.athleteId} conflicts with linked ${existing[0].athleteId}`,
-            updatedAt: now,
-          })
-          .where(eq(athleteExternalIdentities.id, existing[0].id));
-        return { ok: false, reason: "athlete_id_mismatch" };
-      }
+    if (!externalIdentityTransferAllowed(existing[0].athleteId, input.athleteId)) {
+      await db
+        .update(athleteExternalIdentities)
+        .set({
+          status: "conflict",
+          conflictNote: `Connect attempt for athlete ${input.athleteId} conflicts with linked ${existing[0].athleteId}`,
+          updatedAt: now,
+        })
+        .where(eq(athleteExternalIdentities.id, existing[0].id));
+      return { ok: false, reason: "athlete_id_mismatch" };
+    }
+    if (grantBlocks || metadataGrantBlocksReconnect(existing[0].metadata, now)) {
+      return { ok: false, reason: "revoked_grant" };
     }
 
     const reconnected =
-      previouslyDisconnected || existing[0].athleteId !== input.athleteId;
+      existing[0].status === "disconnected" || existing[0].status === "revoked";
     await db
       .update(athleteExternalIdentities)
       .set({
-        athleteId: input.athleteId,
+        athleteId: existing[0].athleteId,
         status: "linked",
         linkedBy: input.linkedBy,
         linkedByUserId: input.linkedByUserId ?? existing[0].linkedByUserId,
@@ -238,10 +260,12 @@ export async function upsertConsentedIdentity(
     return { ok: true, identityId: existing[0].id, reconnected };
   }
 
+  if (grantBlocks) return { ok: false, reason: "revoked_grant" };
   const inserted = await linkExternalIdentity(db, {
     ...input,
     consentedAt: now,
     backfillConsentedAt,
+    metadata: input.metadata ?? {},
   });
   if (!inserted) {
     return { ok: false, reason: "athlete_id_mismatch" };

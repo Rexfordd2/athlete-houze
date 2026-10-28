@@ -1,6 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import { appReports } from "@/db/schema";
+import { decidePartnerConsent } from "@/lib/integrations/partner-access";
+import { readAuthoritativePartnerGrant } from "@/lib/integrations/partner-consent-store";
 import { writeAppReportAudit } from "./audit";
 import {
   type AppReportInput,
@@ -173,8 +175,53 @@ export async function ingestAppReport(
   let processingStatus = "accepted";
 
   if (identity.status === "linked") {
-    identityStatus = "linked";
-    athleteId = identity.athleteId;
+    const lookup = await readAuthoritativePartnerGrant(db, identity.athleteId, data.sourceApp);
+    if (!lookup.ok) {
+      await writeAppReportAudit(db, {
+        outcome: "rejected",
+        sourceApp: data.sourceApp,
+        eventId: data.eventId,
+        idempotencyKey: data.idempotencyKey,
+        athleteId: null,
+        externalAthleteId: data.externalAthleteId,
+        errorCode: "CONSENT_STORE_UNAVAILABLE",
+        requestId: opts.requestId,
+      });
+      recordIngestLatency(Date.now() - started);
+      return { status: "rejected", errorCode: "CONSENT_STORE_UNAVAILABLE" };
+    }
+    const consent = decidePartnerConsent({
+      grant: lookup.recorded ? lookup.grant : null,
+      grantRecorded: lookup.recorded,
+      resolvedAthleteId: identity.athleteId,
+      sourceApp: data.sourceApp,
+      eventType: data.eventType,
+      occurredAt: data.occurredAt,
+      payload: data.payload,
+      now: new Date(),
+    });
+    if (consent.action === "reject" && consent.reason === "private_material") {
+      await writeAppReportAudit(db, {
+        outcome: "rejected",
+        sourceApp: data.sourceApp,
+        eventId: data.eventId,
+        idempotencyKey: data.idempotencyKey,
+        athleteId: null,
+        externalAthleteId: data.externalAthleteId,
+        errorCode: "PRIVATE_MATERIAL",
+        requestId: opts.requestId,
+      });
+      recordIngestLatency(Date.now() - started);
+      return { status: "rejected", errorCode: "PRIVATE_MATERIAL" };
+    }
+    if (consent.action === "reject") {
+      identityStatus = "consent_rejected";
+      processingStatus = "consent_rejected";
+      recordIntelligenceMetric("events_quarantined");
+    } else {
+      identityStatus = "linked";
+      athleteId = identity.athleteId;
+    }
   } else if (identity.status === "conflict") {
     identityStatus = "conflict";
     // Quarantine: retained for operator review, never projected as linked truth.
