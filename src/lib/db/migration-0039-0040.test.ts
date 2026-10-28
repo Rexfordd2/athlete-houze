@@ -27,7 +27,10 @@ describe("migrations 0039 and 0040", () => {
     expect(journal.entries.find((entry) => entry.idx === 42)?.tag).toBe(
       "0042_additional_sport_catalog",
     );
-    expect(journal.entries.at(-1)?.idx).toBe(42);
+    expect(journal.entries.find((entry) => entry.idx === 43)?.tag).toBe(
+      "0043_partner_consent_grants",
+    );
+    expect(journal.entries.at(-1)?.idx).toBe(43);
   });
 
   it("does not backfill athlete scope or additional sports", () => {
@@ -40,6 +43,13 @@ describe("migrations 0039 and 0040", () => {
     expect(sports).not.toMatch(/\bINSERT\b/i);
     expect(sports).toMatch(/athlete_additional_sports/);
     expect(sports).not.toMatch(/\bUPDATE\b|\bSET\s+primary_sport\b/i);
+    const consent = read("src/db/migrations/0043_partner_consent_grants.sql");
+    const consentRollback = read("src/db/rollbacks/0043_partner_consent_grants.rollback.sql");
+    expect(consent).toMatch(/CREATE TABLE IF NOT EXISTS "partner_consent_grants"/);
+    expect(consent).not.toMatch(/\bUPDATE\b/i);
+    expect(consent).not.toMatch(/\bINSERT\b/i);
+    expect(consentRollback).toMatch(/DROP TABLE IF EXISTS "partner_consent_grants"/);
+    expect(consentRollback).not.toMatch(/\bDELETE\b/i);
     const hardening = read("src/db/migrations/0003_sprint4_hardening.sql");
     expect(hardening).toMatch(/DROP DEFAULT/);
     expect(hardening).toMatch(/data_type = 'text'/);

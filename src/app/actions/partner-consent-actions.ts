@@ -1,19 +1,24 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db/client";
-import { athleteExternalIdentities, reviewEvents } from "@/db/schema";
 import { canWriteAthleteResource } from "@/lib/auth/athlete-authorization";
 import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
 import { disconnectExternalIdentity } from "@/lib/intelligence-spine/identity";
+import { createNilRosterConnectIntent } from "@/lib/intelligence-spine/nil-roster-connect";
+import { createVantaConnectIntent } from "@/lib/intelligence-spine/vanta-connect";
 import {
+  PARTNER_PAIRING_COOKIE,
+  approvedPartner,
   buildConsentGrant,
-  readConsentGrant,
-  revokeConsentGrant,
 } from "@/lib/integrations/partner-access";
+import {
+  revokePartnerGrant,
+  savePartnerGrant,
+} from "@/lib/integrations/partner-consent-store";
 
 async function consentActor() {
   const access = await requirePageAthleteAccess({ resource: "journey" });
@@ -23,8 +28,33 @@ async function consentActor() {
   return access;
 }
 
+async function rememberPairingCode(code: string, sourceApp: string, expiresAt: string) {
+  const jar = await cookies();
+  jar.set(PARTNER_PAIRING_COOKIE, JSON.stringify({ code, sourceApp, expiresAt }), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/dashboard/connected-apps",
+    maxAge: 15 * 60,
+  });
+}
+
+async function issuePairingCode(sourceApp: string, athleteId: string, createdByUserId: string) {
+  if (!approvedPartner(sourceApp)) return null;
+  if (sourceApp === "vanta") {
+    return createVantaConnectIntent(db, { athleteId, createdByUserId });
+  }
+  if (sourceApp === "nil_roster") {
+    return createNilRosterConnectIntent(db, { athleteId, createdByUserId });
+  }
+  return null;
+}
+
 export async function grantPartnerConnection(formData: FormData): Promise<void> {
   const access = await consentActor();
+  if (String(formData.get("confirmConsent") ?? "") !== "yes") {
+    redirect("/dashboard/connected-apps?consent=confirm_required");
+  }
   const backfillRaw = formData.get("historicalBackfill");
   const built = buildConsentGrant({
     grantId: randomUUID(),
@@ -39,101 +69,51 @@ export async function grantPartnerConnection(formData: FormData): Promise<void> 
   });
   if (!built.ok) redirect(`/dashboard/connected-apps?consent=${built.reason}`);
 
-  await db.insert(reviewEvents).values({
-    entityType: "partner_consent",
-    entityId: built.grant.grantId,
-    athleteId: access.athleteId,
-    eventType: "partner_granted",
-    reason: built.grant.purpose,
-    reviewerLabel: access.relationship.relationshipType,
-    metadata: { consentGrant: built.grant },
+  const saved = await savePartnerGrant(db, {
+    grant: built.grant,
+    createdByUserId: access.user.id,
   });
-  const rows = await db
-    .select()
-    .from(athleteExternalIdentities)
-    .where(
-      and(
-        eq(athleteExternalIdentities.athleteId, access.athleteId),
-        eq(athleteExternalIdentities.sourceApp, built.grant.sourceApp),
-      ),
-    );
-  for (const row of rows) {
-    await db
-      .update(athleteExternalIdentities)
-      .set({
-        metadata: { ...(row.metadata ?? {}), consentGrant: built.grant },
-        consentedAt: new Date(built.grant.consentedAt),
-        backfillConsentedAt: built.grant.historicalBackfill ? new Date(built.grant.consentedAt) : row.backfillConsentedAt,
-        updatedAt: new Date(),
-      })
-      .where(eq(athleteExternalIdentities.id, row.id));
+  if (!saved.ok) redirect("/dashboard/connected-apps?consent=unavailable");
+
+  let pairing: { code: string; expiresAt: string } | null = null;
+  try {
+    pairing = await issuePairingCode(built.grant.sourceApp, access.athleteId, access.user.id);
+    if (pairing) await rememberPairingCode(pairing.code, built.grant.sourceApp, pairing.expiresAt);
+  } catch {
+    revalidatePath("/dashboard/connected-apps");
+    redirect("/dashboard/connected-apps?consent=saved_pairing_failed");
   }
   revalidatePath("/dashboard/connected-apps");
-  redirect("/dashboard/connected-apps?consent=saved");
+  redirect(
+    pairing
+      ? "/dashboard/connected-apps?consent=saved"
+      : "/dashboard/connected-apps?consent=saved_without_pairing",
+  );
 }
 
 export async function revokePartnerConnection(formData: FormData): Promise<void> {
   const access = await consentActor();
   const sourceApp = String(formData.get("sourceApp") ?? "");
-  const rows = await db
-    .select()
-    .from(athleteExternalIdentities)
-    .where(
-      and(
-        eq(athleteExternalIdentities.athleteId, access.athleteId),
-        eq(athleteExternalIdentities.sourceApp, sourceApp),
-      ),
-    );
-  const now = new Date();
-  let revoked = false;
-  const revokeOne = async (current: NonNullable<ReturnType<typeof readConsentGrant>>) => {
-    if (current.status === "revoked" || current.sourceApp !== sourceApp) return;
-    const grant = revokeConsentGrant(current, now);
-    await db.insert(reviewEvents).values({
-      entityType: "partner_consent",
-      entityId: grant.grantId,
-      athleteId: access.athleteId,
-      eventType: "partner_revoked",
-      reason: "Athlete or guardian revoked partner access",
-      reviewerLabel: access.relationship.relationshipType,
-      metadata: { consentGrant: grant },
-    });
-    revoked = true;
-  };
-  for (const row of rows) {
-    const current = readConsentGrant(row.metadata);
-    if (!current) continue;
-    await db
-      .update(athleteExternalIdentities)
-      .set({
-        metadata: { ...(row.metadata ?? {}), consentGrant: revokeConsentGrant(current, now) },
-        updatedAt: now,
-      })
-      .where(eq(athleteExternalIdentities.id, row.id));
-    await revokeOne(current);
+  if (!approvedPartner(sourceApp)) redirect("/dashboard/connected-apps?consent=provider_not_approved");
+  const revoked = await revokePartnerGrant(db, {
+    athleteId: access.athleteId,
+    sourceApp,
+    now: new Date(),
+  });
+  if (!revoked.ok && revoked.reason === "unavailable") {
+    redirect("/dashboard/connected-apps?consent=unavailable");
   }
-  if (!revoked) {
-    const audits = await db
-      .select({ metadata: reviewEvents.metadata })
-      .from(reviewEvents)
-      .where(
-        and(
-          eq(reviewEvents.athleteId, access.athleteId),
-          eq(reviewEvents.entityType, "partner_consent"),
-        ),
-      )
-      .limit(12);
-    for (const audit of audits) {
-      const current = readConsentGrant(audit.metadata);
-      if (current?.sourceApp === sourceApp && current.status === "active") {
-        await revokeOne(current);
-        break;
-      }
+  if (!revoked.ok && revoked.reason === "conflict") {
+    redirect("/dashboard/connected-apps?consent=conflict");
+  }
+  if (revoked.ok) {
+    try {
+      await disconnectExternalIdentity(db, { athleteId: access.athleteId, sourceApp });
+    } catch {
+      revalidatePath("/dashboard/connected-apps");
+      redirect("/dashboard/connected-apps?consent=revoked");
     }
   }
-  if (revoked) {
-    await disconnectExternalIdentity(db, { athleteId: access.athleteId, sourceApp });
-  }
   revalidatePath("/dashboard/connected-apps");
-  redirect(`/dashboard/connected-apps?consent=${revoked ? "revoked" : "nothing"}`);
+  redirect(`/dashboard/connected-apps?consent=${revoked.ok ? "revoked" : "nothing"}`);
 }

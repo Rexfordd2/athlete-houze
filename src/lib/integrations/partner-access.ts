@@ -72,6 +72,18 @@ export type ConsentGrant = {
   revokedAt: string | null;
 };
 
+export const PARTNER_PAIRING_COOKIE = "ah_partner_pairing";
+
+const GRANDFATHERED_PARTNER_SOURCES = new Set<string>(["nil_roster", "vanta"]);
+
+/** Date-only consent input is the UTC calendar day, through 23:59:59.999Z. */
+export function utcExpirationFromDateInput(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const expires = new Date(`${value}T23:59:59.999Z`);
+  if (Number.isNaN(expires.getTime())) return null;
+  return expires.toISOString();
+}
+
 export type ConsentDecision =
   | { action: "legacy" }
   | { action: "accept"; grantId: string }
@@ -175,7 +187,10 @@ export function buildConsentGrant(input: {
       categories.push(category as PartnerEvidenceType);
     }
   }
-  const expires = new Date(input.expiresAt);
+  const expiresIso = /^\d{4}-\d{2}-\d{2}$/.test(input.expiresAt)
+    ? utcExpirationFromDateInput(input.expiresAt)
+    : input.expiresAt;
+  const expires = new Date(expiresIso ?? "");
   if (Number.isNaN(expires.getTime()) || expires.getTime() <= input.now.getTime()) {
     return { ok: false, reason: "expiration_required" };
   }
@@ -230,15 +245,24 @@ function payloadHasPrivateMaterial(payload: unknown): boolean {
 }
 
 export function decidePartnerConsent(input: {
-  metadata: unknown;
+  grant: ConsentGrant | null;
+  grantRecorded: boolean;
+  resolvedAthleteId: string;
+  sourceApp: string;
   eventType: string;
   occurredAt: string;
   payload: unknown;
   now: Date;
 }): ConsentDecision {
-  const grant = readConsentGrant(input.metadata);
-  if (!grant) return { action: "legacy" };
-  if (grant.status === "revoked") return { action: "reject", reason: "consent_revoked" };
+  if (!input.grantRecorded) {
+    if (GRANDFATHERED_PARTNER_SOURCES.has(input.sourceApp)) return { action: "legacy" };
+    return { action: "reject", reason: "consent_required" };
+  }
+  const grant = input.grant;
+  if (!grant || grant.version !== 1) return { action: "reject", reason: "consent_invalid" };
+  if (grant.athleteId !== input.resolvedAthleteId) return { action: "reject", reason: "athlete_mismatch" };
+  if (grant.sourceApp !== input.sourceApp) return { action: "reject", reason: "provider_mismatch" };
+  if (grant.status !== "active") return { action: "reject", reason: "consent_revoked" };
   if (new Date(grant.expiresAt).getTime() <= input.now.getTime()) {
     return { action: "reject", reason: "consent_expired" };
   }

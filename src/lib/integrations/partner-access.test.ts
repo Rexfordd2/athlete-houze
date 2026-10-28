@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
-import { signAppReportBody } from "@/lib/intelligence-spine/auth";
+import {
+  authenticateAppReportRequest,
+  signAppReportBody,
+} from "@/lib/intelligence-spine/auth";
+import { canWriteAthleteResource } from "@/lib/auth/athlete-authorization";
+import type { AthleteUserRelationshipRow } from "@/db/schema";
+import { externalIdentityTransferAllowed } from "@/lib/intelligence-spine/identity";
 import {
   approvedPartner,
   buildConsentGrant,
@@ -12,8 +18,10 @@ import {
   registerApprovedProvider,
   revokeConsentGrant,
   separatePartnerApproval,
+  utcExpirationFromDateInput,
   type ConsentGrant,
 } from "./partner-access";
+import { authoritativeGrantRow, nextGrantVersion } from "./partner-consent-store";
 
 const now = new Date("2026-10-27T18:00:00.000Z");
 const athleteA = "11111111-1111-4111-8111-111111111111";
@@ -100,7 +108,10 @@ describe("consent-scoped partner access", () => {
   it("accepts a signed category only for the granted athlete", () => {
     const active = grant();
     expect(decidePartnerConsent({
-      metadata: { consentGrant: active },
+      grant: active,
+      grantRecorded: true,
+      resolvedAthleteId: athleteA,
+      sourceApp: "nil_roster",
       eventType: "nil.opportunity.updated",
       occurredAt: "2026-10-27T19:00:00.000Z",
       payload: { opportunityId: "synthetic" },
@@ -108,14 +119,37 @@ describe("consent-scoped partner access", () => {
     })).toEqual({ action: "accept", grantId: active.grantId });
   });
 
-  it("leaves identities without a grant on the existing sender path", () => {
+  it("leaves grandfathered senders without a recorded grant on the existing path", () => {
     expect(decidePartnerConsent({
-      metadata: {},
+      grant: null,
+      grantRecorded: false,
+      resolvedAthleteId: athleteA,
+      sourceApp: "nil_roster",
       eventType: "nil.opportunity.updated",
       occurredAt: "2026-10-27T19:00:00.000Z",
       payload: {},
       now,
     })).toEqual({ action: "legacy" });
+    expect(decidePartnerConsent({
+      grant: null,
+      grantRecorded: false,
+      resolvedAthleteId: athleteA,
+      sourceApp: "vanta",
+      eventType: "performance.assessment.completed",
+      occurredAt: "2026-10-27T19:00:00.000Z",
+      payload: {},
+      now,
+    })).toEqual({ action: "legacy" });
+    expect(decidePartnerConsent({
+      grant: null,
+      grantRecorded: false,
+      resolvedAthleteId: athleteA,
+      sourceApp: "gamespeed",
+      eventType: "gamespeed.round.completed",
+      occurredAt: "2026-10-27T19:00:00.000Z",
+      payload: {},
+      now,
+    })).toEqual({ action: "reject", reason: "consent_required" });
   });
 
   it("uses a provider secret and does not hand the shared secret to an unknown partner", () => {
@@ -135,7 +169,10 @@ describe("consent-scoped partner access", () => {
 
   it("rejects an evidence category the athlete did not select", () => {
     expect(decidePartnerConsent({
-      metadata: { consentGrant: grant() },
+      grant: grant(),
+      grantRecorded: true,
+      resolvedAthleteId: athleteA,
+      sourceApp: "nil_roster",
       eventType: "performance.assessment.completed",
       occurredAt: "2026-10-27T19:00:00.000Z",
       payload: { score: 1 },
@@ -146,7 +183,10 @@ describe("consent-scoped partner access", () => {
   it("stops new reports after revocation and does not resurrect the grant", () => {
     const revoked = revokeConsentGrant(grant(), now);
     expect(decidePartnerConsent({
-      metadata: { consentGrant: revoked },
+      grant: revoked,
+      grantRecorded: true,
+      resolvedAthleteId: athleteA,
+      sourceApp: "nil_roster",
       eventType: "nil.opportunity.updated",
       occurredAt: "2026-10-27T19:00:00.000Z",
       payload: {},
@@ -159,7 +199,10 @@ describe("consent-scoped partner access", () => {
   it("fails closed when the grant is past its expiration", () => {
     const expired = grant({ expiresAt: "2026-10-27T17:00:00.000Z" });
     expect(decidePartnerConsent({
-      metadata: { consentGrant: expired },
+      grant: expired,
+      grantRecorded: true,
+      resolvedAthleteId: athleteA,
+      sourceApp: "nil_roster",
       eventType: "nil.opportunity.updated",
       occurredAt: "2026-10-27T16:00:00.000Z",
       payload: {},
@@ -197,7 +240,10 @@ describe("consent-scoped partner access", () => {
 
   it("rejects private medical, conversation, camera, and deal material", () => {
     expect(decidePartnerConsent({
-      metadata: { consentGrant: grant() },
+      grant: grant(),
+      grantRecorded: true,
+      resolvedAthleteId: athleteA,
+      sourceApp: "nil_roster",
       eventType: "nil.opportunity.updated",
       occurredAt: "2026-10-27T19:00:00.000Z",
       payload: { journal: "private note", scholarship: "prediction" },
@@ -207,7 +253,10 @@ describe("consent-scoped partner access", () => {
 
   it("does not import history when backfill was declined", () => {
     expect(decidePartnerConsent({
-      metadata: { consentGrant: grant({ historicalBackfill: false }) },
+      grant: grant({ historicalBackfill: false }),
+      grantRecorded: true,
+      resolvedAthleteId: athleteA,
+      sourceApp: "nil_roster",
       eventType: "nil.opportunity.updated",
       occurredAt: "2026-10-01T18:00:00.000Z",
       payload: {},
@@ -220,5 +269,116 @@ describe("consent-scoped partner access", () => {
     expect(active).not.toHaveProperty("priceCents");
     expect(active).not.toHaveProperty("outreach");
     expect(active).not.toHaveProperty("entitlement");
+  });
+
+  it("stores a date-only expiration as the UTC end of that day", () => {
+    expect(utcExpirationFromDateInput("2026-11-27")).toBe("2026-11-27T23:59:59.999Z");
+    const built = buildConsentGrant({
+      grantId: grant().grantId,
+      sourceApp: "nil_roster",
+      selectedAthleteId: athleteA,
+      requestedAthleteId: athleteA,
+      evidenceCategories: ["verified_recruiting_activity"],
+      purpose: "Share recruiting interest with the selected athlete's roster.",
+      expiresAt: "2026-11-27",
+      historicalBackfill: false,
+      now,
+    });
+    expect(built.ok && built.grant.expiresAt).toBe("2026-11-27T23:59:59.999Z");
+  });
+
+  it("uses the highest grant version and does not move a disconnected identity", () => {
+    const older = { version: 1, status: "active" as const };
+    const newer = { version: 3, status: "revoked" as const };
+    expect(authoritativeGrantRow([older, newer, { version: 2, status: "active" }])).toEqual(newer);
+    expect(nextGrantVersion([older, newer])).toBe(4);
+    expect(nextGrantVersion([older])).toBe(2);
+    expect(nextGrantVersion([])).toBe(1);
+    expect(externalIdentityTransferAllowed(athleteA, athleteB)).toBe(false);
+    expect(externalIdentityTransferAllowed(athleteA, athleteA)).toBe(true);
+  });
+
+  it("refuses another athlete, another provider, and a revoked grant's legacy fallback", () => {
+    const active = grant();
+    expect(decidePartnerConsent({
+      grant: active,
+      grantRecorded: true,
+      resolvedAthleteId: athleteB,
+      sourceApp: "nil_roster",
+      eventType: "nil.opportunity.updated",
+      occurredAt: "2026-10-27T19:00:00.000Z",
+      payload: {},
+      now,
+    })).toEqual({ action: "reject", reason: "athlete_mismatch" });
+    expect(decidePartnerConsent({
+      grant: active,
+      grantRecorded: true,
+      resolvedAthleteId: athleteA,
+      sourceApp: "vanta",
+      eventType: "nil.opportunity.updated",
+      occurredAt: "2026-10-27T19:00:00.000Z",
+      payload: {},
+      now,
+    })).toEqual({ action: "reject", reason: "provider_mismatch" });
+    expect(decidePartnerConsent({
+      grant: revokeConsentGrant(active, now),
+      grantRecorded: true,
+      resolvedAthleteId: athleteA,
+      sourceApp: "nil_roster",
+      eventType: "nil.opportunity.updated",
+      occurredAt: "2026-10-27T19:00:00.000Z",
+      payload: {},
+      now,
+    }).action).not.toBe("legacy");
+  });
+
+  it("rejects a forged signature when the Vanta secret is configured", () => {
+    const body = "{}";
+    const stamped = Math.floor(now.getTime() / 1000);
+    const previous = process.env.APP_REPORT_HMAC_SECRET;
+    const previousVanta = process.env.APP_REPORT_HMAC_SECRET_VANTA;
+    process.env.APP_REPORT_HMAC_SECRET = "shared-secret";
+    process.env.APP_REPORT_HMAC_SECRET_VANTA = "vanta-only-secret";
+    const forged = authenticateAppReportRequest({
+      authorizationHeader: null,
+      signatureHeader: `sha256=${signAppReportBody(body, stamped, "shared-secret")}`,
+      timestampHeader: String(stamped),
+      rawBody: body,
+      sourceHeader: "vanta",
+      nowMs: now.getTime(),
+    });
+    const genuine = authenticateAppReportRequest({
+      authorizationHeader: null,
+      signatureHeader: `sha256=${signAppReportBody(body, stamped, "vanta-only-secret")}`,
+      timestampHeader: String(stamped),
+      rawBody: body,
+      sourceHeader: "vanta",
+      nowMs: now.getTime(),
+    });
+    const omitted = authenticateAppReportRequest({
+      authorizationHeader: null,
+      signatureHeader: `sha256=${signAppReportBody(body, stamped, "shared-secret")}`,
+      timestampHeader: String(stamped),
+      rawBody: body,
+      nowMs: now.getTime(),
+    });
+    if (previous === undefined) delete process.env.APP_REPORT_HMAC_SECRET;
+    else process.env.APP_REPORT_HMAC_SECRET = previous;
+    if (previousVanta === undefined) delete process.env.APP_REPORT_HMAC_SECRET_VANTA;
+    else process.env.APP_REPORT_HMAC_SECRET_VANTA = previousVanta;
+    expect(forged).toMatchObject({ ok: false, errorCode: "AUTH_INVALID" });
+    expect(genuine).toMatchObject({ ok: true, sourceScope: "vanta" });
+    expect(omitted).toMatchObject({ ok: true, sourceScope: "shared" });
+  });
+
+  it("keeps a revoked coach from writing consent", () => {
+    const coach = {
+      status: "revoked",
+      revokedAt: now,
+      relationshipType: "coach",
+      permissionScope: { read: ["coach_relevant"], write: ["consent"] },
+    } as AthleteUserRelationshipRow;
+    expect(canWriteAthleteResource(coach, "consent")).toBe(false);
+    expect(canWriteAthleteResource({ ...coach, status: "active", revokedAt: null }, "consent")).toBe(false);
   });
 });
