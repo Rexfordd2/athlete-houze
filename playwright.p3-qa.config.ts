@@ -17,7 +17,10 @@ const baseFailure = p3QaBaseUrlFailure(process.env.PLAYWRIGHT_BASE_URL);
 if (baseFailure) {
   throw new Error(`P3 QA acceptance refused: ${baseFailure}`);
 }
-const databaseFailure = p3QaDatabaseUrlFailure(process.env.DATABASE_URL);
+const databaseFailure = p3QaDatabaseUrlFailure(process.env.DATABASE_URL, {
+  projectId: process.env.P3_QA_PROJECT_ID,
+  branchId: process.env.P3_QA_BRANCH_ID,
+});
 if (databaseFailure) {
   throw new Error(`P3 QA acceptance refused: ${databaseFailure}`);
 }

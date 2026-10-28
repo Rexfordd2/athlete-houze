@@ -8,6 +8,8 @@ import {
 import {
   P3_QA_BRANCH_ID,
   type P3QaAccessInput,
+  P3_QA_CONSENT_BRANCH_ID,
+  P3_QA_CONSENT_ENDPOINT_ID,
   P3_QA_DATABASE,
   P3_QA_ENDPOINT_ID,
   P3_QA_NON_PRODUCTION_ASSERTION,
@@ -267,6 +269,42 @@ describe("P3 QA acceptance fixtures", () => {
         `postgresql://qa:pw@${P3_QA_ENDPOINT_ID}-pooler.c-14.us-east-1.aws.neon.tech/${P3_QA_DATABASE}`,
       ),
     ).toBeNull();
+    const consentUrl = `postgresql://qa:pw@${P3_QA_CONSENT_ENDPOINT_ID}-pooler.c-14.us-east-1.aws.neon.tech/${P3_QA_DATABASE}`;
+    const consentDirect = `postgresql://qa:pw@${P3_QA_CONSENT_ENDPOINT_ID}.c-14.us-east-1.aws.neon.tech/${P3_QA_DATABASE}`;
+    const consentIdentity = { projectId: P3_QA_PROJECT_ID, branchId: P3_QA_CONSENT_BRANCH_ID };
+    expect(p3QaDatabaseUrlFailure(consentUrl, consentIdentity)).toBeNull();
+    expect(p3QaDatabaseUrlFailure(consentDirect, consentIdentity)).toBeNull();
+    expect(p3QaDatabaseUrlFailure(consentUrl)).toMatch(/br-winter-moon-b8xptr0l/);
+    expect(
+      p3QaDatabaseUrlFailure(consentUrl, { projectId: P3_QA_PROJECT_ID, branchId: P3_QA_BRANCH_ID }),
+    ).toMatch(/br-winter-moon-b8xptr0l/);
+    expect(
+      p3QaDatabaseUrlFailure(
+        `postgresql://qa:pw@${P3_QA_CONSENT_ENDPOINT_ID}.c-14.us-east-1.aws.neon.tech/neondb`,
+        consentIdentity,
+      ),
+    ).toMatch(/athlete_houze_p3_qa/);
+    expect(
+      p3QaDatabaseUrlFailure(
+        "postgresql://qa:pw@ep-other-branch-b8zzzzzz.c-14.us-east-1.aws.neon.tech/athlete_houze_p3_qa",
+        consentIdentity,
+      ),
+    ).toMatch(/verified P3 QA branch/);
+    expect(
+      p3QaDatabaseUrlFailure(
+        "postgresql://qa:pw@ep-rough-shadow-adoal8x9.c-2.us-east-1.aws.neon.tech/neondb",
+        consentIdentity,
+      ),
+    ).toMatch(/production/);
+    expect(decideP3QaAccess({
+      host: `${P3_QA_CONSENT_ENDPOINT_ID}.c-14.us-east-1.aws.neon.tech`,
+      database: P3_QA_DATABASE,
+      projectId: P3_QA_PROJECT_ID,
+      branchId: P3_QA_CONSENT_BRANCH_ID,
+      assertion: P3_QA_NON_PRODUCTION_ASSERTION,
+      applyRequested: true,
+      applyAuthorization: P3_QA_UPGRADE_APPLY_AUTHORIZATION,
+    }).apply).toBe(false);
     expect(p3QaDatabaseUrlFailure("postgresql://qa:pw@127.0.0.1:5432/athlete_houze_test")).toBeNull();
 
     const senders = certifyP3QaSenders({});
