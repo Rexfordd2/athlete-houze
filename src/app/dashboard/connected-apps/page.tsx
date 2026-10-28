@@ -1,11 +1,16 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
 import { db, withDbTimeout } from "@/db/client";
+import { athleteExternalIdentities } from "@/db/schema";
 import { RetrySurfaceButton } from "@/components/athlete-houze/RetrySurfaceButton";
+import { PartnerConsentControls } from "@/components/dashboard/PartnerConsentForm";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
+import { canWriteAthleteResource } from "@/lib/auth/athlete-authorization";
 import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
 import { loadGraphSourcesTab } from "@/lib/athlete-graph/load-graph-sources";
 import { graphConnectionPhrase } from "@/lib/integrations/inventory";
+import { approvedPartner, readConsentGrant } from "@/lib/integrations/partner-access";
 import { PARTNER_VERTICALS } from "@/lib/integrations/partner-onboarding";
 
 export const dynamic = "force-dynamic";
@@ -22,9 +27,37 @@ const INTERNAL_SOURCES = new Set([
  * as Graph Sources. No generic connect endpoint, token, or raw source record
  * is exposed, and a planned app is never presented as Connected.
  */
-export default async function ConnectedAppsPage() {
+const CONSENT_NOTES: Record<string, string> = {
+  saved: "Consent was saved for this athlete. Pairing still uses a one-time code. Approval alone does not open an API.",
+  revoked: "Access was revoked. New reports from that partner will not attach to this athlete.",
+  authority: "This account cannot grant consent for the selected athlete.",
+  nothing: "There was no active consent grant to revoke.",
+};
+
+export default async function ConnectedAppsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ consent?: string }>;
+}) {
   const access = await requirePageAthleteAccess({ resource: "journey" });
   if (access.athleteId === DEMO_ATHLETE_ID) redirect("/dashboard/access-denied");
+  const consentNote = CONSENT_NOTES[(await searchParams).consent ?? ""] ?? null;
+  const canConsent = canWriteAthleteResource(access.relationship, "consent");
+  const identities = await withDbTimeout(
+    db
+      .select({
+        sourceApp: athleteExternalIdentities.sourceApp,
+        metadata: athleteExternalIdentities.metadata,
+      })
+      .from(athleteExternalIdentities)
+      .where(eq(athleteExternalIdentities.athleteId, access.athleteId)),
+    8_000,
+    "connected apps consent",
+  ).catch(() => []);
+  const grantFor = (sourceApp: string) => {
+    const row = identities.find((identity) => identity.sourceApp === sourceApp);
+    return readConsentGrant(row?.metadata);
+  };
 
   const state = await withDbTimeout(
     loadGraphSourcesTab(db, access.athleteId),
@@ -58,6 +91,9 @@ export default async function ConnectedAppsPage() {
           training, analytics, and team-management apps do their own work.
           A code integration, pairing alone, or synthetic test never makes a source Connected.
         </p>
+        {consentNote ? (
+          <p role="status" className="text-sm text-white/80">{consentNote}</p>
+        ) : null}
         <Link
           href="/dashboard/athlete-graph?tab=sources"
           className="inline-flex min-h-11 items-center text-sm text-gold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
@@ -108,13 +144,15 @@ export default async function ConnectedAppsPage() {
                   Data scope: {source.availableData.join(", ")}
                 </p>
               ) : null}
-              {source.source === "vanta" || source.source === "nil_roster" ? (
-                <Link
-                  href="/dashboard/intelligence?tab=evidence"
-                  className="inline-flex min-h-11 items-center text-sm text-gold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-                >
-                  Review pairing and consent
-                </Link>
+              {approvedPartner(source.source) ? (
+                <PartnerConsentControls
+                  sourceApp={source.source}
+                  product={source.product}
+                  athleteId={access.athleteId}
+                  evidence={approvedPartner(source.source)?.evidence ?? []}
+                  grant={grantFor(source.source)}
+                  canConsent={canConsent}
+                />
               ) : (
                 <p className="text-xs text-muted">
                   No self-service connection is available here yet.

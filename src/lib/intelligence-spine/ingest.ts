@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
-import { appReports } from "@/db/schema";
+import { appReports, athleteExternalIdentities } from "@/db/schema";
+import { decidePartnerConsent } from "@/lib/integrations/partner-access";
 import { writeAppReportAudit } from "./audit";
 import {
   type AppReportInput,
@@ -173,8 +174,40 @@ export async function ingestAppReport(
   let processingStatus = "accepted";
 
   if (identity.status === "linked") {
-    identityStatus = "linked";
-    athleteId = identity.athleteId;
+    const [identityRow] = await db
+      .select({ metadata: athleteExternalIdentities.metadata })
+      .from(athleteExternalIdentities)
+      .where(eq(athleteExternalIdentities.id, identity.identityId))
+      .limit(1);
+    const consent = decidePartnerConsent({
+      metadata: identityRow?.metadata,
+      eventType: data.eventType,
+      occurredAt: data.occurredAt,
+      payload: data.payload,
+      now: new Date(),
+    });
+    if (consent.action === "reject" && consent.reason === "private_material") {
+      await writeAppReportAudit(db, {
+        outcome: "rejected",
+        sourceApp: data.sourceApp,
+        eventId: data.eventId,
+        idempotencyKey: data.idempotencyKey,
+        athleteId: null,
+        externalAthleteId: data.externalAthleteId,
+        errorCode: "PRIVATE_MATERIAL",
+        requestId: opts.requestId,
+      });
+      recordIngestLatency(Date.now() - started);
+      return { status: "rejected", errorCode: "PRIVATE_MATERIAL" };
+    }
+    if (consent.action === "reject") {
+      identityStatus = "consent_rejected";
+      processingStatus = "consent_rejected";
+      recordIntelligenceMetric("events_quarantined");
+    } else {
+      identityStatus = "linked";
+      athleteId = identity.athleteId;
+    }
   } else if (identity.status === "conflict") {
     identityStatus = "conflict";
     // Quarantine: retained for operator review, never projected as linked truth.

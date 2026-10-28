@@ -1,9 +1,15 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import {
   athleteExternalIdentities,
   athletes,
+  reviewEvents,
 } from "@/db/schema";
+import {
+  readConsentGrant,
+  reconnectWouldResurrectRevokedGrant,
+  type ConsentGrant,
+} from "@/lib/integrations/partner-access";
 import type { SourceApp } from "./contract";
 
 export type IdentityResolution =
@@ -165,6 +171,29 @@ export async function linkExternalIdentity(
   return row ?? null;
 }
 
+async function storedPartnerGrant(
+  db: DbExecutor,
+  athleteId: string,
+  sourceApp: string,
+): Promise<ConsentGrant | null> {
+  const rows = await db
+    .select({ metadata: reviewEvents.metadata })
+    .from(reviewEvents)
+    .where(
+      and(
+        eq(reviewEvents.athleteId, athleteId),
+        eq(reviewEvents.entityType, "partner_consent"),
+      ),
+    )
+    .orderBy(desc(reviewEvents.createdAt))
+    .limit(12);
+  for (const row of rows) {
+    const grant = readConsentGrant(row.metadata);
+    if (grant?.sourceApp === sourceApp && grant.athleteId === athleteId) return grant;
+  }
+  return null;
+}
+
 export async function upsertConsentedIdentity(
   db: DbExecutor,
   input: {
@@ -178,7 +207,7 @@ export async function upsertConsentedIdentity(
   },
 ): Promise<
   | { ok: true; identityId: string; reconnected: boolean }
-  | { ok: false; reason: "athlete_id_mismatch" }
+  | { ok: false; reason: "athlete_id_mismatch" | "revoked_grant" }
 > {
   const existing = await db
     .select()
@@ -197,7 +226,14 @@ export async function upsertConsentedIdentity(
   const now = new Date();
   const backfillConsentedAt = input.backfillConsented ? now : null;
 
+  const storedGrant = await storedPartnerGrant(db, input.athleteId, input.sourceApp);
   if (existing[0]) {
+    if (
+      storedGrant?.status === "revoked" ||
+      reconnectWouldResurrectRevokedGrant(existing[0].metadata)
+    ) {
+      return { ok: false, reason: "revoked_grant" };
+    }
     const previouslyDisconnected =
       existing[0].status === "disconnected" || existing[0].status === "revoked";
     if (existing[0].athleteId !== input.athleteId) {
@@ -231,6 +267,7 @@ export async function upsertConsentedIdentity(
         metadata: {
           ...(existing[0].metadata ?? {}),
           ...(input.metadata ?? {}),
+          ...(storedGrant?.status === "active" ? { consentGrant: storedGrant } : {}),
         },
         updatedAt: now,
       })
@@ -238,10 +275,17 @@ export async function upsertConsentedIdentity(
     return { ok: true, identityId: existing[0].id, reconnected };
   }
 
+  if (storedGrant?.status === "revoked") {
+    return { ok: false, reason: "revoked_grant" };
+  }
   const inserted = await linkExternalIdentity(db, {
     ...input,
     consentedAt: now,
     backfillConsentedAt,
+    metadata: {
+      ...(input.metadata ?? {}),
+      ...(storedGrant?.status === "active" ? { consentGrant: storedGrant } : {}),
+    },
   });
   if (!inserted) {
     return { ok: false, reason: "athlete_id_mismatch" };
