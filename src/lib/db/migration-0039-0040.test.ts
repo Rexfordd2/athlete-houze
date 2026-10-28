@@ -69,4 +69,16 @@ describe("migrations 0039 and 0040", () => {
     expect(rollback).not.toMatch(/\bTRUNCATE\b/i);
     expect(rollback).not.toMatch(/\bUPDATE\b/i);
   });
+
+  it("refuses 0043 rollback after ANY partner-consent history is recorded", () => {
+    const rollback = read("src/db/rollbacks/0043_partner_consent_grants.rollback.sql");
+    expect(rollback).toMatch(/\bBEGIN;/);
+    expect(rollback).toMatch(/LOCK TABLE "partner_consent_grants" IN ACCESS EXCLUSIVE MODE/);
+    expect(rollback).toMatch(/EXISTS\s*\(\s*SELECT 1 FROM "partner_consent_grants"/);
+    expect(rollback).toMatch(/0043 rollback refused/);
+    expect(rollback).toMatch(/RAISE EXCEPTION/);
+    expect(rollback).toMatch(/\bCOMMIT;/);
+    expect(rollback).not.toMatch(/\bDELETE\b|\bTRUNCATE\b/);
+  });
+
 });
