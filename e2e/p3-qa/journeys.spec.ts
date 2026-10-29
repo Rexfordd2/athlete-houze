@@ -1028,10 +1028,11 @@ test.describe("P3 QA 14-journey acceptance", () => {
         await expect(page.getByText(/is now on the Evidence tab as self-reported/i)).toBeVisible();
         await expect(value).toHaveValue("");
       }
+      const savedKeys = heights.map((height) => heightKey(Number(height)));
       const rows = (await qaDb.observations(athleteId, "height_in")).filter((row) =>
-        heights.includes(String(Number(row.value_number))),
+        savedKeys.includes(heightKey(Number(row.value_number))),
       );
-      expect(rows.map((row) => Number(row.value_number))).toEqual(heights.map(Number));
+      expect(rows.map((row) => heightKey(Number(row.value_number)))).toEqual(savedKeys);
       for (const row of rows) {
         expect(row, "stored unit and provenance").toMatchObject({ unit: "in", source: "athlete_self" });
         expect(new Date(row.observed_at).getTime(), "observed during this journey").toBeGreaterThan(savedFrom);
