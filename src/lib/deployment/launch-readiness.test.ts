@@ -37,6 +37,11 @@ describe("production deploy workflow", () => {
     path.join(process.cwd(), ".github/workflows/deploy-production.yml"),
     "utf8",
   );
+  const smokeSource = readFileSync(
+    path.join(process.cwd(), "src/lib/deployment/staged-worker-smoke.ts"),
+    "utf8",
+  );
+  const releaseGate = `${deploySource}\n${smokeSource}`;
 
   it("keeps an executable steps block and a main-only dispatch guard", () => {
     const workflow = parseGitHubActionsWorkflow(deploySource);
@@ -49,9 +54,10 @@ describe("production deploy workflow", () => {
     ).toBe(true);
     expect(workflow.stepNames).toContain("Guard production dispatch to main");
     expect(deploySource).toContain("Production dispatch is only allowed from main");
-    expect(deploySource).toContain("health.dbReachable !== true");
-    expect(deploySource).toContain("health.launchReady !== true");
-    expect(deploySource).toContain("authenticatedWorkflowReady");
+    expect(deploySource).toContain("npm run smoke:staged-worker");
+    expect(releaseGate).toContain("health.dbReachable");
+    expect(releaseGate).toContain("health.launchReady");
+    expect(releaseGate).toContain("authenticatedWorkflowReady");
     expect(deploySource).toMatch(/environment:\s*production/);
     expect(deploySource).toContain("Verify required deployment configuration");
   });
@@ -59,7 +65,11 @@ describe("production deploy workflow", () => {
   it("requires manual dispatch and rejects other events or branches before packaging", () => {
     const normalized = deploySource.replace(/\r\n/g, "\n");
     const triggerBlock = normalized.match(/^on:\n([\s\S]*?)(?=^\S)/m)?.[1];
-    expect(triggerBlock?.trim()).toBe("workflow_dispatch:");
+    expect(triggerBlock).toContain("workflow_dispatch:");
+    expect(triggerBlock).toContain("promote:");
+    expect(triggerBlock).toContain("default: false");
+    expect(triggerBlock).not.toMatch(/\n\s*push:/);
+    expect(triggerBlock).not.toMatch(/\n\s*pull_request:/);
     expect(normalized).toContain(
       "if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'",
     );
@@ -114,6 +124,18 @@ describe("production deploy workflow", () => {
     );
     expect(verifyRuns).not.toContain("npm run build:sites");
     expect(deployRuns).toContain("npm run build:sites");
+    expect(deployRuns).toContain("npm run upload:sites");
+    expect(deployRuns).toContain("npm run smoke:staged-worker");
+    expect(deployRuns).toContain("npm run promote:sites");
+    expect(deployRuns).not.toContain("npm run deploy:sites");
+    const uploadAt = deploySource.indexOf("npm run upload:sites");
+    const smokeAt = deploySource.indexOf("npm run smoke:staged-worker");
+    const promoteAt = deploySource.indexOf("npm run promote:sites");
+    expect(uploadAt).toBeGreaterThan(-1);
+    expect(uploadAt).toBeLessThan(smokeAt);
+    expect(smokeAt).toBeLessThan(promoteAt);
+    expect(deploySource).toContain("if: inputs.promote == true");
+    expect(deploySource).toContain("e8bb470e-8508-4d1e-a745-e7f096432f00");
   });
 });
 

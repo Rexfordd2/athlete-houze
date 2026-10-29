@@ -5,6 +5,7 @@
   "compatibility_date": "2025-06-20",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  "preview_urls": true,
   "keep_vars": true,
   "routes": [
     { "pattern": "athletehouze.com", "custom_domain": true },

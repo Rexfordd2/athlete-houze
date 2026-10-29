@@ -2,6 +2,11 @@ name: Deploy Athlete Houze production
 
 on:
   workflow_dispatch:
+    inputs:
+      promote:
+        description: Promote the smoked Worker version to production traffic. Requires founder approval of this SHA.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,6 +31,7 @@ jobs:
       NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL: /dashboard/setup
       NEXT_PUBLIC_SITE_URL: https://athletehouze.com
       PROOF_SPRINT_CHECKOUT_URL: ""
+      KNOWN_GOOD_WORKER_VERSION_ID: e8bb470e-8508-4d1e-a745-e7f096432f00
 
     steps:
       - name: Guard production dispatch to main
@@ -58,6 +64,7 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing production secret: CLOUDFLARE_API_TOKEN"; exit 1; }
           test -n "$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY" || { echo "Missing production variable: NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"; exit 1; }
           test -z "$PROOF_SPRINT_CHECKOUT_URL" || { echo "Proof Sprint checkout must remain disabled for this release"; exit 1; }
+          test -n "$KNOWN_GOOD_WORKER_VERSION_ID" || { echo "Missing known-good Worker version"; exit 1; }
 
       - name: Install dependencies
         run: npm ci
@@ -66,89 +73,22 @@ jobs:
         run: |
           npm run typecheck
           npm run lint
-          npm test
+          npm run test
 
       - name: Build the Cloudflare package
         run: npm run build:sites
 
-      - name: Deploy the verified package
-        run: npm run deploy:sites
+      - name: Upload Worker version without changing traffic
+        run: npm run upload:sites
 
-      - name: Verify production routes and manual checkout mode
+      - name: Verify the uploaded version URL before any traffic change
         env:
           EXPECTED_RELEASE_SHA: ${{ github.sha }}
-        run: |
-          node --input-type=module <<'NODE'
-          const base = "https://athletehouze.com";
-          const expectedSha = process.env.EXPECTED_RELEASE_SHA;
-          const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        run: npm run smoke:staged-worker
 
-          async function read(path) {
-            let last = "no response";
-            for (let attempt = 1; attempt <= 12; attempt += 1) {
-              try {
-                const response = await fetch(`${base}${path}`, {
-                  headers: { "cache-control": "no-cache" },
-                  redirect: "follow",
-                });
-                const body = await response.text();
-                if (response.ok) return body;
-                last = `${response.status} ${response.statusText}`;
-              } catch (error) {
-                last = error instanceof Error ? error.message : String(error);
-              }
-              await pause(5_000);
-            }
-            throw new Error(`${path} did not become ready: ${last}`);
-          }
-
-          const [healthText, scan, sprint] = await Promise.all([
-            read("/api/healthz"),
-            read("/opportunity-scan"),
-            read("/proof-sprint"),
-          ]);
-          const health = JSON.parse(healthText);
-
-          if (health.releaseSha !== expectedSha) {
-            throw new Error(
-              `Health check release mismatch: expected ${expectedSha}, received ${health.releaseSha ?? "none"}`,
-            );
-          }
-          if (health.ok !== true) {
-            throw new Error("Public liveness ok flag was not true");
-          }
-          if (health.dbReachable !== true) {
-            throw new Error("Production database was not reachable");
-          }
-          if (health.legalConfiguration?.ready !== true) {
-            throw new Error("Legal configuration is not ready for private onboarding");
-          }
-          if (health.legalConfiguration?.privateOnboardingAllowed !== true) {
-            throw new Error("Private onboarding is not allowed");
-          }
-          if (health.authenticatedWorkflowReady !== true) {
-            throw new Error("Authenticated athlete workflow is not marked ready");
-          }
-          if (health.launchReady !== true) {
-            const blockers = Array.isArray(health.launchBlockers)
-              ? health.launchBlockers.join(", ")
-              : "unknown";
-            throw new Error(`Launch readiness failed: ${blockers}`);
-          }
-          if (!scan.includes("Athlete Opportunity Scan")) {
-            throw new Error("Opportunity Scan route did not render its launch contract");
-          }
-          if (!sprint.includes("Founding Athlete Proof Sprint")) {
-            throw new Error("Proof Sprint route did not render its launch contract");
-          }
-          if (!sprint.includes('data-proof-sprint-checkout="manual"')) {
-            throw new Error("Proof Sprint is not in manual reservation mode");
-          }
-          if (/https:\/\/(?:buy|checkout)\.stripe\.com/i.test(sprint)) {
-            throw new Error("A Stripe checkout URL was rendered in the no-Stripe release");
-          }
-
-          console.log(`Verified production release ${expectedSha}`);
-          console.log("Verified /opportunity-scan (200)");
-          console.log("Verified /proof-sprint (200, manual reservation mode)");
-          NODE
+      - name: Promote the smoked version after founder approval
+        if: inputs.promote == true
+        env:
+          PROMOTE_APPROVED: "true"
+          EXPECTED_RELEASE_SHA: ${{ github.sha }}
+        run: npm run promote:sites

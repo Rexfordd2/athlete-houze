@@ -51,6 +51,9 @@
     "build:sites": "tsx scripts/build-sites.ts",
     "preview:sites": "opennextjs-cloudflare preview",
     "deploy:sites": "tsx scripts/deploy-sites.ts",
+    "upload:sites": "tsx scripts/upload-sites.ts",
+    "smoke:staged-worker": "tsx scripts/smoke-staged-worker.ts",
+    "promote:sites": "tsx scripts/promote-sites.ts",
     "build:sites:preview": "tsx scripts/run-with-preview-env.ts -- tsx scripts/build-sites-preview.ts",
     "predeploy:preview": "tsx scripts/run-with-preview-env.ts -- tsx scripts/predeploy-preview-check.ts",
     "deploy:sites:preview": "tsx scripts/run-with-preview-env.ts -- tsx scripts/deploy-sites-preview.ts",
@@ -89,7 +92,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",
     "@clerk/testing": "^2.2.10",
-    "@opennextjs/cloudflare": "1.20.2",
+    "@opennextjs/cloudflare": "1.20.13",
     "@playwright/test": "^1.61.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
@@ -104,7 +107,7 @@
     "tsx": "^4.22.4",
     "typescript": "^5",
     "vitest": "^3.2.4",
-    "wrangler": "^4.103.0"
+    "wrangler": "4.155.0"
   },
   "overrides": {
     "proxy-addr": "2.0.8"

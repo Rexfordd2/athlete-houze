@@ -76,15 +76,21 @@ describe("launch offer contract", () => {
   it("pins the production release to manual checkout without dropping live vars", () => {
     const wrangler = read("wrangler.jsonc");
     const workflow = read(".github/workflows/deploy-production.yml");
+    const releaseGate = [
+      workflow,
+      read("src/lib/deployment/staged-worker-smoke.ts"),
+    ].join("\n");
 
     expect(wrangler).toContain('"keep_vars": true');
     expect(wrangler).toMatch(/"PROOF_SPRINT_CHECKOUT_URL"\s*:\s*""/);
     expect(workflow).toContain('PROOF_SPRINT_CHECKOUT_URL: ""');
-    expect(workflow).toContain('data-proof-sprint-checkout="manual"');
+    expect(releaseGate).toContain('data-proof-sprint-checkout="manual"');
     expect(workflow).toContain("Production dispatch is only allowed from main");
-    expect(workflow).toContain("health.launchReady");
-    expect(workflow).toContain("health.dbReachable");
+    expect(releaseGate).toContain("health.launchReady");
+    expect(releaseGate).toContain("health.dbReachable");
     expect(workflow).not.toContain("secrets.PROOF_SPRINT_CHECKOUT_URL");
+    expect(workflow).toContain("npm run upload:sites");
+    expect(workflow).not.toContain("npm run deploy:sites");
   });
 
   it("uses Proof Sprint language in the manual reservation fallback", () => {
