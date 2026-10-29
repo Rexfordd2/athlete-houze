@@ -21,6 +21,7 @@ import {
   assessPopulatedUpgrade,
   buildDataPreservingRollback,
   AUTHORIZED_REHEARSAL_BRANCH_ID,
+  AUTHORIZED_REHEARSAL_ENDPOINT_ID,
   decideProductionPreservingAccess,
   hashIdentityList,
   journalStampForFile,
@@ -106,7 +107,7 @@ function population(overrides: Partial<ProductionPopulation> = {}): ProductionPo
 }
 
 const rehearsal = {
-  host: "ep-rehearsal-branch.c-2.us-east-1.aws.neon.tech",
+  host: `${AUTHORIZED_REHEARSAL_ENDPOINT_ID}.c-2.us-east-1.aws.neon.tech`,
   database: "neondb",
   pooled: false,
   projectId: PRODUCTION_PROJECT_ID,
@@ -162,6 +163,12 @@ describe("production-preserving upgrade", () => {
       decideProductionPreservingAccess({
         ...rehearsal,
         branchId: "br-some-other-child",
+      }).apply,
+    ).toBe(false);
+    expect(
+      decideProductionPreservingAccess({
+        ...rehearsal,
+        host: "ep-other-child.c-2.us-east-1.aws.neon.tech",
       }).apply,
     ).toBe(false);
     expect(

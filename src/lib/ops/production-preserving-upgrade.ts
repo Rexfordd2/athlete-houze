@@ -33,6 +33,7 @@ export const PRODUCTION_PRESERVING_LOCK_KEY = CANDIDATE_UPGRADE_LOCK_KEY;
 export const PRODUCTION_PROJECT_ID = "spring-king-25884763";
 export const PRODUCTION_BRANCH_ID = "br-wispy-mud-adomcgko";
 export const AUTHORIZED_REHEARSAL_BRANCH_ID = "br-old-king-ad7nuvl7";
+export const AUTHORIZED_REHEARSAL_ENDPOINT_ID = "ep-divine-truth-adzal9hb";
 export const PRODUCTION_ENDPOINT_ID = "ep-rough-shadow-adoal8x9";
 export const PRODUCTION_DIRECT_HOST =
   "ep-rough-shadow-adoal8x9.c-2.us-east-1.aws.neon.tech";
@@ -200,6 +201,9 @@ export function decideProductionPreservingAccess(
     reasons.push("REFUSE: rehearsal branch must be a new branch, not production");
   } else if (branchId !== AUTHORIZED_REHEARSAL_BRANCH_ID) {
     reasons.push("REFUSE: rehearsal branch is not br-old-king-ad7nuvl7");
+  }
+  if (endpoint !== AUTHORIZED_REHEARSAL_ENDPOINT_ID) {
+    reasons.push("REFUSE: rehearsal endpoint is not ep-divine-truth-adzal9hb");
   }
   if (input.assertion?.trim() !== PRODUCTION_REHEARSAL_ASSERTION) {
     reasons.push("REFUSE: rehearsal assertion is not confirmed_production_derived_rehearsal");

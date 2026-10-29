@@ -2,7 +2,7 @@
 
 Decision: **NO-GO**.
 
-Do not merge, do not migrate Production, and do not deploy the Worker. The migration rehearsal did not execute, and the authenticated suite did not start. This file does not authorize those actions.
+Do not merge, do not migrate Production, and do not deploy the Worker. The rehearsal on `br-old-king-ad7nuvl7` passed, and Production is unchanged. The authenticated suite did not start. This file does not authorize a Production release.
 
 ## 1. Frozen release
 
@@ -13,12 +13,14 @@ Do not merge, do not migrate Production, and do not deploy the Worker. The migra
 | Reviewed candidate | `ef4224bbf1758478d9d833494b05980337a38a53` |
 | Procedure commit | `87f3ca383799f32e4359f89b75489672c4095e6f` |
 | Branch-pin commit | `83c30d7ce08c1fc43408688fbfce543b90dd41e5` |
+| Rehearsal branch | `br-old-king-ad7nuvl7`, parent `br-wispy-mud-adomcgko`, endpoint `ep-divine-truth-adzal9hb` |
+| Rehearsal evidence commit | recorded after this decision is committed |
 | Candidate source | PR #55, `cursor/unified-athlete-houze-ux-20261018` |
 | Excluded | PR #58, `08c0dfdb8b5f50d029f24d3b03d8fe365fc7c90e`. Not an ancestor of the release branch. |
 | Live Production SHA | `be7e9a564eee7528d9e4fa92bcf41297aa8be394` on `https://athletehouze.com` |
 | Frozen Preview | `https://athlete-houze-bintjs21t-athleteledger.vercel.app` reports `releaseSha` `ef4224bbf1758478d9d833494b05980337a38a53`, `appMode` `preview`, `dbReachable` true |
 
-The procedure commit is `87f3ca383799f32e4359f89b75489672c4095e6f`. It is ahead of `ef4224bb` by the migration procedure, the OpenNext pin, the Zod pin, and the first decision. `83c30d7ce08c1fc43408688fbfce543b90dd41e5` limits rehearsal writes to `br-old-king-ad7nuvl7`. Do not merge the branch. PR #58 stays out.
+The procedure commit is `87f3ca383799f32e4359f89b75489672c4095e6f`. It is ahead of `ef4224bb` by the migration procedure, the OpenNext pin, the Zod pin, and the first decision. `83c30d7ce08c1fc43408688fbfce543b90dd41e5` limits the branch id. The rehearsal evidence commit also limits writes to endpoint `ep-divine-truth-adzal9hb`. Do not merge the branch. PR #58 stays out.
 
 ## 2. Feature scope
 
@@ -112,23 +114,39 @@ The planned apply is additive:
 
 Preservation counts from the same read-only pass: guardians 1, athlete-user relationships 19, consent records 22, research saves 17, verification requests 1, recruiting sessions 63, recruiting messages 4, athlete observations 130, autopilot actions 12, support check-ins 0, source connect intents 0.
 
-A second read-only inspection on 28 Oct 2026, 8:10 PM Pacific, used the pooled Production host with `transaction_read_only=on`. The census, hashes, preservation counts, and absent 0039–0042 objects were unchanged. Production was not migrated.
+Before connecting, the script refused the Production parent on the live pooled host, refused branch id `br-old-king-ad7nuvl7` when the host was still the live endpoint, and refused every other branch id. The allowlist is branch `br-old-king-ad7nuvl7` and endpoint `ep-divine-truth-adzal9hb`. A different Neon host is refused even when the branch id is correct. Six unit tests passed after that pin.
 
-The founder created rehearsal branch `br-old-king-ad7nuvl7` in project `spring-king-25884763`, parent `br-wispy-mud-adomcgko`. This session did not create another Neon branch. The direct connection string for that child was not obtained. `neonctl` has no stored credential. `npx neonctl auth` reached the Neon login page, and GitHub is the last-used sign-in, but this browser has no Neon or GitHub session. No password was entered. `--rehearsal --apply` was therefore not run, and the idempotent skip was not demonstrated on Neon data.
+The founder branch was not recreated. Its parent is `br-wispy-mud-adomcgko`. The direct host is `ep-divine-truth-adzal9hb.c-2.us-east-1.aws.neon.tech`, database `neondb`, role `neondb_owner`. The password was not written to git and is not recorded here.
 
-Before any connection, the script refused three unauthorized targets:
+Read-only preflight on that direct host, 28 Oct 2026, matched Production: 18 users, 17 athletes, 39 journal rows, both identity hashes, the preservation counts above, and 0039–0042 absent. `transaction_read_only` was on. The plan was apply.
 
-- Production parent branch `br-wispy-mud-adomcgko` on the live pooled host: live endpoint, production branch, and pooler.
-- Branch id `br-old-king-ad7nuvl7` on that same live host: live endpoint and pooler.
-- Any other branch id, including `br-some-other-child`: not `br-old-king-ad7nuvl7`.
+`--rehearsal --apply` then ran inside advisory-lock transaction `8390042`. Postflight:
 
-The rehearsal allowlist is now that exact branch id. Unit tests for the planner passed, 6 tests. TypeScript and ESLint passed for this change. The empty-database P3 QA planner still refuses 18 users and 17 athletes. It was not modified to accept Production.
+| Fact | After apply |
+| --- | --- |
+| Users / athletes | 18 / 17 |
+| Journal rows | 43 |
+| User id hash | `3ad87c532c0d0b66` |
+| Athlete-to-user hash | `9514b056eb665236` |
+| Preservation counts | unchanged, including 17 research saves and 1 verification request |
+| Assigned `athlete_id` | 0 |
+| Additional-sport rows | 0 |
+| `primary_sport` | nullable, no default, 0 nulls |
+| New journal stamps | `1784000000039` through `1784000000042` |
+| Newest `created_at` | still `1790276503119` |
+| Drizzle Kit would apply | still none |
+
+A second `--rehearsal --apply` planned `skip` for all four files, did not open a write transaction, and left the journal at 43 rows. The same hashes and preservation counts remained.
+
+A read-only Production inspection after that rehearsal still shows 39 journal rows, absent 0039–0042 objects, and the same identity hashes. Production was not migrated.
+
+The empty-database P3 QA planner still refuses 18 users and 17 athletes. It was not modified to accept Production. Migration 0043 was not applied.
 
 ## 6. Data preservation
 
 The procedure refuses a first apply unless the census is 18 users, 17 athletes, and 39 journal rows, with no duplicate research or verification keys and no already-assigned `athlete_id`. A second apply is a skip and may keep athlete scope that customers assign later. Identity hashes are compared inside the advisory-lock transaction `8390042`. Statements containing `TRUNCATE`, `DELETE FROM`, `DROP TABLE`, or `UPDATE ... SET` are refused for the forward apply.
 
-The rollback builder keeps customer rows. It refuses if any `athlete_id` is assigned, if any `primary_sport` is null, or if any additional sport was saved. The unit test checks that the SQL has no `DELETE FROM` and no `TRUNCATE`. That rollback was not executed on Neon. The rehearsal child was not connected, so there is no postflight data-diff from an apply.
+The rehearsal postflight is the data-diff: every preservation count matched the preflight, both identity hashes matched, and no `athlete_id` was assigned. The rollback builder keeps customer rows. It refuses if any `athlete_id` is assigned, if any `primary_sport` is null, or if any additional sport was saved. The unit test checks that the SQL has no `DELETE FROM` and no `TRUNCATE`. That rollback was not executed, because the rehearsal apply is the schema Production still needs and the child has no customer writes to undo.
 
 ## 7. Cloudflare readiness
 
@@ -150,7 +168,7 @@ This session did not rebuild or upload the Worker. The package result above stil
 | --- | --- |
 | Production database, pooled | Present locally. Used only for read-only inspection |
 | Production database, direct | Not in the local env files. Required before any schema change |
-| Neon API | No stored neonctl credential. Login is waiting on the founder's GitHub session. The rehearsal branch exists; its direct connection string was not read |
+| Neon API | `neonctl` auth completed for this rehearsal. The direct connection was used only for `br-old-king-ad7nuvl7` and was not stored in git |
 | Clerk Development | Preview and local publishable keys are the instance `outgoing-mite-62.clerk.accounts.dev`. Both local `sk_test_` values are rejected with `clerk_key_invalid` |
 | Clerk Production publishable | `pk_live_` is on the live site and in the GitHub Production variable. Not copied into this file |
 | Clerk Production secret | Not available locally and not listed in GitHub Production secrets. Not read |
@@ -160,31 +178,17 @@ This session did not rebuild or upload the Worker. The package result above stil
 
 Worker: the deployed rollback target is the current Production artifact, SHA `be7e9a564eee7528d9e4fa92bcf41297aa8be394`. If a future deploy fails `/api/healthz`, legal readiness, manual Proof Sprint mode, or the baked SHA, restore that artifact with Wrangler rollback. Do not assign `athletehouze.com` to a new script until those checks pass.
 
-Database: do not apply 0039–0042 on the production endpoint. The rehearsal on `br-old-king-ad7nuvl7` has not run. If a later production apply must be reversed before customers write `athlete_id` or additional sports, use `buildDataPreservingRollback`. It restores the `football` default and `NOT NULL` only while every `primary_sport` is still filled, and it drops `athlete_id` only while every value is null. It does not delete users, athletes, consent, or recruiting rows. If any athlete scope has been saved, rollback stops.
+Database: do not apply 0039–0042 on the production endpoint until the Clerk gate passes and a separate approval names that apply. The rehearsed procedure is the one to use, on the direct Production host, with the same lock and journal-when stamps. If that later apply must be reversed before customers write `athlete_id` or additional sports, use `buildDataPreservingRollback`. It restores the `football` default and `NOT NULL` only while every `primary_sport` is still filled, and it drops `athlete_id` only while every value is null. It does not delete users, athletes, consent, or recruiting rows. If any athlete scope has been saved, rollback stops. The rehearsal branch can be deleted later; it is not the Production rollback target.
 
 ## 10. Blockers
 
 ### External credential / permission
 
-1. Neon. Finish the GitHub sign-in already requested by `npx neonctl auth`. Do not create another branch. Then provide the direct, unpooled connection for the existing child only, without putting the password in git or chat:
-
-```text
-PRODUCTION_REHEARSAL_ASSERTION=confirmed_production_derived_rehearsal
-PRODUCTION_PRESERVING_AUTHORIZATION=authorized_production_derived_0039_0042
-PRODUCTION_REHEARSAL_PROJECT_ID=spring-king-25884763
-PRODUCTION_REHEARSAL_PARENT_BRANCH_ID=br-wispy-mud-adomcgko
-PRODUCTION_REHEARSAL_BRANCH_ID=br-old-king-ad7nuvl7
-DATABASE_URL=<direct connection string for br-old-king-ad7nuvl7>
-npx tsx scripts/production-preserving-upgrade.mts --rehearsal --apply
-```
-
-The host must not be `ep-rough-shadow-adoal8x9`. Run it a second time and expect `skip`. Confirm the user hash stays `3ad87c532c0d0b66` and the athlete-link hash stays `9514b056eb665236`.
-
-2. Clerk Development. Replace `CLERK_SECRET_KEY` in `e2e/.env.clerk.testing.local` with the current secret key from the Development instance `outgoing-mite-62.clerk.accounts.dev`. That is the instance on the frozen Preview. Do not take a Production secret from Vercel. Rerun the P3 QA Playwright config against `https://athlete-houze-bintjs21t-athleteledger.vercel.app`. A pass is 14 journeys plus the guardian-approval, Connected Apps, and sender checks that the config includes. A redirect or an HTTP 200 is not a pass.
+Clerk Development. Replace `CLERK_SECRET_KEY` in `e2e/.env.clerk.testing.local` with the current secret key from the Development instance `outgoing-mite-62.clerk.accounts.dev`. That is the instance on the frozen Preview. Both local `sk_test_` values are 50 characters and Clerk returns HTTP 401 `clerk_key_invalid`. Do not take a Production secret from Vercel. Rerun the P3 QA Playwright config against `https://athlete-houze-bintjs21t-athleteledger.vercel.app`. A pass is 14 journeys plus the guardian-approval, Connected Apps, and sender checks that the config includes. A redirect or an HTTP 200 is not a pass. The suite was not started again after the API rejection.
 
 ### Production authorization
 
-Not requested. The rehearsal apply and the authenticated suite have not passed, so there is no founder GO. After both pass, one approval can cover the tip of `release/athlete-houze-production-v1`, the 0039–0042 apply on the direct Production host, and the Cloudflare workflow `Deploy Athlete Houze production` from `main`. That workflow already refuses a non-empty Proof Sprint checkout URL. This decision does not grant that approval.
+Not requested. The rehearsal passed, and the authenticated suite did not. There is no founder GO. After the Clerk suite passes, one approval can cover the tip of `release/athlete-houze-production-v1`, the 0039–0042 apply on the direct Production host `ep-rough-shadow-adoal8x9`, and the Cloudflare workflow `Deploy Athlete Houze production` from `main`. That workflow already refuses a non-empty Proof Sprint checkout URL. This decision does not grant that approval.
 
 ### Optional post-launch
 
@@ -195,4 +199,4 @@ Not requested. The rehearsal apply and the authenticated suite have not passed, 
 
 ### Engineering defect
 
-None remain in the checks that ran. The release is not **READY FOR FOUNDER PRODUCTION GO**, because the rehearsal apply did not run and the authenticated suite did not pass.
+None remain in the checks that ran. The release is not **READY FOR FOUNDER PRODUCTION GO**. The rehearsal passed. Authenticated acceptance is 0 passed, 1 failed, 17 not run.

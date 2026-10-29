@@ -64,6 +64,12 @@ function databaseUrl(): string {
   return value;
 }
 
+function candidateStamps(snapshot: CandidateSchemaSnapshot) {
+  return snapshot.journal.filter(
+    (row) => row.createdAt >= 1_784_000_000_039 && row.createdAt <= 1_784_000_000_042,
+  );
+}
+
 function quotedCodes(definition: string | null): string[] | null {
   if (!definition) return null;
   return [...definition.matchAll(/'([^']+)'/g)].map((match) => match[1] ?? "");
@@ -121,9 +127,21 @@ async function main() {
       identity: before.identity,
       preservation: before.preservation,
     };
-    console.log(JSON.stringify(report, null, 2));
+    console.log(JSON.stringify({ ...report, candidateStamps: candidateStamps(before.snapshot) }, null, 2));
     if (!apply) return;
 
+    if (assessment.phase === "skip") {
+      console.log(JSON.stringify({
+        applied: false,
+        repeat: "skip",
+        identity: before.identity,
+        population: before.population,
+        preservation: before.preservation,
+        journal: assessment.journal,
+        candidateStamps: candidateStamps(before.snapshot),
+      }, null, 2));
+      return;
+    }
     if (!assessment.write) {
       throw new ProductionUpgradeRefuseError(
         assessment.reasons.join("; ") || "REFUSE: rehearsal plan did not approve a write",
@@ -172,7 +190,13 @@ async function main() {
       applied: true,
       repeat: repeat.phase,
       identityUnchanged: true,
+      identity: after.identity,
       population: after.population,
+      preservation: after.preservation,
+      journal: repeat.journal,
+      candidateStamps: candidateStamps(after.snapshot),
+      primarySport: after.snapshot.primarySport,
+      additionalSportCheckCodes: after.snapshot.additionalSportCheckCodes,
     }, null, 2));
   } finally {
     await sql.end({ timeout: 5 });
