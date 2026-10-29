@@ -1011,12 +1011,15 @@ test.describe("P3 QA 14-journey acceptance", () => {
       const save = page.getByRole("button", { name: "Save", exact: true });
 
       const savedFrom = Date.now() - 5_000;
+      const heightKey = (value: number) => Math.round(value * 100);
       const usedHeights = new Set(
-        (await qaDb.observations(athleteId, "height_in")).map((row) => Number(row.value_number)),
+        (await qaDb.observations(athleteId, "height_in")).map((row) =>
+          heightKey(Number(row.value_number)),
+        ),
       );
       const heights: string[] = [];
-      for (let inches = 48; heights.length < 2 && inches <= 90; inches += 1) {
-        if (!usedHeights.has(inches)) heights.push(String(inches));
+      for (let hundredths = 4_800; heights.length < 2 && hundredths <= 9_000; hundredths += 1) {
+        if (!usedHeights.has(hundredths)) heights.push((hundredths / 100).toFixed(2));
       }
       expect(heights, "two unused height readings").toHaveLength(2);
       for (const height of heights) {
@@ -1405,7 +1408,12 @@ test.describe("P3 QA 14-journey acceptance", () => {
       // Studio works one school at a time; a real (non-practice) school allows copying.
       const schools = page.getByRole("listbox", { name: "School list" }).getByRole("option");
       await expect(schools.first()).toBeVisible({ timeout: 60_000 });
-      const school = schools.filter({ hasNotText: /Practice|Do not use/ }).first();
+      const notStarted = schools
+        .filter({ hasText: /Not started/ })
+        .filter({ hasNotText: /Practice|Do not use/ });
+      const school = (await notStarted.count()) > 0
+        ? notStarted.first()
+        : schools.filter({ hasNotText: /Practice|Do not use/ }).first();
       const schoolName = (await school.locator("span").first().textContent())?.trim() || "";
       expect(schoolName, "a non-practice school is listed").not.toBe("");
       const pickSchool = async () => {
@@ -1421,12 +1429,14 @@ test.describe("P3 QA 14-journey acceptance", () => {
       };
       await pickSchool();
 
+      const body = page.getByLabel("Message body");
       const start = page
         .getByRole("button", { name: /^(open starter message|start message|create a message from scratch)$/i })
         .first();
-      await expect(start).toBeVisible({ timeout: 60_000 });
-      await start.click();
-      const body = page.getByLabel("Message body");
+      if (!(await body.isVisible())) {
+        await expect(start).toBeVisible({ timeout: 60_000 });
+        await start.click();
+      }
       await expect(body).toBeVisible({ timeout: 60_000 });
       const marker = `P3 QA edit ${randomUUID().slice(0, 8)}`;
       await body.fill(`${(await body.inputValue()).trim()}\n\n${marker}`.trim());
