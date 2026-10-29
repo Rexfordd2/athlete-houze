@@ -11,12 +11,13 @@ Do not merge, do not migrate Production, and do not deploy the Worker. Two exter
 | Repository | `Rexfordd2/athlete-houze` |
 | Release branch | `release/athlete-houze-production-v1` |
 | Reviewed candidate | `ef4224bbf1758478d9d833494b05980337a38a53` |
+| Release commit | `87f3ca383799f32e4359f89b75489672c4095e6f` |
 | Candidate source | PR #55, `cursor/unified-athlete-houze-ux-20261018` |
 | Excluded | PR #58, `08c0dfdb8b5f50d029f24d3b03d8fe365fc7c90e`. Not an ancestor of the release branch. |
 | Live Production SHA | `be7e9a564eee7528d9e4fa92bcf41297aa8be394` on `https://athletehouze.com` |
 | Frozen Preview | `https://athlete-houze-bintjs21t-athleteledger.vercel.app` reports `releaseSha` `ef4224bbf1758478d9d833494b05980337a38a53`, `appMode` `preview`, `dbReachable` true |
 
-The merge candidate is the tip of `release/athlete-houze-production-v1` after the populated-upgrade and dependency commit that accompanies this decision. That tip is ahead of `ef4224bb` only by the migration procedure, the OpenNext pin, and the Zod pin. PR #58 stays out.
+The product commit is `87f3ca383799f32e4359f89b75489672c4095e6f`. It is ahead of `ef4224bb` by the migration procedure, the OpenNext pin, the Zod pin, and this decision. Merge the tip of `release/athlete-houze-production-v1`. PR #58 stays out.
 
 ## 2. Feature scope
 
