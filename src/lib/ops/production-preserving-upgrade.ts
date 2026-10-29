@@ -12,6 +12,7 @@
  * The empty-database P3 QA planner is not used here. Writes against the live
  * production endpoint are refused. A rehearsal must be a different Neon
  * endpoint branched from production branch br-wispy-mud-adomcgko.
+ * The only authorized rehearsal branch is br-old-king-ad7nuvl7.
  */
 import { createHash } from "node:crypto";
 import {
@@ -31,6 +32,7 @@ import {
 export const PRODUCTION_PRESERVING_LOCK_KEY = CANDIDATE_UPGRADE_LOCK_KEY;
 export const PRODUCTION_PROJECT_ID = "spring-king-25884763";
 export const PRODUCTION_BRANCH_ID = "br-wispy-mud-adomcgko";
+export const AUTHORIZED_REHEARSAL_BRANCH_ID = "br-old-king-ad7nuvl7";
 export const PRODUCTION_ENDPOINT_ID = "ep-rough-shadow-adoal8x9";
 export const PRODUCTION_DIRECT_HOST =
   "ep-rough-shadow-adoal8x9.c-2.us-east-1.aws.neon.tech";
@@ -194,8 +196,10 @@ export function decideProductionPreservingAccess(
     reasons.push("REFUSE: rehearsal parent is not the production branch");
   }
   const branchId = input.branchId?.trim() ?? "";
-  if (!branchId || branchId === PRODUCTION_BRANCH_ID) {
+  if (branchId === PRODUCTION_BRANCH_ID) {
     reasons.push("REFUSE: rehearsal branch must be a new branch, not production");
+  } else if (branchId !== AUTHORIZED_REHEARSAL_BRANCH_ID) {
+    reasons.push("REFUSE: rehearsal branch is not br-old-king-ad7nuvl7");
   }
   if (input.assertion?.trim() !== PRODUCTION_REHEARSAL_ASSERTION) {
     reasons.push("REFUSE: rehearsal assertion is not confirmed_production_derived_rehearsal");

@@ -20,6 +20,7 @@ import {
   applyPopulatedUpgrade,
   assessPopulatedUpgrade,
   buildDataPreservingRollback,
+  AUTHORIZED_REHEARSAL_BRANCH_ID,
   decideProductionPreservingAccess,
   hashIdentityList,
   journalStampForFile,
@@ -110,7 +111,7 @@ const rehearsal = {
   pooled: false,
   projectId: PRODUCTION_PROJECT_ID,
   parentBranchId: PRODUCTION_BRANCH_ID,
-  branchId: "br-release-rehearsal",
+  branchId: AUTHORIZED_REHEARSAL_BRANCH_ID,
   mode: "rehearsal" as const,
   applyRequested: true,
   authorization: PRODUCTION_PRESERVING_AUTHORIZATION,
@@ -155,6 +156,12 @@ describe("production-preserving upgrade", () => {
       decideProductionPreservingAccess({
         ...rehearsal,
         branchId: PRODUCTION_BRANCH_ID,
+      }).apply,
+    ).toBe(false);
+    expect(
+      decideProductionPreservingAccess({
+        ...rehearsal,
+        branchId: "br-some-other-child",
       }).apply,
     ).toBe(false);
     expect(

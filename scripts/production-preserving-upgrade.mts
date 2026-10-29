@@ -10,7 +10,7 @@
  *   PRODUCTION_PRESERVING_AUTHORIZATION=authorized_production_derived_0039_0042 \
  *   PRODUCTION_REHEARSAL_PROJECT_ID=spring-king-25884763 \
  *   PRODUCTION_REHEARSAL_PARENT_BRANCH_ID=br-wispy-mud-adomcgko \
- *   PRODUCTION_REHEARSAL_BRANCH_ID=<new-branch> \
+ *   PRODUCTION_REHEARSAL_BRANCH_ID=br-old-king-ad7nuvl7 \
  *   DATABASE_URL=<direct rehearsal url> \
  *   npx tsx scripts/production-preserving-upgrade.mts --rehearsal --apply
  *
