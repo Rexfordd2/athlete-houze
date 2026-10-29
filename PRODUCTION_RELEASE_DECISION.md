@@ -12,13 +12,13 @@ Do not merge, do not migrate Production, and do not deploy the Worker. The migra
 | Release branch | `release/athlete-houze-production-v1`, published to `origin` and not merged |
 | Reviewed candidate | `ef4224bbf1758478d9d833494b05980337a38a53` |
 | Procedure commit | `87f3ca383799f32e4359f89b75489672c4095e6f` |
-| Branch-pin commit | recorded after this decision is committed |
+| Branch-pin commit | `83c30d7ce08c1fc43408688fbfce543b90dd41e5` |
 | Candidate source | PR #55, `cursor/unified-athlete-houze-ux-20261018` |
 | Excluded | PR #58, `08c0dfdb8b5f50d029f24d3b03d8fe365fc7c90e`. Not an ancestor of the release branch. |
 | Live Production SHA | `be7e9a564eee7528d9e4fa92bcf41297aa8be394` on `https://athletehouze.com` |
 | Frozen Preview | `https://athlete-houze-bintjs21t-athleteledger.vercel.app` reports `releaseSha` `ef4224bbf1758478d9d833494b05980337a38a53`, `appMode` `preview`, `dbReachable` true |
 
-The procedure commit is `87f3ca383799f32e4359f89b75489672c4095e6f`. It is ahead of `ef4224bb` by the migration procedure, the OpenNext pin, the Zod pin, and the first decision. The next commit on this branch limits rehearsal writes to `br-old-king-ad7nuvl7`. Do not merge the branch. PR #58 stays out.
+The procedure commit is `87f3ca383799f32e4359f89b75489672c4095e6f`. It is ahead of `ef4224bb` by the migration procedure, the OpenNext pin, the Zod pin, and the first decision. `83c30d7ce08c1fc43408688fbfce543b90dd41e5` limits rehearsal writes to `br-old-king-ad7nuvl7`. Do not merge the branch. PR #58 stays out.
 
 ## 2. Feature scope
 
