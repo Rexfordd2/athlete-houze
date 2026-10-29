@@ -121,7 +121,11 @@ test("keyboard focus is visible and never trapped on the homepage", async ({
         style.outlineStyle !== "none" ||
         style.boxShadow !== "none" ||
         el.className.includes("focus");
-      return `${el.tagName}:${visible ? "visible" : "hidden"}`;
+      // Identify the element itself: a page whose first stops are all links
+      // must still show focus moving between them.
+      const identity =
+        el.getAttribute("href") || el.id || (el.textContent ?? "").trim().slice(0, 40);
+      return `${el.tagName}[${identity}]:${visible ? "visible" : "hidden"}`;
     });
     seen.push(descriptor);
   }

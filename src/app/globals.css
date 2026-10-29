@@ -142,6 +142,26 @@ body {
   .district-highlight {
     animation: district-pulse 2.4s ease-out forwards;
   }
+
+  .hub-orbit-spin {
+    animation: hub-orbit-spin 90s linear infinite;
+  }
+
+  .hub-flow-line {
+    animation: hub-flow 2.4s linear infinite;
+  }
+}
+
+@keyframes hub-orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes hub-flow {
+  to {
+    stroke-dashoffset: -12;
+  }
 }
 
 @keyframes hud-scan {
@@ -158,7 +178,9 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .hud-scan-line,
-  .district-highlight {
+  .district-highlight,
+  .hub-orbit-spin,
+  .hub-flow-line {
     animation: none;
   }
 

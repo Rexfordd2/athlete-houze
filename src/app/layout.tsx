@@ -1,74 +1,100 @@
 import type { Metadata } from "next";
-import { Cormorant_Garamond, Inter, Orbitron, Rajdhani } from "next/font/google";
+import localFont from "next/font/local";
 import { AppClerkProvider } from "@/components/auth/AppClerkProvider";
 import "./globals.css";
 
 const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ?? "https://athletehouze.com";
 
-const inter = Inter({
+// Unmodified Google Fonts latin subsets (Inter v20, Orbitron v35, Rajdhani v17,
+// Cormorant Garamond v21) bundled so builds never fetch fonts over the network.
+// Each family's OFL.txt must stay beside its files.
+const inter = localFont({
   variable: "--font-inter",
-  subsets: ["latin"],
+  src: [{ path: "./fonts/inter/inter-latin-wght-normal.woff2", weight: "100 900", style: "normal" }],
   display: "swap",
 });
 
-const orbitron = Orbitron({
+const orbitron = localFont({
   variable: "--font-orbitron",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  src: [
+    { path: "./fonts/orbitron/orbitron-latin-wght-normal.woff2", weight: "400 700", style: "normal" },
+  ],
   display: "swap",
 });
 
-const rajdhani = Rajdhani({
+const rajdhani = localFont({
   variable: "--font-rajdhani",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  src: [
+    { path: "./fonts/rajdhani/rajdhani-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/rajdhani/rajdhani-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/rajdhani/rajdhani-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/rajdhani/rajdhani-latin-700-normal.woff2", weight: "700", style: "normal" },
+  ],
   display: "swap",
 });
 
-const cormorant = Cormorant_Garamond({
+const cormorant = localFont({
   variable: "--font-cormorant",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
+  src: [
+    {
+      path: "./fonts/cormorant-garamond/cormorant-garamond-latin-wght-normal.woff2",
+      weight: "400 600",
+      style: "normal",
+    },
+    {
+      path: "./fonts/cormorant-garamond/cormorant-garamond-latin-wght-italic.woff2",
+      weight: "400 600",
+      style: "italic",
+    },
+  ],
   display: "swap",
+  adjustFontFallback: "Times New Roman",
 });
+
+const SITE_TITLE = "Athlete Houze | One Athlete. One Intelligence Hub.";
+const SITE_DESCRIPTION =
+  "Athlete Houze brings athlete development, performance evidence, learning, recruiting preparation, and opportunity readiness into one connected intelligence hub — alongside Vanta, GameSpeed, Secrets of Athleticism, NIL Roster, and NIL Base.";
+const SOCIAL_DESCRIPTION =
+  "One athlete. One intelligence hub. A connected ecosystem. Specialized apps do the work — Athlete Houze brings the information together.";
+const SOCIAL_IMAGE = {
+  url: "/assets/brand/athlete-houze-intelligence-hub-og.png",
+  width: 1200,
+  height: 630,
+  alt: "Athlete Houze intelligence hub connected to Vanta, GameSpeed, Secrets of Athleticism, NIL Roster, and NIL Base",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "Athlete Houze | The AI Growth Staff for the Modern Athlete",
-  description:
-    "The athlete trains. Athlete Houze runs the growth engine — proof, readiness, and opportunity documentation. Momentum, not magic.",
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
   keywords: [
     "Athlete Houze",
-    "AI growth staff",
+    "athlete intelligence hub",
     "athlete development",
     "athlete passport",
     "recruiting readiness",
-    "NIL tools for athletes",
+    "Vanta",
+    "GameSpeed",
+    "Secrets of Athleticism",
+    "NIL Roster",
+    "NIL Base",
   ],
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "Athlete Houze | The AI Growth Staff for the Modern Athlete",
-    description:
-      "The athlete trains. Athlete Houze runs the growth engine — proof, readiness, and opportunity documentation.",
+    title: SITE_TITLE,
+    description: SOCIAL_DESCRIPTION,
     type: "website",
     siteName: "Athlete Houze",
-    images: [
-      {
-        url: "/assets/brand/athlete-houze-brand-sheet.png",
-        alt: "Athlete Houze — AI Growth Staff for the Modern Athlete",
-      },
-    ],
+    images: [SOCIAL_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Athlete Houze | The AI Growth Staff for the Modern Athlete",
-    description:
-      "The athlete trains. Athlete Houze runs the growth engine — momentum, not magic.",
-    images: ["/assets/brand/athlete-houze-brand-sheet.png"],
+    title: SITE_TITLE,
+    description: SOCIAL_DESCRIPTION,
+    images: [SOCIAL_IMAGE.url],
   },
   icons: {
     icon: "/favicon.svg",
