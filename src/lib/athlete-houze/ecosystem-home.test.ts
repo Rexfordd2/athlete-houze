@@ -284,6 +284,20 @@ describe("ecosystem homepage structure", () => {
     expect(chrome).toContain('aria-controls="public-site-menu"');
   });
 
+  it("dims the page behind the open mobile menu and closes it on a backdrop tap", () => {
+    const chrome = read("src/components/athlete-houze/ProductChrome.tsx");
+    expect(chrome).toMatch(
+      /data-public-menu-backdrop\s+onClick=\{\(\) => closeMenu\(true\)\}\s+className="fixed inset-0 z-40/,
+    );
+    expect(chrome).toMatch(/id="public-site-menu"[\s\S]{0,200}bg-carbon lg:hidden/);
+  });
+
+  it("keeps a transparent header border at rest so the scrolled border never flashes white", () => {
+    const chrome = read("src/components/athlete-houze/ProductChrome.tsx");
+    expect(chrome).toContain('"fixed inset-x-0 top-0 z-50 border-b transition-all duration-300"');
+    expect(chrome).toContain('"border-transparent bg-transparent"');
+  });
+
   it("keeps operator-only tools out of the public chrome", () => {
     const chrome = read("src/components/athlete-houze/ProductChrome.tsx");
     expect(chrome).not.toContain("FOUNDER_TOOLS_LINK");

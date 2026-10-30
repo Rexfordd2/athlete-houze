@@ -72,10 +72,10 @@ export function ProductChrome({ children }: ProductChromeProps) {
     <div className="min-h-screen bg-carbon text-white">
       <header
         className={cn(
-          "fixed inset-x-0 top-0 z-50 transition-all duration-300",
+          "fixed inset-x-0 top-0 z-50 border-b transition-all duration-300",
           scrolled || menuOpen
-            ? "border-b border-white/10 bg-carbon/95 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl"
-            : "bg-transparent",
+            ? "border-white/10 bg-carbon/95 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl"
+            : "border-transparent bg-transparent",
         )}
       >
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -157,7 +157,7 @@ export function ProductChrome({ children }: ProductChromeProps) {
           <div
             id="public-site-menu"
             onClick={closeOnLinkClick}
-            className="max-h-[calc(100svh-4.25rem)] overflow-y-auto border-t border-white/10 bg-carbon/95 lg:hidden"
+            className="max-h-[calc(100svh-4.25rem)] overflow-y-auto border-t border-white/10 bg-carbon lg:hidden"
           >
             <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
               <nav aria-label="Site menu">
@@ -202,6 +202,14 @@ export function ProductChrome({ children }: ProductChromeProps) {
           </div>
         ) : null}
       </header>
+      {menuOpen ? (
+        <div
+          aria-hidden
+          data-public-menu-backdrop
+          onClick={() => closeMenu(true)}
+          className="fixed inset-0 z-40 bg-black/80 lg:hidden"
+        />
+      ) : null}
 
       <main id="main">{children}</main>
 
