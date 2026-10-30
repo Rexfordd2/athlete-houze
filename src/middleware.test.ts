@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 const repoRoot = process.cwd();
@@ -229,6 +229,25 @@ describe("Clerk middleware coverage for public football flow", () => {
     expect(clerkCallbackBody).toContain("unauthenticatedUrl");
     expect(clerkCallbackBody).toContain("await auth.protect()");
     expect(clerkCallbackBody).not.toMatch(/\bawait auth\(\)/);
+  });
+
+  it("puts every athlete-guarded dashboard page behind the private matcher", () => {
+    const privateMatcher = source.slice(
+      source.indexOf("const isPrivateAthleteSurface"),
+      source.indexOf("const isRecruitingBoardClaimSave"),
+    );
+    const dashboardDir = path.join(repoRoot, "src/app/dashboard");
+    const guardedPages = readdirSync(dashboardDir, { recursive: true, encoding: "utf8" })
+      .filter((file) => path.basename(file) === "page.tsx")
+      .filter((file) =>
+        readFileSync(path.join(dashboardDir, file), "utf8").includes("@/lib/auth/page-guards"),
+      );
+    expect(guardedPages).toContain(path.join("connected-apps", "page.tsx"));
+    for (const file of guardedPages) {
+      const [segment] = file.split(path.sep);
+      const pattern = segment === "page.tsx" ? '"/dashboard",' : `"/dashboard/${segment}(.*)",`;
+      expect(privateMatcher, file).toContain(pattern);
+    }
   });
 
   it("applies private no-store headers on authenticated athlete surfaces", () => {

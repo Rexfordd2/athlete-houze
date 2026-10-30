@@ -44,6 +44,7 @@ const isPrivateAthleteSurface = createRouteMatcher([
   "/dashboard",
   "/dashboard/setup(.*)",
   "/dashboard/athlete-graph(.*)",
+  "/dashboard/connected-apps(.*)",
   "/dashboard/autopilot(.*)",
   "/dashboard/settings(.*)",
   "/dashboard/access-denied(.*)",
