@@ -4,6 +4,7 @@ import { EcosystemHandoffCard } from "@/components/ecosystem-handoff/EcosystemHa
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { HydratedTimestamp } from "@/components/ui/HydratedTimestamp";
 import type { AutopilotActionRow } from "@/lib/autopilot/create-actions-from-plan";
+import type { DevelopmentHistoryEntry } from "@/lib/ecosystem-handoff/types";
 import type { AwaitingOthers, NextStep } from "@/lib/next-step/types";
 import {
   NEXT_STEP_KIND_LABELS,
@@ -25,10 +26,16 @@ export function NextStepCard({
   canWrite,
   mutationsEnabled = true,
   canReview = false,
+  developmentHistory = [],
 }: {
   step: NextStep;
   /** The saved row behind `step`, when the step is an Autopilot action. */
   action?: AutopilotActionRow | null;
+  /**
+   * Linked development history. Shown when this step is not itself the
+   * handoff card, so a finished measurement stays visible after refresh.
+   */
+  developmentHistory?: readonly DevelopmentHistoryEntry[];
   /**
    * Whether this viewer may write for this athlete. A role-limited viewer is
    * offered the link only — never a mutation control that would predictably
@@ -111,6 +118,17 @@ export function NextStepCard({
           canSelfReport={canWrite}
         />
       ) : (
+        <>
+        {developmentHistory.length > 0 ? (
+          <ul className="space-y-1 text-sm text-white/75" data-development-history="true">
+            {developmentHistory.map((entry) => (
+              <li key={entry.id} data-history-standing={entry.standing} className="break-words">
+                {entry.label} · {entry.observedAt.slice(0, 10)} ·{" "}
+                {entry.standing === "verified" ? "Verified" : "Stale"}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <div className="flex flex-wrap items-center gap-3">
           <Link
             href={step.href}
@@ -120,6 +138,7 @@ export function NextStepCard({
             {step.ctaLabel}
           </Link>
         </div>
+        </>
       )}
 
       {/*

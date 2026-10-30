@@ -9,7 +9,9 @@ import { cn } from "@/lib/cn";
  */
 import { trackEcosystemHandoffEvent } from "@/lib/ecosystem-handoff/analytics";
 import {
+  HANDOFF_ACTOR_LABELS,
   HANDOFF_CONNECTION_LABELS,
+  HANDOFF_FRESHNESS_LABELS,
   isLaunchable,
   selfReportCompletesHouzeWork,
   type EcosystemHandoff,
@@ -89,6 +91,7 @@ export function EcosystemHandoffCard({
       : handoff.connectionStatus === "planned"
         ? "text-muted"
         : "text-amber-300";
+  const observedLabel = formatObservedAt(handoff.evidence?.observedAt ?? null);
 
   return (
     <section
@@ -132,6 +135,28 @@ export function EcosystemHandoffCard({
           </dd>
         </div>
 
+        {handoff.evidence ? (
+          <div className="space-y-0.5" data-handoff-evidence="true">
+            <dt className="font-hud text-[10px] uppercase tracking-[0.18em] text-muted">
+              Evidence
+            </dt>
+            <dd className="leading-relaxed break-words text-white/85">
+              <span data-handoff-evidence-source="true">{handoff.evidence.sourceLabel}</span>
+              {" · "}
+              <span data-handoff-evidence-date="true">{observedLabel}</span>
+              {" · "}
+              <span data-handoff-freshness={handoff.evidence.freshness}>
+                {HANDOFF_FRESHNESS_LABELS[handoff.evidence.freshness]}
+              </span>
+              {" · "}
+              <span data-handoff-actor={handoff.evidence.actor}>
+                {HANDOFF_ACTOR_LABELS[handoff.evidence.actor]}
+              </span>
+              <span className="mt-1 block text-white/70">{handoff.evidence.uncertainty}</span>
+            </dd>
+          </div>
+        ) : null}
+
         <div className="space-y-0.5">
           <dt className="font-hud text-[10px] uppercase tracking-[0.18em] text-muted">
             Done when
@@ -140,6 +165,14 @@ export function EcosystemHandoffCard({
             {handoff.completionDefinition}
             {handoff.estimatedTime ? (
               <span className="text-muted"> · about {handoff.estimatedTime}</span>
+            ) : null}
+            {handoff.timingNote ? (
+              <span
+                data-handoff-timing-note="true"
+                className="mt-1 block text-white/70"
+              >
+                When: {handoff.timingNote}
+              </span>
             ) : null}
           </dd>
         </div>
@@ -164,6 +197,28 @@ export function EcosystemHandoffCard({
             {handoff.syncExplanation}
           </dd>
         </div>
+
+        {handoff.verifiedHistory && handoff.verifiedHistory.length > 0 ? (
+          <div className="space-y-0.5">
+            <dt className="font-hud text-[10px] uppercase tracking-[0.18em] text-muted">
+              Already on file
+            </dt>
+            <dd>
+              <ul className="space-y-1" data-handoff-history="true">
+                {handoff.verifiedHistory.map((entry) => (
+                  <li
+                    key={entry.id}
+                    data-history-standing={entry.standing}
+                    className="break-words text-white/75"
+                  >
+                    {entry.label} · {formatObservedAt(entry.observedAt)} ·{" "}
+                    {entry.standing === "verified" ? "Verified" : "Stale"}
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </div>
+        ) : null}
 
         <div className="space-y-0.5">
           <dt className="font-hud text-[10px] uppercase tracking-[0.18em] text-muted">
@@ -234,4 +289,11 @@ export function EcosystemHandoffCard({
       ) : null}
     </section>
   );
+}
+
+function formatObservedAt(iso: string | null): string {
+  if (!iso) return "No dated evidence";
+  const parsed = Date.parse(iso);
+  if (Number.isNaN(parsed)) return "No dated evidence";
+  return new Date(parsed).toISOString().slice(0, 10);
 }

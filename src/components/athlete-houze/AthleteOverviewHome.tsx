@@ -82,6 +82,7 @@ export function AthleteOverviewHome({
           action={nextStepAction}
           canWrite={canWrite}
           canReview={canReview}
+          developmentHistory={nextStep.developmentHistory}
         />
       ) : (
         <AthleteSurfaceState
