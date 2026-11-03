@@ -639,6 +639,7 @@ export function IntelligenceDashboard({
           step={nextStep.step}
           action={nextStepAction}
           canWrite={canWrite}
+          developmentHistory={nextStep.developmentHistory}
           canReview={canReview}
         />
       ) : null}

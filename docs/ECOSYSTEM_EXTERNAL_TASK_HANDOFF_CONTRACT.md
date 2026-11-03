@@ -38,7 +38,8 @@ introduce a competing one.
 - **Connection truth** comes from `buildSourceConnectivity`
   (`src/lib/intelligence-spine/connectivity.ts`), computed per athlete from
   linked reports and pairing state. `buildEcosystemHandoffs` can only *project*
-  that verdict into `connected` / `not_connected` / `planned`. It has no code
+  that verdict into `connected` / `not_connected` / `human_guided` / `planned`.
+  `human_guided` is the spine's Disabled or Human guided label. It has no code
   path that promotes a provider to Connected.
 - **Per-athlete reads** are the same pair the Athlete Graph Sources tab performs,
   so a handoff card cannot disagree with that tab.
@@ -54,7 +55,7 @@ sender.
 Why this now      <- reason
 Task              <- taskLabel (the heading)
 Done when         <- completionDefinition (+ estimatedTime when known)
-Connection:       <- Connected / Not connected / Planned, plus the spine's reason
+Connection:       <- Connected / Not connected / Human guided / Planned, plus the spine's reason
 What comes back to Athlete Houze:
                   <- syncExplanation, plain language
 How you get back  <- returnInstruction
@@ -76,15 +77,28 @@ with no linked result.
 
 The card says results already arrive **only** when the spine reports Connected
 *and* at least one linked report exists. Otherwise it says nothing comes back
-automatically. Once a linked result does exist the baseline card disappears —
-suppressed as `already_done` — because the task is finished.
+automatically. A deployment with ingest disabled is **Human guided**, with the
+manual path, and is never Connected.
+
+The one development task, in order: no usable GameSpeed baseline; a stale or
+conflicting baseline (do not advance); a fresh baseline with no valid Vanta
+proof (one first-step acceleration assessment); unusable or stale Vanta
+evidence (recapture); a reviewed finding (one retry); a fresh published proof
+(no development task). A GameSpeed change is practice evidence. It is not a
+claim that practice scores caused a game result. Academic or schedule
+constraints may add a timing note only.
+
+Once a fresh linked GameSpeed round exists, the baseline card is suppressed as
+`already_done` and the next development task is the Vanta assessment, unless
+that proof is already on file.
 
 ### Vanta
 
-A card is produced only when the caller supplies a concrete, already-relevant
-activity. There is no generic Vanta task: "go look at Vanta" has no completion
-definition. Connection status is athlete-specific, so ingest being wired in code
-while credentials are absent reads as Not connected.
+There is no generic "go look at Vanta" task. The assessment, recapture, or
+retry is the one development task above. A caller-supplied activity is used
+only for that assessment, after a fresh baseline and before a valid proof.
+Connection status is athlete-specific, so ingest being wired in code while
+credentials are absent does not read as Connected.
 
 ### NIL Roster
 
@@ -176,7 +190,8 @@ An outbound task becomes the emphasized step only when:
 - nothing inside Athlete Houze is waiting on the athlete — no load failure, no
   blocking recruiting work, no purchased obligation, no due saved action; **and**
 - the recruiting decision is `continue_outreach_wave`, its steady state; **and**
-- the handoff is a `baseline_measurement` or `assessment_activity`.
+- the handoff is a `baseline_measurement`, `assessment_activity`,
+  `correction_retry`, or `recapture_review`.
 
 The recruiting allowlist is deliberate rather than a `blocking === false` check.
 Most non-blocking recruiting actions — a proof gap, an unpersonalized draft, a

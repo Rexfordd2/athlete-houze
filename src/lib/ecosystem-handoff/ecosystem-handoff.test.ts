@@ -147,13 +147,15 @@ describe("connection status is athlete-specific and never inferred from a websit
     expect(byProvider(plan.handoffs, "gamespeed")!.connectionStatus).toBe(
       "not_connected",
     );
-    expect(byProvider(plan.handoffs, "vanta")!.connectionStatus).toBe(
-      "not_connected",
+    expect(byProvider(plan.handoffs, "vanta")).toBeUndefined();
+    expect(plan.handoffs.every((item) => item.connectionStatus !== "connected")).toBe(
+      true,
     );
   });
 
   it("cannot promote a provider the spine does not report as Connected", () => {
-    // Vanta ingest wired but credentials absent: the spine says Not connected.
+    // Credentials absent: GameSpeed is Human guided, never Connected, even if a
+    // count was supplied for Vanta. The baseline is still the task.
     const plan = buildEcosystemHandoffs({
       connectivity: buildSourceConnectivity({
         sync: sync({ vanta: 9 }),
@@ -162,8 +164,11 @@ describe("connection status is athlete-specific and never inferred from a websit
       }),
       vantaActivity: ACTIVITY,
     });
-    expect(byProvider(plan.handoffs, "vanta")!.connectionStatus).toBe(
-      "not_connected",
+    expect(byProvider(plan.handoffs, "gamespeed")!.connectionStatus).toBe(
+      "human_guided",
+    );
+    expect(plan.handoffs.every((item) => item.connectionStatus !== "connected")).toBe(
+      true,
     );
   });
 
@@ -194,7 +199,7 @@ describe("GameSpeed", () => {
     expect(gamespeed.completionEvidence).toBe("athlete_self_report_only");
   });
 
-  it("says results already arrive only once a linked report exists", () => {
+  it("moves to one movement assessment once a fresh linked round exists", () => {
     const plan = buildEcosystemHandoffs({
       connectivity: buildSourceConnectivity({
         sync: sync({ gamespeed: 3 }),
@@ -202,14 +207,15 @@ describe("GameSpeed", () => {
         nilRosterConfigured: true,
       }),
     });
-    // A linked result means the baseline is no longer the first task.
     expect(byProvider(plan.handoffs, "gamespeed")).toBeUndefined();
     expect(
       plan.suppressed.find((item) => item.provider === "gamespeed")?.reason,
     ).toBe("already_done");
+    expect(byProvider(plan.handoffs, "vanta")!.taskType).toBe("assessment_activity");
+    expect(byProvider(plan.handoffs, "vanta")!.connectionStatus).not.toBe("connected");
   });
 
-  it("reports Disabled ingest to the athlete as Not connected, not as Connected", () => {
+  it("reports Disabled ingest as Human guided, never as Connected", () => {
     const plan = buildEcosystemHandoffs({
       connectivity: buildSourceConnectivity({
         sync: sync({ gamespeed: 0 }),
@@ -218,25 +224,39 @@ describe("GameSpeed", () => {
       }),
     });
     const gamespeed = byProvider(plan.handoffs, "gamespeed")!;
-    expect(gamespeed.connectionStatus).toBe("not_connected");
+    expect(gamespeed.connectionStatus).toBe("human_guided");
+    expect(gamespeed.connectionStatus).not.toBe("connected");
+    expect(gamespeed.manualFallback).toMatch(/your own device/i);
     expect(gamespeed.syncExplanation).toMatch(/nothing comes back automatically/i);
   });
 });
 
 describe("Vanta", () => {
-  it("offers no task when no concrete activity is relevant", () => {
-    const plan = build();
+  it("does not offer Vanta before a GameSpeed baseline exists", () => {
+    const plan = build({ vantaActivity: ACTIVITY });
     expect(byProvider(plan.handoffs, "vanta")).toBeUndefined();
     expect(
       plan.suppressed.find((item) => item.provider === "vanta")?.reason,
-    ).toBe("no_concrete_activity");
+    ).toBe("not_the_development_task");
   });
 
-  it("offers a task only for the activity it was given", () => {
-    const vanta = byProvider(build({ vantaActivity: ACTIVITY }).handoffs, "vanta")!;
+  it("uses a supplied activity only after a fresh baseline and no Vanta proof", () => {
+    const vanta = byProvider(
+      build({
+        vantaActivity: ACTIVITY,
+        connectivity: buildSourceConnectivity({
+          sync: sync({ gamespeed: 1, vanta: 0 }),
+          credentialsConfigured: true,
+          nilRosterConfigured: true,
+        }),
+      }).handoffs,
+      "vanta",
+    )!;
     expect(vanta.taskLabel).toBe(ACTIVITY.taskLabel);
-    expect(vanta.reason).toBe(ACTIVITY.reason);
+    expect(vanta.reason).toContain(ACTIVITY.reason);
+    expect(vanta.reason).toMatch(/not independently verified game performance/i);
     expect(vanta.taskType).toBe("assessment_activity");
+    expect(vanta.connectionStatus).toBe("not_connected");
   });
 
   it("does not launch from a bare Vanta front door", () => {
@@ -423,14 +443,16 @@ describe("NIL Base is never an athlete app to explore", () => {
       nilBaseTask: ACTIVITY,
       launchUrls: { nil_base: "https://nilbase.example.com/athlete/tasks/w-9" },
       connectivity: buildSourceConnectivity({
-        // Gamespeed already done, so NIL Base is the only remaining card.
+        // A fresh GameSpeed count makes the Vanta assessment the development task.
+        // NIL Base may exist beside it and must not become that task.
         sync: sync({ gamespeed: 2 }),
         credentialsConfigured: true,
         nilRosterConfigured: true,
       }),
     });
     expect(byProvider(plan.handoffs, "nil_base")).toBeDefined();
-    expect(primaryEligibleHandoff(plan)).toBeNull();
+    expect(primaryEligibleHandoff(plan)!.provider).not.toBe("nil_base");
+    expect(primaryEligibleHandoff(plan)!.taskType).toBe("assessment_activity");
   });
 });
 

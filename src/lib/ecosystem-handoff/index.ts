@@ -13,8 +13,12 @@ export {
   isLaunchable,
   missingHandoffAnswers,
   selfReportCompletesHouzeWork,
+  type DevelopmentHistoryEntry,
   type EcosystemHandoff,
+  type HandoffActor,
   type HandoffCompletionEvidence,
+  type HandoffEvidence,
+  type HandoffEvidenceFreshness,
   type HandoffConnectionStatus,
   type HandoffProvider,
   type HandoffReturnBehavior,
@@ -32,6 +36,21 @@ export {
   type HandoffSuppressionReason,
   type NilRosterPairing,
 } from "./build-handoffs";
+
+export {
+  constraintsFromSavedRows,
+  constraintsVisibleToRole,
+  developmentFactsFromReports,
+  FIRST_STEP_MOVEMENT_ID,
+  GAMESPEED_NOT_GAME_PERFORMANCE,
+  safeGoalLabel,
+  selectDevelopmentTask,
+  timingNoteForScheduleBarrier,
+  type DevelopmentConstraints,
+  type DevelopmentReportFact,
+  type DevelopmentTaskDecision,
+  type ProjectedDevelopmentSource,
+} from "./development-task";
 
 export {
   HANDOFF_LAUNCH_URL_ENV_VARS,

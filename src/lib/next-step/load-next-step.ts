@@ -20,6 +20,7 @@ import {
   type RecruitingPrimaryAction,
 } from "@/lib/recruiting-board/decide-recruiting-next-action";
 import { getOwnedRecruitingBoardFirstPaint } from "@/lib/recruiting-board/owned-board-first-paint";
+import type { StakeholderRole } from "@/lib/intelligence-spine/contract";
 import { decideNextStep } from "./decide-next-step";
 import { readRecommendationProvenance } from "./plan-provenance";
 import type { NextStepModel } from "./types";
@@ -72,6 +73,11 @@ export async function loadNextStep(input: {
   userId: string;
   /** Latest plan time, so provenance cannot come from a later run. */
   planGeneratedAt?: Date | null;
+  /**
+   * Who is reading. Coach, recruiter, and sponsor views do not receive
+   * schedule or academic timing. The athlete journey defaults to the athlete.
+   */
+  viewerRole?: StakeholderRole | null;
 }): Promise<LoadedNextStep> {
   let sessionId: string | null = null;
   let sessionUnavailable = false;
@@ -133,9 +139,9 @@ export async function loadNextStep(input: {
      * assumed status. Guessing Connected is the one failure mode this contract
      * exists to prevent, and a failure here must not take Home down with it.
      */
-    loadEcosystemHandoffPlan(db, input.athleteId).catch(() =>
-      emptyEcosystemHandoffPlan(),
-    ),
+    loadEcosystemHandoffPlan(db, input.athleteId, {}, {
+      viewerRole: input.viewerRole ?? "athlete",
+    }).catch(() => emptyEcosystemHandoffPlan()),
   ]);
 
   const sprint = sprintCase
@@ -156,7 +162,7 @@ export async function loadNextStep(input: {
   const hasExecutable = autopilotActions.some(
     (action) => action.status === "todo" || action.status === "in_progress",
   );
-  const model = decideNextStep({
+  const decided = decideNextStep({
     recruitingAction,
     sessionUnavailable,
     sprint,
@@ -171,6 +177,10 @@ export async function loadNextStep(input: {
         : null,
   });
 
+  const model = {
+    ...decided,
+    developmentHistory: handoffPlan.developmentHistory,
+  };
   const stepActionId = model.step?.autopilotActionId ?? null;
 
   return {

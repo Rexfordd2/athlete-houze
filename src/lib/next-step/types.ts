@@ -9,7 +9,10 @@
  * Client-safe: types only, no database or server imports.
  */
 
-import type { EcosystemHandoff } from "@/lib/ecosystem-handoff/types";
+import type {
+  DevelopmentHistoryEntry,
+  EcosystemHandoff,
+} from "@/lib/ecosystem-handoff/types";
 
 /**
  * Precedence tiers, highest first. Ordering is explicit because the previous
@@ -107,6 +110,11 @@ export interface NextStepModel {
   provenance: RecommendationProvenance;
   /** Present when some input could not be loaded. */
   loadError: string | null;
+  /**
+   * Linked development reports already on file. Present after a next-step load.
+   * A self-report does not add to it, and a refresh recomputes it.
+   */
+  developmentHistory?: DevelopmentHistoryEntry[];
 }
 
 export type NextStepKind =

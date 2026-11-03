@@ -66,6 +66,7 @@ const ALLOWED_TASK_TYPES = new Set<string>(HANDOFF_TASK_TYPES);
 const ALLOWED_CONNECTION_STATUSES = new Set<string>([
   "connected",
   "not_connected",
+  "human_guided",
   "planned",
 ]);
 const ALLOWED_COMPLETION_EVIDENCE = new Set<string>([
