@@ -63,11 +63,31 @@ Before marking the sprint delivered, a second pass must confirm:
 
 ## Customer status flow
 
-Use one status record per paid athlete:
+Families and operators see five service stages:
 
-`reserved → paid → intake_complete → in_review → delivered → review_complete`
+`intake → review → preparation → ready → delivered`
 
-Also allow `cancelled` and `refunded`. Log every status change with an operator and timestamp. A comped sprint is useful for research but does not count as a paid athlete.
+- **Intake:** required football details or consent are still open, or they are complete and the case is waiting for operator acceptance. The 72-hour clock has not started.
+- **Review:** an operator has accepted the case and has not yet approved a deliverable.
+- **Preparation:** at least one deliverable has an evidence note, and the package is not complete.
+- **Ready:** all six deliverables are approved. The family has not been marked delivered.
+- **Delivered:** the operator recorded delivery. An athlete or guardian can then record receipt. That acknowledgement does not send email, SMS, or coach outreach.
+
+The internal clock record remains `intake_incomplete`, `awaiting_acceptance`, `in_review`, `ready`, and `delivered`. Preparation is the in-review period after the first evidence approval. A comped sprint is useful for research but does not count as a paid athlete.
+
+## Operator fulfillment procedure
+
+Use `/dashboard/proof-sprint-cases` after the operator credential unlock. Do not edit package rows in the database.
+
+1. Confirm intake and consent are complete. Accept the complimentary case only when capacity covers the 72-hour window. Paid enrollment stays closed until a separate payment activation approval. Do not collect card numbers in the evidence note.
+2. Open the saved Athlete Graph, Recruiting FitMap, 14-day plan, proof checklist, and parent summary for that athlete. Vanta, GameSpeed, and NIL Roster are not required.
+3. Approve each deliverable from the case page. Pick the saved product record, or the manual evidence note when the proof came from the family instead of a partner feed. Name the source, the date it was observed, and what was checked. For FitMap, say whether each source was verified or left unverified.
+4. The page rejects scholarship, roster, NIL income, and coach-contact promises. Rewrite the note and submit it again. A rejected note does not approve the deliverable.
+5. Record the 20-minute review scheduling note, then approve the review deliverable with that same fact.
+6. When every deliverable is approved, the stage is Ready. Mark delivered only then.
+7. Ask the athlete or guardian to acknowledge delivery on `/dashboard/proof-sprint`. A coach cannot record that acknowledgement.
+
+Draft recruiting messages stay in Message Studio. Copy remains a manual family action. This procedure has no send control.
 
 ## Refund and delivery metrics
 

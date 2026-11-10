@@ -8,6 +8,7 @@ import { PROOF_SPRINT } from "@/lib/launch/offer";
 import {
   createInitialCaseState,
   deriveLifecycle,
+  normalizeCaseState,
   type ProofSprintCaseState,
 } from "./lifecycle";
 
@@ -30,15 +31,7 @@ function asState(value: unknown, athleteId: string): ProofSprintCaseState | null
   if (!value || typeof value !== "object") return null;
   const raw = value as Partial<ProofSprintCaseState>;
   if (raw.athleteId && raw.athleteId !== athleteId) return null;
-  const base = createInitialCaseState({ athleteId });
-  return {
-    ...base,
-    ...raw,
-    athleteId,
-    approvals: { ...base.approvals, ...(raw.approvals ?? {}) },
-    reviewScheduling: { ...base.reviewScheduling, ...(raw.reviewScheduling ?? {}) },
-    taskCompletion: { ...base.taskCompletion, ...(raw.taskCompletion ?? {}) },
-  };
+  return normalizeCaseState(raw, athleteId);
 }
 
 function toStored(

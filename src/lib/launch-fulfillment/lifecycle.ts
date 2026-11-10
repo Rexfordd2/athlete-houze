@@ -1,4 +1,9 @@
 import { COMPLIMENTARY_TEAM_ACCESS, PROOF_SPRINT } from "@/lib/launch/offer";
+import {
+  buildDeliverableEvidence,
+  type DeliverableEvidence,
+  type EvidenceDraft,
+} from "./evidence";
 
 export const LAUNCH_LIFECYCLES = [
   "intake_incomplete",
@@ -9,6 +14,25 @@ export const LAUNCH_LIFECYCLES = [
 ] as const;
 
 export type LaunchLifecycle = (typeof LAUNCH_LIFECYCLES)[number];
+
+/** Family-facing service status. Derived from the clock lifecycle and approvals. */
+export const SERVICE_STATUSES = [
+  "intake",
+  "review",
+  "preparation",
+  "ready",
+  "delivered",
+] as const;
+
+export type ServiceStatus = (typeof SERVICE_STATUSES)[number];
+
+export const SERVICE_STATUS_LABEL: Record<ServiceStatus, string> = {
+  intake: "Intake",
+  review: "Review",
+  preparation: "Preparation",
+  ready: "Ready",
+  delivered: "Delivered",
+};
 
 export const DELIVERABLE_KEYS = [
   "athleteGraph",
@@ -35,6 +59,12 @@ export type AccessPath = "complimentary_team" | "commercial_reservation";
 export interface DeliverableApproval {
   approvedAt: string | null;
   approvedBy: string | null;
+  evidence: DeliverableEvidence | null;
+}
+
+export interface DeliveryAcknowledgement {
+  acknowledgedAt: string | null;
+  acknowledgedBy: string | null;
 }
 
 export interface ReviewSchedulingState {
@@ -58,16 +88,17 @@ export interface ProofSprintCaseState {
   approvals: Record<DeliverableKey, DeliverableApproval>;
   reviewScheduling: ReviewSchedulingState;
   taskCompletion: Record<string, boolean>;
+  deliveryAcknowledgement: DeliveryAcknowledgement;
 }
 
 export function emptyApprovals(): Record<DeliverableKey, DeliverableApproval> {
   return {
-    athleteGraph: { approvedAt: null, approvedBy: null },
-    fitmap: { approvedAt: null, approvedBy: null },
-    plan: { approvedAt: null, approvedBy: null },
-    checklist: { approvedAt: null, approvedBy: null },
-    parentSummary: { approvedAt: null, approvedBy: null },
-    review: { approvedAt: null, approvedBy: null },
+    athleteGraph: { approvedAt: null, approvedBy: null, evidence: null },
+    fitmap: { approvedAt: null, approvedBy: null, evidence: null },
+    plan: { approvedAt: null, approvedBy: null, evidence: null },
+    checklist: { approvedAt: null, approvedBy: null, evidence: null },
+    parentSummary: { approvedAt: null, approvedBy: null, evidence: null },
+    review: { approvedAt: null, approvedBy: null, evidence: null },
   };
 }
 
@@ -101,6 +132,42 @@ export function createInitialCaseState(input: {
     approvals: emptyApprovals(),
     reviewScheduling: emptyReviewScheduling(),
     taskCompletion: {},
+    deliveryAcknowledgement: { acknowledgedAt: null, acknowledgedBy: null },
+  };
+}
+
+export function normalizeCaseState(
+  raw: Partial<ProofSprintCaseState> | null | undefined,
+  athleteId: string,
+): ProofSprintCaseState {
+  const base = createInitialCaseState({ athleteId });
+  const source = raw ?? {};
+  const approvals = emptyApprovals();
+  for (const key of DELIVERABLE_KEYS) {
+    const stored = source.approvals?.[key];
+    approvals[key] = {
+      approvedAt: typeof stored?.approvedAt === "string" ? stored.approvedAt : null,
+      approvedBy: typeof stored?.approvedBy === "string" ? stored.approvedBy : null,
+      evidence: stored?.evidence ?? null,
+    };
+  }
+  return {
+    ...base,
+    ...source,
+    athleteId,
+    approvals,
+    reviewScheduling: { ...base.reviewScheduling, ...(source.reviewScheduling ?? {}) },
+    taskCompletion: { ...base.taskCompletion, ...(source.taskCompletion ?? {}) },
+    deliveryAcknowledgement: {
+      acknowledgedAt:
+        typeof source.deliveryAcknowledgement?.acknowledgedAt === "string"
+          ? source.deliveryAcknowledgement.acknowledgedAt
+          : null,
+      acknowledgedBy:
+        typeof source.deliveryAcknowledgement?.acknowledgedBy === "string"
+          ? source.deliveryAcknowledgement.acknowledgedBy
+          : null,
+    },
   };
 }
 
@@ -147,6 +214,75 @@ export function deriveLifecycle(state: ProofSprintCaseState): LaunchLifecycle {
   return "in_review";
 }
 
+export function deriveServiceStatus(state: ProofSprintCaseState): ServiceStatus {
+  const lifecycle = deriveLifecycle(state);
+  if (lifecycle === "delivered") return "delivered";
+  if (lifecycle === "ready") return "ready";
+  if (lifecycle === "in_review") {
+    const started = DELIVERABLE_KEYS.some((key) => Boolean(state.approvals[key].approvedAt));
+    return started ? "preparation" : "review";
+  }
+  return "intake";
+}
+
+export function serviceNextAction(state: ProofSprintCaseState): {
+  title: string;
+  reason: string;
+  href: string;
+} {
+  const status = deriveServiceStatus(state);
+  switch (status) {
+    case "intake":
+      if (!isIntakeAndConsentComplete(state)) {
+        return {
+          title: "Finish intake and required consent",
+          reason:
+            "The sprint stays in intake until football details and the approved guardian or adult acknowledgements are saved.",
+          href: "/opportunity-scan",
+        };
+      }
+      return {
+        title: "Intake is complete",
+        reason: COMPLIMENTARY_TEAM_ACCESS.clockTrigger,
+        href: "/dashboard",
+      };
+    case "review":
+      return {
+        title: "Your intake is in review",
+        reason:
+          "An operator is checking saved evidence. Drafts stay drafts, and nothing is sent to coaches.",
+        href: "/dashboard/proof-sprint",
+      };
+    case "preparation":
+      return {
+        title: "Your package is being prepared",
+        reason:
+          "Checked pieces are being assembled into the six deliverables. Outreach stays a draft.",
+        href: "/dashboard/proof-sprint",
+      };
+    case "ready":
+      return {
+        title: "Your package is ready",
+        reason: "Human-reviewed deliverables are ready. Confirm the 20-minute review time.",
+        href: "/dashboard/proof-sprint",
+      };
+    case "delivered":
+      if (!state.deliveryAcknowledgement.acknowledgedAt) {
+        return {
+          title: "Confirm you received the package",
+          reason:
+            "Delivery is recorded. An athlete or guardian can acknowledge receipt. This does not send outreach.",
+          href: "/dashboard/proof-sprint",
+        };
+      }
+      return {
+        title: "Use the delivered proof package",
+        reason: "Receipt is acknowledged. Continue the checklist. No coach is contacted automatically.",
+        href: "/dashboard/proof-sprint",
+      };
+  }
+}
+
 export function isManuallyChecked(approval: DeliverableApproval): boolean {
   return Boolean(approval.approvedAt);
 }
@@ -178,17 +314,42 @@ export function acceptComplimentaryCase(
 export function approveDeliverable(
   state: ProofSprintCaseState,
   key: DeliverableKey,
-  input: { approvedAt?: Date; approvedBy: string },
+  input: { approvedAt?: Date; approvedBy: string; evidence: EvidenceDraft },
 ): ProofSprintCaseState {
   if (!state.operatorAcceptedAt || state.deliveredAt) return state;
+  if (state.approvals[key].approvedAt) return state;
+  const approvedAt = input.approvedAt ?? new Date();
+  const evidence = buildDeliverableEvidence(
+    key,
+    { ...input.evidence, recordedBy: input.approvedBy },
+    approvedAt,
+  );
+  if (!evidence) return state;
   return {
     ...state,
     approvals: {
       ...state.approvals,
       [key]: {
-        approvedAt: (input.approvedAt ?? new Date()).toISOString(),
+        approvedAt: approvedAt.toISOString(),
         approvedBy: input.approvedBy,
+        evidence,
       },
+    },
+  };
+}
+
+export function acknowledgeDelivery(
+  state: ProofSprintCaseState,
+  input: { acknowledgedAt?: Date; acknowledgedBy: string },
+): ProofSprintCaseState {
+  if (!state.deliveredAt || state.deliveryAcknowledgement.acknowledgedAt) return state;
+  const acknowledgedBy = input.acknowledgedBy.trim();
+  if (!acknowledgedBy) return state;
+  return {
+    ...state,
+    deliveryAcknowledgement: {
+      acknowledgedAt: (input.acknowledgedAt ?? new Date()).toISOString(),
+      acknowledgedBy,
     },
   };
 }

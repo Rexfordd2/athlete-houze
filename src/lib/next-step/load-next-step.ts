@@ -10,7 +10,7 @@ import {
   emptyEcosystemHandoffPlan,
   loadEcosystemHandoffPlan,
 } from "@/lib/ecosystem-handoff/load-handoffs";
-import { deriveLifecycle, familyNextAction } from "@/lib/launch-fulfillment/lifecycle";
+import { deriveLifecycle, serviceNextAction } from "@/lib/launch-fulfillment/lifecycle";
 import { getProofSprintCaseForAthlete } from "@/lib/launch-fulfillment/store";
 import {
   buildReadyToActChecklist,
@@ -141,7 +141,7 @@ export async function loadNextStep(input: {
   const sprint = sprintCase
     ? (() => {
         const lifecycle = deriveLifecycle(sprintCase.state);
-        const next = familyNextAction(lifecycle);
+        const next = serviceNextAction(sprintCase.state);
         return {
           lifecycle,
           title: next.title,

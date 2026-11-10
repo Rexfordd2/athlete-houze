@@ -7,12 +7,16 @@ import { RECRUITING_FITMAP_PATH } from "@/lib/athlete-houze/athlete-nav";
 import { COMPLIMENTARY_TEAM_ACCESS, PROOF_SPRINT, resolveReviewSchedulingHref } from "@/lib/launch";
 import {
   deriveLifecycle,
-  familyNextAction,
+  deriveServiceStatus,
   isManuallyChecked,
+  serviceNextAction,
+  SERVICE_STATUS_LABEL,
 } from "@/lib/launch-fulfillment/lifecycle";
 import { buildFourteenDayPlan } from "@/lib/launch-fulfillment/plan";
 import { getProofSprintCaseForAthlete } from "@/lib/launch-fulfillment/store";
+import { ServiceStatusRail } from "@/components/launch/ServiceStatusRail";
 import {
+  FamilyDeliveryAcknowledgement,
   FamilyReviewRequestButton,
   FamilyTaskToggle,
 } from "@/components/launch/ProofSprintControls";
@@ -43,22 +47,31 @@ export default async function ProofSprintFamilyPage() {
   }
 
   const lifecycle = deriveLifecycle(stored.state);
-  const next = familyNextAction(lifecycle);
+  const serviceStatus = deriveServiceStatus(stored.state);
+  const next = serviceNextAction(stored.state);
   const tasks = buildFourteenDayPlan([]);
+  const canAcknowledge =
+    serviceStatus === "delivered" &&
+    !stored.state.deliveryAcknowledgement.acknowledgedAt &&
+    (access.relationship.relationshipType === "athlete_self" ||
+      access.relationship.relationshipType === "guardian");
 
   return (
     <div
       className="space-y-6"
       data-athlete-id={access.athleteId}
       data-lifecycle={lifecycle}
+      data-service-status={serviceStatus}
     >
       <header className="space-y-2">
         <p className="font-hud text-xs uppercase tracking-[0.25em] text-gold">Guided beta</p>
         <h1 className="font-display text-3xl text-white">{PROOF_SPRINT.name}</h1>
         <p className="text-sm text-muted">
-          {athlete?.displayName ?? "Athlete"} · {lifecycle.replaceAll("_", " ")} · complimentary team case
+          {athlete?.displayName ?? "Athlete"} · {SERVICE_STATUS_LABEL[serviceStatus]} · complimentary team case
         </p>
       </header>
+
+      <ServiceStatusRail status={serviceStatus} />
 
       <GlassPanel className="space-y-3 border border-gold/30 bg-gold/5 p-5">
         <p className="font-hud text-xs uppercase tracking-[0.2em] text-gold">What matters now</p>
@@ -88,7 +101,9 @@ export default async function ProofSprintFamilyPage() {
               <li key={item} className="flex justify-between gap-3 border-t border-white/10 pt-2 first:border-t-0 first:pt-0">
                 <span className="text-white/90">{item}</span>
                 <span className={checked ? "text-emerald-200" : "text-muted"}>
-                  {checked ? "Manually checked" : "Draft"}
+                  {checked
+                    ? `Checked · ${stored.state.approvals[key]?.evidence?.sourceLabel ?? "recorded evidence"}`
+                    : "Draft"}
                 </span>
               </li>
             );
@@ -133,6 +148,10 @@ export default async function ProofSprintFamilyPage() {
           Status: {stored.state.reviewScheduling.status.replaceAll("_", " ")}. This is not an
           automated booking confirmation.
         </p>
+        {canAcknowledge ? <FamilyDeliveryAcknowledgement athleteId={access.athleteId} /> : null}
+        {stored.state.deliveryAcknowledgement.acknowledgedAt ? (
+          <p className="text-sm text-emerald-200">Delivery acknowledgement is recorded.</p>
+        ) : null}
         {schedulingHref ? (
           <a href={schedulingHref} className="inline-flex min-h-11 items-center font-hud text-xs uppercase tracking-wider text-gold">
             Open the configured scheduling link

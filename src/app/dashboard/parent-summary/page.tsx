@@ -139,7 +139,7 @@ export default async function ParentSummaryPage() {
       {sprintModel ? (
         <GlassPanel
           className="space-y-3 print:border-none print:bg-transparent"
-          data-lifecycle={sprintModel.lifecycleLabel}
+          data-service-status={sprintModel.lifecycleLabel}
         >
           <h2 className="font-hud text-xs uppercase tracking-[0.18em] text-gold print:text-black">
             Proof Sprint commitment
@@ -147,6 +147,7 @@ export default async function ParentSummaryPage() {
           <p className="text-sm text-muted print:text-black">
             {sprintModel.accessPathLabel} · {sprintModel.lifecycleLabel}
           </p>
+          <p className="text-sm text-white/80 print:text-black">{sprintModel.statusDetail}</p>
           {sprintModel.generatedDraftNotice ? (
             <p className="rounded-sm border border-orange-500/30 bg-orange-500/5 p-3 text-sm text-orange-100 print:text-black">
               {sprintModel.generatedDraftNotice}

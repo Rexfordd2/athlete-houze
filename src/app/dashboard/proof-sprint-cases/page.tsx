@@ -4,14 +4,20 @@ import { requireOperatorCredentialPage } from "@/lib/dev/require-operator-ui";
 import { getOwnershipStore } from "@/lib/auth";
 import { listProofSprintCases } from "@/lib/launch-fulfillment/store";
 import { COMPLIMENTARY_TEAM_ACCESS, PROOF_SPRINT } from "@/lib/launch";
-import { DELIVERABLE_KEYS, isManuallyChecked } from "@/lib/launch-fulfillment/lifecycle";
+import {
+  DELIVERABLE_KEYS,
+  deriveServiceStatus,
+  isManuallyChecked,
+  SERVICE_STATUS_LABEL,
+} from "@/lib/launch-fulfillment/lifecycle";
 import { buildFourteenDayPlan } from "@/lib/launch-fulfillment/plan";
 import { buildParentSummaryModel } from "@/lib/launch-fulfillment/parent-summary";
 import { endOperatorSessionAction } from "@/app/actions/operator-unlock-actions";
+import { ServiceStatusRail } from "@/components/launch/ServiceStatusRail";
 import {
   OperatorAcceptButton,
-  OperatorApproveButton,
   OperatorDeliverButton,
+  OperatorEvidenceApprovalForm,
   OperatorScheduleForm,
 } from "@/components/launch/ProofSprintControls";
 
@@ -70,6 +76,10 @@ export default async function ProofSprintCasesPage() {
         {await Promise.all(
           cases.map(async (entry) => {
             const athlete = await store.findAthleteById(entry.athleteId);
+            const serviceStatus = deriveServiceStatus(entry.state);
+            const pending = DELIVERABLE_KEYS.filter(
+              (key) => !isManuallyChecked(entry.state.approvals[key]),
+            ).map((key) => ({ key, label: DELIVERABLE_LABEL[key] }));
             const plan = buildFourteenDayPlan([]);
             const summary = buildParentSummaryModel({
               athleteDisplayName: athlete?.displayName ?? "Athlete",
@@ -81,6 +91,7 @@ export default async function ProofSprintCasesPage() {
                 key={entry.packageId}
                 data-athlete-id={entry.athleteId}
                 data-lifecycle={entry.lifecycle}
+                data-service-status={serviceStatus}
                 data-due-at={entry.state.dueAt ?? ""}
               >
               <GlassPanel className="space-y-4 p-5">
@@ -89,9 +100,10 @@ export default async function ProofSprintCasesPage() {
                     {athlete?.displayName ?? "Athlete"}
                   </p>
                   <p className="text-sm text-muted">
-                    {entry.lifecycle.replaceAll("_", " ")} · {entry.paymentStatus} · payment not required
+                    {SERVICE_STATUS_LABEL[serviceStatus]} · {entry.paymentStatus} · payment not required
                   </p>
                 </div>
+                <ServiceStatusRail status={serviceStatus} />
                 <dl className="grid gap-2 text-sm sm:grid-cols-2">
                   <div>
                     <dt className="text-muted">Intake complete</dt>
@@ -126,6 +138,13 @@ export default async function ProofSprintCasesPage() {
                           ? "Manually checked."
                           : "Draft until approved."}{" "}
                         {summary.shortlistRationale}
+                      {entry.state.approvals.fitmap.evidence ? (
+                        <p className="text-xs text-muted">
+                          Evidence: {entry.state.approvals.fitmap.evidence.sourceLabel} · observed{" "}
+                          {entry.state.approvals.fitmap.evidence.observedAt}.{" "}
+                          {entry.state.approvals.fitmap.evidence.statement}
+                        </p>
+                      ) : null}
                       </p>
                       {entry.state.recruitingSessionId ? (
                         <p className="text-xs text-muted">
@@ -169,21 +188,23 @@ export default async function ProofSprintCasesPage() {
                   <OperatorAcceptButton athleteId={entry.athleteId} />
                 ) : null}
                 {entry.lifecycle === "in_review" || entry.lifecycle === "ready" ? (
-                  <div className="flex flex-wrap gap-2">
-                    {DELIVERABLE_KEYS.map((key) =>
-                      isManuallyChecked(entry.state.approvals[key]) ? (
-                        <span key={key} className="rounded-sm border border-emerald-500/30 px-3 py-2 text-xs text-emerald-200">
-                          {DELIVERABLE_LABEL[key]} approved
-                        </span>
-                      ) : (
-                        <OperatorApproveButton
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap gap-2">
+                      {DELIVERABLE_KEYS.filter((key) =>
+                        isManuallyChecked(entry.state.approvals[key]),
+                      ).map((key) => (
+                        <span
                           key={key}
-                          athleteId={entry.athleteId}
-                          deliverable={key}
-                          label={DELIVERABLE_LABEL[key]}
-                        />
-                      ),
-                    )}
+                          className="rounded-sm border border-emerald-500/30 px-3 py-2 text-xs text-emerald-200"
+                        >
+                          {DELIVERABLE_LABEL[key]} approved ·{" "}
+                          {entry.state.approvals[key].evidence?.sourceLabel ?? "evidence recorded"}
+                        </span>
+                      ))}
+                    </div>
+                    {entry.lifecycle === "in_review" ? (
+                      <OperatorEvidenceApprovalForm athleteId={entry.athleteId} options={pending} />
+                    ) : null}
                   </div>
                 ) : null}
                 {entry.lifecycle === "ready" ? (

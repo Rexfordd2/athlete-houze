@@ -4,12 +4,15 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { getOwnershipStore } from "@/lib/auth";
 import {
+  requireAthleteOwnerOrGuardian,
   requireAthleteWriteAccess,
   requireAuthenticatedOperator,
 } from "@/lib/auth/athlete-authorization";
 import { redactProductionError } from "@/lib/dev/mvp-guards";
+import { evidenceRefusal } from "@/lib/launch-fulfillment/evidence";
 import {
   acceptComplimentaryCase,
+  acknowledgeDelivery,
   approveDeliverable,
   markDelivered,
   recordReviewScheduled,
@@ -68,17 +71,34 @@ export async function acceptComplimentaryProofSprintCaseAction(packageAthleteId:
 export async function approveProofSprintDeliverableAction(input: {
   athleteId: string;
   deliverable: DeliverableKey;
+  sourceLabel: string;
+  observedAt: string;
+  statement: string;
+  boundariesAcknowledged: boolean;
 }) {
   try {
     const store = getOwnershipStore();
     const operator = await requireAuthenticatedOperator(store, await operatorTokens());
     const current = await getProofSprintCaseForAthlete(input.athleteId);
-    if (!current) {
+    if (!current || current.state.athleteId !== input.athleteId) {
       return { success: false as const, error: "Proof Sprint case not found." };
     }
+    const draft = {
+      sourceLabel: input.sourceLabel,
+      observedAt: input.observedAt,
+      statement: input.statement,
+      boundariesAcknowledged: input.boundariesAcknowledged,
+      recordedBy: operator.id,
+    };
+    const refusal = evidenceRefusal(input.deliverable, draft);
+    if (refusal) return { success: false as const, error: refusal };
     const next = approveDeliverable(current.state, input.deliverable, {
       approvedBy: operator.id,
+      evidence: draft,
     });
+    if (next === current.state) {
+      return { success: false as const, error: "This deliverable cannot be approved yet." };
+    }
     await saveProofSprintCaseState({ packageId: current.packageId, state: next });
     revalidateProofSprint();
     return { success: true as const };
@@ -139,6 +159,32 @@ export async function recordProofSprintReviewScheduledAction(input: {
     return {
       success: false as const,
       error: redactProductionError(err, "Could not record review scheduling."),
+    };
+  }
+}
+
+export async function acknowledgeProofSprintDeliveryAction(athleteId: string) {
+  try {
+    const store = getOwnershipStore();
+    const access = await requireAthleteOwnerOrGuardian(store, athleteId, "athlete_and_guardian");
+    const current = await getProofSprintCaseForAthlete(athleteId);
+    if (!current || current.state.athleteId !== athleteId) {
+      return { success: false as const, error: "Proof Sprint case not found." };
+    }
+    const next = acknowledgeDelivery(current.state, { acknowledgedBy: access.user.id });
+    if (!next.deliveryAcknowledgement.acknowledgedAt) {
+      return {
+        success: false as const,
+        error: "Delivery can be acknowledged only after the package is delivered.",
+      };
+    }
+    await saveProofSprintCaseState({ packageId: current.packageId, state: next });
+    revalidateProofSprint();
+    return { success: true as const };
+  } catch (err) {
+    return {
+      success: false as const,
+      error: redactProductionError(err, "Could not record delivery acknowledgement."),
     };
   }
 }
