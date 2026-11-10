@@ -1,22 +1,10 @@
-const STRIPE_CHECKOUT_HOSTS = new Set(["buy.stripe.com", "checkout.stripe.com"]);
-
 /**
- * A public checkout CTA is enabled only for a valid Stripe-hosted HTTPS URL.
- * Missing or invalid configuration fails closed to the manual reservation path.
+ * Athlete Houze does not take payment online. The Proof Sprint is paid in
+ * person and recorded by an operator, so there is never a public checkout
+ * link — whatever PROOF_SPRINT_CHECKOUT_URL is set to. The optional argument
+ * is accepted only so existing callers keep compiling.
  */
-export function resolveProofSprintCheckoutHref(
-  value = process.env.PROOF_SPRINT_CHECKOUT_URL,
-): string | null {
-  if (!value) return null;
-
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "https:" || !STRIPE_CHECKOUT_HOSTS.has(url.hostname)) {
-      return null;
-    }
-    return url.toString();
-  } catch {
-    return null;
-  }
+export function resolveProofSprintCheckoutHref(...ignored: [value?: string | null]): null {
+  void ignored;
+  return null;
 }
-

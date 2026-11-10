@@ -1,9 +1,9 @@
 /**
  * Athlete Houze owns billing for Athlete Houze and Campus Access.
  *
- * Stripe Payment Links already exist for Proof Sprint. This module maps
- * subscription *state* onto entitlements. It does not create checkout
- * sessions, charge cards, or enable live billing.
+ * The Proof Sprint is paid in person and recorded by an operator; there is no
+ * online payment. This module maps subscription *state* onto entitlements. It
+ * does not create checkout sessions, charge cards, or enable live billing.
  */
 
 import {

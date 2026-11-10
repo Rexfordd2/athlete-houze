@@ -159,7 +159,7 @@ function RecruitingSection() {
             href="/proof-sprint"
             className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/20 px-6 py-3 font-hud text-sm font-semibold uppercase tracking-wider text-white transition hover:border-gold/50 hover:text-gold focus-ring"
           >
-            See the planned Proof Sprint
+            See the $150 Proof Sprint
           </PrefetchSafeLink>
         </div>
         <p className="mt-4 text-sm text-white/70">

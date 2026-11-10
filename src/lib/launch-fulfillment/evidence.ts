@@ -13,6 +13,7 @@ export const EVIDENCE_SOURCES = [
   "Saved proof checklist",
   "Saved parent summary",
   "Scheduled 20-minute review",
+  "Completed 20-minute review",
   "Family-supplied document",
   "Manual evidence note",
 ] as const;
@@ -28,6 +29,7 @@ const SOURCE_KIND: Record<EvidenceSource, EvidenceKind> = {
   "Saved proof checklist": "saved_record",
   "Saved parent summary": "saved_record",
   "Scheduled 20-minute review": "saved_record",
+  "Completed 20-minute review": "saved_record",
   "Family-supplied document": "manual_note",
   "Manual evidence note": "manual_note",
 };
@@ -38,7 +40,7 @@ const SOURCES_FOR_DELIVERABLE: Record<DeliverableKey, readonly EvidenceSource[]>
   plan: ["Saved 14-day plan", "Manual evidence note"],
   checklist: ["Saved proof checklist", "Family-supplied document", "Manual evidence note"],
   parentSummary: ["Saved parent summary", "Manual evidence note"],
-  review: ["Scheduled 20-minute review", "Manual evidence note"],
+  review: ["Completed 20-minute review", "Manual evidence note"],
 };
 
 const OUTCOME_CLAIM = [
@@ -118,6 +120,44 @@ export function evidenceRefusal(
     return "An operator identity is required on the evidence note.";
   }
   return null;
+}
+
+export interface SavedRecordFacts {
+  sessionId: string | null;
+  targetCount: number;
+  graphObservationCount: number;
+  unavailable: boolean;
+}
+
+/**
+ * A "Saved ..." source must point at a record that exists. When it does not,
+ * the operator uses a manual evidence note and says what was checked.
+ */
+export function savedRecordRefusal(
+  sourceLabel: string,
+  facts: SavedRecordFacts,
+): string | null {
+  if (SOURCE_KIND[sourceLabel as EvidenceSource] !== "saved_record") return null;
+  if (facts.unavailable) {
+    return "Saved records could not be read. Retry before approving from a saved record.";
+  }
+  switch (sourceLabel as EvidenceSource) {
+    case "Saved Athlete Graph":
+      return facts.graphObservationCount > 0
+        ? null
+        : "This athlete has no saved Athlete Graph measurements. Record one, or use a manual evidence note.";
+    case "Saved Recruiting FitMap":
+      return facts.targetCount > 0
+        ? null
+        : "This athlete's saved board has no FitMap targets yet.";
+    case "Saved 14-day plan":
+    case "Saved proof checklist":
+      return facts.sessionId
+        ? null
+        : "There is no saved Recruiting Board, so the plan and checklist have no proof gaps to come from.";
+    default:
+      return null;
+  }
 }
 
 export function buildDeliverableEvidence(

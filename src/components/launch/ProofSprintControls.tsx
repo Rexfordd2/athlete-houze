@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { GlowButton } from "@/components/ui/GlowButton";
 import {
+  acceptCommercialProofSprintCaseAction,
   acceptComplimentaryProofSprintCaseAction,
   acknowledgeProofSprintDeliveryAction,
   approveProofSprintDeliverableAction,
@@ -17,7 +18,13 @@ import {
 } from "@/lib/launch-fulfillment/evidence";
 import type { DeliverableKey } from "@/lib/launch-fulfillment/lifecycle";
 
-export function OperatorAcceptButton({ athleteId }: { athleteId: string }) {
+export function OperatorAcceptButton({
+  athleteId,
+  commercial = false,
+}: {
+  athleteId: string;
+  commercial?: boolean;
+}) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   return (
@@ -27,14 +34,20 @@ export function OperatorAcceptButton({ athleteId }: { athleteId: string }) {
         disabled={pending}
         onClick={() =>
           start(async () => {
-            const result = await acceptComplimentaryProofSprintCaseAction(athleteId);
+            const result = commercial
+              ? await acceptCommercialProofSprintCaseAction(athleteId)
+              : await acceptComplimentaryProofSprintCaseAction(athleteId);
             setError(result.success ? null : result.error);
           })
         }
       >
-        Accept complimentary case
+        {commercial ? "Accept into capacity" : "Accept complimentary case"}
       </GlowButton>
-      {error ? <p className="text-sm text-red-200">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-sm text-red-200">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -165,21 +178,33 @@ export function OperatorEvidenceApprovalForm({
 
 export function OperatorDeliverButton({ athleteId }: { athleteId: string }) {
   const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   return (
-    <div data-operator-action="deliver">
-    <GlowButton
-      type="button"
-      disabled={pending}
-      onClick={() => start(async () => { await markProofSprintDeliveredAction(athleteId); })}
-    >
-      Mark delivered
-    </GlowButton>
+    <div className="space-y-2" data-operator-action="deliver">
+      <GlowButton
+        type="button"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            const result = await markProofSprintDeliveredAction(athleteId);
+            setError(result.success ? null : result.error);
+          })
+        }
+      >
+        Mark delivered
+      </GlowButton>
+      {error ? (
+        <p role="alert" className="text-sm text-red-200">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
 
 export function OperatorScheduleForm({ athleteId }: { athleteId: string }) {
   const [notes, setNotes] = useState("");
+  const [reviewAt, setReviewAt] = useState("");
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   return (
@@ -189,11 +214,25 @@ export function OperatorScheduleForm({ athleteId }: { athleteId: string }) {
       onSubmit={(event) => {
         event.preventDefault();
         start(async () => {
-          const result = await recordProofSprintReviewScheduledAction({ athleteId, notes });
+          const result = await recordProofSprintReviewScheduledAction({
+            athleteId,
+            notes,
+            reviewAt: reviewAt ? new Date(reviewAt).toISOString() : undefined,
+          });
           setError(result.success ? null : result.error);
         });
       }}
     >
+      <label className="flex flex-col gap-2 text-xs text-muted" htmlFor={`review-at-${athleteId}`}>
+        Review date and time (optional)
+        <input
+          id={`review-at-${athleteId}`}
+          type="datetime-local"
+          value={reviewAt}
+          onChange={(event) => setReviewAt(event.target.value)}
+          className="min-h-11 rounded-sm border border-white/15 bg-black/30 px-3 text-sm text-white"
+        />
+      </label>
       <label className="block text-xs text-muted" htmlFor={`schedule-${athleteId}`}>
         Review scheduling note (not an automated booking confirmation)
       </label>
@@ -240,14 +279,27 @@ export function FamilyDeliveryAcknowledgement({ athleteId }: { athleteId: string
 
 export function FamilyReviewRequestButton({ athleteId }: { athleteId: string }) {
   const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   return (
-    <GlowButton
-      type="button"
-      disabled={pending}
-      onClick={() => start(async () => { await requestProofSprintReviewAction(athleteId); })}
-    >
-      Request the 20-minute review
-    </GlowButton>
+    <div className="space-y-2" data-family-action="request-review">
+      <GlowButton
+        type="button"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            const result = await requestProofSprintReviewAction(athleteId);
+            setError(result.success ? null : result.error);
+          })
+        }
+      >
+        Request the 20-minute review
+      </GlowButton>
+      {error ? (
+        <p role="alert" className="text-sm text-red-200">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 

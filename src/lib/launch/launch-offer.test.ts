@@ -63,14 +63,27 @@ describe("launch offer contract", () => {
     expect(page).not.toMatch(/60-day/i);
   });
 
-  it("fails checkout closed unless the URL is Stripe-hosted HTTPS", () => {
+  it("never resolves an online checkout link, even for a valid Stripe URL", () => {
     expect(resolveProofSprintCheckoutHref(undefined)).toBeNull();
     expect(resolveProofSprintCheckoutHref("http://buy.stripe.com/test")).toBeNull();
     expect(resolveProofSprintCheckoutHref("https://example.com/checkout")).toBeNull();
     expect(resolveProofSprintCheckoutHref("not-a-url")).toBeNull();
-    expect(resolveProofSprintCheckoutHref("https://buy.stripe.com/test")).toBe(
-      "https://buy.stripe.com/test",
-    );
+    expect(resolveProofSprintCheckoutHref("https://buy.stripe.com/test")).toBeNull();
+    expect(resolveProofSprintCheckoutHref("https://checkout.stripe.com/c/pay/x")).toBeNull();
+    const previous = process.env.PROOF_SPRINT_CHECKOUT_URL;
+    process.env.PROOF_SPRINT_CHECKOUT_URL = "https://buy.stripe.com/misconfigured";
+    try {
+      expect(resolveProofSprintCheckoutHref()).toBeNull();
+    } finally {
+      if (previous === undefined) delete process.env.PROOF_SPRINT_CHECKOUT_URL;
+      else process.env.PROOF_SPRINT_CHECKOUT_URL = previous;
+    }
+    const page = read("src/components/launch/ProofSprintPage.tsx");
+    const route = read("src/app/proof-sprint/page.tsx");
+    expect(page).toContain('data-proof-sprint-checkout="manual"');
+    expect(page).not.toMatch(/stripe|checkoutHref|"hosted"/i);
+    expect(route).not.toContain("resolveProofSprintCheckoutHref");
+    expect(page).not.toMatch(/future commercial offer|future paid slot/i);
   });
 
   it("pins the production release to manual checkout without dropping live vars", () => {

@@ -1,4 +1,6 @@
 import {
+  accessPathLabel,
+  clockTriggerCopy,
   deriveServiceStatus,
   isManuallyChecked,
   SERVICE_STATUS_LABEL,
@@ -25,7 +27,8 @@ export interface ParentSummaryModel {
 }
 
 const STATUS_DETAIL: Record<string, string> = {
-  intake: "Intake is still open, or the family is waiting for an operator to accept the case.",
+  intake:
+    "Intake is still open, or the family is waiting for an operator to accept the case. A reserved service also waits for the in-person payment to be recorded.",
   review: "An operator is checking evidence. Drafts are not approved yet.",
   preparation: "Checked pieces are being assembled. The package is not ready to hand off.",
   ready: "All six deliverables are approved and waiting for delivery.",
@@ -51,15 +54,11 @@ export function buildParentSummaryModel(input: {
     athleteDisplayName: name,
     lifecycleLabel: SERVICE_STATUS_LABEL[status],
     statusDetail: STATUS_DETAIL[status] ?? status,
-    accessPathLabel:
-      input.state.accessPath === "complimentary_team"
-        ? "Complimentary first-team case"
-        : "Commercial reservation",
+    accessPathLabel: accessPathLabel(input.state),
     clock: {
       startedAt: input.state.clockStartedAt,
       dueAt: input.state.dueAt,
-      trigger:
-        "The 72-hour clock starts when required intake and consent are complete and an operator accepts the complimentary team case into available capacity.",
+      trigger: clockTriggerCopy(input.state),
     },
     situation: fitmapChecked
       ? `${name} has a saved football Athlete Graph and a human-reviewed recruiting snapshot. This is guided beta work, not a scholarship, roster, coach-contact, NIL, performance, or income outcome.`

@@ -21,9 +21,12 @@ import {
   isManuallyChecked,
   markDelivered,
   normalizeCaseState,
+  recordReviewCompleted,
+  recordReviewScheduled,
   requestReviewScheduling,
   setTaskCompletion,
   type DeliverableKey,
+  type ProofSprintCaseState,
 } from "./lifecycle";
 import { buildFourteenDayPlan } from "./plan";
 import { buildParentSummaryModel } from "./parent-summary";
@@ -51,6 +54,18 @@ function acceptedCase(athleteId: string) {
     }),
     { acceptedAt: new Date("2026-09-06T13:00:00.000Z") },
   );
+}
+
+function withReviewHeld(state: ProofSprintCaseState): ProofSprintCaseState {
+  const scheduled = recordReviewScheduled(state, {
+    notes: "Family picked a time by phone.",
+    reviewAt: "2026-09-08T10:00:00.000Z",
+  });
+  return recordReviewCompleted(scheduled, {
+    heldAt: new Date("2026-09-08T10:20:00.000Z"),
+    completedBy: "op-1",
+    notes: "Walked through the FitMap and the open film gap.",
+  });
 }
 
 describe("proof sprint complimentary lifecycle", () => {
@@ -146,6 +161,10 @@ describe("proof sprint complimentary lifecycle", () => {
       { acceptedAt: new Date("2026-09-06T13:00:00.000Z") },
     );
     expect(markDelivered(state).deliveredAt).toBeNull();
+    expect(
+      approveDeliverable(state, "review", { approvedBy: "op-1", evidence: evidenceFor("review") }),
+    ).toBe(state);
+    state = withReviewHeld(state);
     for (const key of DELIVERABLE_KEYS) {
       state = approveDeliverable(state, key, {
         approvedBy: "op-1",
@@ -243,6 +262,7 @@ describe("proof sprint complimentary lifecycle", () => {
       evidence: evidenceFor("athleteGraph"),
     });
     expect(deriveServiceStatus(state)).toBe("preparation");
+    state = withReviewHeld(state);
     for (const key of DELIVERABLE_KEYS) {
       if (!state.approvals[key].approvedAt) {
         state = approveDeliverable(state, key, {
@@ -289,7 +309,7 @@ describe("proof sprint complimentary lifecycle", () => {
       DELIVERABLE_KEYS.reduce(
         (state, key) =>
           approveDeliverable(state, key, { approvedBy: "op-1", evidence: evidenceFor(key) }),
-        acceptedCase("athlete-a"),
+        withReviewHeld(acceptedCase("athlete-a")),
       ),
       new Date("2026-09-08T13:00:00.000Z"),
     );

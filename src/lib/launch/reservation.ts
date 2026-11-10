@@ -11,7 +11,7 @@ export const PROOF_SPRINT_RESERVATION_BODY = [
   "I am a parent/legal guardian or an adult athlete age 18+.",
   "Please confirm capacity. Payment is collected in person. Do not send an online checkout link.",
   "",
-  "I understand this is a partially manual guided beta. For paid reservations the commercial offer stays separate from the complimentary first-team path. Athlete Houze does not promise recruiting, NIL, athletic, or income outcomes.",
+  "I understand this is a partially manual guided service. The 72-hour delivery clock starts after intake and consent are complete, payment is recorded, and an operator accepts the case. Athlete Houze does not promise recruiting, NIL, athletic, or income outcomes.",
   "",
   "I will not include athlete recruiting details in this email.",
 ].join("\n");

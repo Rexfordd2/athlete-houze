@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { ProofSprintPage } from "@/components/launch/ProofSprintPage";
 import {
-  resolveProofSprintCheckoutHref,
   tryBuildProofSprintComplimentaryHref,
   tryBuildProofSprintReservationHref,
 } from "@/lib/launch";
@@ -11,11 +10,10 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Founding Athlete Proof Sprint · Athlete Houze",
   description:
-    "A planned $150 in-person guided service. The free Athlete Houze app does not charge a card or start this sprint from a scan.",
+    "A $150 guided football service, reserved through an in-person consultation and paid in person. The Athlete Houze website never charges a card.",
 };
 
 export default function FoundingAthleteProofSprintRoute() {
-  const checkoutHref = resolveProofSprintCheckoutHref();
   const contact = tryBuildProofSprintReservationHref();
   const complimentary = tryBuildProofSprintComplimentaryHref();
   const reservationHref = "href" in contact ? contact.href : null;
@@ -23,7 +21,6 @@ export default function FoundingAthleteProofSprintRoute() {
 
   return (
     <ProofSprintPage
-      checkoutHref={checkoutHref}
       reservationHref={reservationHref}
       complimentaryHref={complimentaryHref}
     />
