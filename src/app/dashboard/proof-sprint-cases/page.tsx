@@ -12,6 +12,7 @@ import {
   clockTriggerCopy,
   DELIVERABLE_KEYS,
   deriveServiceStatus,
+  hasCheckedAge,
   isCommercialCase,
   isManuallyChecked,
   SERVICE_STATUS_LABEL,
@@ -296,7 +297,11 @@ export default async function ProofSprintCasesPage() {
                       <dt className="text-muted">Eligibility</dt>
                       <dd>
                         {state.eligibility
-                          ? `${state.eligibility.basis === "guardian_for_youth" ? "Guardian confirmed for a minor" : "Adult athlete"} · ${when(state.eligibility.confirmedAt)}`
+                          ? `${state.eligibility.basis === "guardian_for_youth" ? "Guardian confirmed for a minor" : "Adult athlete"} · ${when(state.eligibility.confirmedAt)} · ${
+                              hasCheckedAge(state)
+                                ? `age ${state.eligibility.ageBand === "ages_13_17" ? "13 to 17" : "18 or older"} checked in person`
+                                : "age check not recorded"
+                            }`
                           : "Not confirmed"}
                       </dd>
                     </div>
@@ -349,10 +354,16 @@ export default async function ProofSprintCasesPage() {
                     <p className="text-xs text-muted">{clockTriggerCopy(state)}</p>
                   ) : null}
 
-                  {!state.eligibility && !delivered && !refunded ? (
+                  {!hasCheckedAge(state) && !delivered && !refunded ? (
                     <section className="space-y-2 rounded-sm border border-white/10 p-4">
-                      <h3 className="font-display text-lg text-white">1. Confirm eligibility and consent</h3>
-                      <OperatorEligibilityForm athleteId={entry.athleteId} youthHint />
+                      <h3 className="font-display text-lg text-white">
+                        {state.eligibility ? "1. Record the in-person age check" : "1. Confirm eligibility and consent"}
+                      </h3>
+                      <OperatorEligibilityForm
+                        athleteId={entry.athleteId}
+                        youthHint
+                        ageCheckOnly={Boolean(state.eligibility)}
+                      />
                     </section>
                   ) : null}
 

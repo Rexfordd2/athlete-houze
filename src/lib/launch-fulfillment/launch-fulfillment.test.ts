@@ -14,6 +14,7 @@ import {
   approveDeliverable,
   canOperatorAccept,
   computeClock,
+  confirmEligibility,
   createInitialCaseState,
   DELIVERABLE_KEYS,
   deriveLifecycle,
@@ -45,13 +46,24 @@ function evidenceFor(key: DeliverableKey, statement?: string): EvidenceDraft {
   };
 }
 
-function acceptedCase(athleteId: string) {
-  return acceptComplimentaryCase(
-    createInitialCaseState({
-      athleteId,
+function intakeDone(athleteId: string): ProofSprintCaseState {
+  return confirmEligibility(createInitialCaseState({ athleteId }), {
+    evidence: {
+      basis: "guardian_for_youth",
       intakeCompletedAt: "2026-09-06T12:00:00.000Z",
       consentCompletedAt: "2026-09-06T12:05:00.000Z",
-    }),
+      intakeSummary: "Football WR, class of 2028.",
+      consentSummary: "Linked parent or guardian saved the current acknowledgements.",
+      ageBand: "ages_13_17",
+    },
+    confirmedBy: "op-1",
+    confirmedAt: new Date("2026-09-06T12:30:00.000Z"),
+  });
+}
+
+function acceptedCase(athleteId: string) {
+  return acceptComplimentaryCase(
+    intakeDone(athleteId),
     { acceptedAt: new Date("2026-09-06T13:00:00.000Z") },
   );
 }
@@ -70,11 +82,7 @@ function withReviewHeld(state: ProofSprintCaseState): ProofSprintCaseState {
 
 describe("proof sprint complimentary lifecycle", () => {
   it("does not start the 72-hour clock until intake, consent, and operator accept", () => {
-    const base = createInitialCaseState({
-      athleteId: "athlete-1",
-      intakeCompletedAt: "2026-09-06T12:00:00.000Z",
-      consentCompletedAt: "2026-09-06T12:05:00.000Z",
-    });
+    const base = intakeDone("athlete-1");
     expect(deriveLifecycle(base)).toBe("awaiting_acceptance");
     expect(computeClock({ state: base }).dueAt).toBeNull();
     expect(canOperatorAccept(base)).toBe(true);
@@ -102,11 +110,7 @@ describe("proof sprint complimentary lifecycle", () => {
 
   it("does not reset the 72-hour deadline on repeated acceptance", () => {
     const accepted = acceptComplimentaryCase(
-      createInitialCaseState({
-        athleteId: "athlete-1",
-        intakeCompletedAt: "2026-09-06T12:00:00.000Z",
-        consentCompletedAt: "2026-09-06T12:05:00.000Z",
-      }),
+      intakeDone("athlete-1"),
       { acceptedAt: new Date("2026-09-06T13:00:00.000Z") },
     );
     const again = acceptComplimentaryCase(accepted, {
@@ -125,11 +129,7 @@ describe("proof sprint complimentary lifecycle", () => {
   });
 
   it("does not label FitMap manually checked until an operator approves it", () => {
-    const state = createInitialCaseState({
-      athleteId: "athlete-1",
-      intakeCompletedAt: "2026-09-06T12:00:00.000Z",
-      consentCompletedAt: "2026-09-06T12:05:00.000Z",
-    });
+    const state = intakeDone("athlete-1");
     const accepted = acceptComplimentaryCase(state, {
       acceptedAt: new Date("2026-09-06T13:00:00.000Z"),
     });
@@ -153,11 +153,7 @@ describe("proof sprint complimentary lifecycle", () => {
 
   it("reaches ready only after every deliverable is approved, then delivered", () => {
     let state = acceptComplimentaryCase(
-      createInitialCaseState({
-        athleteId: "athlete-1",
-        intakeCompletedAt: "2026-09-06T12:00:00.000Z",
-        consentCompletedAt: "2026-09-06T12:05:00.000Z",
-      }),
+      intakeDone("athlete-1"),
       { acceptedAt: new Date("2026-09-06T13:00:00.000Z") },
     );
     expect(markDelivered(state).deliveredAt).toBeNull();
@@ -249,11 +245,7 @@ describe("proof sprint complimentary lifecycle", () => {
   it("moves intake, review, preparation, ready, and delivered without starting outreach", () => {
     const intake = createInitialCaseState({ athleteId: "athlete-1" });
     expect(deriveServiceStatus(intake)).toBe("intake");
-    const waiting = createInitialCaseState({
-      athleteId: "athlete-1",
-      intakeCompletedAt: "2026-09-06T12:00:00.000Z",
-      consentCompletedAt: "2026-09-06T12:05:00.000Z",
-    });
+    const waiting = intakeDone("athlete-1");
     expect(deriveServiceStatus(waiting)).toBe("intake");
     let state = acceptedCase("athlete-1");
     expect(deriveServiceStatus(state)).toBe("review");

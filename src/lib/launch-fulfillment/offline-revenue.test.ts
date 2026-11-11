@@ -2,13 +2,14 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildProofChecklist } from "@/lib/recruiting-board/proof-checklist";
-import { evaluateEligibility, type EligibilityFacts } from "./eligibility";
+import { evaluateEligibility, UNDER_13_REFUSAL, type EligibilityFacts } from "./eligibility";
 import { savedRecordRefusal } from "./evidence";
 import {
   acceptCommercialCase,
   acceptComplimentaryCase,
   appendLedgerEntry,
   approveDeliverable,
+  canOperatorAccept,
   casePaymentSummary,
   confirmEligibility,
   createInitialCaseState,
@@ -16,7 +17,10 @@ import {
   deliverableBlocker,
   deliveryBlocker,
   deriveLifecycle,
+  hasCheckedAge,
   markDelivered,
+  normalizeCaseState,
+  recordAgeCheck,
   recordReviewCompleted,
   recordReviewScheduled,
   reserveAppointment,
@@ -44,6 +48,7 @@ const EVIDENCE: EligibilityEvidence = {
   consentCompletedAt: "2026-11-01T15:02:00.000Z",
   intakeSummary: "Football WR, class of 2028.",
   consentSummary: "Linked parent or guardian saved the current acknowledgements.",
+  ageBand: "ages_13_17",
 };
 
 function draft(overrides: Partial<PaymentDraft> = {}): PaymentDraft {
@@ -433,6 +438,102 @@ describe("eligibility from saved records", () => {
       evaluateEligibility(facts({ holders: [{ userId: "guardian-1", relationshipType: "guardian", accountActive: false }] }), legal, NOW),
     ).toMatchObject({ eligible: false });
   });
+
+  describe("age checked in person, because a class year cannot prove age", () => {
+    const adultSelf = (): EligibilityFacts => {
+      const base = facts({
+        holders: [{ userId: "athlete-user", relationshipType: "athlete_self", accountActive: true }],
+      });
+      base.athlete = { ...base.athlete!, classification: "adult", gradYear: 2027 };
+      base.consents = base.consents.map((row) => ({ ...row, userId: "athlete-user" }));
+      return base;
+    };
+
+    it("refuses an under-13 check outright and saves no evidence", () => {
+      const result = evaluateEligibility(facts(), legal, NOW, "under_13");
+      expect(result).toEqual({ eligible: false, reasons: [UNDER_13_REFUSAL], youth: true });
+      expect(evaluateEligibility(adultSelf(), legal, NOW, "under_13").eligible).toBe(false);
+    });
+
+    it("refuses a saved under-13 age answer whatever band is entered", () => {
+      const saved = facts();
+      saved.consents = [...saved.consents, { ...saved.consents[0], documentType: "privacy", ageGate: "under_thirteen" }];
+      const result = evaluateEligibility(saved, legal, NOW, "ages_18_plus");
+      expect(result.eligible).toBe(false);
+      expect(result.eligible ? "" : result.reasons.join(" ")).toMatch(/saved age answer .* under 13/);
+    });
+
+    it("routes a 13 to 17 check through a guardian even when the record says adult", () => {
+      expect(evaluateEligibility(adultSelf(), legal, NOW, "ages_13_17")).toMatchObject({
+        eligible: false,
+        youth: true,
+        reasons: [expect.stringMatching(/parent or legal guardian/)],
+      });
+      const withGuardian = facts();
+      withGuardian.athlete = { ...withGuardian.athlete!, classification: "adult" };
+      expect(evaluateEligibility(withGuardian, legal, NOW, "ages_13_17")).toMatchObject({
+        eligible: true,
+        evidence: { basis: "guardian_for_youth", ageBand: "ages_13_17" },
+      });
+    });
+
+    it("keeps a high-school record on the guardian route when 18 or older is entered", () => {
+      expect(evaluateEligibility(facts(), legal, NOW, "ages_18_plus")).toMatchObject({
+        eligible: true,
+        youth: true,
+        evidence: { basis: "guardian_for_youth", ageBand: "ages_18_plus" },
+      });
+      expect(evaluateEligibility(adultSelf(), legal, NOW, "ages_18_plus")).toMatchObject({
+        eligible: true,
+        youth: false,
+        evidence: { basis: "adult_athlete", ageBand: "ages_18_plus" },
+      });
+    });
+
+    it("blocks acceptance and delivery until the age check is recorded, then keeps saved times", () => {
+      const { ageBand: _omitted, ...legacyEvidence } = EVIDENCE;
+      void _omitted;
+      const legacy = confirmEligibility(commercialCase(), {
+        evidence: legacyEvidence,
+        confirmedBy: "op-1",
+        confirmedAt: new Date("2026-11-08T12:00:00.000Z"),
+      });
+      expect(hasCheckedAge(legacy)).toBe(false);
+      expect(canOperatorAccept(legacy)).toBe(false);
+      expect(acceptCommercialCase(legacy, { acceptedBy: "op-1" })).toBe(legacy);
+      expect(deliveryBlocker(legacy)).toMatch(/age check/);
+
+      const checked = recordAgeCheck(legacy, {
+        evidence: { ...legacyEvidence, ageBand: "ages_13_17" },
+        checkedBy: "op-2",
+        checkedAt: new Date("2026-11-09T09:00:00.000Z"),
+      });
+      expect(checked.eligibility).toMatchObject({
+        ageBand: "ages_13_17",
+        ageCheckedAt: "2026-11-09T09:00:00.000Z",
+        ageCheckedBy: "op-2",
+        confirmedAt: "2026-11-08T12:00:00.000Z",
+        intakeCompletedAt: EVIDENCE.intakeCompletedAt,
+        consentCompletedAt: EVIDENCE.consentCompletedAt,
+      });
+      expect(canOperatorAccept(checked)).toBe(true);
+      expect(recordAgeCheck(checked, { evidence: EVIDENCE, checkedBy: "op-3" })).toBe(checked);
+      expect(hasCheckedAge(normalizeCaseState(JSON.parse(JSON.stringify(checked)), "athlete-a"))).toBe(true);
+    });
+
+    it("refuses a confirmation without a checked band and never stores under 13", () => {
+      const actions = readFileSync(path.join(process.cwd(), "src/app/actions/proof-sprint-case-actions.ts"), "utf8");
+      const confirm = actions.slice(actions.indexOf("export async function confirmProofSprintEligibilityAction"));
+      const guard = confirm.slice(0, confirm.indexOf("checkProofSprintEligibility("));
+      expect(guard).toContain("isPilotAgeBand(input.ageBand)");
+      expect(guard).toMatch(/input\.ageBand === "under_13"\)\s*\{\s*return \{ success: false, error: UNDER_13_REFUSAL \}/);
+      const bogus = normalizeCaseState(
+        { eligibility: { ...EVIDENCE, ageBand: "under_13", ageCheckedAt: "2026-11-09T09:00:00.000Z", confirmedAt: "2026-11-09T09:00:00.000Z" } } as never,
+        "athlete-a",
+      );
+      expect(hasCheckedAge(bogus)).toBe(false);
+    });
+  });
 });
 
 describe("case plan and saved-record evidence", () => {
@@ -486,6 +587,20 @@ describe("payment authority and no-checkout boundaries", () => {
     }
   });
 
+  it("claims new receipt references across cases inside one locked transaction", () => {
+    const store = read("src/lib/launch-fulfillment/store.ts");
+    const actions = read("src/app/actions/proof-sprint-case-actions.ts");
+    const locked = store.slice(store.indexOf("async function updateUnderReceiptLock"));
+    expect(locked).toMatch(/getDb\(\)\.transaction\(async \(tx\) => \{\s*await tx\.execute\(lock\);\s*const rows = await tx\.execute\(update\);/);
+    expect(locked).toMatch(/neon\.transaction\(\[\s*neon\.query\(lockQuery\.sql, lockQuery\.params\),\s*neon\.query\(updateQuery\.sql, updateQuery\.params\),\s*\]\)/);
+    expect(store).toContain("pg_advisory_xact_lock(hashtext(");
+    expect(store).toMatch(/and not \$\{referenceTakenElsewhere\(input\.packageId, claims\)\}/);
+    expect(store).toContain("date_trunc('milliseconds', updated_at) = ${existing.updatedAt.toISOString()}::timestamptz");
+    expect(store).toContain("correction ->> 'voidsEntryId' = entry ->> 'id'");
+    expect(actions).toContain("claimReferences: addedReferences(current.state, result)");
+    expect(actions).toMatch(/err instanceof ProofSprintReceiptReferenceError/);
+  });
+
   it("derives stored payment columns only from the ledger", () => {
     const store = read("src/lib/launch-fulfillment/store.ts");
     expect(store).toContain("paymentColumnsFor(input.state)");
@@ -511,5 +626,14 @@ describe("payment authority and no-checkout boundaries", () => {
     ]) {
       expect(read(file), file).not.toMatch(/stripe|checkout\.|buy\.stripe|payment_link|paymentLink/i);
     }
+  });
+
+  it("keeps a Home entry to an existing case when other work is the emphasized step", () => {
+    expect(read("src/lib/next-step/load-next-step.ts")).toMatch(/recruitingAction,\s*sprint,/);
+    expect(read("src/app/dashboard/page.tsx")).toContain("serviceCase={nextStep.sprint}");
+    const overview = read("src/components/athlete-houze/AthleteOverviewHome.tsx");
+    expect(overview).toContain("data-home-service-case");
+    expect(overview).toContain('!nextStep.step?.id.startsWith("sprint:")');
+    expect(overview).toContain("href={serviceCase.href}");
   });
 });

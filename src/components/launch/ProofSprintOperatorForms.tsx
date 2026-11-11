@@ -16,6 +16,7 @@ import {
   OFFLINE_PAYMENT_METHODS,
   OFFLINE_PAYMENT_METHOD_LABEL,
 } from "@/lib/launch-fulfillment/payments";
+import { PILOT_AGE_BAND_OPTIONS, type PilotAgeBand } from "@/lib/founding-athlete/age-band";
 
 const INPUT =
   "min-h-11 rounded-sm border border-white/15 bg-black/30 px-3 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60";
@@ -206,8 +207,17 @@ export function OperatorOpenCaseForm() {
   );
 }
 
-export function OperatorEligibilityForm({ athleteId, youthHint }: { athleteId: string; youthHint: boolean }) {
+export function OperatorEligibilityForm({
+  athleteId,
+  youthHint,
+  ageCheckOnly = false,
+}: {
+  athleteId: string;
+  youthHint: boolean;
+  ageCheckOnly?: boolean;
+}) {
   const [checked, setChecked] = useState(false);
+  const [ageBand, setAgeBand] = useState<PilotAgeBand | null>(null);
   const { pending, error, done, run } = useFormAction();
   return (
     <form
@@ -216,16 +226,41 @@ export function OperatorEligibilityForm({ athleteId, youthHint }: { athleteId: s
       onSubmit={(event) => {
         event.preventDefault();
         run(
-          () => confirmProofSprintEligibilityAction({ athleteId, inPersonCheck: checked }),
-          "Eligibility confirmed from saved records.",
+          () => confirmProofSprintEligibilityAction({ athleteId, inPersonCheck: checked, ageBand }),
+          ageCheckOnly ? "In-person age check recorded." : "Eligibility confirmed from saved records.",
         );
       }}
     >
       <p className="text-sm text-white/85">
+        {ageCheckOnly
+          ? "This case was confirmed before the age check was recorded. Record it before acceptance or delivery. "
+          : null}
         The server checks the saved football profile, the first saved board, and current{" "}
         {youthHint ? "parent or guardian" : "athlete or guardian"} acknowledgements. Intake and consent
         times come from those records, not from today.
       </p>
+      <fieldset className="grid gap-1" data-age-band>
+        <legend className="text-xs text-muted">
+          Age checked in person. A class year cannot prove age, so check ID or the parent&apos;s statement.
+        </legend>
+        {PILOT_AGE_BAND_OPTIONS.map((option) => (
+          <label key={option.value} className="flex min-h-11 items-center gap-3 text-sm text-white/90">
+            <input
+              type="radio"
+              name={`ps-age-band-${athleteId}`}
+              value={option.value}
+              checked={ageBand === option.value}
+              onChange={() => setAgeBand(option.value)}
+              className="h-4 w-4"
+            />
+            {option.value === "under_13"
+              ? "Under 13 (not eligible, nothing is saved)"
+              : option.value === "ages_13_17"
+                ? "13 to 17 (parent or guardian must take part)"
+                : "18 or older"}
+          </label>
+        ))}
+      </fieldset>
       <label className="flex items-start gap-2 text-xs text-white/85">
         <input
           type="checkbox"
@@ -236,8 +271,8 @@ export function OperatorEligibilityForm({ athleteId, youthHint }: { athleteId: s
         />
         I checked the athlete&apos;s age and, for a minor, spoke with the parent or guardian in person.
       </label>
-      <GlowButton type="submit" disabled={pending || !checked}>
-        Confirm eligibility
+      <GlowButton type="submit" disabled={pending || !checked || !ageBand}>
+        {ageCheckOnly ? "Record age check" : "Confirm eligibility"}
       </GlowButton>
       <Feedback error={error} done={done} />
     </form>

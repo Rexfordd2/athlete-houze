@@ -11,6 +11,7 @@ import {
   users,
 } from "@/db/schema";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
+import type { PilotAgeBand } from "@/lib/founding-athlete/age-band";
 import { withSchemaReadiness } from "@/lib/db/schema-readiness";
 import { readLegalDocumentsStatus } from "@/lib/privacy/legal-documents";
 import { buildProofChecklist, type ProofChecklistItem } from "@/lib/recruiting-board/proof-checklist";
@@ -72,6 +73,7 @@ export async function loadEligibilityFacts(athleteId: string): Promise<Eligibili
             termsVersion: consentRecords.termsVersion,
             youthPath: consentRecords.youthPath,
             guardianAcknowledged: consentRecords.guardianAcknowledged,
+            ageGate: consentRecords.ageGate,
             athleteId: consentRecords.athleteId,
             createdAt: consentRecords.createdAt,
           })
@@ -86,6 +88,7 @@ export async function loadEligibilityFacts(athleteId: string): Promise<Eligibili
         termsVersion: consentRecords.termsVersion,
         youthPath: consentRecords.youthPath,
         guardianAcknowledged: consentRecords.guardianAcknowledged,
+        ageGate: consentRecords.ageGate,
         athleteId: consentRecords.athleteId,
         createdAt: consentRecords.createdAt,
       })
@@ -107,6 +110,7 @@ export async function loadEligibilityFacts(athleteId: string): Promise<Eligibili
         termsVersion: row.termsVersion,
         youthPath: row.youthPath,
         guardianAcknowledged: row.guardianAcknowledged,
+        ageGate: row.ageGate,
         athleteId: row.athleteId,
         createdAt: row.createdAt.toISOString(),
       }));
@@ -131,6 +135,7 @@ export async function loadEligibilityFacts(athleteId: string): Promise<Eligibili
 export async function checkProofSprintEligibility(
   athleteId: string,
   now = new Date(),
+  ageBand?: PilotAgeBand,
 ): Promise<EligibilityResult> {
   const [facts, legal] = await Promise.all([
     loadEligibilityFacts(athleteId),
@@ -140,6 +145,7 @@ export async function checkProofSprintEligibility(
     facts,
     { ready: legal.ready, privacyVersion: legal.privacyVersion, termsVersion: legal.termsVersion },
     now,
+    ageBand,
   );
 }
 

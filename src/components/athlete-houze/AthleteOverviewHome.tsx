@@ -15,6 +15,8 @@ interface AthleteOverviewHomeProps {
   nextStep: NextStepModel;
   /** The saved Autopilot row behind the step, when there is one. */
   nextStepAction?: AutopilotActionRow | null;
+  /** This athlete's Proof Sprint case, when one exists. */
+  serviceCase?: { title: string; reason: string; href: string } | null;
   /** Whether this viewer may write for this athlete. */
   canWrite: boolean;
   canReview?: boolean;
@@ -29,9 +31,18 @@ export function AthleteOverviewHome({
   model,
   nextStep,
   nextStepAction = null,
+  serviceCase = null,
   canWrite,
   canReview = false,
 }: AthleteOverviewHomeProps) {
+  /*
+   * The case page is not in the tool menu, and blocking recruiting work can
+   * outrank the case as the emphasized step, so Home keeps a way in.
+   */
+  const showServiceCase =
+    serviceCase !== null &&
+    !nextStep.step?.id.startsWith("sprint:") &&
+    !nextStep.awaiting.some((item) => item.id.startsWith("sprint:"));
   /*
    * Supporting recruiting items, minus anything the emphasized card already
    * shows. The queue is context, not a second copy of "Do this next".
@@ -129,6 +140,30 @@ export function AthleteOverviewHome({
               </li>
             ))}
           </ul>
+        </section>
+      ) : null}
+
+      {showServiceCase && serviceCase ? (
+        <section
+          aria-labelledby="home-service-case-heading"
+          className="space-y-1 rounded-sm border border-white/10 bg-white/[0.03] p-3"
+          data-home-service-case
+        >
+          <h2
+            id="home-service-case-heading"
+            className="font-hud text-[10px] uppercase tracking-[0.22em] text-muted"
+          >
+            Your Proof Sprint
+          </h2>
+          <p className="text-sm font-medium text-white">{serviceCase.title}</p>
+          <p className="text-xs leading-snug text-muted">{serviceCase.reason}</p>
+          <Link
+            href={serviceCase.href}
+            prefetch={false}
+            className="inline-flex min-h-11 items-center font-hud text-[10px] uppercase tracking-wider text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+          >
+            Open Proof Sprint
+          </Link>
         </section>
       ) : null}
 

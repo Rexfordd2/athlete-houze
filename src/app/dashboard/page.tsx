@@ -67,6 +67,7 @@ export default async function DashboardPage() {
       model={overviewModel}
       nextStep={nextStep.model}
       nextStepAction={nextStep.stepAction}
+      serviceCase={nextStep.sprint}
       canWrite={canWrite}
       canReview={canReview}
     />

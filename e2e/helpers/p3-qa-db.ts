@@ -425,3 +425,53 @@ export async function externalIdentities(athleteId: string, sourceApp: string) {
     where athlete_id = ${athleteId} and source_app = ${sourceApp} order by created_at
   `;
 }
+
+export type ProofSprintCaseRow = {
+  id: string;
+  status: string;
+  payment_status: string;
+  price_cents: number | null;
+  deposit_amount_cents: number | null;
+  offline_payment_note: string | null;
+  metadata: { launchFulfillment?: Record<string, unknown> } & Record<string, unknown>;
+  created_at: Date;
+  updated_at: Date;
+};
+
+export async function proofSprintCases(athleteId: string): Promise<ProofSprintCaseRow[]> {
+  return sql()<ProofSprintCaseRow[]>`
+    select id, status, payment_status, price_cents, deposit_amount_cents,
+      offline_payment_note, metadata, created_at, updated_at
+    from founding_athlete_packages
+    where athlete_id = ${athleteId} and package_key = 'founding-athlete-proof-sprint'
+    order by created_at
+  `;
+}
+
+/** Every Proof Sprint case on the QA database, for reconciling operator metrics. */
+export async function allProofSprintCases(): Promise<Array<ProofSprintCaseRow & { athlete_id: string }>> {
+  return sql()<Array<ProofSprintCaseRow & { athlete_id: string }>>`
+    select id, athlete_id, status, payment_status, price_cents, deposit_amount_cents,
+      offline_payment_note, metadata, created_at, updated_at
+    from founding_athlete_packages
+    where package_key = 'founding-athlete-proof-sprint'
+    order by id
+  `;
+}
+
+export async function firstBoardSession(
+  athleteId: string,
+): Promise<{ id: string; created_at: Date } | null> {
+  const rows = await sql()<{ id: string; created_at: Date }[]>`
+    select id, created_at from recruiting_board_sessions
+    where athlete_id = ${athleteId} order by created_at limit 1
+  `;
+  return rows[0] ?? null;
+}
+
+export async function currentConsentTimes(userId: string): Promise<Date[]> {
+  const rows = await sql()<{ created_at: Date }[]>`
+    select created_at from consent_records where user_id = ${userId} order by created_at
+  `;
+  return rows.map((row) => row.created_at);
+}

@@ -1,9 +1,15 @@
+import type { PilotAgeBand } from "@/lib/founding-athlete/age-band";
 import type { EligibilityEvidence } from "./lifecycle";
 
 /**
  * Eligibility for a Proof Sprint case, decided from saved records only.
  * The timestamps returned are the times those records were saved. Opening a
  * case or confirming eligibility never invents an intake or consent time.
+ *
+ * A class year cannot establish age, so confirming a case also needs the age
+ * band the operator checked in person. Records can still refuse a case: a
+ * saved under-13 age answer or an implausibly late class year blocks it
+ * whatever band is entered.
  */
 
 export interface EligibilityAthleteFact {
@@ -30,6 +36,7 @@ export interface EligibilityConsentFact {
   guardianAcknowledged: boolean;
   athleteId: string | null;
   createdAt: string;
+  ageGate?: string | null;
 }
 
 export interface EligibilityFacts {
@@ -84,15 +91,26 @@ function currentAcknowledgementTimes(
   };
 }
 
+export const UNDER_13_REFUSAL =
+  "The Proof Sprint is not available for athletes under 13. Do not collect more information for this athlete.";
+
+/**
+ * `ageBand` is the band checked in person. Omit it only for a read-only
+ * preview; a confirmation without it is refused by the caller.
+ */
 export function evaluateEligibility(
   facts: EligibilityFacts,
   legal: LegalVersions,
   now = new Date(),
+  ageBand?: PilotAgeBand,
 ): EligibilityResult {
   const reasons: string[] = [];
   const athlete = facts.athlete;
   if (!athlete || facts.isDemoAthlete) {
     return { eligible: false, reasons: ["This athlete record cannot hold a Proof Sprint case."], youth: false };
+  }
+  if (ageBand === "under_13") {
+    return { eligible: false, reasons: [UNDER_13_REFUSAL], youth: true };
   }
   if (!legal.ready) reasons.push("Current privacy and terms documents are not configured.");
 
@@ -100,9 +118,20 @@ export function evaluateEligibility(
   const youthConsent = facts.consents.some(
     (row) => row.athleteId === athlete.id && row.youthPath,
   );
-  const youth = athlete.classification === "high_school" || youthConsent;
-  if (athlete.gradYear >= calendarYear + MINIMUM_AGE_GRAD_YEAR_OFFSET) {
-    reasons.push("The Proof Sprint is not available for athletes under 13.");
+  const youth =
+    athlete.classification === "high_school" || youthConsent || ageBand === "ages_13_17";
+  const holderIds = new Set(facts.holders.map((holder) => holder.userId));
+  const savedUnder13 = facts.consents.some(
+    (row) =>
+      row.ageGate === "under_thirteen" &&
+      (row.athleteId === athlete.id || holderIds.has(row.userId)),
+  );
+  if (savedUnder13 || athlete.gradYear >= calendarYear + MINIMUM_AGE_GRAD_YEAR_OFFSET) {
+    reasons.push(
+      savedUnder13
+        ? "A saved age answer for this athlete says under 13. The Proof Sprint is not available for athletes under 13."
+        : `The saved class of ${athlete.gradYear} points to an athlete under 13. The Proof Sprint is not available for athletes under 13. Correct the class year only if it was entered wrongly.`,
+    );
   }
 
   if ((athlete.primarySport ?? "").toLowerCase() !== "football") {
@@ -160,6 +189,7 @@ export function evaluateEligibility(
       consentSummary: youth
         ? "Linked parent or guardian saved the current privacy and terms acknowledgements."
         : "Account holder saved the current privacy and terms acknowledgements.",
+      ...(ageBand ? { ageBand } : {}),
     },
   };
 }

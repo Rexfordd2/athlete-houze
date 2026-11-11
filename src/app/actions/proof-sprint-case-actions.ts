@@ -14,7 +14,9 @@ import {
   checkProofSprintEligibility,
   loadCaseEvidence,
 } from "@/lib/launch-fulfillment/case-records";
+import { UNDER_13_REFUSAL } from "@/lib/launch-fulfillment/eligibility";
 import { evidenceRefusal, savedRecordRefusal } from "@/lib/launch-fulfillment/evidence";
+import { isPilotAgeBand } from "@/lib/founding-athlete/age-band";
 import {
   acceptCommercialCase,
   acceptComplimentaryCase,
@@ -28,6 +30,7 @@ import {
   deliveryBlocker,
   isCommercialCase,
   markDelivered,
+  recordAgeCheck,
   recordReviewCompleted,
   recordReviewScheduled,
   requestReviewScheduling,
@@ -52,6 +55,7 @@ import {
   listProofSprintCases,
   openProofSprintCase,
   ProofSprintCaseConflictError,
+  ProofSprintReceiptReferenceError,
   saveProofSprintCaseState,
   searchAthletesForOperator,
   type OperatorAthleteMatch,
@@ -80,10 +84,18 @@ async function requireOperator() {
 }
 
 function failure(err: unknown, fallback: string): { success: false; error: string } {
-  if (err instanceof ProofSprintCaseConflictError) {
+  if (err instanceof ProofSprintCaseConflictError || err instanceof ProofSprintReceiptReferenceError) {
     return { success: false, error: err.message };
   }
   return { success: false, error: redactProductionError(err, fallback) };
+}
+
+/** Normalized references on payment and refund entries this write adds. */
+function addedReferences(before: ProofSprintCaseState, after: ProofSprintCaseState): string[] {
+  const existing = new Set(before.payments.map((entry) => entry.id));
+  return after.payments
+    .filter((entry) => !existing.has(entry.id) && entry.kind !== "void" && entry.reference)
+    .map((entry) => normalizeReference(entry.reference as string));
 }
 
 /** Loads one case and writes the next state with a stale-write check. */
@@ -105,6 +117,7 @@ async function updateCase(
     packageId: current.packageId,
     state: result,
     expectedUpdatedAt: expectedUpdatedAt ?? current.updatedAt,
+    claimReferences: addedReferences(current.state, result),
   });
   revalidateProofSprint();
   return { success: true };
@@ -196,20 +209,34 @@ export async function openProofSprintCaseAction(input: {
 export async function confirmProofSprintEligibilityAction(input: {
   athleteId: string;
   inPersonCheck: boolean;
+  ageBand?: unknown;
 }): Promise<ActionResult> {
   try {
     const operator = await requireOperator();
+    if (!isPilotAgeBand(input.ageBand)) {
+      return { success: false, error: "Choose the age band you checked in person." };
+    }
+    if (input.ageBand === "under_13") {
+      return { success: false, error: UNDER_13_REFUSAL };
+    }
     if (!input.inPersonCheck) {
       return {
         success: false,
         error: "Confirm you checked age and, for a minor, the parent or guardian in person.",
       };
     }
-    const eligibility = await checkProofSprintEligibility(input.athleteId);
+    const eligibility = await checkProofSprintEligibility(input.athleteId, new Date(), input.ageBand);
     if (!eligibility.eligible) {
       return { success: false, error: eligibility.reasons.join(" ") };
     }
     return await updateCase(input.athleteId, (current) => {
+      if (current.state.eligibility) {
+        const next = recordAgeCheck(current.state, {
+          evidence: eligibility.evidence,
+          checkedBy: operator.id,
+        });
+        return next === current.state ? "Eligibility and age are already confirmed on this case." : next;
+      }
       const next = confirmEligibility(current.state, {
         evidence: eligibility.evidence,
         confirmedBy: operator.id,
@@ -380,7 +407,9 @@ export async function acceptComplimentaryProofSprintCaseAction(packageAthleteId:
         acceptedAt: new Date(),
         acceptedBy: operator.id,
       });
-      return next === current.state ? "Case is not ready to accept." : next;
+      return next === current.state
+        ? "Confirm eligibility and the in-person age check before accepting this case."
+        : next;
     });
     return result.success ? { success: true as const, acceptedBy: operator.id } : result;
   } catch (err) {
@@ -395,7 +424,7 @@ export async function acceptCommercialProofSprintCaseAction(athleteId: string): 
       if (!isCommercialCase(current.state)) return "This is a complimentary case.";
       const next = acceptCommercialCase(current.state, { acceptedBy: operator.id });
       return next === current.state
-        ? "Confirm eligibility before accepting this case into capacity."
+        ? "Confirm eligibility and the in-person age check before accepting this case into capacity."
         : next;
     });
   } catch (err) {

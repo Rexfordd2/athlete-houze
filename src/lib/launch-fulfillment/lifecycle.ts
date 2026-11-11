@@ -92,18 +92,25 @@ export interface ReviewSchedulingState {
 export type EligibilityBasis = "adult_athlete" | "guardian_for_youth";
 
 /** Server-verified intake and consent facts. Timestamps come from saved records. */
+/** Age band the operator checked in person. Under 13 is never stored on a case. */
+export type CheckedAgeBand = "ages_13_17" | "ages_18_plus";
+
 export interface EligibilityEvidence {
   basis: EligibilityBasis;
   intakeCompletedAt: string;
   consentCompletedAt: string;
   intakeSummary: string;
   consentSummary: string;
+  /** Absent on cases confirmed before the in-person age check was recorded. */
+  ageBand?: CheckedAgeBand;
 }
 
 export interface EligibilityRecord extends EligibilityEvidence {
   confirmedAt: string;
   confirmedBy: string;
   inPersonCheck: true;
+  ageCheckedAt?: string;
+  ageCheckedBy?: string;
 }
 
 export interface ServiceAppointment {
@@ -235,6 +242,9 @@ function normalizeEligibility(value: unknown): EligibilityRecord | null {
   ) {
     return null;
   }
+  const ageChecked =
+    (raw.ageBand === "ages_13_17" || raw.ageBand === "ages_18_plus") &&
+    typeof raw.ageCheckedAt === "string";
   return {
     basis: raw.basis,
     intakeCompletedAt: raw.intakeCompletedAt,
@@ -244,7 +254,18 @@ function normalizeEligibility(value: unknown): EligibilityRecord | null {
     confirmedAt: raw.confirmedAt,
     confirmedBy: typeof raw.confirmedBy === "string" ? raw.confirmedBy : "",
     inPersonCheck: true,
+    ...(ageChecked
+      ? {
+          ageBand: raw.ageBand,
+          ageCheckedAt: raw.ageCheckedAt,
+          ageCheckedBy: typeof raw.ageCheckedBy === "string" ? raw.ageCheckedBy : "",
+        }
+      : {}),
   };
+}
+
+export function hasCheckedAge(state: Pick<ProofSprintCaseState, "eligibility">): boolean {
+  return Boolean(state.eligibility?.ageBand && state.eligibility.ageCheckedAt);
 }
 
 export function normalizeCaseState(
@@ -516,18 +537,46 @@ export function confirmEligibility(
   ) {
     return state;
   }
+  const confirmedAt = (input.confirmedAt ?? new Date()).toISOString();
   const next: ProofSprintCaseState = {
     ...state,
     eligibility: {
       ...evidence,
-      confirmedAt: (input.confirmedAt ?? new Date()).toISOString(),
+      confirmedAt,
       confirmedBy,
       inPersonCheck: true,
+      ...(evidence.ageBand ? { ageCheckedAt: confirmedAt, ageCheckedBy: confirmedBy } : {}),
     },
     intakeCompletedAt: state.intakeCompletedAt ?? evidence.intakeCompletedAt,
     consentCompletedAt: state.consentCompletedAt ?? evidence.consentCompletedAt,
   };
   return refreshClock(next);
+}
+
+/**
+ * Adds the in-person age check to a case confirmed before it was recorded.
+ * Saved intake and consent times are kept. A 13–17 check moves the basis to
+ * the guardian route, which the caller has already re-verified.
+ */
+export function recordAgeCheck(
+  state: ProofSprintCaseState,
+  input: { evidence: EligibilityEvidence; checkedBy: string; checkedAt?: Date },
+): ProofSprintCaseState {
+  if (state.deliveredAt || !state.eligibility || hasCheckedAge(state)) return state;
+  const checkedBy = input.checkedBy.trim();
+  const ageBand = input.evidence.ageBand;
+  if (!checkedBy || !ageBand) return state;
+  return {
+    ...state,
+    eligibility: {
+      ...state.eligibility,
+      basis: input.evidence.basis,
+      consentSummary: input.evidence.consentSummary,
+      ageBand,
+      ageCheckedAt: (input.checkedAt ?? new Date()).toISOString(),
+      ageCheckedBy: checkedBy,
+    },
+  };
 }
 
 export function appointmentRefusal(
@@ -595,6 +644,7 @@ export function appendLedgerEntry(
 export function canOperatorAccept(state: ProofSprintCaseState): boolean {
   return (
     isIntakeAndConsentComplete(state) &&
+    hasCheckedAge(state) &&
     !state.operatorAcceptedAt &&
     !state.deliveredAt &&
     deriveLifecycle(state) !== "refunded"
@@ -690,6 +740,7 @@ export function deliveryBlocker(state: ProofSprintCaseState): string | null {
   if (state.deliveredAt) return "This case is already delivered.";
   const lifecycle = deriveLifecycle(state);
   if (lifecycle === "refunded") return "A refunded case cannot be delivered.";
+  if (!hasCheckedAge(state)) return "Record the in-person age check before delivery.";
   if (isCommercialCase(state) && derivePaymentStatus(state) !== "paid_offline") {
     return "Record the full in-person payment before delivery.";
   }
