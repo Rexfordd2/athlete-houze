@@ -98,6 +98,16 @@ export async function relationshipsForUser(userId: string): Promise<Relationship
   `;
 }
 
+export async function activeRelationshipEmails(
+  athleteId: string,
+): Promise<Array<{ email: string; relationship_type: string }>> {
+  return sql()<Array<{ email: string; relationship_type: string }>>`
+    select u.email, r.relationship_type from athlete_user_relationships r
+    join users u on u.id = r.user_id
+    where r.athlete_id = ${athleteId} and r.status = 'active' order by r.created_at
+  `;
+}
+
 export async function countRows(
   table:
     | "users"

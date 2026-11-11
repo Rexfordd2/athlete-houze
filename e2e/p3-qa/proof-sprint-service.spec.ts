@@ -194,7 +194,9 @@ type Session = { context: BrowserContext; page: Page; problems: string[] };
 
 function watch(page: Page, problems: string[]): void {
   const origin = new URL(process.env.PLAYWRIGHT_BASE_URL!).origin;
-  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message.slice(0, 200)}`));
+  page.on("pageerror", (error) =>
+    problems.push(`pageerror at ${new URL(page.url()).pathname}: ${error.message.slice(0, 200)}`),
+  );
   page.on("response", (response) => {
     if (response.status() >= 500 && response.url().startsWith(origin)) {
       problems.push(`http ${response.status()}: ${new URL(response.url()).pathname}`);
@@ -749,6 +751,9 @@ async function postAction(page: Page, path: string, actionId: string, args: unkn
   return response.text().catch(() => "");
 }
 
+/** Inside any open balance, so each refusal below is refused for the reason it names, not as an overpayment. */
+const GUARD_AMOUNT = "10.00";
+
 function paymentArgs(template: string, overrides: Record<string, string>): unknown[] {
   const args = JSON.parse(template) as Array<Record<string, unknown>>;
   expect(Array.isArray(args) && typeof args[0] === "object", "the payment action takes one object").toBe(true);
@@ -764,7 +769,7 @@ async function capturePaymentAction(page: Page, athleteId: string): Promise<void
     }
   };
   page.on("request", capture);
-  await fillPayment(paymentForm(page, athleteId), { amount: "150.00", method: "Cash", reference: "4111111111111111" });
+  await fillPayment(paymentForm(page, athleteId), { amount: GUARD_AMOUNT, method: "Cash", reference: "4111111111111111" });
   await expectRefusal(page, paymentForm(page, athleteId), athleteId, "card-like reference refused", () =>
     paymentForm(page, athleteId).getByRole("button", { name: "Record in-person payment" }).click(),
   /card|reference/i);
@@ -785,7 +790,7 @@ async function provePaymentGuards(
   const before = (await stateFor(athleteId)).payments.length;
   if (!capturedPaymentAction) await capturePaymentAction(page, athleteId);
   else {
-    await fillPayment(paymentForm(page, athleteId), { amount: "150.00", method: "Cash", reference: "4111111111111111" });
+    await fillPayment(paymentForm(page, athleteId), { amount: GUARD_AMOUNT, method: "Cash", reference: "4111111111111111" });
     await expectRefusal(page, paymentForm(page, athleteId), athleteId, "card-like reference refused", () =>
       paymentForm(page, athleteId).getByRole("button", { name: "Record in-person payment" }).click(),
     /card|reference/i);
@@ -795,7 +800,7 @@ async function provePaymentGuards(
     paymentForm(page, athleteId).getByRole("button", { name: "Record in-person payment" }).click(),
   /balance|more than|exceeds/i);
   await fillPayment(paymentForm(page, athleteId), {
-    amount: "50.00",
+    amount: GUARD_AMOUNT,
     method: "Cash",
     reference: `PS-${REF}-X1`,
     note: "4111 1111 1111 1111",
@@ -807,7 +812,7 @@ async function provePaymentGuards(
   const updatedAt = (await caseFor(athleteId))!.row.updated_at.toISOString();
   const args = paymentArgs(capturedPaymentAction!.body, {
     athleteId,
-    amount: "150.00",
+    amount: GUARD_AMOUNT,
     reference: `PS-${REF}-X9`,
     note: "",
     expectedUpdatedAt: updatedAt,
@@ -1267,7 +1272,6 @@ test.describe.serial("Proof Sprint offline service journey", () => {
           ["public", visitor],
         ]);
       }
-      expect(paymentGuardsProved, "the card, overpayment, and replay refusals ran in this run").toBe(true);
 
       if (!anyEntry(await stateFor(B), `PS-${REF}-B1`)) {
         await recordPayment(page, B, {
@@ -1365,6 +1369,27 @@ test.describe.serial("Proof Sprint offline service journey", () => {
         expect((await stateFor(athleteId)).payments.filter((item) => item.kind === "refund")).toEqual([]);
         raceIds.push(athleteId);
       }
+      if (!paymentGuardsProved) {
+        // A resumed run has no Family case still owing; the race case still owes, so it carries the refusals.
+        // Its own owner and its own linked coach replay the operator's request.
+        const linked = await qaDb.activeRelationshipEmails(raceIds[1]!);
+        const owner = linked.find((row) => row.relationship_type === "athlete_self" || row.relationship_type === "guardian");
+        const linkedCoach = linked.find((row) => row.relationship_type === "coach");
+        expect(owner, "the race case has an owner").toBeTruthy();
+        expect(linkedCoach, "the race case has a linked coach").toBeTruthy();
+        const replayers: Array<[string, Session]> = [
+          [`${RACE_CASES[1]!.displayName} owner`, await signIn(browser, owner!.email)],
+          [`coach linked to ${RACE_CASES[1]!.displayName}`, await signIn(browser, linkedCoach!.email)],
+          ["Family A guardian", await signIn(browser, FAMILY_A.email())],
+          ["public", await publicSession(browser)],
+        ];
+        try {
+          await provePaymentGuards(page, raceIds[1]!, replayers);
+        } finally {
+          for (const [, session] of replayers) await close(session);
+        }
+      }
+      expect(paymentGuardsProved, "the card, overpayment, and replay refusals ran in this run").toBe(true);
       if (!capturedPaymentAction) await capturePaymentAction(page, raceIds[0]!);
       const action = capturedPaymentAction!;
       const nonce = Date.now().toString(36).toUpperCase();
@@ -1530,10 +1555,15 @@ test.describe.serial("Proof Sprint offline service journey", () => {
       await waitForReactHydration(task);
       const presses = (await task.isChecked()) ? 2 : 1;
       for (let press = 0; press < presses; press += 1) {
+        // The toggle is disabled while its save is pending; a press during that window is ignored.
+        await expect(task).toBeEnabled();
+        const wasChecked = await task.isChecked();
         const before = JSON.stringify((await stateFor(ids.A)).taskCompletion);
         await task.focus();
         await page.keyboard.press("Space");
         await expect.poll(async () => JSON.stringify((await stateFor(ids.A)).taskCompletion)).not.toBe(before);
+        await expect(task).toBeChecked({ checked: !wasChecked });
+        await expect(task).toBeEnabled();
       }
       await expect(task).toBeChecked();
 
@@ -1676,7 +1706,10 @@ test.describe.serial("Proof Sprint offline service journey", () => {
       await expectNoLoadOrDenial(page, "coach support board");
       await expect(page.getByText(/Paid in person|Refund of|Deposit of/)).toHaveCount(0);
 
-      await page.goto("/dashboard/proof-sprint", { waitUntil: "domcontentloaded" });
+      // The access redirect can supersede the navigation itself; where the coach lands is what is asserted.
+      await page.goto("/dashboard/proof-sprint", { waitUntil: "domcontentloaded" }).catch((error: Error) => {
+        if (!/ERR_ABORTED/.test(error.message)) throw error;
+      });
       await expect.poll(() => new URL(page.url()).pathname, { timeout: 15_000 }).not.toBe("/dashboard/proof-sprint");
       await expect(page.locator("[data-family-payment]")).toHaveCount(0);
 
