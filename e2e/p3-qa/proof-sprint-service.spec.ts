@@ -293,6 +293,26 @@ async function expectMobileLayout(page: Page, label: string): Promise<void> {
   expect(smallTargets, `${label} tap targets at ${page.viewportSize()?.width}px`).toEqual([]);
 }
 
+/**
+ * A support member is sent to Setup until they accept the notices themselves. The redirect can
+ * land after the page load, so the saved acknowledgement decides, not the URL at load time.
+ */
+async function ensureCoachNotices(page: Page): Promise<void> {
+  const coachUser = await qaDb.userByEmail(coachEmail());
+  expect(coachUser, "the coach account exists").not.toBeNull();
+  if ((await qaDb.currentConsentTimes(coachUser!.id)).length > 0) return;
+  await gotoMayRedirect(page, "/dashboard/setup");
+  const form = page.locator('[data-testid="canonical-setup-form"]');
+  await waitForReactHydration(form);
+  await expect(form).toHaveAttribute("data-mode", "consent_update");
+  await expect(form.getByLabel(/^Athlete name/), "a coach is offered notices, not intake").toHaveCount(0);
+  await form.getByRole("checkbox", { name: "I acknowledge the Privacy and Terms notices" }).check();
+  await page.getByRole("button", { name: /accept updated notices/i }).click();
+  await expect
+    .poll(async () => (await qaDb.currentConsentTimes(coachUser!.id)).length, { timeout: 60_000 })
+    .toBeGreaterThan(0);
+}
+
 async function ensureAthlete(session: Session, family: Family): Promise<string> {
   const { page } = session;
   await gotoMayRedirect(page, "/dashboard");
@@ -593,6 +613,41 @@ async function recordPayment(page: Page, athleteId: string, input: PaymentInput)
     () => form.getByRole("button", { name: "Record in-person payment" }).click(),
     async () => (await stateFor(athleteId)).payments.length === before + 1,
   );
+}
+
+function balanceCents(state: CaseState): number {
+  const voided = voidedIds(state);
+  const active = state.payments.filter((item) => item.kind !== "void" && !voided.has(item.id));
+  const sum = (kind: "payment" | "refund") =>
+    active.filter((item) => item.kind === kind).reduce((total, item) => total + item.amountCents, 0);
+  return state.priceCents - (sum("payment") - sum("refund"));
+}
+
+/**
+ * Race receipts are synthetic. When a race case runs low, the operator voids the oldest ones through
+ * the correction form, so they stay in the ledger marked voided and the race can repeat.
+ */
+async function keepRaceBalance(page: Page, athleteId: string, minimumCents: number): Promise<void> {
+  for (;;) {
+    const state = await stateFor(athleteId);
+    if (balanceCents(state) >= minimumCents) return;
+    const voided = voidedIds(state);
+    const oldest = state.payments.find(
+      (item) => item.kind === "payment" && !voided.has(item.id) && item.reference?.startsWith("PS-RACE-"),
+    );
+    expect(oldest, "only synthetic race receipts are voided to restore the balance").toBeTruthy();
+    const card = caseCard(page, athleteId);
+    // The entry's "Recorded …" line follows the reference directly in the element text.
+    const exact = new RegExp(`ref ${oldest!.reference!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*Recorded`);
+    await card.locator('[data-ledger-entry="payment"]').filter({ hasText: exact })
+      .getByRole("button", { name: "Correct this entry" }).click();
+    const voidForm = card.locator('[data-operator-action="void-entry"]');
+    await voidForm.getByLabel("Why this entry is wrong").fill("Synthetic race-test receipt, not a collection.");
+    const count = state.payments.length;
+    await act(page, voidForm, `void race receipt ${oldest!.reference}`,
+      () => voidForm.getByRole("button", { name: "Void entry" }).click(),
+      async () => (await stateFor(athleteId)).payments.length === count + 1);
+  }
 }
 
 async function accept(page: Page, athleteId: string, commercial: boolean): Promise<void> {
@@ -997,15 +1052,7 @@ test.describe.serial("Proof Sprint offline service journey", () => {
               const invitePath = await createSupportInvite(athlete.page, "coach");
               await acceptSupportInvite(coach.page, invitePath);
             }
-            await coach.page.goto("/dashboard/support-team", { waitUntil: "domcontentloaded" });
-            if (/\/dashboard\/setup/.test(coach.page.url())) {
-              const form = coach.page.locator('[data-testid="canonical-setup-form"]');
-              await waitForReactHydration(form);
-              await expect(form.getByLabel(/^Athlete name/), "a coach is offered notices, not intake").toHaveCount(0);
-              await form.getByRole("checkbox", { name: "I acknowledge the Privacy and Terms notices" }).check();
-              await coach.page.getByRole("button", { name: /accept updated notices/i }).click();
-              await coach.page.waitForURL(/\/dashboard(?!\/setup)/, { timeout: 60_000 });
-            }
+            await ensureCoachNotices(coach.page);
             const coachUser = await qaDb.userByEmail(coachEmail());
             expect(await qaDb.relationshipsForUser(coachUser!.id)).toContainEqual({
               athlete_id: ids.B,
@@ -1376,6 +1423,9 @@ test.describe.serial("Proof Sprint offline service journey", () => {
         expect((await stateFor(athleteId)).payments.filter((item) => item.kind === "refund")).toEqual([]);
         raceIds.push(athleteId);
       }
+      // Two $1 rounds and a $1 same-case pair; the second case also carries the $10 guard replay.
+      await keepRaceBalance(page, raceIds[0]!, 500);
+      await keepRaceBalance(page, raceIds[1]!, 2_000);
       if (!paymentGuardsProved) {
         // A resumed run has no Family case still owing; the race case still owes, so it carries the refusals.
         // Its own owner and its own linked coach replay the operator's request.
@@ -1407,7 +1457,7 @@ test.describe.serial("Proof Sprint offline service journey", () => {
           raceIds.map(async (athleteId) =>
             paymentArgs(action.body, {
               athleteId,
-              amount: "10",
+              amount: "1",
               collectedOn: todayUtc(),
               method: "cash",
               reference,
@@ -1437,7 +1487,7 @@ test.describe.serial("Proof Sprint offline service journey", () => {
       const pair = [1, 2].map((n) =>
         paymentArgs(action.body, {
           athleteId: target,
-          amount: "10",
+          amount: "1",
           collectedOn: todayUtc(),
           method: "cash",
           reference: `PS-RACE-${REF}-${nonce}-SAME${n}`,
@@ -1709,6 +1759,7 @@ test.describe.serial("Proof Sprint offline service journey", () => {
     const coach = await signIn(browser, coachEmail());
     const { page } = coach;
     try {
+      await ensureCoachNotices(page);
       await page.goto("/dashboard/support-team", { waitUntil: "domcontentloaded" });
       await expectNoLoadOrDenial(page, "coach support board");
       await expect(page.getByText(/Paid in person|Refund of|Deposit of/)).toHaveCount(0);
