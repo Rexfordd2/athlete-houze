@@ -187,7 +187,7 @@ export default async function ProofSprintCasesPage() {
           </summary>
           <p className="mt-2 text-xs text-muted">
             Reconcile this against your own receipt book. Voided entries stay listed.{" "}
-            <a href="/api/operator/proof-sprint-ledger" className="text-gold hover:underline">
+            <a href="/dashboard/proof-sprint-cases/ledger" className="text-gold hover:underline">
               Download CSV
             </a>
           </p>

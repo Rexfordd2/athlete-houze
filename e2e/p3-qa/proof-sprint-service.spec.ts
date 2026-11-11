@@ -51,6 +51,7 @@ import {
 
 const ARTIFACT_DIR = process.env.P3_QA_ARTIFACT_DIR?.trim() || "test-results/proof-sprint-artifacts";
 const QUEUE = "/dashboard/proof-sprint-cases";
+const LEDGER_DOWNLOADS = ["/dashboard/proof-sprint-cases/ledger", "/api/operator/proof-sprint-ledger"] as const;
 
 function required(name: string): string {
   const value = process.env[name]?.trim();
@@ -904,8 +905,10 @@ test.describe.serial("Proof Sprint offline service journey", () => {
       // Signed-out visitors reach neither the operator queue nor its ledger.
       const queue = await page.request.get(QUEUE, { maxRedirects: 0 });
       expect(queue.status(), "signed-out operator queue").not.toBe(200);
-      const ledger = await page.request.get("/api/operator/proof-sprint-ledger", { maxRedirects: 0 });
-      expect([401, 403, 404, 307, 308], "signed-out ledger").toContain(ledger.status());
+      for (const path of LEDGER_DOWNLOADS) {
+        const ledger = await page.request.get(path, { maxRedirects: 0 });
+        expect([401, 403, 404, 307, 308], `signed-out ledger ${path}`).toContain(ledger.status());
+      }
       expectClean(visitor, "public pages");
     } finally {
       await close(visitor);
@@ -926,11 +929,15 @@ test.describe.serial("Proof Sprint offline service journey", () => {
       });
       expect((await qaDb.currentConsentTimes(guardianUser!.id)).length, "guardian saved notices").toBeGreaterThan(0);
 
-      // Before any scan, the family service page explains the in-person path.
+      // Before any scan, the family service page explains the in-person path; a resumed run already has the case.
       await guardian.page.goto("/dashboard/proof-sprint", { waitUntil: "domcontentloaded" });
-      await expect(guardian.page.getByText("No Proof Sprint case yet")).toBeVisible();
-      await expect(guardian.page.getByText(/paid in person — never online/)).toBeVisible();
-      await expectNoCheckout(guardian.page, "empty family service page");
+      if (await caseFor(ids.A)) {
+        await expect(guardian.page.getByText("No Proof Sprint case yet")).toHaveCount(0);
+      } else {
+        await expect(guardian.page.getByText("No Proof Sprint case yet")).toBeVisible();
+        await expect(guardian.page.getByText(/paid in person — never online/)).toBeVisible();
+      }
+      await expectNoCheckout(guardian.page, "family service page");
 
       boards.A = await ensureBoard(guardian.page, ids.A, "WR");
       await saveHeight(guardian.page, ids.A, "70.25");
@@ -1019,8 +1026,10 @@ test.describe.serial("Proof Sprint offline service journey", () => {
       await expect(guardian.page.getByText("Operator access was not granted.")).toBeVisible();
       await guardian.page.goto(QUEUE, { waitUntil: "domcontentloaded" });
       await expect(guardian.page).toHaveURL(/\/proof-sprint-cases\/unlock/);
-      const ledger = await guardian.page.request.get("/api/operator/proof-sprint-ledger");
-      expect(ledger.status(), "the guardian cannot download the receipt ledger").toBe(404);
+      for (const path of LEDGER_DOWNLOADS) {
+        const ledger = await guardian.page.request.get(path);
+        expect(ledger.status(), `the guardian cannot download the receipt ledger at ${path}`).toBe(404);
+      }
     } finally {
       await close(guardian);
     }
@@ -1478,8 +1487,12 @@ test.describe.serial("Proof Sprint offline service journey", () => {
         await expect(ledger.getByRole("row").filter({ hasText: `PS-${REF}-${ref}` })).toHaveCount(1);
       }
       await expect(ledger.getByRole("row").filter({ hasText: `PS-${REF}-B2` })).toContainText("Voided");
-      const csv = await page.request.get("/api/operator/proof-sprint-ledger");
-      expect(csv.status()).toBe(200);
+      const download = ledger.getByRole("link", { name: "Download CSV" });
+      const href = await download.getAttribute("href");
+      expect(href, "the board links the ledger where the operator session reaches").toBe(LEDGER_DOWNLOADS[0]);
+      const csv = await page.request.get(href!);
+      expect(csv.status(), "the unlocked operator downloads the ledger from the board link").toBe(200);
+      expect(csv.headers()["content-type"] ?? "").toMatch(/text\/csv/);
       expect(csv.headers()["cache-control"] ?? "").toMatch(/no-store/);
       const body = await csv.text();
       const rows = body.split("\n").filter((line) => line.includes(`PS-${REF}-`));
@@ -1638,7 +1651,7 @@ test.describe.serial("Proof Sprint offline service journey", () => {
           await session.page.request.get(`/api/recruiting-board/${encodeURIComponent(otherBoard)}`),
           await session.page.request.get(`/api/athletes/${otherAthlete}/intelligence`),
           await session.page.request.get(`/api/college-universe/research-saves?athleteId=${otherAthlete}`),
-          await session.page.request.get("/api/operator/proof-sprint-ledger"),
+          ...(await Promise.all(LEDGER_DOWNLOADS.map((path) => session.page.request.get(path)))),
         ]) {
           expect([401, 403, 404], `${who}: ${new URL(response.url()).pathname} is denied`).toContain(response.status());
         }
@@ -1674,7 +1687,7 @@ test.describe.serial("Proof Sprint offline service journey", () => {
       await page.goto(QUEUE, { waitUntil: "domcontentloaded" });
       await expect(page).toHaveURL(/\/proof-sprint-cases\/unlock/);
       for (const response of [
-        await page.request.get("/api/operator/proof-sprint-ledger"),
+        ...(await Promise.all(LEDGER_DOWNLOADS.map((path) => page.request.get(path)))),
         await page.request.get(`/api/recruiting-board/${encodeURIComponent(boards.A)}`),
         await page.request.get(`/api/athletes/${ids.B}/intelligence`),
         await page.request.get(`/api/athletes/${ids.A}/intelligence`),

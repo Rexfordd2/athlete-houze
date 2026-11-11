@@ -40,7 +40,7 @@ export function collectRoutes(appDir: string): Set<string> {
       return;
     }
 
-    const hasPage = entries.some((entry) => /^page\.tsx?$/.test(entry));
+    const hasPage = entries.some((entry) => /^(page|route)\.tsx?$/.test(entry));
     if (hasPage) {
       routes.add(`/${segments.join("/")}` .replace(/\/+$/, "") || "/");
     }

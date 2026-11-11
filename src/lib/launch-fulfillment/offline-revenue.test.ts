@@ -587,6 +587,18 @@ describe("payment authority and no-checkout boundaries", () => {
     }
   });
 
+  it("links the receipt ledger download inside the operator session cookie path", () => {
+    const session = read("src/lib/dev/operator-session.ts");
+    const cookiePath = session.match(/path: "([^"]+)"/)?.[1];
+    expect(cookiePath).toBe("/dashboard");
+    const board = read("src/app/dashboard/proof-sprint-cases/page.tsx");
+    const href = board.match(/<a href="([^"]+)"[^>]*>\s*Download CSV/)?.[1];
+    expect(href?.startsWith(`${cookiePath}/`), "the browser sends the unlock cookie with the download").toBe(true);
+    const route = read(`src/app${href}/route.ts`);
+    expect(route).toContain('from "@/app/api/operator/proof-sprint-ledger/route"');
+    expect(read("src/app/api/operator/proof-sprint-ledger/route.ts")).toContain("await requireAuthenticatedOperator(store");
+  });
+
   it("claims new receipt references across cases inside one locked transaction", () => {
     const store = read("src/lib/launch-fulfillment/store.ts");
     const actions = read("src/app/actions/proof-sprint-case-actions.ts");
