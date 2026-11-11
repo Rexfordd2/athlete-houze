@@ -824,9 +824,19 @@ async function provePaymentGuards(
 }
 
 test.describe.serial("Proof Sprint offline service journey", () => {
-  test.beforeAll(() => {
+  test.beforeAll(async () => {
     const failure = p3QaBaseUrlFailure(process.env.PLAYWRIGHT_BASE_URL);
     if (failure) throw new Error(`Proof Sprint journey refused: ${failure}`);
+    // A saved local base URL can silently point at an older deployment; evidence only counts for the reviewed build.
+    const expectedSha = required("PS_EXPECTED_RELEASE_SHA");
+    const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim();
+    const health = await fetch(new URL("/api/healthz", process.env.PLAYWRIGHT_BASE_URL), {
+      headers: bypass ? { "x-vercel-protection-bypass": bypass } : {},
+    });
+    const releaseSha = ((await health.json()) as { releaseSha?: string }).releaseSha;
+    if (releaseSha !== expectedSha) {
+      throw new Error(`Proof Sprint journey refused: target serves ${releaseSha ?? "no release"}, expected ${expectedSha}`);
+    }
     for (const name of [
       "PS_FAMILY_A_GUARDIAN_EMAIL",
       "PS_FAMILY_B_ATHLETE_EMAIL",
