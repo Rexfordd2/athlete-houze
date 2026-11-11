@@ -204,6 +204,13 @@ function watch(page: Page, problems: string[]): void {
   });
 }
 
+/** An access redirect can supersede the navigation itself; callers assert where the page lands. */
+async function gotoMayRedirect(page: Page, path: string): Promise<void> {
+  await page.goto(path, { waitUntil: "domcontentloaded" }).catch((error: Error) => {
+    if (!/ERR_ABORTED/.test(error.message)) throw error;
+  });
+}
+
 async function signIn(browser: Browser, email: string): Promise<Session> {
   const { context, page } = await createFreshAuthenticatedContextForExistingUser(browser, email);
   const problems: string[] = [];
@@ -288,7 +295,7 @@ async function expectMobileLayout(page: Page, label: string): Promise<void> {
 
 async function ensureAthlete(session: Session, family: Family): Promise<string> {
   const { page } = session;
-  await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+  await gotoMayRedirect(page, "/dashboard");
   const onSetup = await page
     .waitForURL(/\/dashboard\/setup/, { timeout: 20_000 })
     .then(() => true)
@@ -391,7 +398,7 @@ async function saveHeight(page: Page, athleteId: string, inches: string): Promis
 async function operatorSession(browser: Browser): Promise<Session> {
   const session = await signIn(browser, operatorEmail());
   const { page } = session;
-  await page.goto(QUEUE, { waitUntil: "domcontentloaded" });
+  await gotoMayRedirect(page, QUEUE);
   await page.waitForURL(/\/dashboard\/proof-sprint-cases\/unlock/, { timeout: 30_000 });
   await page.getByLabel("Operator credential").fill(required("PS_OPERATOR_ACCESS_TOKEN"));
   await page.getByRole("button", { name: "Unlock operator board" }).click();
@@ -1023,13 +1030,13 @@ test.describe.serial("Proof Sprint offline service journey", () => {
     // A signed-in family member is not an operator.
     const guardian = await signIn(browser, FAMILY_A.email());
     try {
-      await guardian.page.goto(QUEUE, { waitUntil: "domcontentloaded" });
+      await gotoMayRedirect(guardian.page, QUEUE);
       await guardian.page.waitForURL(/\/proof-sprint-cases\/unlock/, { timeout: 30_000 });
       await guardian.page.getByLabel("Operator credential").fill(`wrong-${randomUUID()}`);
       await guardian.page.getByRole("button", { name: "Unlock operator board" }).click();
       await guardian.page.waitForURL(/denied=1/, { timeout: 30_000 });
       await expect(guardian.page.getByText("Operator access was not granted.")).toBeVisible();
-      await guardian.page.goto(QUEUE, { waitUntil: "domcontentloaded" });
+      await gotoMayRedirect(guardian.page, QUEUE);
       await expect(guardian.page).toHaveURL(/\/proof-sprint-cases\/unlock/);
       for (const path of LEDGER_DOWNLOADS) {
         const ledger = await guardian.page.request.get(path);
@@ -1706,10 +1713,7 @@ test.describe.serial("Proof Sprint offline service journey", () => {
       await expectNoLoadOrDenial(page, "coach support board");
       await expect(page.getByText(/Paid in person|Refund of|Deposit of/)).toHaveCount(0);
 
-      // The access redirect can supersede the navigation itself; where the coach lands is what is asserted.
-      await page.goto("/dashboard/proof-sprint", { waitUntil: "domcontentloaded" }).catch((error: Error) => {
-        if (!/ERR_ABORTED/.test(error.message)) throw error;
-      });
+      await gotoMayRedirect(page, "/dashboard/proof-sprint");
       await expect.poll(() => new URL(page.url()).pathname, { timeout: 15_000 }).not.toBe("/dashboard/proof-sprint");
       await expect(page.locator("[data-family-payment]")).toHaveCount(0);
 
@@ -1717,7 +1721,7 @@ test.describe.serial("Proof Sprint offline service journey", () => {
       await expect(page.locator("[data-family-payment]")).toHaveCount(0);
       await expect(page.getByText(/Paid in person|\$150\.00|receipt/i)).toHaveCount(0);
 
-      await page.goto(QUEUE, { waitUntil: "domcontentloaded" });
+      await gotoMayRedirect(page, QUEUE);
       await expect(page).toHaveURL(/\/proof-sprint-cases\/unlock/);
       for (const response of [
         ...(await Promise.all(LEDGER_DOWNLOADS.map((path) => page.request.get(path)))),
