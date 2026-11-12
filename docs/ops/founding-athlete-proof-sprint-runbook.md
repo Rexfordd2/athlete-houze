@@ -3,9 +3,11 @@
 ## Launch contract
 
 - Free entry: Athlete Opportunity Scan, 3–5 minutes.
-- First-team access: complimentary Proof Sprint using existing ownership plus `paymentStatus: comped`. Payment does not block that approved cohort.
-- Planned guided service: Founding Athlete Proof Sprint, $150 one-time, collected in person. Additional consulting is $65/hour. A free scan does not create this case. Premium companion access is not active.
-- Delivery promise: within 72 hours after required intake and consent are complete **and** an operator accepts the case into available capacity.
+- Paid service: Founding Athlete Proof Sprint, **$149 one-time, collected in person** (cash or an in-person card reader the founder controls). Additional consulting is $65/hour. A free scan does not create a case. Premium companion access is not active.
+- Cases already opened keep the price and receipt ledger recorded on that case. A later public price does not recalculate an existing balance. The prior cohort price was $150.
+- **No online payment.** The website never takes card details, never sends a payment link, never charges automatically, and never activates a subscription. `PROOF_SPRINT_CHECKOUT_URL` is ignored by the app; the deploy workflow also rejects a value.
+- First-team access: a complimentary team case (`paymentStatus: comped`) for an approved cohort. It is a separate access path and can never be converted into a paid case.
+- Delivery promise: within 72 hours of the moment the **last** of these became true — intake complete, consent complete, (paid cases only) full in-person payment recorded, and operator acceptance into capacity. Later edits never move the clock.
 - Operating label: **guided beta**. The customer experience is partially manual and human checked.
 - Do not promise scholarships, roster spots, coach contact, NIL deals, athletic improvement, or income.
 - Do not add another module until repeated paid-customer evidence identifies the need.
@@ -15,35 +17,60 @@ The current self-serve scan supports football recruiting inputs. Treat other spo
 ## Before opening a slot
 
 1. Confirm the athlete is 13 or older.
-2. Require a parent or legal guardian to initiate, purchase, and participate for ages 13–17.
+2. For ages 13–17, a parent or legal guardian must initiate, pay, and participate.
 3. Confirm operator capacity for the full 72-hour window before accepting payment.
 4. Confirm that the public privacy and terms pages are live and that private account saving is operational.
-5. Use the hosted Stripe payment link only. Never collect card details in email, forms, notes, or calls.
-6. In Stripe, require payer email and acceptance of the current terms. Do not ask for athlete recruiting details in Checkout.
+5. Never write card numbers, bank details, account numbers, or PINs anywhere — not in email, notes, or the case page. The case page rejects long digit runs.
 
-Set `PROOF_SPRINT_CHECKOUT_URL` to an HTTPS Stripe Payment Link (`buy.stripe.com` or `checkout.stripe.com`). Invalid or missing configuration fails closed to the manual reservation path.
+## Operator procedure
 
-## Intake-complete definition
+Use `/dashboard/proof-sprint-cases` after the operator credential unlock. Do not edit package rows in the database.
 
-The delivery clock starts only when required intake and consent are complete and an operator accepts the complimentary team case into available capacity:
+1. **Find the athlete and open the case.** Search by name. Choose *Reserved service, paid in person* or *Complimentary team case* (name the approved cohort). The access path is fixed once the case is open.
+2. **Confirm eligibility and consent.** Tick the in-person check and submit. The server verifies the saved football profile, the first saved Recruiting Board, and current privacy and terms acknowledgements — from a parent or guardian when the athlete is a minor. The intake and consent times recorded on the case come from those saved records, never from the moment you click.
+3. **Reserve the appointment** (paid cases). Moving it keeps the earlier time in the case history.
+4. **Record the in-person payment** only after you personally confirm the money was collected: amount, date collected, general method, and your own receipt or reference number. A partial amount is recorded as a deposit; the case is not paid until the balance is recorded. Each reference can be used once across all cases.
+5. **Correct a mistake** with *Correct this entry*. That appends a void with your reason; the original stays in the ledger. Then record the correct amount as a new entry.
+6. **Record a refund** with its own reference and reason. The original payment stays in the ledger and the case becomes Refunded, which closes it to new work.
+7. **Accept into capacity.** For a paid case the clock waits for the full payment; for a complimentary case it starts at acceptance (if intake and consent are complete).
+8. **Approve the six deliverables** with the record you actually checked. A *Saved …* source is refused when that record does not exist for the athlete (for example, no Athlete Graph measurement). Use a manual evidence note and say what was checked instead. Vanta, GameSpeed, NIL Roster, and NIL Base are not integrated and are not required.
+9. **Run the 20-minute review.** Record the scheduled time, then record that it was held and what it covered. The review deliverable can only be approved after it is held.
+10. **Mark delivered.** Refused until all six deliverables are approved, the review is held, and (paid cases) the full payment is recorded.
+11. Ask the athlete or guardian to acknowledge delivery on `/dashboard/proof-sprint`. A coach cannot record that acknowledgement.
 
-- athlete/guardian account is verified;
-- guardian relationship is confirmed for a minor;
-- sport, position/event, graduation year, academic ranges, geography, and current proof links are supplied;
-- the family has acknowledged the guided-beta and no-outcome-guarantee boundaries;
-- an authorized operator has accepted the case (`operator_accepted_at`).
+Draft recruiting messages stay in Message Studio. Copy remains a manual family action. This procedure has no send control.
 
-Record `intake_completed_at`, `consent_completed_at`, `operator_accepted_at`, and `due_at`. Calculate `due_at` as 72 hours after operator acceptance, and only if intake and consent are already complete. Send the family the due time in writing. Do not use payment confirmation as the complimentary-case clock trigger.
+## Customer status flow
 
-Operator surface: `/dashboard/proof-sprint-cases` (existing operator UI gate).
+Families and operators see five service stages:
+
+`intake → review → preparation → ready → delivered`
+
+- **Intake:** intake, consent, payment (paid cases), or acceptance is still open. The 72-hour clock has not started.
+- **Review:** the clock has started and no deliverable is approved yet.
+- **Preparation:** at least one deliverable has an evidence note, and the package is not complete.
+- **Ready:** all six deliverables are approved. The family has not been marked delivered.
+- **Delivered:** the operator recorded delivery. An athlete or guardian can then record receipt.
+
+The internal lifecycle is `intake_incomplete`, `awaiting_acceptance`, `awaiting_payment`, `in_review`, `ready`, `delivered`, or `refunded`.
+
+## Revenue and delivery metrics
+
+The operator page calculates these from the receipt ledger. Download the CSV and reconcile it against your own receipt book.
+
+- **Paid athletes:** unique athletes whose recorded in-person payments cover the full price. Complimentary cases and deposits never count as paid.
+- **Refunded customers:** athletes with a recorded refund. They remain identifiable and in the refund-rate denominator (customers with any recorded collection).
+- **Net revenue:** recorded collections minus recorded refunds. Voided entries and a reused reference are not counted.
+- **On-time delivery:** delivered by `due_at` ÷ (delivered on time + delivered late + open cases past due).
+- Rows whose stored status shows a payment but have no receipt entry are flagged and not counted as revenue.
 
 ## Required delivery package
 
-Every paid sprint must contain all six items:
+Every sprint must contain all six items:
 
 1. One persistent private Athlete Graph.
 2. A manually checked recruiting FitMap and shortlist.
-3. A 14-day action plan.
+3. A 14-day action plan built from the athlete's saved proof gaps.
 4. A recruiting-proof and content checklist.
 5. A parent summary.
 6. A 20-minute review.
@@ -59,30 +86,11 @@ Before marking the sprint delivered, a second pass must confirm:
 - the proof checklist separates missing proof from weak proof;
 - the parent summary uses plain language and matches the athlete-facing package;
 - all six deliverables are present and private links open under the correct account;
-- the 20-minute review is scheduled or completed inside the 72-hour window.
-
-## Customer status flow
-
-Use one status record per paid athlete:
-
-`reserved → paid → intake_complete → in_review → delivered → review_complete`
-
-Also allow `cancelled` and `refunded`. Log every status change with an operator and timestamp. A comped sprint is useful for research but does not count as a paid athlete.
-
-## Refund and delivery metrics
-
-Until the product dashboard calculates these definitions exactly, keep a single operator-owned ledger and reconcile it against Stripe daily.
-
-- **Paid athletes:** unique athletes with settled, non-comped payment. Refunded orders remain in the paid denominator.
-- **Refund rate:** refunded paid athletes ÷ paid athletes.
-- **On-time delivery:** paid athletes with all six deliverables and review scheduled/completed by `due_at` ÷ paid athletes whose delivery is due.
-- Any missing timestamp, incomplete deliverable, or overdue open sprint counts against on-time delivery.
-
-Do not use the existing pilot dashboard as the price-gate source of truth while it counts comped packages as paid and lacks refund/on-time calculations.
+- the 20-minute review is completed inside the 72-hour window.
 
 ## Price gate
 
-Keep the public planned price at $150 in person. Test $199 only when all conditions are simultaneously true:
+Keep the public price at $149 in person. Do not rewrite prices already stored on open cases. Test $199 only when all conditions are simultaneously true:
 
 - at least 25 paid athletes have reached a due date;
 - refund rate is below 7%;
@@ -94,4 +102,3 @@ Changing the price is a test, not a permanent expansion. Keep the original cohor
 ## Demand evidence for the next module
 
 Tag requests using the customer’s words. Consider one next module only when the same unmet job appears repeatedly among paid customers, affects completion or willingness to pay, and cannot be solved by improving the existing six deliverables. Record the evidence and the smallest test before building.
-

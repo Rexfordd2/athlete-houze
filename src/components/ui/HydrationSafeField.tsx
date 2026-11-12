@@ -13,6 +13,11 @@ function subscribeToHydration() {
   return () => {};
 }
 
+/** False while hydrating, then true. Server-only values must not change on the first client render. */
+export function useHasHydrated(): boolean {
+  return useSyncExternalStore(subscribeToHydration, () => true, () => false);
+}
+
 /**
  * A controlled field commits `value` on the client render after hydration.
  * Text typed into the server HTML is not in that state, so React clears it.

@@ -10,7 +10,7 @@ import {
   emptyEcosystemHandoffPlan,
   loadEcosystemHandoffPlan,
 } from "@/lib/ecosystem-handoff/load-handoffs";
-import { deriveLifecycle, familyNextAction } from "@/lib/launch-fulfillment/lifecycle";
+import { deriveLifecycle, serviceNextAction } from "@/lib/launch-fulfillment/lifecycle";
 import { getProofSprintCaseForAthlete } from "@/lib/launch-fulfillment/store";
 import {
   buildReadyToActChecklist,
@@ -20,7 +20,7 @@ import {
   type RecruitingPrimaryAction,
 } from "@/lib/recruiting-board/decide-recruiting-next-action";
 import { getOwnedRecruitingBoardFirstPaint } from "@/lib/recruiting-board/owned-board-first-paint";
-import { decideNextStep } from "./decide-next-step";
+import { decideNextStep, type DecideNextStepInput } from "./decide-next-step";
 import { readRecommendationProvenance } from "./plan-provenance";
 import type { NextStepModel } from "./types";
 
@@ -50,6 +50,8 @@ export interface LoadedNextStep {
    * a purchased obligation or a saved Autopilot action instead.
    */
   recruitingAction: RecruitingPrimaryAction;
+  /** This athlete's Proof Sprint case, whether or not it is the emphasized step. */
+  sprint: DecideNextStepInput["sprint"];
   readyChecklist: ReadyToActItem[];
   /** Saved open actions, so a surface can render the whole queue. */
   autopilotActions: AutopilotActionRow[];
@@ -141,7 +143,7 @@ export async function loadNextStep(input: {
   const sprint = sprintCase
     ? (() => {
         const lifecycle = deriveLifecycle(sprintCase.state);
-        const next = familyNextAction(lifecycle);
+        const next = serviceNextAction(sprintCase.state);
         return {
           lifecycle,
           title: next.title,
@@ -178,6 +180,7 @@ export async function loadNextStep(input: {
     sessionId,
     decisionInput,
     recruitingAction,
+    sprint,
     readyChecklist: buildReadyToActChecklist(decisionInput),
     autopilotActions,
     stepAction: stepActionId

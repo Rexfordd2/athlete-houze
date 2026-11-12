@@ -11,11 +11,31 @@ import {
   sponsorReadinessRecords,
 } from "@/db/schema";
 import { assertDemoMutationAllowed } from "@/lib/dev/mvp-guards";
+import { PROOF_SPRINT } from "@/lib/launch/offer";
+import {
+  casePaymentSummary,
+  isCommercialCase,
+  normalizeCaseState,
+  type ProofSprintCaseState,
+} from "@/lib/launch-fulfillment/lifecycle";
 import type { PilotProofMetricsResult, SafePilotProofMetrics } from "./types";
 
 export interface ComputePilotProofMetricsInput {
   cohortId?: string | null;
   metricDate?: string;
+}
+
+/** Proof Sprint rows with a receipt ledger report collected minus refunded. */
+function proofSprintLedgerNetCents(
+  row: typeof foundingAthletePackages.$inferSelect,
+): number | null {
+  if (row.packageKey !== PROOF_SPRINT.packageKey) return null;
+  const raw = (row.metadata as Record<string, unknown> | null)?.launchFulfillment;
+  if (!raw || typeof raw !== "object") return null;
+  const state = normalizeCaseState(raw as Partial<ProofSprintCaseState>, row.athleteId);
+  if (!isCommercialCase(state)) return 0;
+  if (state.payments.length === 0) return null;
+  return casePaymentSummary(state).netCents;
 }
 
 function todayDateString(): string {
@@ -50,10 +70,10 @@ export async function computePilotProofMetrics(
         ? []
         : await db.select().from(foundingAthletePackages);
 
-  const paidStatuses = ["deposit_recorded", "paid_offline", "comped"] as const;
-  const paidAthletesCount = packages.filter((p) =>
-    paidStatuses.includes(p.paymentStatus as (typeof paidStatuses)[number]),
-  ).length;
+  // Comped and deposit-only rows are never paid athletes.
+  const paidAthletesCount = new Set(
+    packages.filter((p) => p.paymentStatus === "paid_offline").map((p) => p.athleteId),
+  ).size;
 
   const interestedAthletesCount = packages.filter((p) =>
     ["offered", "interested", "reserved"].includes(p.status),
@@ -133,6 +153,8 @@ export async function computePilotProofMetrics(
   ).length;
 
   const offlineRevenueCents = packages.reduce((sum, p) => {
+    const ledgerNet = proofSprintLedgerNetCents(p);
+    if (ledgerNet !== null) return sum + ledgerNet;
     if (p.paymentStatus === "paid_offline" && p.priceCents) {
       return sum + p.priceCents;
     }

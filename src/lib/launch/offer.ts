@@ -15,8 +15,8 @@ export const OPPORTUNITY_SCAN = {
 
 export const PROOF_SPRINT = {
   name: "Founding Athlete Proof Sprint",
-  priceCents: 15_000,
-  priceLabel: "$150 one-time · in person",
+  priceCents: 14_900,
+  priceLabel: "$149 one-time · in person",
   deliveryHours: 72,
   route: "/proof-sprint",
   packageKey: "founding-athlete-proof-sprint",
@@ -57,7 +57,7 @@ export const CONSULTING = {
 } as const;
 
 export const PRICE_TEST_GATE = {
-  currentPriceCents: 15_000,
+  currentPriceCents: 14_900,
   nextPriceCents: 19_900,
   minimumPaidAthletes: 25,
   refundRateMustBeBelow: 0.07,

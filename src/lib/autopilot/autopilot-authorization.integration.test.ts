@@ -346,19 +346,31 @@ describe.skipIf(!databaseReady)("Autopilot mutation authorization (postgres)", (
     expect(current.status).toBe(200);
   });
 
-  it("completes a concurrent double submit exactly once", async () => {
-    const action = await newAction(athleteA, { title: `Concurrent drill ${stamp}` });
-    signInAs(owner);
+  it(
+    "completes a concurrent double submit exactly once",
+    async () => {
+      const action = await newAction(athleteA, { title: `Concurrent drill ${stamp}` });
+      signInAs(owner);
 
-    const results = await Promise.all(
-      Array.from({ length: 6 }, () => postStatus(action.id, { status: "completed" })),
-    );
-    for (const result of results) expect(result.status).toBe(200);
+      // The Node pool used by this route has max: 1, so these two calls queue
+      // on one connection. Each completion, including the replay, rebuilds the
+      // athlete graph inside the transaction. Six queued rebuilds on the P3 QA
+      // database measured 39.7s and exceeded the 30s suite default without
+      // adding lock concurrency. Two callers are the double submit. The next
+      // test uses separate connections for the multi-writer proof.
+      const results = await Promise.all(
+        Array.from({ length: 2 }, () => postStatus(action.id, { status: "completed" })),
+      );
+      for (const result of results) expect(result.status).toBe(200);
 
-    const sessions = (await sessionsFor(athleteA)).filter((s) => s.focus === action.title);
-    expect(sessions).toHaveLength(1);
-    expect((await actionRow(action.id)).status).toBe("completed");
-  });
+      const sessions = (await sessionsFor(athleteA)).filter((s) => s.focus === action.title);
+      expect(sessions).toHaveLength(1);
+      expect((await actionRow(action.id)).status).toBe("completed");
+    },
+    // Two queued rebuilds on P3 QA measured 17s, 25s, and 17s. Six callers
+    // measured 39.7s. 60s is only this integration test.
+    60_000,
+  );
 
   it("completes exactly once when separate server instances submit at the same time", async () => {
     const { completeAutopilotAction } = await import("@/lib/autopilot/complete-action");

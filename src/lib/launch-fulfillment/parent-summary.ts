@@ -1,6 +1,9 @@
 import {
-  deriveLifecycle,
+  accessPathLabel,
+  clockTriggerCopy,
+  deriveServiceStatus,
   isManuallyChecked,
+  SERVICE_STATUS_LABEL,
   type ProofSprintCaseState,
 } from "./lifecycle";
 import type { FourteenDayTask } from "./plan";
@@ -8,6 +11,7 @@ import type { FourteenDayTask } from "./plan";
 export interface ParentSummaryModel {
   athleteDisplayName: string;
   lifecycleLabel: string;
+  statusDetail: string;
   accessPathLabel: string;
   clock: {
     startedAt: string | null;
@@ -22,12 +26,13 @@ export interface ParentSummaryModel {
   generatedDraftNotice: string | null;
 }
 
-const LIFECYCLE_LABEL: Record<string, string> = {
-  intake_incomplete: "Intake incomplete",
-  awaiting_acceptance: "Awaiting operator acceptance",
-  in_review: "In review",
-  ready: "Ready",
-  delivered: "Delivered",
+const STATUS_DETAIL: Record<string, string> = {
+  intake:
+    "Intake is still open, or the family is waiting for an operator to accept the case. A reserved service also waits for the in-person payment to be recorded.",
+  review: "An operator is checking evidence. Drafts are not approved yet.",
+  preparation: "Checked pieces are being assembled. The package is not ready to hand off.",
+  ready: "All six deliverables are approved and waiting for delivery.",
+  delivered: "The package has been delivered to the family.",
 };
 
 export function buildParentSummaryModel(input: {
@@ -37,7 +42,7 @@ export function buildParentSummaryModel(input: {
   missingProof?: readonly string[];
   planTasks?: readonly FourteenDayTask[];
 }): ParentSummaryModel {
-  const lifecycle = deriveLifecycle(input.state);
+  const status = deriveServiceStatus(input.state);
   const fitmapChecked = isManuallyChecked(input.state.approvals.fitmap);
   const name = input.athleteDisplayName.trim() || "Athlete";
   const openTasks = (input.planTasks ?? [])
@@ -47,16 +52,13 @@ export function buildParentSummaryModel(input: {
 
   return {
     athleteDisplayName: name,
-    lifecycleLabel: LIFECYCLE_LABEL[lifecycle] ?? lifecycle,
-    accessPathLabel:
-      input.state.accessPath === "complimentary_team"
-        ? "Complimentary first-team case"
-        : "Commercial reservation",
+    lifecycleLabel: SERVICE_STATUS_LABEL[status],
+    statusDetail: STATUS_DETAIL[status] ?? status,
+    accessPathLabel: accessPathLabel(input.state),
     clock: {
       startedAt: input.state.clockStartedAt,
       dueAt: input.state.dueAt,
-      trigger:
-        "The 72-hour clock starts when required intake and consent are complete and an operator accepts the complimentary team case into available capacity.",
+      trigger: clockTriggerCopy(input.state),
     },
     situation: fitmapChecked
       ? `${name} has a saved football Athlete Graph and a human-reviewed recruiting snapshot. This is guided beta work, not a scholarship, roster, coach-contact, NIL, performance, or income outcome.`

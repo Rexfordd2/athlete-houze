@@ -74,6 +74,8 @@ describe("touch targets", () => {
     // The monogram was an 8x8 hit area in both headers.
     expect(chrome).toMatch(/h-11 w-11/);
     expect(header).toMatch(/h-11 w-11/);
+    expect(header).toContain("useHasHydrated");
+    expect(header).not.toMatch(/<UserButton[\s\S]*\/>\s*<HeaderSignOut/);
   });
 });
 

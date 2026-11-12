@@ -7,29 +7,82 @@ import {
   resolveProofSprintCheckoutHref,
   resolveReviewSchedulingHref,
 } from "@/lib/launch";
+import { evidenceRefusal, sourcesForDeliverable, type EvidenceDraft } from "./evidence";
 import {
   acceptComplimentaryCase,
+  acknowledgeDelivery,
   approveDeliverable,
   canOperatorAccept,
   computeClock,
+  confirmEligibility,
   createInitialCaseState,
   DELIVERABLE_KEYS,
   deriveLifecycle,
+  deriveServiceStatus,
   isManuallyChecked,
   markDelivered,
+  normalizeCaseState,
+  recordReviewCompleted,
+  recordReviewScheduled,
   requestReviewScheduling,
   setTaskCompletion,
+  type DeliverableKey,
+  type ProofSprintCaseState,
 } from "./lifecycle";
 import { buildFourteenDayPlan } from "./plan";
 import { buildParentSummaryModel } from "./parent-summary";
 
-describe("proof sprint complimentary lifecycle", () => {
-  it("does not start the 72-hour clock until intake, consent, and operator accept", () => {
-    const base = createInitialCaseState({
-      athleteId: "athlete-1",
+function evidenceFor(key: DeliverableKey, statement?: string): EvidenceDraft {
+  return {
+    sourceLabel: sourcesForDeliverable(key)[0],
+    observedAt: "2026-09-07",
+    statement:
+      statement ??
+      (key === "fitmap"
+        ? "Saved FitMap rows were source checked. Unknown programs stay unverified."
+        : "Checked the saved family record and labeled missing items."),
+    boundariesAcknowledged: true,
+    recordedBy: "op-1",
+  };
+}
+
+function intakeDone(athleteId: string): ProofSprintCaseState {
+  return confirmEligibility(createInitialCaseState({ athleteId }), {
+    evidence: {
+      basis: "guardian_for_youth",
       intakeCompletedAt: "2026-09-06T12:00:00.000Z",
       consentCompletedAt: "2026-09-06T12:05:00.000Z",
-    });
+      intakeSummary: "Football WR, class of 2028.",
+      consentSummary: "Linked parent or guardian saved the current acknowledgements.",
+      ageBand: "ages_13_17",
+    },
+    confirmedBy: "op-1",
+    confirmedAt: new Date("2026-09-06T12:30:00.000Z"),
+  });
+}
+
+function acceptedCase(athleteId: string) {
+  return acceptComplimentaryCase(
+    intakeDone(athleteId),
+    { acceptedAt: new Date("2026-09-06T13:00:00.000Z") },
+  );
+}
+
+function withReviewHeld(state: ProofSprintCaseState): ProofSprintCaseState {
+  const scheduled = recordReviewScheduled(state, {
+    notes: "Family picked a time by phone.",
+    reviewAt: "2026-09-08T10:00:00.000Z",
+  });
+  return recordReviewCompleted(scheduled, {
+    heldAt: new Date("2026-09-08T10:20:00.000Z"),
+    completedBy: "op-1",
+    notes: "Walked through the FitMap and the open film gap.",
+  });
+}
+
+describe("proof sprint complimentary lifecycle", () => {
+  it("does not start the 72-hour clock until intake, consent, and operator accept", () => {
+    const base = intakeDone("athlete-1");
     expect(deriveLifecycle(base)).toBe("awaiting_acceptance");
     expect(computeClock({ state: base }).dueAt).toBeNull();
     expect(canOperatorAccept(base)).toBe(true);
@@ -41,6 +94,7 @@ describe("proof sprint complimentary lifecycle", () => {
     expect(accepted.clockStartedAt).toBe("2026-09-06T13:00:00.000Z");
     expect(accepted.dueAt).toBe("2026-09-09T13:00:00.000Z");
     expect(deriveLifecycle(accepted)).toBe("in_review");
+    expect(deriveServiceStatus(accepted)).toBe("review");
   });
 
   it("does not accept a case before intake and consent are complete", () => {
@@ -56,11 +110,7 @@ describe("proof sprint complimentary lifecycle", () => {
 
   it("does not reset the 72-hour deadline on repeated acceptance", () => {
     const accepted = acceptComplimentaryCase(
-      createInitialCaseState({
-        athleteId: "athlete-1",
-        intakeCompletedAt: "2026-09-06T12:00:00.000Z",
-        consentCompletedAt: "2026-09-06T12:05:00.000Z",
-      }),
+      intakeDone("athlete-1"),
       { acceptedAt: new Date("2026-09-06T13:00:00.000Z") },
     );
     const again = acceptComplimentaryCase(accepted, {
@@ -79,11 +129,7 @@ describe("proof sprint complimentary lifecycle", () => {
   });
 
   it("does not label FitMap manually checked until an operator approves it", () => {
-    const state = createInitialCaseState({
-      athleteId: "athlete-1",
-      intakeCompletedAt: "2026-09-06T12:00:00.000Z",
-      consentCompletedAt: "2026-09-06T12:05:00.000Z",
-    });
+    const state = intakeDone("athlete-1");
     const accepted = acceptComplimentaryCase(state, {
       acceptedAt: new Date("2026-09-06T13:00:00.000Z"),
     });
@@ -96,22 +142,30 @@ describe("proof sprint complimentary lifecycle", () => {
     expect(summary.fitmapManuallyChecked).toBe(false);
     expect(summary.generatedDraftNotice).toMatch(/not a manually checked/i);
 
-    const approved = approveDeliverable(accepted, "fitmap", { approvedBy: "op-1" });
+    const approved = approveDeliverable(accepted, "fitmap", {
+      approvedBy: "op-1",
+      evidence: evidenceFor("fitmap"),
+    });
     expect(isManuallyChecked(approved.approvals.fitmap)).toBe(true);
+    expect(approved.approvals.fitmap.evidence?.kind).toBe("saved_record");
+    expect(deriveServiceStatus(approved)).toBe("preparation");
   });
 
   it("reaches ready only after every deliverable is approved, then delivered", () => {
     let state = acceptComplimentaryCase(
-      createInitialCaseState({
-        athleteId: "athlete-1",
-        intakeCompletedAt: "2026-09-06T12:00:00.000Z",
-        consentCompletedAt: "2026-09-06T12:05:00.000Z",
-      }),
+      intakeDone("athlete-1"),
       { acceptedAt: new Date("2026-09-06T13:00:00.000Z") },
     );
     expect(markDelivered(state).deliveredAt).toBeNull();
+    expect(
+      approveDeliverable(state, "review", { approvedBy: "op-1", evidence: evidenceFor("review") }),
+    ).toBe(state);
+    state = withReviewHeld(state);
     for (const key of DELIVERABLE_KEYS) {
-      state = approveDeliverable(state, key, { approvedBy: "op-1" });
+      state = approveDeliverable(state, key, {
+        approvedBy: "op-1",
+        evidence: evidenceFor(key),
+      });
     }
     expect(deriveLifecycle(state)).toBe("ready");
     state = markDelivered(state, new Date("2026-09-08T13:00:00.000Z"));
@@ -151,8 +205,13 @@ describe("proof sprint complimentary lifecycle", () => {
     );
     expect(actions).toContain("requireAuthenticatedOperator");
     expect(actions).toContain("requireAthleteWriteAccess");
+    expect(actions).toContain(
+      'requireAthleteOwnerOrGuardian(store, athleteId, "athlete_and_guardian")',
+    );
+    expect(actions).toContain("evidenceRefusal");
     expect(actions).not.toContain("assertDemoMutationAllowed");
     expect(actions).not.toContain("searchParams");
+    expect(actions).not.toContain("stripe");
   });
 
   it("proof sprint queue requires operator credentials, not the feature flag gate", () => {
@@ -174,10 +233,92 @@ describe("proof sprint complimentary lifecycle", () => {
     expect(casesPage).toContain("requireOperatorCredentialPage");
     expect(casesPage).not.toContain("requireOperatorUiPage");
     expect(casesPage).not.toContain("searchParams");
+    expect(casesPage).toContain("OperatorEvidenceApprovalForm");
+    expect(casesPage).toContain("data-service-status");
     expect(unlockPage).toContain("unlockOperatorSessionAction");
     expect(unlockPage).toContain('type="password"');
     expect(auth).toContain("assertOperatorCredentialPresented");
     expect(auth).toContain("hasValidOperatorSession");
     expect(auth).not.toContain("assertOperatorUiEnabled");
+  });
+
+  it("moves intake, review, preparation, ready, and delivered without starting outreach", () => {
+    const intake = createInitialCaseState({ athleteId: "athlete-1" });
+    expect(deriveServiceStatus(intake)).toBe("intake");
+    const waiting = intakeDone("athlete-1");
+    expect(deriveServiceStatus(waiting)).toBe("intake");
+    let state = acceptedCase("athlete-1");
+    expect(deriveServiceStatus(state)).toBe("review");
+    state = approveDeliverable(state, "athleteGraph", {
+      approvedBy: "op-1",
+      evidence: evidenceFor("athleteGraph"),
+    });
+    expect(deriveServiceStatus(state)).toBe("preparation");
+    state = withReviewHeld(state);
+    for (const key of DELIVERABLE_KEYS) {
+      if (!state.approvals[key].approvedAt) {
+        state = approveDeliverable(state, key, {
+          approvedBy: "op-1",
+          evidence: evidenceFor(key),
+        });
+      }
+    }
+    expect(deriveServiceStatus(state)).toBe("ready");
+    state = markDelivered(state, new Date("2026-09-08T13:00:00.000Z"));
+    expect(deriveServiceStatus(state)).toBe("delivered");
+    expect(state.deliveryAcknowledgement.acknowledgedAt).toBeNull();
+  });
+
+  it("rejects an unsupported recruiting claim and a FitMap note that hides verification", () => {
+    const state = acceptedCase("athlete-1");
+    const claimed = evidenceFor(
+      "fitmap",
+      "This athlete has a guaranteed scholarship and a roster spot.",
+    );
+    expect(evidenceRefusal("fitmap", claimed, new Date("2026-09-07T00:00:00.000Z"))).toMatch(
+      /unsupported/i,
+    );
+    expect(approveDeliverable(state, "fitmap", { approvedBy: "op-1", evidence: claimed })).toBe(
+      state,
+    );
+    const unlabeled = evidenceFor("fitmap", "The shortlist looks complete for this athlete.");
+    expect(evidenceRefusal("fitmap", unlabeled, new Date("2026-09-07T00:00:00.000Z"))).toMatch(
+      /verified or left unverified/i,
+    );
+    const manual = evidenceFor(
+      "fitmap",
+      "Family film note was source checked. Programs without a public page stay unverified.",
+    );
+    manual.sourceLabel = "Manual evidence note";
+    const approved = approveDeliverable(state, "fitmap", { approvedBy: "op-1", evidence: manual });
+    expect(approved.approvals.fitmap.evidence?.kind).toBe("manual_note");
+  });
+
+  it("records delivery acknowledgement only after delivery and only on that athlete", () => {
+    const open = acceptedCase("athlete-a");
+    expect(acknowledgeDelivery(open, { acknowledgedBy: "guardian-1" })).toBe(open);
+    const delivered = markDelivered(
+      DELIVERABLE_KEYS.reduce(
+        (state, key) =>
+          approveDeliverable(state, key, { approvedBy: "op-1", evidence: evidenceFor(key) }),
+        withReviewHeld(acceptedCase("athlete-a")),
+      ),
+      new Date("2026-09-08T13:00:00.000Z"),
+    );
+    const acked = acknowledgeDelivery(delivered, {
+      acknowledgedBy: "guardian-1",
+      acknowledgedAt: new Date("2026-09-08T15:00:00.000Z"),
+    });
+    expect(acked.deliveryAcknowledgement).toEqual({
+      acknowledgedAt: "2026-09-08T15:00:00.000Z",
+      acknowledgedBy: "guardian-1",
+    });
+    expect(acknowledgeDelivery(acked, { acknowledgedBy: "someone-else" })).toBe(acked);
+    const other = acceptedCase("athlete-b");
+    expect(other.athleteId).not.toBe(acked.athleteId);
+    expect(other.approvals.fitmap.approvedAt).toBeNull();
+    const store = readFileSync(path.join(process.cwd(), "src/lib/launch-fulfillment/store.ts"), "utf8");
+    expect(store).toContain("raw.athleteId !== athleteId");
+    expect(normalizeCaseState({ athleteId: "athlete-a" }, "athlete-a").athleteId).toBe("athlete-a");
   });
 });

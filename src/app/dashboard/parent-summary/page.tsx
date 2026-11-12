@@ -7,7 +7,8 @@ import { GlassPanel } from "@/components/ui/GlassPanel";
 import { getOwnershipStore } from "@/lib/auth";
 import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
 import { buildParentSummaryModel } from "@/lib/launch-fulfillment/parent-summary";
-import { buildFourteenDayPlan } from "@/lib/launch-fulfillment/plan";
+import { buildCasePlan } from "@/lib/launch-fulfillment/plan";
+import { loadCaseEvidence } from "@/lib/launch-fulfillment/case-records";
 import { getProofSprintCaseForAthlete } from "@/lib/launch-fulfillment/store";
 import {
   SUPPORT_BOARD_READ_RESOURCE,
@@ -75,16 +76,27 @@ export default async function ParentSummaryPage() {
     );
   }
 
-  const sprint = await getProofSprintCaseForAthlete(access.athleteId).catch(
-    () => null,
-  );
-  const sprintModel = sprint
-    ? buildParentSummaryModel({
-        athleteDisplayName: board.athleteDisplayName,
-        state: sprint.state,
-        planTasks: buildFourteenDayPlan([]),
+  const family =
+    access.relationship.relationshipType === "athlete_self" ||
+    access.relationship.relationshipType === "guardian";
+  const sprint = family
+    ? await getProofSprintCaseForAthlete(access.athleteId).catch(() => null)
+    : null;
+  const sprintFacts = sprint
+    ? await loadCaseEvidence({
+        athleteId: access.athleteId,
+        recruitingSessionId: sprint.state.recruitingSessionId,
       })
     : null;
+  const sprintModel =
+    sprint && sprintFacts
+      ? buildParentSummaryModel({
+          athleteDisplayName: board.athleteDisplayName,
+          state: sprint.state,
+          planTasks: buildCasePlan(sprintFacts).tasks,
+          missingProof: sprintFacts.proofGaps.map((gap) => gap.whatIsMissing),
+        })
+      : null;
 
   return (
     <div className="space-y-6 print:text-black">
@@ -139,7 +151,7 @@ export default async function ParentSummaryPage() {
       {sprintModel ? (
         <GlassPanel
           className="space-y-3 print:border-none print:bg-transparent"
-          data-lifecycle={sprintModel.lifecycleLabel}
+          data-service-status={sprintModel.lifecycleLabel}
         >
           <h2 className="font-hud text-xs uppercase tracking-[0.18em] text-gold print:text-black">
             Proof Sprint commitment
@@ -147,6 +159,7 @@ export default async function ParentSummaryPage() {
           <p className="text-sm text-muted print:text-black">
             {sprintModel.accessPathLabel} · {sprintModel.lifecycleLabel}
           </p>
+          <p className="text-sm text-white/80 print:text-black">{sprintModel.statusDetail}</p>
           {sprintModel.generatedDraftNotice ? (
             <p className="rounded-sm border border-orange-500/30 bg-orange-500/5 p-3 text-sm text-orange-100 print:text-black">
               {sprintModel.generatedDraftNotice}
@@ -175,7 +188,7 @@ export default async function ParentSummaryPage() {
           </p>
           {sprintModel.clock.dueAt ? (
             <p className="text-xs text-white/80 print:text-black">
-              Due {sprintModel.clock.dueAt}
+              Due {new Date(sprintModel.clock.dueAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC
             </p>
           ) : null}
         </GlassPanel>

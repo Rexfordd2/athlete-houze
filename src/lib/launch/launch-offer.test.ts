@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   OPPORTUNITY_SCAN,
+  CONSULTING,
   PRICE_TEST_GATE,
   PROOF_SPRINT,
   PROHIBITED_PROMISES,
@@ -29,10 +30,22 @@ describe("launch offer contract", () => {
   });
 
   it("locks the founding sprint price, SLA, and six deliverables", () => {
-    expect(PROOF_SPRINT.priceCents).toBe(15_000);
-    expect(PROOF_SPRINT.priceLabel).toBe("$150 one-time · in person");
+    expect(PROOF_SPRINT.priceCents).toBe(14_900);
+    expect(PROOF_SPRINT.priceLabel).toBe("$149 one-time · in person");
     expect(PROOF_SPRINT.deliveryHours).toBe(72);
     expect(PROOF_SPRINT.deliverables).toHaveLength(6);
+    expect(CONSULTING).toMatchObject({ priceCentsPerHour: 6_500, priceLabel: "$65/hour" });
+    const hero = read("src/components/athlete-houze/ProductHero.tsx");
+    const route = read("src/app/proof-sprint/page.tsx");
+    const runbook = read("docs/ops/founding-athlete-proof-sprint-runbook.md");
+    expect(hero).toContain("See the $149 Proof Sprint");
+    expect(hero).toContain("$149 in-person Proof");
+    expect(hero).not.toContain("$150");
+    expect(route).toContain("A $149 guided football service");
+    expect(runbook).toContain("**$149 one-time, collected in person**");
+    expect(runbook).toContain("$65/hour");
+    expect(runbook).toContain("Test $199 only");
+    expect(runbook).toContain("prior cohort price was $150");
     expect(PROOF_SPRINT.deliverables).toEqual(
       expect.arrayContaining([
         "One persistent Athlete Graph",
@@ -63,14 +76,27 @@ describe("launch offer contract", () => {
     expect(page).not.toMatch(/60-day/i);
   });
 
-  it("fails checkout closed unless the URL is Stripe-hosted HTTPS", () => {
+  it("never resolves an online checkout link, even for a valid Stripe URL", () => {
     expect(resolveProofSprintCheckoutHref(undefined)).toBeNull();
     expect(resolveProofSprintCheckoutHref("http://buy.stripe.com/test")).toBeNull();
     expect(resolveProofSprintCheckoutHref("https://example.com/checkout")).toBeNull();
     expect(resolveProofSprintCheckoutHref("not-a-url")).toBeNull();
-    expect(resolveProofSprintCheckoutHref("https://buy.stripe.com/test")).toBe(
-      "https://buy.stripe.com/test",
-    );
+    expect(resolveProofSprintCheckoutHref("https://buy.stripe.com/test")).toBeNull();
+    expect(resolveProofSprintCheckoutHref("https://checkout.stripe.com/c/pay/x")).toBeNull();
+    const previous = process.env.PROOF_SPRINT_CHECKOUT_URL;
+    process.env.PROOF_SPRINT_CHECKOUT_URL = "https://buy.stripe.com/misconfigured";
+    try {
+      expect(resolveProofSprintCheckoutHref()).toBeNull();
+    } finally {
+      if (previous === undefined) delete process.env.PROOF_SPRINT_CHECKOUT_URL;
+      else process.env.PROOF_SPRINT_CHECKOUT_URL = previous;
+    }
+    const page = read("src/components/launch/ProofSprintPage.tsx");
+    const route = read("src/app/proof-sprint/page.tsx");
+    expect(page).toContain('data-proof-sprint-checkout="manual"');
+    expect(page).not.toMatch(/stripe|checkoutHref|"hosted"/i);
+    expect(route).not.toContain("resolveProofSprintCheckoutHref");
+    expect(page).not.toMatch(/future commercial offer|future paid slot/i);
   });
 
   it("pins the production release to manual checkout without dropping live vars", () => {
@@ -98,7 +124,7 @@ describe("launch offer contract", () => {
       buildProofSprintReservationHref("operator@example.com"),
     );
     expect(href).toContain("Founding Athlete Proof Sprint Reservation");
-    expect(href).toContain("$150 in-person Founding Athlete Proof Sprint slot");
+    expect(href).toContain("$149 in-person Founding Athlete Proof Sprint slot");
     expect(href).toContain("Do not send an online checkout link");
     expect(href).not.toContain("secure hosted checkout link");
     expect(href).not.toContain("Founding Athlete Pilot Conversation");
@@ -114,7 +140,7 @@ describe("launch offer contract", () => {
 
   it("keeps the $199 test behind all three evidence gates", () => {
     expect(PRICE_TEST_GATE).toEqual({
-      currentPriceCents: 15_000,
+      currentPriceCents: 14_900,
       nextPriceCents: 19_900,
       minimumPaidAthletes: 25,
       refundRateMustBeBelow: 0.07,

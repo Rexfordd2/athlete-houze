@@ -78,6 +78,12 @@ describe("dead link detection", () => {
     expect(dead).toEqual([]);
   });
 
+  it("counts a non-API route handler as a link target", () => {
+    const routes = collectRoutes(path.join(repoRoot, "src/app"));
+    expect(routes.has("/dashboard/proof-sprint-cases/ledger")).toBe(true);
+    expect(routeExists("/dashboard/proof-sprint-cases/missing", routes)).toBe(false);
+  });
+
   it("has no dead internal links anywhere in the app", () => {
     const routes = collectRoutes(path.join(repoRoot, "src/app"));
     const sources = [
