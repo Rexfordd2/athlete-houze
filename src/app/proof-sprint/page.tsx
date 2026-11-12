@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Founding Athlete Proof Sprint · Athlete Houze",
   description:
-    "A $150 guided football service, reserved through an in-person consultation and paid in person. The Athlete Houze website never charges a card.",
+    "A $149 guided football service, reserved through an in-person consultation and paid in person. The Athlete Houze website never charges a card.",
 };
 
 export default function FoundingAthleteProofSprintRoute() {

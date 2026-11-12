@@ -280,7 +280,7 @@ export async function recordProofSprintOfflinePaymentAction(input: {
     const operator = await requireOperator();
     const amountCents = parseDollarsToCents(input.amount);
     if (amountCents === null) {
-      return { success: false, error: "Enter the amount collected, for example 150 or 75.00." };
+      return { success: false, error: "Enter the amount collected, for example 149 or 75.00." };
     }
     const used = await usedReferences();
     return await updateCase(
@@ -329,7 +329,7 @@ export async function recordProofSprintRefundAction(input: {
     const operator = await requireOperator();
     const amountCents = parseDollarsToCents(input.amount);
     if (amountCents === null) {
-      return { success: false, error: "Enter the refunded amount, for example 150 or 75.00." };
+      return { success: false, error: "Enter the refunded amount, for example 149 or 75.00." };
     }
     const used = await usedReferences();
     return await updateCase(

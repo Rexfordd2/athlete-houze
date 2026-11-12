@@ -762,6 +762,7 @@ async function recomputeMetrics(): Promise<Metrics> {
       if (item.kind === "refund") out.refundedCents += item.amountCents;
     }
     const net = collected - returned;
+    // A missing stored price is the prior cohort contract ($150), not today's public price.
     const price = commercial ? Number(state.priceCents) || 15_000 : 0;
     const status = !commercial
       ? "comped"
@@ -921,7 +922,7 @@ test.describe.serial("Proof Sprint offline service journey", () => {
     await qaDb.closeP3QaDb();
   });
 
-  test("public: free scan and the $150 offer take no payment online (desktop, mobile, keyboard)", async ({ browser }) => {
+  test("public: free scan and the $149 offer take no payment online (desktop, mobile, keyboard)", async ({ browser }) => {
     const visitor = await publicSession(browser);
     const { page } = visitor;
     try {
@@ -931,8 +932,8 @@ test.describe.serial("Proof Sprint offline service journey", () => {
         await expect(page.getByRole("heading", { level: 1, name: "Proof Sprint" })).toBeVisible();
         await expect(page.locator('[data-proof-sprint-checkout="manual"]')).toHaveCount(1);
         await expect(page.locator('[data-proof-sprint-checkout="hosted"]')).toHaveCount(0);
-        await expect(page.getByText("$150").first()).toBeVisible();
-        await expect(page.getByText(/\$149\b/)).toHaveCount(0);
+        await expect(page.getByText("$149").first()).toBeVisible();
+        await expect(page.getByText(/\$150\b/)).toHaveCount(0);
         await expect(page.getByText(/this website never takes a card or sends a payment link/i)).toBeVisible();
         const reserve = page.getByRole("link", { name: "Reserve an in-person consultation" });
         await expect(reserve).toBeVisible();
@@ -1770,7 +1771,7 @@ test.describe.serial("Proof Sprint offline service journey", () => {
 
       await page.goto("/dashboard/parent-summary", { waitUntil: "domcontentloaded" });
       await expect(page.locator("[data-family-payment]")).toHaveCount(0);
-      await expect(page.getByText(/Paid in person|\$150\.00|receipt/i)).toHaveCount(0);
+      await expect(page.getByText(/Paid in person|\$149\.00|\$150\.00|receipt/i)).toHaveCount(0);
 
       await gotoMayRedirect(page, QUEUE);
       await expect(page).toHaveURL(/\/proof-sprint-cases\/unlock/);

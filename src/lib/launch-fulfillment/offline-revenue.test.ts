@@ -39,6 +39,9 @@ import {
   type PaymentDraft,
 } from "./payments";
 import { buildCasePlan } from "./plan";
+import { PROOF_SPRINT } from "@/lib/launch/offer";
+
+const PUBLIC_PRICE = PROOF_SPRINT.priceCents;
 
 const NOW = new Date("2026-11-10T18:00:00.000Z");
 
@@ -53,7 +56,7 @@ const EVIDENCE: EligibilityEvidence = {
 
 function draft(overrides: Partial<PaymentDraft> = {}): PaymentDraft {
   return {
-    amountCents: 15_000,
+    amountCents: PUBLIC_PRICE,
     collectedOn: "2026-11-09",
     method: "cash",
     reference: "RCPT-1001",
@@ -144,7 +147,7 @@ describe("offline payment ledger", () => {
   });
 
   it("rejects card numbers, bank details, future dates, overpayment, and reused receipts", () => {
-    const base = { summary: empty, priceCents: 15_000, complimentary: false, usedReferences: new Set<string>(), now: NOW };
+    const base = { summary: empty, priceCents: PUBLIC_PRICE, complimentary: false, usedReferences: new Set<string>(), now: NOW };
     expect(paymentRefusal({ ...base, draft: draft({ reference: "4111111111111111" }) })).toMatch(/reference|card/i);
     expect(paymentRefusal({ ...base, draft: draft({ reference: "4111 1111 1111 1111" }) })).toMatch(/card|reference/i);
     expect(paymentRefusal({ ...base, draft: draft({ note: "routing 021000021 acct 12345" }) })).toMatch(/card, bank/i);
@@ -161,11 +164,11 @@ describe("offline payment ledger", () => {
   it("treats a partial amount as a deposit and starts paid only when the balance is recorded", () => {
     let state = eligible(commercialCase());
     state = pay(state, "p1", "2026-11-08T13:00:00.000Z", { amountCents: 5_000, reference: "RCPT-1" });
-    expect(casePaymentSummary(state)).toMatchObject({ status: "deposit_recorded", netCents: 5_000, balanceDueCents: 10_000 });
-    state = pay(state, "p2", "2026-11-09T13:00:00.000Z", { amountCents: 10_000, reference: "RCPT-2" });
+    expect(casePaymentSummary(state)).toMatchObject({ status: "deposit_recorded", netCents: 5_000, balanceDueCents: PUBLIC_PRICE - 5_000 });
+    state = pay(state, "p2", "2026-11-09T13:00:00.000Z", { amountCents: PUBLIC_PRICE - 5_000, reference: "RCPT-2" });
     expect(casePaymentSummary(state)).toMatchObject({
       status: "paid_offline",
-      netCents: 15_000,
+      netCents: PUBLIC_PRICE,
       balanceDueCents: 0,
       fullyPaidAt: "2026-11-09T13:00:00.000Z",
     });
@@ -175,8 +178,8 @@ describe("offline payment ledger", () => {
     let state = pay(eligible(commercialCase()), "p1", "2026-11-08T13:00:00.000Z", { amountCents: 1_500 });
     const summary = casePaymentSummary(state);
     expect(voidRefusal({ ledger: state.payments, summary, entryId: "p1", reason: "short" })).toMatch(/at least 10/);
-    expect(voidRefusal({ ledger: state.payments, summary, entryId: "p1", reason: "Typed $15 instead of $150." })).toBeNull();
-    state = appendLedgerEntry(state, buildVoidEntry({ id: "v1", entryId: "p1", reason: "Typed $15 instead of $150.", recordedBy: "op-1" }));
+    expect(voidRefusal({ ledger: state.payments, summary, entryId: "p1", reason: "Typed $15 instead of $149." })).toBeNull();
+    state = appendLedgerEntry(state, buildVoidEntry({ id: "v1", entryId: "p1", reason: "Typed $15 instead of $149.", recordedBy: "op-1" }));
     expect(state.payments.map((entry) => entry.id)).toEqual(["p1", "v1"]);
     expect(casePaymentSummary(state)).toMatchObject({ status: "not_collected", netCents: 0 });
     expect(
@@ -193,10 +196,10 @@ describe("offline payment ledger", () => {
     expect(refundRefusal({ draft: refund, summary, complimentary: false, usedReferences: new Set(), now: NOW })).toBeNull();
     state = pay(state, "r1", "2026-11-09T13:00:00.000Z", { reference: "RF-1", note: "Family moved out of state before start." }, "refund");
     expect(state.payments).toHaveLength(2);
-    expect(casePaymentSummary(state)).toMatchObject({ status: "refunded", collectedCents: 15_000, refundedCents: 15_000, netCents: 0 });
+    expect(casePaymentSummary(state)).toMatchObject({ status: "refunded", collectedCents: PUBLIC_PRICE, refundedCents: PUBLIC_PRICE, netCents: 0 });
     expect(deriveLifecycle(state)).toBe("refunded");
     expect(
-      paymentRefusal({ draft: draft({ reference: "RCPT-9" }), summary: casePaymentSummary(state), priceCents: 15_000, complimentary: false, usedReferences: new Set(), now: NOW }),
+      paymentRefusal({ draft: draft({ reference: "RCPT-9" }), summary: casePaymentSummary(state), priceCents: PUBLIC_PRICE, complimentary: false, usedReferences: new Set(), now: NOW }),
     ).toMatch(/refund/i);
     expect(voidRefusal({ ledger: state.payments, summary: casePaymentSummary(state), entryId: "p1", reason: "Wrong case selected here" })).toMatch(/refund first/);
   });
@@ -208,6 +211,56 @@ describe("offline payment ledger", () => {
     expect(parseDollarsToCents("-5")).toBeNull();
     expect(parseDollarsToCents("12.345")).toBeNull();
     expect(parseDollarsToCents("abc")).toBeNull();
+    expect(parseDollarsToCents("149")).toBe(14_900);
+  });
+
+  it("keeps a previously opened $150 case on that contract and settles a new case at $149", () => {
+    expect(PUBLIC_PRICE).toBe(14_900);
+    const opened = createInitialCaseState({
+      athleteId: "historical-150",
+      accessPath: "commercial_reservation",
+      priceCents: 15_000,
+      openedAt: "2026-11-02T10:00:00.000Z",
+      openedBy: "op-1",
+    });
+    const reloaded = normalizeCaseState(
+      { ...opened, payments: opened.payments },
+      opened.athleteId,
+    );
+    expect(reloaded.priceCents).toBe(15_000);
+
+    let historical = pay(eligible(reloaded), "h1", "2026-11-08T13:00:00.000Z", {
+      amountCents: 14_900,
+      reference: "HIST-149",
+    });
+    expect(casePaymentSummary(historical)).toMatchObject({
+      status: "deposit_recorded",
+      netCents: 14_900,
+      balanceDueCents: 100,
+    });
+    historical = pay(historical, "h2", "2026-11-09T13:00:00.000Z", {
+      amountCents: 100,
+      reference: "HIST-BAL",
+    });
+    expect(casePaymentSummary(historical)).toMatchObject({
+      status: "paid_offline",
+      netCents: 15_000,
+      balanceDueCents: 0,
+    });
+    expect(normalizeCaseState(historical, historical.athleteId).priceCents).toBe(15_000);
+
+    const fresh = createInitialCaseState({
+      athleteId: "new-149",
+      accessPath: "commercial_reservation",
+    });
+    expect(fresh.priceCents).toBe(14_900);
+    const paid = pay(eligible(fresh), "n1", "2026-11-09T13:00:00.000Z", { reference: "NEW-149" });
+    expect(casePaymentSummary(paid)).toMatchObject({
+      status: "paid_offline",
+      netCents: 14_900,
+      balanceDueCents: 0,
+    });
+    expect(casePaymentSummary(historical).netCents).toBe(15_000);
   });
 });
 
@@ -217,7 +270,7 @@ describe("commercial 72-hour clock", () => {
     expect(state.intakeCompletedAt).toBeNull();
     expect(state.consentCompletedAt).toBeNull();
     expect(state.paymentRequired).toBe(true);
-    expect(state.priceCents).toBe(15_000);
+    expect(state.priceCents).toBe(PUBLIC_PRICE);
     expect(deriveLifecycle(state)).toBe("intake_incomplete");
   });
 
@@ -242,7 +295,7 @@ describe("commercial 72-hour clock", () => {
     expect(serviceNextAction(state).reason).toMatch(/nothing is charged online/i);
     state = pay(state, "p1", "2026-11-09T13:00:00.000Z", { amountCents: 5_000, reference: "D-1" });
     expect(state.clockStartedAt).toBeNull();
-    state = pay(state, "p2", "2026-11-09T15:00:00.000Z", { amountCents: 10_000, reference: "D-2" });
+    state = pay(state, "p2", "2026-11-09T15:00:00.000Z", { amountCents: PUBLIC_PRICE - 5_000, reference: "D-2" });
     expect(state.clockStartedAt).toBe("2026-11-09T15:00:00.000Z");
     expect(state.dueAt).toBe("2026-11-12T15:00:00.000Z");
     expect(deriveLifecycle(state)).toBe("in_review");
@@ -330,7 +383,7 @@ describe("commercial metrics", () => {
       pay(eligible(commercialCase("a4")), "a4-p", "2026-11-08T13:00:00.000Z", { reference: "R-a4" }),
       "a4-r",
       "2026-11-09T13:00:00.000Z",
-      { amountCents: 15_000, reference: "RF-a4", note: "Family cancelled before start." },
+      { amountCents: PUBLIC_PRICE, reference: "RF-a4", note: "Family cancelled before start." },
       "refund",
     );
     const duplicate = pay(eligible(commercialCase("a5")), "a5-p", "2026-11-08T14:00:00.000Z", { reference: "R-a1" });
@@ -354,9 +407,9 @@ describe("commercial metrics", () => {
     expect(metrics.depositOnlyAthletes).toBe(1);
     expect(metrics.refundedAthletes).toBe(1);
     expect(metrics.paidAthletes).toBe(3);
-    expect(metrics.grossCollectedCents).toBe(15_000 * 3 + 5_000);
-    expect(metrics.refundedCents).toBe(15_000);
-    expect(metrics.netRevenueCents).toBe(15_000 * 2 + 5_000);
+    expect(metrics.grossCollectedCents).toBe(PUBLIC_PRICE * 3 + 5_000);
+    expect(metrics.refundedCents).toBe(PUBLIC_PRICE);
+    expect(metrics.netRevenueCents).toBe(PUBLIC_PRICE * 2 + 5_000);
     expect(metrics.ledger.find((row) => row.entryId === "a5-p")?.duplicateOf).toBe("a1-p");
     expect(metrics.refundRate).toBeCloseTo(1 / 5);
     expect(metrics.deliveredOnTime).toBe(1);
@@ -377,7 +430,7 @@ describe("commercial metrics", () => {
     expect(csv.split("\n")[0]).toMatch(/^entry_id,case_id,athlete,kind,amount_usd/);
     expect(csv).toContain("\"'+Jordan, Jr.\"");
     expect(csv).toContain("'=HYPERLINK");
-    expect(csv).toContain("150.00");
+    expect(csv).toContain("149.00");
   });
 });
 

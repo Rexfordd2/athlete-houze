@@ -3,7 +3,8 @@
 ## Launch contract
 
 - Free entry: Athlete Opportunity Scan, 3–5 minutes.
-- Paid service: Founding Athlete Proof Sprint, **$150 one-time, collected in person** (cash or an in-person card reader the founder controls). Additional consulting is $65/hour. A free scan does not create a case. Premium companion access is not active.
+- Paid service: Founding Athlete Proof Sprint, **$149 one-time, collected in person** (cash or an in-person card reader the founder controls). Additional consulting is $65/hour. A free scan does not create a case. Premium companion access is not active.
+- Cases already opened keep the price and receipt ledger recorded on that case. A later public price does not recalculate an existing balance. The prior cohort price was $150.
 - **No online payment.** The website never takes card details, never sends a payment link, never charges automatically, and never activates a subscription. `PROOF_SPRINT_CHECKOUT_URL` is ignored by the app; the deploy workflow also rejects a value.
 - First-team access: a complimentary team case (`paymentStatus: comped`) for an approved cohort. It is a separate access path and can never be converted into a paid case.
 - Delivery promise: within 72 hours of the moment the **last** of these became true — intake complete, consent complete, (paid cases only) full in-person payment recorded, and operator acceptance into capacity. Later edits never move the clock.
@@ -89,7 +90,7 @@ Before marking the sprint delivered, a second pass must confirm:
 
 ## Price gate
 
-Keep the public price at $150 in person. Test $199 only when all conditions are simultaneously true:
+Keep the public price at $149 in person. Do not rewrite prices already stored on open cases. Test $199 only when all conditions are simultaneously true:
 
 - at least 25 paid athletes have reached a due date;
 - refund rate is below 7%;

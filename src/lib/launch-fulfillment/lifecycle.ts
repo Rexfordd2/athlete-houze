@@ -293,6 +293,8 @@ export function normalizeCaseState(
     athleteId,
     accessPath,
     paymentRequired: commercial,
+    // A stored price is that case's contract. Reloading must not
+    // replace it with the current public price.
     priceCents: commercial
       ? Number.isInteger(price) && price > 0
         ? price

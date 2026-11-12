@@ -6,7 +6,7 @@ export const PROOF_SPRINT_RESERVATION_SUBJECT =
 export const PROOF_SPRINT_RESERVATION_BODY = [
   "Hello Athlete Houze team,",
   "",
-  "I would like to request a $150 in-person Founding Athlete Proof Sprint slot.",
+  "I would like to request a $149 in-person Founding Athlete Proof Sprint slot.",
   "",
   "I am a parent/legal guardian or an adult athlete age 18+.",
   "Please confirm capacity. Payment is collected in person. Do not send an online checkout link.",
