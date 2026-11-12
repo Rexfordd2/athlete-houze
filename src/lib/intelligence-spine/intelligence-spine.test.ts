@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { assertSourceScopeMatchesPayload } from "@/lib/intelligence-spine/auth";
 import {
   validateAppReport,
   getPublicContractDocument,
@@ -187,6 +188,83 @@ describe("intelligence spine auth", () => {
     ).toBe(false);
     expect(
       checkOriginAllowed("https://vanta.example", ["https://vanta.example"]).ok,
+    ).toBe(true);
+  });
+});
+
+describe("GameSpeed source-scoped HMAC", () => {
+  const shared = "shared-hmac-secret-32chars-minimum";
+  const scoped = "gamespeed-hmac-secret-32chars-min";
+
+  function signed(body: string, secret: string) {
+    const ts = Math.floor(Date.now() / 1000);
+    return {
+      timestampHeader: String(ts),
+      signatureHeader: `sha256=${signAppReportBody(body, ts, secret)}`,
+    };
+  }
+
+  it("keeps the shared secret when no GameSpeed secret is configured", () => {
+    const prev = process.env.APP_REPORT_HMAC_SECRET;
+    const prevScoped = process.env.APP_REPORT_HMAC_SECRET_GAMESPEED;
+    const prevToken = process.env.APP_REPORT_TOKEN_GAMESPEED;
+    process.env.APP_REPORT_HMAC_SECRET = shared;
+    delete process.env.APP_REPORT_HMAC_SECRET_GAMESPEED;
+    delete process.env.APP_REPORT_TOKEN_GAMESPEED;
+    const body = JSON.stringify({ sourceApp: "gamespeed" });
+    const result = authenticateAppReportRequest({
+      authorizationHeader: null,
+      rawBody: body,
+      sourceHeader: "gamespeed",
+      ...signed(body, shared),
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.sourceScope).toBe("gamespeed");
+    process.env.APP_REPORT_HMAC_SECRET = prev;
+    if (prevScoped === undefined) delete process.env.APP_REPORT_HMAC_SECRET_GAMESPEED;
+    else process.env.APP_REPORT_HMAC_SECRET_GAMESPEED = prevScoped;
+    if (prevToken === undefined) delete process.env.APP_REPORT_TOKEN_GAMESPEED;
+    else process.env.APP_REPORT_TOKEN_GAMESPEED = prevToken;
+  });
+
+  it("requires the GameSpeed secret once it is configured", () => {
+    const prev = process.env.APP_REPORT_HMAC_SECRET;
+    const prevScoped = process.env.APP_REPORT_HMAC_SECRET_GAMESPEED;
+    process.env.APP_REPORT_HMAC_SECRET = shared;
+    process.env.APP_REPORT_HMAC_SECRET_GAMESPEED = scoped;
+    const body = JSON.stringify({ sourceApp: "gamespeed" });
+    const sharedResult = authenticateAppReportRequest({
+      authorizationHeader: null,
+      rawBody: body,
+      sourceHeader: "gamespeed",
+      ...signed(body, shared),
+    });
+    const scopedResult = authenticateAppReportRequest({
+      authorizationHeader: null,
+      rawBody: body,
+      sourceHeader: "gamespeed",
+      ...signed(body, scoped),
+    });
+    expect(sharedResult.ok).toBe(false);
+    expect(scopedResult.ok).toBe(true);
+    if (scopedResult.ok) expect(scopedResult.sourceScope).toBe("gamespeed");
+    process.env.APP_REPORT_HMAC_SECRET = prev;
+    if (prevScoped === undefined) delete process.env.APP_REPORT_HMAC_SECRET_GAMESPEED;
+    else process.env.APP_REPORT_HMAC_SECRET_GAMESPEED = prevScoped;
+  });
+
+  it("rejects a GameSpeed credential used for another source payload", () => {
+    expect(
+      assertSourceScopeMatchesPayload({
+        sourceScope: "gamespeed",
+        payloadSourceApp: "secrets_to_athleticism",
+      }).ok,
+    ).toBe(false);
+    expect(
+      assertSourceScopeMatchesPayload({
+        sourceScope: "gamespeed",
+        payloadSourceApp: "gamespeed",
+      }).ok,
     ).toBe(true);
   });
 });

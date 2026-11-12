@@ -55,6 +55,22 @@ export function getNilRosterAppReportHmacSecret(): string | null {
   );
 }
 
+export function getGameSpeedAppReportToken(): string | null {
+  return process.env.APP_REPORT_TOKEN_GAMESPEED?.trim() || null;
+}
+
+/**
+ * GameSpeed-scoped HMAC. Falls back to the shared secret when the source
+ * secret is unset, so an existing shared sender keeps working.
+ */
+export function getGameSpeedAppReportHmacSecret(): string | null {
+  return (
+    process.env.APP_REPORT_HMAC_SECRET_GAMESPEED?.trim() ||
+    getGameSpeedAppReportToken() ||
+    getAppReportHmacSecret()
+  );
+}
+
 export function nilRosterIngestConfigured(): boolean {
   return Boolean(
     getNilRosterAppReportToken() ||
@@ -64,7 +80,7 @@ export function nilRosterIngestConfigured(): boolean {
   );
 }
 
-export type AppReportSourceScope = "nil_roster" | "shared";
+export type AppReportSourceScope = "nil_roster" | "gamespeed" | "shared";
 
 export function parseSourceScopeHeader(
   header: string | null | undefined,
@@ -72,12 +88,8 @@ export function parseSourceScopeHeader(
   const raw = header?.trim().toLowerCase();
   if (!raw) return "shared";
   if (raw === "nil_roster") return "nil_roster";
-  if (
-    raw === "vanta" ||
-    raw === "athlete_houze" ||
-    raw === "gamespeed" ||
-    raw === "secrets_to_athleticism"
-  ) {
+  if (raw === "gamespeed") return "gamespeed";
+  if (raw === "vanta" || raw === "athlete_houze" || raw === "secrets_to_athleticism") {
     return "shared";
   }
   return null;
@@ -181,14 +193,21 @@ export function authenticateAppReportRequest(opts: {
     process.env.APP_REPORT_TOKEN_NIL_ROSTER?.trim() ||
       process.env.APP_REPORT_HMAC_SECRET_NIL_ROSTER?.trim(),
   );
+  const scopedGameSpeedSecretsConfigured = Boolean(
+    getGameSpeedAppReportToken() || process.env.APP_REPORT_HMAC_SECRET_GAMESPEED?.trim(),
+  );
   const token =
     sourceScope === "nil_roster" && scopedNilSecretsConfigured
       ? getNilRosterAppReportToken()
-      : getAppReportToken();
+      : sourceScope === "gamespeed" && scopedGameSpeedSecretsConfigured
+        ? getGameSpeedAppReportToken()
+        : getAppReportToken();
   const hmacSecret =
     sourceScope === "nil_roster"
       ? getNilRosterAppReportHmacSecret()
-      : getAppReportHmacSecret();
+      : sourceScope === "gamespeed"
+        ? getGameSpeedAppReportHmacSecret()
+        : getAppReportHmacSecret();
 
   const hasHmacHeaders =
     Boolean(opts.signatureHeader?.trim()) ||
@@ -222,6 +241,9 @@ export function assertSourceScopeMatchesPayload(opts: {
   payloadSourceApp: string;
 }): { ok: true } | { ok: false; errorCode: AuthFailureCode } {
   if (opts.sourceScope === "nil_roster" && opts.payloadSourceApp !== "nil_roster") {
+    return { ok: false, errorCode: "AUTH_INVALID" };
+  }
+  if (opts.sourceScope === "gamespeed" && opts.payloadSourceApp !== "gamespeed") {
     return { ok: false, errorCode: "AUTH_INVALID" };
   }
   return { ok: true };
