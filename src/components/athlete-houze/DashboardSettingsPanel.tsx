@@ -2,6 +2,7 @@
 
 import { SignOutButton, useClerk, UserButton } from "@clerk/nextjs";
 import { isClerkPublishableKeyConfigured } from "@/lib/auth/clerk-configured";
+import { useHasHydrated } from "@/components/ui/HydrationSafeField";
 
 const CLERK_CONFIGURED = isClerkPublishableKeyConfigured();
 
@@ -11,8 +12,9 @@ const CLERK_CONFIGURED = isClerkPublishableKeyConfigured();
  * The control stays disabled until the loaded client has a session to revoke.
  */
 function SettingsSignOut() {
+  const hydrated = useHasHydrated();
   const clerk = useClerk();
-  const canSignOut = clerk.loaded && Boolean(clerk.session);
+  const canSignOut = hydrated && clerk.loaded && Boolean(clerk.session);
   return (
     <SignOutButton redirectUrl="/">
       <button
@@ -27,6 +29,7 @@ function SettingsSignOut() {
 }
 
 export function DashboardSettingsPanel() {
+  const hydrated = useHasHydrated();
   if (!CLERK_CONFIGURED) {
     return (
       <p className="text-sm text-muted">
@@ -37,7 +40,7 @@ export function DashboardSettingsPanel() {
 
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <UserButton />
+      {hydrated ? <UserButton /> : <span className="inline-block h-11 w-11" aria-hidden="true" />}
       <SettingsSignOut />
     </div>
   );

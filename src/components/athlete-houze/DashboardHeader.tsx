@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { SignOutButton, useClerk, UserButton } from "@clerk/nextjs";
 import { AHMonogram } from "@/components/brand/Logo";
 import { isClerkPublishableKeyConfigured } from "@/lib/auth/clerk-configured";
+import { useHasHydrated } from "@/components/ui/HydrationSafeField";
 import { athleteNavRouteTitle } from "@/lib/athlete-houze/athlete-nav";
 import { recruitingCatalogNotice } from "@/lib/athlete-houze/customer-sports";
 import type { WorkspaceContext } from "@/lib/athlete-houze/workspace-context-types";
@@ -17,8 +18,12 @@ import { AthleteToolDrawer } from "./AthleteToolNav";
 const CLERK_CONFIGURED = isClerkPublishableKeyConfigured();
 
 function HeaderSignOut() {
+  const hydrated = useHasHydrated();
   const clerk = useClerk();
-  const canSignOut = clerk.loaded && Boolean(clerk.session);
+  // Clerk attaches its handler at hydration, before `loaded`. The disabled state
+  // stays on the server snapshot until then, so a cached Clerk session cannot
+  // change the button while React is hydrating.
+  const canSignOut = hydrated && clerk.loaded && Boolean(clerk.session);
   return (
     <SignOutButton redirectUrl="/">
       <button
@@ -129,6 +134,7 @@ export function DashboardHeader({
   workspace?: WorkspaceContext | null;
 }) {
   const pathname = usePathname();
+  const hydrated = useHasHydrated();
   const route = resolveRouteTitle(pathname, workspace?.primarySport ?? null);
   const [scrolled, setScrolled] = useState(false);
 
@@ -192,14 +198,18 @@ export function DashboardHeader({
           ) : null}
           {CLERK_CONFIGURED ? (
             <>
-              <UserButton
-                appearance={{
-                  elements: {
-                    userButtonTrigger: "h-11 w-11 min-h-11 min-w-11",
-                    userButtonAvatarBox: "h-8 w-8",
-                  },
-                }}
-              />
+              {hydrated ? (
+                <UserButton
+                  appearance={{
+                    elements: {
+                      userButtonTrigger: "h-11 w-11 min-h-11 min-w-11",
+                      userButtonAvatarBox: "h-8 w-8",
+                    },
+                  }}
+                />
+              ) : (
+                <span className="inline-block h-11 w-11" aria-hidden="true" />
+              )}
               <HeaderSignOut />
             </>
           ) : null}
