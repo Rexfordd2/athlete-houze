@@ -159,7 +159,7 @@ function RecruitingSection() {
             href="/proof-sprint"
             className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/20 px-6 py-3 font-hud text-sm font-semibold uppercase tracking-wider text-white transition hover:border-gold/50 hover:text-gold focus-ring"
           >
-            Review the Proof Sprint
+            See the $149 Proof Sprint
           </PrefetchSafeLink>
         </div>
         <p className="mt-4 text-sm text-white/70">
@@ -199,8 +199,8 @@ function StartSection() {
             </h2>
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-white/75 md:text-base">
               In 3–5 minutes, turn what you know into a clearer next step. The scan, Athlete
-              Graph, FitMap, and Recruiting Board stay free. The planned in-person Proof Sprint
-              is a separate guided service and is not included or started by the scan.
+              Graph, FitMap, and Recruiting Board stay free. The planned $149 in-person Proof
+              Sprint is a separate guided service and is not included or started by the scan.
             </p>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
               <PrefetchSafeLink
