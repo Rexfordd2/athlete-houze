@@ -2,13 +2,18 @@
 
 **VANTA PRODUCTION: NO-GO.** Read-only verification only. No credential, DNS, data, or deployment was changed. Counts come from existing evidence; no production rows or videos were read.
 
-Where this differs from earlier assumptions: Vanta is hosted on **Vercel** (project `vanta`), not Cloudflare. Cloudflare only hosts `athletehouze.com` DNS. The launch hold is a Vercel route (`vanta-launch-hold`).
+Controlling founder decisions are [GitHub issue #62](https://github.com/Rexfordd2/athlete-houze/issues/62). This packet does not create a second policy.
+
+- **AH-POL-2026-11-13-02:** leave public Vanta beta access unchanged. Do not add a launch hold, DNS change, alias change, or access restriction from this packet.
+- Preserve the reported accounts and private videos. Retention periods remain pending counsel.
+
+Where this differs from earlier assumptions: Vanta is hosted on **Vercel** (project `vanta`), not Cloudflare. Cloudflare only hosts `athletehouze.com` DNS. The launch hold is a Vercel route (`vanta-launch-hold`). It does not cover `vanta-beta.vercel.app`, and issue #62 forbids extending it during this audit.
 
 ## Current state
 
 | Item | Value |
 | --- | --- |
-| Live app | `https://vanta-beta.vercel.app`, public, `appVersion f5e2b4029c9c…` (`origin/main`), legacy Supabase email/password login, no Clerk |
+| Live app | `https://vanta-beta.vercel.app`, public, `appVersion f5e2b4029c9c…` (`origin/main`), legacy Supabase email/password page, no Clerk. Production Supabase project `puwjpnmlfwaxtrjtxxsj` is `INACTIVE` |
 | Release branch | `release/vanta-clerk-clean-slate` at `7cd8165` (legacy write freeze), matches origin |
 | Last gate packet | `docs/clerk-clean-slate/06-release-checkpoint.md` (2026-11-06): NO-GO, legacy reset not executed |
 | Accepted preview | `7feef642` — 13/13 hosted tests on the isolated preview database |
@@ -17,12 +22,30 @@ Where this differs from earlier assumptions: Vanta is hosted on **Vercel** (proj
 
 | Check | Status | Evidence |
 | --- | --- | --- |
-| Supabase recovery | **FAIL** | `supabase backups list`: PITR off, zero platform backups. An encrypted local DB-only export exists and passed a scratch restore. The 110 private videos (655 MB) have **no backup**; they are protected only by a private bucket, delete-blocking triggers, and approval-gated scripts. |
+| Supabase recovery | **FAIL** | Rechecked 2026-11-13: project `INACTIVE`; `supabase backups list` still shows PITR off, an empty backup list, and WAL-G enabled. The 2026-11-04 encrypted local copy matches its recorded SHA-256 hashes and was not decrypted. It is database-only. The 110 private videos (655 MB) have **no backup**. |
 | Clerk production integration | **FAIL** | Live app has no Clerk. Design uses the shared Athlete Houze production instance (`clerk.athletehouze.com`, confirmed production type); a dedicated `vanta-production` secret key was absent as of 2026-11-06. |
 | Third-party authorization | **PASS** in code / **UNVERIFIED** deployed | Supabase service role is server-only; Houze reporter is HMAC-signed and limited to a canary athlete; no OpenAI or OAuth. Vercel production variable names not checked. |
-| Athlete Houze identity continuity | **FAIL** | Houze links by pairing code keyed on the Vanta athlete UUID. The 126 accounts are Supabase Auth users; the Clerk design issues new IDs and its migration runner requires an empty `auth.users`. No continuity path under preservation. |
-| Hostname and launch hold | **FAIL** | Hold route only matches `vanta.athletehouze.com`, which has no DNS record. `vanta-canary.athletehouze.com` returns SERVFAIL. The public app is not held. Vercel `autoAssignCustomDomains` is on, so a push to `main` publishes. |
+| Athlete Houze identity continuity | **FAIL** | Houze links by pairing code keyed on the Vanta athlete UUID. The clean-slate runner refuses to apply Clerk migrations unless `auth.users` and the video buckets are empty. That requirement is in the runner, not in Supabase or Clerk. The Clerk migration also removes `auth.uid()` from policies, so it must not be applied to the populated database. A later design can keep Supabase Auth and map a verified Clerk user onto the existing profile UUID. |
+| Hostname and launch hold | **FAIL**, left unchanged | Hold route `vanta-launch-hold` is still enabled, unstaged, and limited to `vanta.athletehouze.com`, which is not a project domain and has no DNS record. The only project domain is `vanta-beta.vercel.app`. `ssoProtection` is `all_except_custom_domains`; password protection is unset. Issue #62 forbids changing this. `autoAssignCustomDomains` is on, so a push to `main` publishes. |
 | Accepted preview evidence | **PASS** (`7feef642`) / **UNVERIFIED** (`7cd8165`) | `7cd8165` has 13/13 local journey files but no recorded deployment or acceptance document. Live deployment ID differs from the one documented for `f5e2b40`, suggesting a redeploy after 2026-11-06. |
+
+## Read-only recheck (2026-11-13)
+
+Verified:
+
+- Production deployment `dpl_2Jtt4jaGD63kBekykkCGDdvpHmWM` is Ready, created 2026-11-06 11:10 PT, and serves `f5e2b4029c9c1fa4429239edc3fd42442601a602`.
+- `https://vanta-beta.vercel.app/api/health` returns HTTP 200 with that `appVersion` and no preview data binding. `demoMode` is false. The login page has email and password fields and does not load Clerk.
+- The only project domain is `vanta-beta.vercel.app`. The deployment URL and `vanta-athleteledger.vercel.app` and `vanta-git-main-athleteledger.vercel.app` redirect to Vercel SSO. No bypass secret was read or sent.
+- Unauthenticated `/app`, `/coach`, and `/internal` redirect to `/login`. `/demo` redirects to `/`. Analyze, invite, readiness, Spotify probe, and the rep-video pipeline reject unauthenticated calls.
+- `supabase backups list` for `puwjpnmlfwaxtrjtxxsj`: PITR off, backup list empty, WAL-G enabled, region `us-east-2`. Project status `INACTIVE`. Preview project `nbwzzvqxrfsmoyzpkzua` is `ACTIVE_HEALTHY` and was not used.
+- The 2026-11-04 encrypted files match the recorded SHA-256 hashes. They were not decrypted. Video bytes are not in that copy.
+- Launch-hold route remains enabled for `vanta.athletehouze.com` only. That hostname has no DNS record.
+
+Unknown:
+
+- The pause time is not in the CLI payload. `INACTIVE` is the paused-project status; Supabase documents that only Free-plan projects pause, and a paused project can be resumed for up to one year. The organization plan field was not returned.
+- Storage object URLs could not be requested from this machine because `puwjpnmlfwaxtrjtxxsj.supabase.co` did not resolve. No video list was retrieved.
+- No unauthorized private-data read was demonstrated.
 
 ## Infrastructure blockers
 
@@ -34,7 +57,7 @@ Where this differs from earlier assumptions: Vanta is hosted on **Vercel** (proj
 6. Unexplained live deployment ID; `7cd8165` acceptance unpublished.
 7. `vanta.athletehouze.com` has no DNS; `vanta-canary` SERVFAIL needs a zone check.
 8. Legacy SMTP sender still configured in Supabase Auth.
-9. Local hygiene: `.env.local.aside-during-field` in the Vanta repo root is not gitignored (not opened). Add it to `.gitignore` before any `git add -A`.
+9. Local hygiene: `.env.local.aside-during-field` in the Vanta repo root is untracked and is not matched by the tracked env ignore rules. It was not opened and is not in this pull request. A machine-local exclude now ignores that exact filename. `git add -f` could still stage it.
 
 ## Retention status (legal, separate from engineering)
 

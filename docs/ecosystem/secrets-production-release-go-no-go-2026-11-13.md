@@ -1,6 +1,8 @@
 # Secrets of Athleticism — production release GO/NO-GO packet (2026-11-13)
 
-**Decision today: NO-GO.** The release candidate is prepared and tested locally, but production version 25's source is unknown and two founder decisions are open. No production secret, setting, or deployment was changed.
+**Decision today: NO-GO.** The release candidate is prepared and tested locally, but production version 25's source is unknown. No production secret, setting, or deployment was changed.
+
+Controlling founder decision: [GitHub issue #62](https://github.com/Rexfordd2/athlete-houze/issues/62), **AH-POL-2026-11-13-01**. Review the rights of each publicly served PDF before choosing whether to restrict distribution. No blanket restriction or removal is approved. Public distribution settings stay unchanged. This packet does not authorize removal.
 
 ## Identities
 
@@ -46,7 +48,7 @@ Local verification: 46/46 Node-only tests pass (Signal hardening, reconstruction
 ## Release blockers
 
 1. **Version 25 source unknown.** Need its SHA and source export to confirm the candidate does not drop production-only changes.
-2. **Public copyrighted PDFs.** `public/evidence/` serves 26 PDFs (230 MB), mostly full commercial books, to anyone without sign-in. Founder decision: confirm distribution rights, or remove the files and empty `lib/evidence-pdfs.json` (the viewer already shows "Original PDF not available").
+2. **Public copyrighted PDFs.** `public/evidence/` serves 26 PDFs (230 MB), mostly full commercial books, to anyone without sign-in. Issue #62 requires a per-file rights review before any restriction. Do not remove the files or edit `lib/evidence-pdfs.json` under this packet.
 3. **Production backup and recovery evidence.** No supported D1/R2 backup or restore is available; record what recovery exists before deploying.
 4. **Production migration state.** Confirm which migrations version 25's database has applied.
 5. **Production environment inventory (names only).** Must be present: `APP_ORIGIN=https://secrets.athletehouze.com`, `pk_live_`/`sk_live_` Clerk keys, existing production encryption keys (`CHAT_SESSION_ENCRYPTION_KEY`, `BODY_DIARY_ENCRYPTION_KEY`, `SIGNAL_ENCRYPTION_KEY` and key ID), production `SIGNAL_ADMIN_USER_IDS`, `HOUZE_SOURCE_ENVIRONMENT=production`, production `ATHLETE_HOUZE_REPORT_URL`. Must be absent: `STAGING_BOOTSTRAP_ENABLED`, `STAGING_VERIFICATION_ENABLED`, `HOUZE_PREVIEW_PROTECTION_BYPASS`.
@@ -57,7 +59,7 @@ Local verification: 46/46 Node-only tests pass (Signal hardening, reconstruction
 All must be true, then the founder separately approves the deploy:
 
 - [ ] Version 25 SHA and export recorded; candidate diff against version 25 reviewed and contains only expected changes.
-- [ ] PDF rights decision recorded and applied.
+- [ ] Per-file PDF rights review recorded. Distribution stays unchanged until a later founder decision. Issue #62 does not approve removal.
 - [ ] Backup/recovery evidence recorded; migration state confirmed.
 - [ ] Environment names verified (no values shared).
 - [ ] Clean-checkout build passes the full suite.
