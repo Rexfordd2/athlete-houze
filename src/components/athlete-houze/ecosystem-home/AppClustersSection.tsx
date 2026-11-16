@@ -120,8 +120,9 @@ export function AppClustersSection() {
           The Athlete Houze ecosystem
         </h2>
         <p className="mt-4 max-w-3xl text-base leading-relaxed text-white/75">
-          Five first-party applications, each built for specialized work. Use any of them on its
-          own today. Athlete Houze is where their approved results come together for one athlete.
+          Five first-party applications, each built for specialized work. Companion account and
+          saved-progress services are being restored. Start with the free Opportunity Scan and
+          check each app&apos;s availability before relying on saved progress.
         </p>
 
         <ul className="mt-10 grid gap-5 md:grid-cols-2">
