@@ -24,6 +24,30 @@ export function workerException(body: string): string | null {
   return null;
 }
 
+/**
+ * Vercel Deployment Protection answers with its own login page, including on
+ * `/api/healthz`. That page is not the Worker and must not be scored as a
+ * missing release SHA or a down database.
+ */
+export function vercelLoginWall(body: string, location?: string | null): boolean {
+  const text = body.toLowerCase();
+  if (text.includes("log in to vercel") && text.includes("vercel.com/login")) return true;
+  if (text.includes("protected by vercel authentication")) return true;
+  if (!location) return false;
+  try {
+    const url = new URL(location);
+    return (
+      url.hostname === "vercel.com" &&
+      (url.pathname === "/login" || url.pathname.startsWith("/sso-api"))
+    );
+  } catch {
+    return false;
+  }
+}
+
+export const VERCEL_LOGIN_WALL_ERROR =
+  "/api/healthz is behind Vercel Deployment Protection, so this is not a health result.";
+
 export function assertLaunchRoutes(input: {
   expectedSha: string;
   health: HealthSmoke;
@@ -33,6 +57,10 @@ export function assertLaunchRoutes(input: {
   sprint: FetchedRoute;
   dashboard: FetchedRoute;
 }): string[] {
+  if (vercelLoginWall(input.healthRoute.body, input.healthRoute.location)) {
+    return [VERCEL_LOGIN_WALL_ERROR];
+  }
+
   const errors: string[] = [];
   const routes = [
     input.healthRoute,

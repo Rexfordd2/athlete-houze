@@ -20,7 +20,7 @@ This file is an engineering task graph for the private complimentary journey. It
 - Repo paths: `src/components/athlete-houze/AthleteOverviewHome.tsx`, `src/app/dashboard/page.tsx`, `src/components/next-step/NextStepCard.tsx`, `src/lib/athlete-experience/first-action.ts`, `src/components/athlete-houze/ecosystem-home/AppClustersSection.tsx`.
 - Acceptance: a profile with no saved board, no saved Autopilot action, no Proof Sprint case, and nothing awaiting review sees one Home action labeled Start here. A reload failure, a saved action, a case, or a later recruiting stage still shows the return-visit queue. The public apps introduction does not say companions can be used on their own today.
 - Risk: low. Display only. No schema, auth, payment, or outreach change.
-- Status: this branch.
+- Status: on this branch, commit `430ed33`.
 
 ### T2 — Authenticated journey proof
 
@@ -28,7 +28,7 @@ This file is an engineering task graph for the private complimentary journey. It
 - Repo paths: `e2e/p3-qa/journeys.spec.ts`, `e2e/canonical-setup.spec.ts`, `e2e/user-a-ownership.spec.ts`, `e2e/user-b-denial.spec.ts`.
 - Acceptance: synthetic athlete A creates one canonical profile, saves intake, sees the single first action, returns to the next saved action, and cannot read athlete B. A guardian on A can open the family summary. A second account cannot.
 - Risk: high if pointed at production data. Blocked here: no Clerk testing secret is present, and this run does not deploy.
-- Status: not started. A skip is not a pass.
+- Status: preview host exists and is behind Vercel's login page. `scripts/probe-hosted-release.ts` reports that as one blocked result. A login page is not acceptance. Production traffic is unchanged.
 
 ### T3 — Athlete-facing source labels
 

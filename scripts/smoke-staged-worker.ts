@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import https from "node:https";
 import path from "node:path";
 import { OPEN_NEXT_DIR } from "@/lib/deployment/artifact-guard";
+import { vercelProtectionBypassHeaders } from "@/lib/deployment/vercel-protection-bypass";
 import {
   assertLaunchRoutes,
   type FetchedRoute,
@@ -22,11 +23,18 @@ type VersionRecord = {
   versionSmokePassed: boolean;
 };
 
-function requestOnce(target: URL): Promise<FetchedRoute> {
+function requestOnce(target: URL, base: string): Promise<FetchedRoute> {
+  const bypass = vercelProtectionBypassHeaders(target.href, {
+    VERCEL_AUTOMATION_BYPASS_SECRET: process.env.VERCEL_AUTOMATION_BYPASS_SECRET,
+    PLAYWRIGHT_BASE_URL: base,
+  });
   return new Promise((resolve) => {
     const req = https.request(
       target,
-      { method: "GET", headers: { "cache-control": "no-cache" } },
+      {
+        method: "GET",
+        headers: { "cache-control": "no-cache", ...bypass },
+      },
       (response) => {
         const chunks: Buffer[] = [];
         response.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -50,11 +58,11 @@ function requestOnce(target: URL): Promise<FetchedRoute> {
 
 async function readRoute(base: string, routePath: string, follow: boolean): Promise<FetchedRoute> {
   let target = new URL(routePath, base);
-  let response = await requestOnce(target);
+  let response = await requestOnce(target, base);
   for (let hop = 0; hop < 5 && follow; hop += 1) {
     if (response.status < 300 || response.status >= 400 || !response.location) break;
     target = new URL(response.location, target);
-    response = await requestOnce(target);
+    response = await requestOnce(target, base);
   }
   return { ...response, path: routePath };
 }
