@@ -95,6 +95,14 @@ describe("first-party ecosystem apps", () => {
     expect(dataLinkStatus("nil_base").tone).toBe("planned");
   });
 
+  it("does not say companion saved progress is ready today", () => {
+    const markup = renderToStaticMarkup(createElement(AppClustersSection));
+    expect(markup).toContain("Companion account and saved-progress services are being restored.");
+    expect(markup).toContain("Start with the free Opportunity Scan");
+    expect(markup).toContain("check each app");
+    expect(markup).not.toMatch(/on its own today/i);
+  });
+
   it("never labels an app Connected on the public homepage", () => {
     for (const app of FIRST_PARTY_APPS) {
       expect(dataLinkStatus(app.provider).label).not.toMatch(/connected/i);

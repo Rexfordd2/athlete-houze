@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { assertLaunchRoutes, type FetchedRoute } from "./staged-worker-smoke";
+import {
+  VERCEL_LOGIN_WALL_ERROR,
+  assertLaunchRoutes,
+  type FetchedRoute,
+} from "./staged-worker-smoke";
 import {
   KNOWN_GOOD_WORKER_VERSION_ID,
   assertPromotionAllowed,
@@ -38,6 +42,36 @@ function passing() {
 describe("staged worker smoke", () => {
   it("accepts a healthy manual-checkout release", () => {
     expect(passing()).toEqual([]);
+  });
+
+  it("reports a Vercel login wall once, without scoring it as a down release", () => {
+    const wall =
+      '<html><title>Login – Vercel</title><a href="https://vercel.com/login">Log in to Vercel</a></html>';
+    const errors = assertLaunchRoutes({
+      expectedSha: sha,
+      health: {},
+      healthRoute: route("/api/healthz", 200, wall),
+      signIn: route("/sign-in", 200, wall),
+      scan: route("/opportunity-scan", 200, wall),
+      sprint: route("/proof-sprint", 200, wall),
+      dashboard: route("/dashboard", 200, wall),
+    });
+    expect(errors).toEqual([VERCEL_LOGIN_WALL_ERROR]);
+    const blocked = assertLaunchRoutes({
+      expectedSha: sha,
+      health: {},
+      healthRoute: route(
+        "/api/healthz",
+        302,
+        "Protected by Vercel Authentication",
+        "https://vercel.com/sso-api?url=https%3A%2F%2Fexample.vercel.app%2Fapi%2Fhealthz",
+      ),
+      signIn: route("/sign-in", 200, "sign in"),
+      scan: route("/opportunity-scan", 200, "Athlete Opportunity Scan"),
+      sprint: route("/proof-sprint", 200, 'Founding Athlete Proof Sprint data-proof-sprint-checkout="manual"'),
+      dashboard: route("/dashboard", 307, "", "/sign-in"),
+    });
+    expect(blocked).toEqual([VERCEL_LOGIN_WALL_ERROR]);
   });
 
   it("rejects Cloudflare error 1101 and the preview-props crash", () => {

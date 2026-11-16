@@ -7,6 +7,7 @@ import {
   canReviewAutopilotForAthlete,
   canWriteAutopilotForAthlete,
 } from "@/app/actions/autopilot-actions";
+import { homeShowsSingleFirstAction } from "@/lib/athlete-experience/first-action";
 import { loadNextStep } from "@/lib/next-step/load-next-step";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import { redirect } from "next/navigation";
@@ -70,6 +71,14 @@ export default async function DashboardPage() {
       serviceCase={nextStep.sprint}
       canWrite={canWrite}
       canReview={canReview}
+      singleFirstAction={homeShowsSingleFirstAction({
+        recruitingActionKey: nextStep.recruitingAction.actionKey,
+        loadError: nextStep.model.loadError,
+        awaitingCount: nextStep.model.awaiting.length,
+        hasSavedAutopilotAction: Boolean(nextStep.stepAction),
+        hasServiceCase: Boolean(nextStep.sprint),
+        emphasizedStepId: nextStep.model.step?.id ?? null,
+      })}
     />
   );
 }
