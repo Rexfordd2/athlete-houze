@@ -25,6 +25,7 @@ export function NextStepCard({
   canWrite,
   mutationsEnabled = true,
   canReview = false,
+  eyebrow = "Do this next",
 }: {
   step: NextStep;
   /** The saved row behind `step`, when the step is an Autopilot action. */
@@ -37,31 +38,44 @@ export function NextStepCard({
   canWrite: boolean;
   mutationsEnabled?: boolean;
   canReview?: boolean;
+  /**
+   * Home uses "Start here" before any board or saved action exists.
+   * Autopilot and Intelligence keep "Do this next".
+   */
+  eyebrow?: string;
 }) {
   const kind = nextStepKind(step);
   const leavesHouze = stepLeavesAthleteHouze(step);
+  const firstAction = eyebrow === "Start here";
   const doneWhen =
     action?.expectedOutcome?.trim() ||
-    (step.blocking
-      ? "This is complete when the required review or missing input is finished."
-      : "This is complete when you have done the action and saved it. Copying a draft is not sending a message.");
+    (firstAction
+      ? "This is complete when this step is saved. Nothing is sent to a coach."
+      : step.blocking
+        ? "This is complete when the required review or missing input is finished."
+        : "This is complete when you have done the action and saved it. Copying a draft is not sending a message.");
 
   return (
     <GlassPanel
       className="space-y-4 border border-gold/30 bg-gold/5 p-4 sm:p-6"
       data-next-step-id={step.id}
       data-next-step-tier={step.tier}
-      data-next-step-kind={kind}
+      data-next-step-kind={firstAction ? "missing_inputs" : kind}
       data-autopilot-action-id={action?.id ?? step.autopilotActionId ?? undefined}
       data-autopilot-action-status={action?.status}
       data-autopilot-action-key={action?.actionKey}
     >
       <div className="space-y-2">
         <p className="font-hud text-[10px] uppercase tracking-[0.2em] text-gold">
-          Do this next
+          {eyebrow}
         </p>
+        {eyebrow === "Start here" ? (
+          <p className="max-w-2xl text-sm leading-relaxed text-white/80">
+            This is the only step. Finish it, then come back. Home will show the next saved action.
+          </p>
+        ) : null}
         <p className="font-hud text-[10px] uppercase tracking-[0.18em] text-electric">
-          {NEXT_STEP_KIND_LABELS[kind]}
+          {firstAction ? "Missing inputs" : NEXT_STEP_KIND_LABELS[kind]}
         </p>
         {/*
           An outbound task's own card carries the product, task, reason, and
@@ -115,6 +129,7 @@ export function NextStepCard({
           <Link
             href={step.href}
             prefetch={false}
+            data-primary-action="true"
             className="inline-flex min-h-11 items-center rounded-sm border border-gold/50 bg-gold/20 px-5 py-2.5 font-hud text-xs uppercase tracking-wider text-gold transition hover:bg-gold/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
           >
             {step.ctaLabel}

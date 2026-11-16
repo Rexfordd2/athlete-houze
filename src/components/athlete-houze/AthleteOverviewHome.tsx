@@ -20,6 +20,11 @@ interface AthleteOverviewHomeProps {
   /** Whether this viewer may write for this athlete. */
   canWrite: boolean;
   canReview?: boolean;
+  /**
+   * True only before a board, saved action, case, or reviewer exists.
+   * The weekly queue stays visible on every return visit.
+   */
+  singleFirstAction?: boolean;
 }
 
 /**
@@ -34,6 +39,7 @@ export function AthleteOverviewHome({
   serviceCase = null,
   canWrite,
   canReview = false,
+  singleFirstAction = false,
 }: AthleteOverviewHomeProps) {
   /*
    * The case page is not in the tool menu, and blocking recruiting work can
@@ -93,6 +99,7 @@ export function AthleteOverviewHome({
           action={nextStepAction}
           canWrite={canWrite}
           canReview={canReview}
+          eyebrow={singleFirstAction ? "Start here" : "Do this next"}
         />
       ) : (
         <AthleteSurfaceState
@@ -110,7 +117,7 @@ export function AthleteOverviewHome({
         </AthleteSurfaceState>
       )}
 
-      {alsoQueued.length > 0 ? (
+      {alsoQueued.length > 0 && !singleFirstAction ? (
         <section aria-labelledby="home-queued-heading" className="space-y-2">
           <h2
             id="home-queued-heading"
