@@ -1,6 +1,6 @@
 # Founding Athlete Proof Sprint runbook
 
-Field sale and first-customer fulfillment: [revenue-execution](./revenue-execution/README.md). That pack holds the game-day process, the words to say, the one-page checklist, and the paper case file. This runbook stays the procedure for the case itself. Do not take payment until you can keep the 72-hour window.
+Field sale: [revenue-execution](./revenue-execution/README.md) holds the game-day process and the words to say. This runbook is the authority for intake, consent, payment, the 72-hour clock, and delivery. A paper note can reserve a consultation. It cannot replace a saved record, a ledger entry, or Mark delivered. Do not take payment until you can keep the 72-hour window and this procedure can record the case.
 
 ## Launch contract
 

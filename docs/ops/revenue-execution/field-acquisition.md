@@ -31,7 +31,7 @@ A parent must start, pay for, and attend the paid service when the athlete is 13
 5. When they ask what comes next, explain the $149 sprint with the offer card. For a minor, have that conversation with the parent.
 6. If they want a consultation, collect only the initiator’s contact: the parent or guardian, or the adult athlete. Agree on a time, a place, and who will be in the room. Tell them payment is in person at that appointment, after you confirm age and, for a minor, the guardian. You will not text a card link.
 7. Repeat the boundary before you leave: Athlete Houze organizes proof and a plan. It does not guarantee a recruiting result.
-8. That night, send the reservation message from the operator inbox. If you cannot send email, confirm the time in person before you part and note that on the manual case file.
+8. That night, send the reservation message from the operator inbox. If you cannot send email, confirm the time in person before you part and write it on the reservation note. That note holds the appointment. It does not open a paid case.
 
 ## What you write down at the event
 
@@ -51,9 +51,9 @@ Do not write a child’s phone, email, social handle, home address, school ID, f
 
 ## At the consultation
 
-Follow the fulfillment checklist in order. The clock does not start when they say yes on the sideline. It starts only after the last of these is true: the scan is saved on the athlete record, current privacy and terms are acknowledged by the right person, the full $149 is recorded, and you accept the case into a window you can keep.
+Follow the fulfillment checklist in order. The clock does not start when they say yes on the sideline. It starts only after the case board shows the last of these already saved: intake, consent, full payment on the case ledger, and your acceptance. The [Proof Sprint runbook](../founding-athlete-proof-sprint-runbook.md) is the authority for those four.
 
-If the account, the saved scan, or the case board cannot be written that day, finish [manual-case-file.md](./manual-case-file.md) before you take the money. Take the money only when you can still deliver the six items by hand inside 72 hours.
+If private account saving fails, or the operator board will not open, the visit stays a consultation reservation. Write the appointment on the [reservation note](./manual-case-file.md). Do not collect the $149, do not start the 72-hour clock, and do not hand the family a paid sprint. Offer a later time when saving and the board can both be used.
 
 ## After the event
 

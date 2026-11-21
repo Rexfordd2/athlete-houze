@@ -92,7 +92,7 @@ Within 72 hours after the last of these is done: intake saved, current privacy a
 A scholarship, a roster spot, a coach contacting you, an NIL deal, athletic improvement, or income. Additional consulting is $65 an hour and is not part of the $149 or the 20-minute review.
 
 **How you pay**  
-At the consultation, after the age check. Cash, or a card on the reader the founder brings. You get a receipt number from the founder’s receipt book. You never type a card into Athlete Houze.
+At the consultation, after the age check, and only once the case can record the payment. Cash, or a card on the reader the founder brings. You get a receipt number from the founder’s receipt book, and that same number is entered on the case. You never type a card into Athlete Houze. If the account cannot be saved or the case board will not open, the visit stays a reservation and no payment is taken.
 
 ---
 
@@ -180,7 +180,7 @@ The review is [day, time, place or call]. Draft messages stay drafts. Athlete Ho
 [Your name]  
 Athlete Houze
 
-Send this only after the case board shows the clock started, or after the manual case file shows all four start conditions with times. Do not invent a due time.
+Send this only after the case board shows the clock started. A reservation note is not enough. Do not invent a due time.
 
 ### 5. Delivery note
 
@@ -188,7 +188,7 @@ Send this only after the case board shows the clock started, or after the manual
 
 Hi [first name],
 
-The six Proof Sprint items are ready. Please open them from the signed-in Athlete Houze account, or take the paper copies we agreed on if the account save could not be finished.
+The six Proof Sprint items are ready on your signed-in Athlete Houze account. Please open them there.
 
 - Athlete Graph
 - FitMap and shortlist, with unverified schools labeled

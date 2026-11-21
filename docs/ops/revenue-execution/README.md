@@ -12,7 +12,7 @@ Use this pack to acquire and fulfill one paying family with the service that is 
 | [field-acquisition.md](./field-acquisition.md) | Game-day and training-event process |
 | [sales-materials.md](./sales-materials.md) | Pitches, offer explanation, reservation and follow-up messages |
 | [fulfillment-checklist.md](./fulfillment-checklist.md) | One-page checklist for one customer |
-| [manual-case-file.md](./manual-case-file.md) | Auditable paper record when a step cannot be written in the app |
+| [manual-case-file.md](./manual-case-file.md) | Reservation note. It does not start or deliver a paid case |
 
 The earlier unpaid discovery scripts in [founding-athlete-pilot](../founding-athlete-pilot/README.md) are not the sales script. The public price is $149, paid in person.
 
@@ -32,7 +32,9 @@ Confirmed on the live site in this check. No account was signed in. No credentia
 
 The app already encodes the commercial rules: football only, ages 13–17 require a linked guardian who saved the current privacy and terms, under 13 is refused, a free scan does not open a case, payment is an append-only in-person ledger, and delivery is refused until the six deliverables are approved, the review is held, and a paid case is paid in full.
 
-Vanta, GameSpeed, and NIL Roster are not part of this delivery. The runbook already says they are not required. A missing saved Athlete Graph or FitMap is handled with a manual evidence note that says what was checked.
+Vanta, GameSpeed, and NIL Roster are not part of this delivery. The runbook already says they are not required. On an open case, a missing saved Athlete Graph or FitMap is handled with an in-app manual evidence note that says what was checked. That note does not replace saved intake, saved consent, the payment ledger, or Mark delivered.
+
+If private saving fails, or the operator board will not open, the family may still have a consultation on the calendar. That failure does not create a paid case and does not start the 72-hour clock. Do not collect the $149 until the case can record it.
 
 ## What this pack does not prove
 
@@ -52,8 +54,9 @@ These were not exercised, and they are not claimed as operational:
 2. Work the event with [field-acquisition.md](./field-acquisition.md). Talk to a parent or an adult athlete. Do not collect information from anyone under 13.
 3. Reserve the consultation only after you can personally finish the sprint inside 72 hours of the last start condition.
 4. At the consultation, walk [fulfillment-checklist.md](./fulfillment-checklist.md).
-5. Write the case in `/dashboard/proof-sprint-cases` when that board unlocks. Where a save or approval cannot be written, fill [manual-case-file.md](./manual-case-file.md) the same day and copy the facts into the app when it accepts them.
-6. Collect $149 only in person, only after the age and guardian checks, and only into your own receipt book. Then record the same amount, date, method, and receipt number on the case. Never write a card number.
+5. At the consultation, save the scan and the current privacy and terms on the athlete record, then open the case in `/dashboard/proof-sprint-cases`.
+6. If saving or the operator board fails, keep the [reservation note](./manual-case-file.md) and do not take payment. Fulfillment waits until the runbook can be followed on the case.
+7. When the case is open and eligibility is confirmed, collect $149 in person. Write the receipt book and the case ledger in the same sitting. Never write a card number. Then deliver through the runbook.
 
 ## Blockers
 
@@ -64,8 +67,8 @@ Nothing in the software has to change before the first in-person sale. These sti
 - Choose one event and one 72-hour window you will actually keep.
 - Carry the receipt book and the in-person method you already use (cash, or the card reader you control).
 - Read the operator inbox the public reservation button already uses, and answer the parent or adult athlete from it.
-- At the consultation, sign in and open the case board. If the unlock fails, keep the manual case file and do not describe the app ledger as updated.
-- Produce the six deliverables and hold the 20-minute review inside the window. A second pass checks the shortlist, the wording, and the parent summary before you mark delivered.
+- At the consultation, sign in and open the case board before any money changes hands. If the unlock or the private save fails, the appointment stays a reservation.
+- After the case clock has started, produce the six deliverables and hold the 20-minute review inside the window. A second pass checks the shortlist, the wording, and the parent summary before you mark delivered on the case.
 
 ### Deferrable — do not do these to get the first customer
 
@@ -77,3 +80,7 @@ Nothing in the software has to change before the first in-person sale. These sti
 - A scheduling product. Confirm the time by email or in person.
 - A new production deploy. The current worker is already serving the offer. Do not ship a worker to make this pack live.
 - Public testimonials or case studies.
+
+## Operating priority
+
+The pack is the sales motion. In this order: work a football event, book parent and adult-athlete consultations, collect the first $149 only when the case can record it, then deliver through the runbook. Do not open a new product, a checkout, or NIL Roster authenticated acceptance to do that.
