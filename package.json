@@ -54,6 +54,8 @@
     "upload:sites": "tsx scripts/upload-sites.ts",
     "smoke:staged-worker": "tsx scripts/smoke-staged-worker.ts",
     "promote:sites": "tsx scripts/promote-sites.ts",
+    "status:sites": "tsx scripts/live-worker-version.ts",
+    "assert:release-sha": "tsx scripts/assert-approved-release.ts",
     "build:sites:preview": "tsx scripts/run-with-preview-env.ts -- tsx scripts/build-sites-preview.ts",
     "predeploy:preview": "tsx scripts/run-with-preview-env.ts -- tsx scripts/predeploy-preview-check.ts",
     "deploy:sites:preview": "tsx scripts/run-with-preview-env.ts -- tsx scripts/deploy-sites-preview.ts",

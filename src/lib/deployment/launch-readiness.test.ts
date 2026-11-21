@@ -52,7 +52,7 @@ describe("production deploy workflow", () => {
       workflow.jobs.some((job) => job.stepNames.length > 0),
       "at least one job must have executable steps",
     ).toBe(true);
-    expect(workflow.stepNames).toContain("Guard production dispatch to main");
+    expect(workflow.stepNames).toContain("Guard production dispatch to the approved main commit");
     expect(deploySource).toContain("Production dispatch is only allowed from main");
     expect(deploySource).toContain("npm run smoke:staged-worker");
     expect(releaseGate).toContain("health.dbReachable");
@@ -68,6 +68,8 @@ describe("production deploy workflow", () => {
     expect(triggerBlock).toContain("workflow_dispatch:");
     expect(triggerBlock).toContain("promote:");
     expect(triggerBlock).toContain("default: false");
+    expect(triggerBlock).toMatch(/approved_release_sha:[\s\S]*?required: true/);
+    expect(triggerBlock).toContain("confirmed_rollback_version_id:");
     expect(triggerBlock).not.toMatch(/\n\s*push:/);
     expect(triggerBlock).not.toMatch(/\n\s*pull_request:/);
     expect(normalized).toContain(
@@ -75,37 +77,54 @@ describe("production deploy workflow", () => {
     );
 
     const guard = normalized.match(
-      /- name: Guard production dispatch to main\n        shell: bash\n        run: \|\n([\s\S]*?)(?=\n      - name:)/,
+      /- name: Guard production dispatch to the approved main commit\n        shell: bash\n        run: \|\n([\s\S]*?)(?=\n      - name:)/,
     )?.[1];
     expect(guard).toBeDefined();
-    expect(normalized.indexOf("Guard production dispatch to main")).toBeLessThan(
+    expect(normalized.indexOf("Guard production dispatch to the approved main commit")).toBeLessThan(
       normalized.indexOf("Build the Cloudflare package"),
     );
     expect(guard).toContain('[ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ]');
     expect(guard).toContain('[ "${GITHUB_REF}" != "refs/heads/main" ]');
 
-    const cases = [
-      ["workflow_dispatch", "refs/heads/main", 0],
-      ["workflow_dispatch", "refs/heads/feature", 1],
-      ["workflow_dispatch", "refs/tags/main", 1],
-      ["push", "refs/heads/main", 1],
-      ["pull_request", "refs/heads/main", 1],
-    ] as const;
+    const approved = "a".repeat(40);
+    const live = "737c3246-0884-45f5-8bbf-227224db223f";
+    const cases: ReadonlyArray<GuardCase> = [
+      { event: "workflow_dispatch", ref: "refs/heads/main", sha: approved, approved, expected: 0 },
+      { event: "workflow_dispatch", ref: "refs/heads/feature", sha: approved, approved, expected: 1 },
+      { event: "workflow_dispatch", ref: "refs/tags/main", sha: approved, approved, expected: 1 },
+      { event: "push", ref: "refs/heads/main", sha: approved, approved, expected: 1 },
+      { event: "pull_request", ref: "refs/heads/main", sha: approved, approved, expected: 1 },
+      { event: "workflow_dispatch", ref: "refs/heads/main", sha: "b".repeat(40), approved, expected: 1 },
+      { event: "workflow_dispatch", ref: "refs/heads/main", sha: approved, approved: "aaaaaaa", expected: 1 },
+      { event: "workflow_dispatch", ref: "refs/heads/main", sha: approved, approved: "", expected: 1 },
+      { event: "workflow_dispatch", ref: "refs/heads/main", sha: approved, approved, promote: "true", expected: 1 },
+      { event: "workflow_dispatch", ref: "refs/heads/main", sha: approved, approved, promote: "true", rollback: "737c3246", expected: 1 },
+      { event: "workflow_dispatch", ref: "refs/heads/main", sha: approved, approved, promote: "true", rollback: live, expected: 0 },
+      { event: "workflow_dispatch", ref: "refs/heads/main", sha: approved, approved, promote: "false", expected: 0 },
+    ];
     if (bashGuardCanRun()) {
-      for (const [event, ref, expectedStatus] of cases) {
+      for (const c of cases) {
         const result = spawnSync("bash", ["-c", guard!], {
-          env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_REF: ref },
+          env: {
+            ...process.env,
+            GITHUB_EVENT_NAME: c.event,
+            GITHUB_REF: c.ref,
+            GITHUB_SHA: c.sha,
+            APPROVED_RELEASE_SHA: c.approved,
+            PROMOTE_REQUESTED: c.promote ?? "false",
+            CONFIRMED_ROLLBACK_VERSION_ID: c.rollback ?? "",
+          },
           encoding: "utf8",
         });
-        expect(result.status, event + " " + ref + ": " + result.stderr).toBe(expectedStatus);
+        expect(result.status, JSON.stringify(c) + ": " + result.stdout).toBe(c.expected);
       }
       return;
     }
 
-    // Windows machines without a working bash still execute the same two
+    // Windows machines without a working bash still execute the same
     // comparisons. Linux CI keeps the spawn above.
-    for (const [event, ref, expectedStatus] of cases) {
-      expect(dispatchGuardStatus(event, ref), `${event} ${ref}`).toBe(expectedStatus);
+    for (const c of cases) {
+      expect(dispatchGuardStatus(c), JSON.stringify(c)).toBe(c.expected);
     }
   });
 
@@ -135,7 +154,12 @@ describe("production deploy workflow", () => {
     expect(uploadAt).toBeLessThan(smokeAt);
     expect(smokeAt).toBeLessThan(promoteAt);
     expect(deploySource).toContain("if: inputs.promote == true");
-    expect(deploySource).toContain("e8bb470e-8508-4d1e-a745-e7f096432f00");
+    expect(deploySource).not.toContain("KNOWN_GOOD_WORKER_VERSION_ID");
+    const assertAt = deploySource.indexOf("npm run assert:release-sha");
+    const statusAt = deploySource.indexOf("npm run status:sites");
+    expect(assertAt).toBeGreaterThan(-1);
+    expect(assertAt).toBeLessThan(statusAt);
+    expect(statusAt).toBeLessThan(deploySource.indexOf("npm run build:sites"));
   });
 });
 
@@ -146,10 +170,24 @@ function bashGuardCanRun(): boolean {
   return !/execvpe\(\/bin\/bash\)|WSL/i.test(probe.stderr ?? "");
 }
 
+type GuardCase = {
+  event: string;
+  ref: string;
+  sha: string;
+  approved: string;
+  promote?: string;
+  rollback?: string;
+  expected: number;
+};
+
 /** Same decisions as the production dispatch guard, without a shell. */
-function dispatchGuardStatus(event: string, ref: string): number {
-  if (event !== "workflow_dispatch") return 1;
-  if (ref !== "refs/heads/main") return 1;
+function dispatchGuardStatus(c: GuardCase): number {
+  if (c.event !== "workflow_dispatch") return 1;
+  if (c.ref !== "refs/heads/main") return 1;
+  if (!/^[0-9a-f]{40}$/.test(c.approved)) return 1;
+  if (c.approved !== c.sha) return 1;
+  const versionId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  if (c.promote === "true" && !versionId.test(c.rollback ?? "")) return 1;
   return 0;
 }
 
