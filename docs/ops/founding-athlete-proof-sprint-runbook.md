@@ -1,5 +1,7 @@
 # Founding Athlete Proof Sprint runbook
 
+Field sale and first-customer fulfillment: [revenue-execution](./revenue-execution/README.md). That pack holds the game-day process, the words to say, the one-page checklist, and the paper case file. This runbook stays the procedure for the case itself. Do not take payment until you can keep the 72-hour window.
+
 ## Launch contract
 
 - Free entry: Athlete Opportunity Scan, 3–5 minutes.
