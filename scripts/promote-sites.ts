@@ -1,24 +1,22 @@
 #!/usr/bin/env tsx
 /**
  * Send an already-smoked Worker version to 100% of production traffic.
- * A failed post-promotion smoke restores the previous version. It does not
- * roll back the database.
+ * The rollback target is the live version, which must equal
+ * CONFIRMED_ROLLBACK_VERSION_ID. A failed post-promotion smoke restores it.
+ * It does not roll back the database.
  */
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { OPEN_NEXT_DIR } from "@/lib/deployment/artifact-guard";
 import {
-  KNOWN_GOOD_WORKER_VERSION_ID,
+  assertApprovedReleaseSha,
   assertPromotionAllowed,
   rollbackVersionId,
 } from "@/lib/deployment/worker-promotion";
+import { readLiveWorkerVersions } from "./cloudflare-deployment-status";
 
 const VERSION_FILE = path.join(process.cwd(), OPEN_NEXT_DIR, "worker-version.json");
-
-type DeploymentStatus = {
-  versions?: Array<{ version_id?: string; percentage?: number }>;
-};
 
 function run(args: string[]) {
   console.log(`\n> npx ${args.join(" ")}`);
@@ -29,21 +27,6 @@ function run(args: string[]) {
   });
   if (result.status !== 0) {
     throw new Error(`${args.join(" ")} exited ${result.status ?? 1}`);
-  }
-}
-
-function currentProductionVersion(): string | undefined {
-  const result = spawnSync(
-    "npx",
-    ["wrangler", "deployments", "status", "--name", "athlete-houze", "--json"],
-    { encoding: "utf8", shell: process.platform === "win32", env: process.env },
-  );
-  if (result.status !== 0) return undefined;
-  try {
-    const status = JSON.parse(result.stdout) as DeploymentStatus;
-    return status.versions?.find((version) => version.percentage === 100)?.version_id;
-  } catch {
-    return undefined;
   }
 }
 
@@ -59,17 +42,20 @@ function main() {
     versionId: record.versionId,
   });
 
-  const current = currentProductionVersion();
+  assertApprovedReleaseSha({
+    approvedSha: process.env.APPROVED_RELEASE_SHA,
+    checkedOutSha: record.releaseSha,
+  });
+
   const rollbackTo = rollbackVersionId({
-    currentVersionId: current,
-    knownGoodVersionId: KNOWN_GOOD_WORKER_VERSION_ID,
+    live: readLiveWorkerVersions(),
+    confirmedVersionId: process.env.CONFIRMED_ROLLBACK_VERSION_ID,
   });
   if (rollbackTo === record.versionId) {
     console.log(`Version ${record.versionId} already receives production traffic.`);
     return;
   }
-  console.log(`Rollback target remains ${rollbackTo}`);
-  console.log(`Known-good incident version ${KNOWN_GOOD_WORKER_VERSION_ID}`);
+  console.log(`Rollback target confirmed live: ${rollbackTo}`);
 
   try {
     run([
