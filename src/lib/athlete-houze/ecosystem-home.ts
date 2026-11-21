@@ -115,9 +115,10 @@ export const FIRST_PARTY_APPS: readonly FirstPartyApp[] = [
     summary:
       "Build an athlete profile and portfolio, keep recruiting records organized, and learn how to prepare for NIL opportunities safely.",
     audience: "High school and college athletes and their families",
-    url: "https://athlete-ledger-beta.vercel.app/",
+    url: "https://athlete-ledger.vercel.app/",
     availability: "Beta",
-    availabilityEvidence: "Beta deployment; a free account is required to open the app.",
+    availabilityEvidence:
+      "Public homepage verified on 2026-11-21; the app needs a free account, and account workflows have not been independently verified.",
     sharedEvidence: "Profile, portfolio, and recruiting-interest updates.",
   },
   {
@@ -129,7 +130,7 @@ export const FIRST_PARTY_APPS: readonly FirstPartyApp[] = [
     audience: "Schools, athletic departments, collectives, and advisors",
     url: "https://nilbase.io/demo",
     availability: "Demo",
-    availabilityEvidence: "Demo environment labeled “Illustrative data only.”",
+    availabilityEvidence: "Public demo labeled “Simulated demo — no real deals or official approvals.”",
     sharedEvidence: "No athlete data is exchanged with Athlete Houze yet.",
   },
 ] as const;

@@ -192,3 +192,14 @@ npx wrangler secret put DATABASE_URL --config wrangler.preview.jsonc
 - Do **not** run `npm run deploy:sites` when intending preview.
 - Do **not** upload `tools/` or contact-lake outputs to Cloudflare.
 - Do **not** treat preview workers.dev as a public youth product surface.
+
+---
+
+## Status check — 2026-11-21
+
+- `https://beta.athletehouze.com/api/healthz` answers healthy with `releaseSha` `13e4a6569e53cae67586374dacc467384ed4d905` (2026-10-04), well behind `main`.
+- A browser opening `https://beta.athletehouze.com/` is redirected through a Clerk development-instance handshake (`?__clerk_handshake=…`) and lands on **HTTP 500 Internal Server Error**. A plain `curl` without the handshake gets 200, so health checks alone do not show the failure.
+- No public Athlete Houze page links to the beta hostname. Companion apps link to `https://athletehouze.com/` only.
+- No code or Cloudflare change was made. Fixing the hostname needs an owner decision with Cloudflare authorization, either:
+  1. retire the preview (see **Preview removal / rollback**) so the custom domain stops serving a broken page, or
+  2. redeploy the preview from a current, accepted commit with working preview Clerk keys.

@@ -64,9 +64,16 @@ describe("first-party ecosystem apps", () => {
       ["Secrets of Athleticism", "https://secrets.athletehouze.com/"],
       ["Vanta", "https://vanta-beta.vercel.app/"],
       ["GameSpeed", "https://gamespeed.vercel.app/"],
-      ["NIL Roster", "https://athlete-ledger-beta.vercel.app/"],
+      ["NIL Roster", "https://athlete-ledger.vercel.app/"],
       ["NIL Base", "https://nilbase.io/demo"],
     ]);
+  });
+
+  it("sends NIL Roster visitors to the canonical deployment without vouching for account workflows", () => {
+    const nilRoster = FIRST_PARTY_APPS.find((app) => app.provider === "nil_roster")!;
+    expect(FIRST_PARTY_APPS.some((app) => app.url.includes("athlete-ledger-beta"))).toBe(false);
+    expect(nilRoster.availability).toBe("Beta");
+    expect(nilRoster.availabilityEvidence).toContain("not been independently verified");
   });
 
   it("features Secrets of Athleticism and keeps every app's evidence for its badge", () => {
