@@ -14,6 +14,10 @@ import {
   type OpportunityLevelFilter,
 } from "@/lib/athlete-houze/football-opportunity-graph";
 import { PUBLIC_COLLEGE_OPPORTUNITIES } from "@/lib/athlete-houze/public-college-opportunities";
+import {
+  agePublicVerificationStatus,
+  publicVerificationClaim,
+} from "./public-verification-age";
 
 export type PublicBoardFootballTypeFilter = "all" | "tackle" | "flag" | "both";
 export type PublicBoardLevelFilter = OpportunityLevelFilter | "all";
@@ -152,7 +156,19 @@ function presentOrUnknown(value: string): string {
  */
 export function toPublicBoardOpportunityCard(
   row: FootballOpportunityPreview,
+  now: Date = new Date(),
 ): PublicBoardOpportunityCard {
+  const effectiveStatus = agePublicVerificationStatus(
+    row.verificationStatus,
+    row.lastVerifiedAt,
+    now,
+  );
+  const verificationClaim = publicVerificationClaim(
+    row.lastVerifiedLabel,
+    row.verificationStatus,
+    effectiveStatus,
+    row.lastVerifiedAt,
+  );
   // "Cautions to check" is only unknown when a row has no notes either — an
   // opportunity with a clean, verified path legitimately has nothing to warn about.
   const unknownFields: string[] = [];
@@ -164,17 +180,15 @@ export function toPublicBoardOpportunityCard(
   if (!row.bestContactPathType.trim()) {
     unknownFields.push(UNKNOWN_FIELD_LABELS.contactPath);
   }
-  if (!row.lastVerifiedLabel.trim()) {
+  if (!verificationClaim.trim()) {
     unknownFields.push(UNKNOWN_FIELD_LABELS.lastVerified);
   }
 
-  const verificationMeta = VERIFICATION_STATUS_LABELS[row.verificationStatus];
+  const verificationMeta = VERIFICATION_STATUS_LABELS[effectiveStatus];
   const fitParts = [
     row.notes.trim() || null,
     row.contactType.trim() ? `Contact path: ${row.contactType.trim()}` : null,
-    row.lastVerifiedLabel.trim()
-      ? `Source check: ${row.lastVerifiedLabel.trim()}`
-      : null,
+    verificationClaim.trim() ? `Source check: ${verificationClaim.trim()}` : null,
   ].filter(Boolean);
 
   const locationLabel =
@@ -193,15 +207,16 @@ export function toPublicBoardOpportunityCard(
     sourceUrl: row.sourceUrl.trim() || null,
     notes: presentOrUnknown(row.notes),
     warnings: row.warnings.trim() || null,
-    nextAction: row.recheckNeeded
-      ? "Recheck the official public source before any individual outreach."
-      : "Open the official public source, then decide if this path belongs on your shortlist.",
+    nextAction:
+      row.recheckNeeded || effectiveStatus === "needs_recheck"
+        ? "Recheck the official public source before any individual outreach."
+        : "Open the official public source, then decide if this path belongs on your shortlist.",
     dataLabel: PUBLIC_BOARD_DATA_LABEL,
     unknownFields,
     fitSummary: fitParts.join(" · ") || PUBLIC_BOARD_UNKNOWN_LABEL,
     divisionLabel: row.divisionLabel?.trim() || null,
     locationLabel,
-    lastVerifiedLabel: row.lastVerifiedLabel.trim() || null,
+    lastVerifiedLabel: verificationClaim.trim() || null,
   };
 }
 
@@ -220,6 +235,7 @@ export function filtersAreDefault(filters: PublicBoardFilters): boolean {
 export function filterPublicBoardOpportunities(
   rows: readonly FootballOpportunityPreview[],
   filters: PublicBoardFilters,
+  now: Date = new Date(),
 ): FootballOpportunityPreview[] {
   return rows.filter((row) => {
     if (filters.level !== "all" && row.opportunityLevel !== filters.level) {
@@ -233,7 +249,8 @@ export function filterPublicBoardOpportunities(
     }
     if (
       filters.verification !== "all" &&
-      row.verificationStatus !== filters.verification
+      agePublicVerificationStatus(row.verificationStatus, row.lastVerifiedAt, now) !==
+        filters.verification
     ) {
       return false;
     }
@@ -264,8 +281,9 @@ export function getPublicBoardCatalog(): FootballOpportunityPreview[] {
 export function buildPublicBoardCards(
   filters: PublicBoardFilters,
   catalog: readonly FootballOpportunityPreview[] = getPublicBoardCatalog(),
+  now: Date = new Date(),
 ): PublicBoardOpportunityCard[] {
-  return filterPublicBoardOpportunities(catalog, filters).map(
-    toPublicBoardOpportunityCard,
+  return filterPublicBoardOpportunities(catalog, filters, now).map((row) =>
+    toPublicBoardOpportunityCard(row, now),
   );
 }

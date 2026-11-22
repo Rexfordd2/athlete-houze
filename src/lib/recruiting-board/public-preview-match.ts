@@ -2,9 +2,11 @@
  * Deterministic public preview matcher.
  *
  * Matches a public intake against the re-checked college registry projection.
- * Same input always produces the same output: no randomness, no clock, no
- * network, no database, no engine call. Nothing is invented — every target is a
- * real program with an official public source URL and a recorded check date.
+ * Same input always produces the same ranked targets: no randomness, no network,
+ * no database, no engine call. Nothing is invented — every target is a real
+ * program with an official public source URL and a recorded check date.
+ * Ranking ignores the clock. The verification sentence uses the contact
+ * policy windows so a stored "verified current" claim cannot outlive its date.
  *
  * This is the normal production outcome for the signed-out preview. An optional
  * external engine may still exist for authenticated builds; when it is
@@ -24,6 +26,10 @@ import {
   PUBLIC_MATCHER_DATA_SOURCE_LABEL,
   type OperatorSourceMode,
 } from "./source-mode";
+import {
+  agePublicVerificationStatus,
+  publicVerificationClaim,
+} from "./public-verification-age";
 
 /** Initial ranked set shown after intake — best matches first. */
 export const PUBLIC_PREVIEW_TARGET_LIMIT = 25;
@@ -240,7 +246,11 @@ function buildWhyItMayFit(
     : sentence;
 }
 
-function buildStillUnknown(row: FootballOpportunityPreview, position: string): string {
+function buildStillUnknown(
+  row: FootballOpportunityPreview,
+  position: string,
+  now: Date,
+): string {
   const unknowns: string[] = [];
   unknowns.push(
     position
@@ -252,7 +262,12 @@ function buildStillUnknown(row: FootballOpportunityPreview, position: string): s
   if (row.bestContactPathType !== "recruiting_questionnaire") {
     unknowns.push("which staff member handles recruiting in your region");
   }
-  if (row.recheckNeeded) {
+  const effective = agePublicVerificationStatus(
+    row.verificationStatus,
+    row.lastVerifiedAt,
+    now,
+  );
+  if (row.recheckNeeded || effective === "needs_recheck") {
     unknowns.push("whether the published contact path is still current");
   }
   return `Information needed: ${unknowns.join("; ")}.`;
@@ -262,13 +277,24 @@ function buildCaution(
   row: FootballOpportunityPreview,
   matchedState: boolean,
   statesSelected: boolean,
+  now: Date,
 ): string | null {
   const cautions: string[] = [];
   if (statesSelected && !matchedState) {
     cautions.push("Outside your selected regions — kept as a level match only.");
   }
-  if (row.recheckNeeded) {
-    cautions.push("Published contact path may need a fresh check before you rely on it.");
+  const effective = agePublicVerificationStatus(
+    row.verificationStatus,
+    row.lastVerifiedAt,
+    now,
+  );
+  if (row.recheckNeeded || effective === "needs_recheck") {
+    const checked = row.lastVerifiedAt.trim();
+    cautions.push(
+      checked
+        ? `Source checked ${checked}. Recheck the official page before relying on this path.`
+        : "Published contact path may need a fresh check before you rely on it.",
+    );
   }
   if (row.confidenceLabel === "low") {
     cautions.push("Source confidence is lower than other programs in this set.");
@@ -302,6 +328,7 @@ function compareScored(
 export function buildPublicPreview(
   intake: PublicPreviewIntake,
   catalog: readonly FootballOpportunityPreview[] = PUBLIC_COLLEGE_OPPORTUNITIES,
+  now: Date = new Date(),
 ): PublicPreviewResult {
   const desiredLevels = normalizeList(intake.desiredLevels);
   const states = normalizeList(intake.statesRegions).map((s) => s.toUpperCase());
@@ -379,11 +406,16 @@ export function buildPublicPreview(
         fitTier: tier,
         fitTierLabel: FIT_TIER_LABELS[tier],
         whyItMayFit: buildWhyItMayFit(row, level, state, position),
-        caution: buildCaution(row, state, states.length > 0),
-        stillUnknown: buildStillUnknown(row, position),
+        caution: buildCaution(row, state, states.length > 0, now),
+        stillUnknown: buildStillUnknown(row, position, now),
         nextAction: buildNextAction(row),
         contactPathLabel: row.contactType,
-        verificationLabel: row.lastVerifiedLabel,
+        verificationLabel: publicVerificationClaim(
+          row.lastVerifiedLabel,
+          row.verificationStatus,
+          agePublicVerificationStatus(row.verificationStatus, row.lastVerifiedAt, now),
+          row.lastVerifiedAt,
+        ),
         sourceUrl: row.sourceUrl,
         sourceCheckedAt: row.lastVerifiedAt,
         dataStatusLabel: PUBLIC_PREVIEW_DATA_SOURCE_LABEL,
