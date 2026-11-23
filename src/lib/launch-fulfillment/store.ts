@@ -7,6 +7,7 @@ import { athletes, foundingAthletePackages } from "@/db/schema";
 import { DEMO_ATHLETE_ID } from "@/lib/constants";
 import { withSchemaReadiness } from "@/lib/db/schema-readiness";
 import { PROOF_SPRINT } from "@/lib/launch/offer";
+import { sqlExclusionAthleteId } from "./operator-athlete-search";
 import {
   casePaymentSummary,
   createInitialCaseState,
@@ -385,6 +386,8 @@ export async function searchAthletesForOperator(
   if (term.length < 2) return [];
   return withSchemaReadiness(async () => {
     const db = getDb();
+    const exclusionId = sqlExclusionAthleteId(DEMO_ATHLETE_ID);
+    const nameMatch = ilike(athletes.displayName, `%${term}%`);
     const rows = await db
       .select({
         athleteId: athletes.id,
@@ -395,7 +398,7 @@ export async function searchAthletesForOperator(
         primarySport: athletes.primarySport,
       })
       .from(athletes)
-      .where(and(ilike(athletes.displayName, `%${term}%`), ne(athletes.id, DEMO_ATHLETE_ID)))
+      .where(exclusionId ? and(nameMatch, ne(athletes.id, exclusionId)) : nameMatch)
       .orderBy(athletes.displayName)
       .limit(10);
     return rows;
