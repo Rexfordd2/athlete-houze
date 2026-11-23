@@ -9,7 +9,7 @@ import {
   requireAthleteWriteAccess,
   requireAuthenticatedOperator,
 } from "@/lib/auth/athlete-authorization";
-import { redactProductionError } from "@/lib/dev/mvp-guards";
+import { operatorClientError } from "@/lib/launch-fulfillment/operator-client-error";
 import {
   checkProofSprintEligibility,
   loadCaseEvidence,
@@ -87,7 +87,7 @@ function failure(err: unknown, fallback: string): { success: false; error: strin
   if (err instanceof ProofSprintCaseConflictError || err instanceof ProofSprintReceiptReferenceError) {
     return { success: false, error: err.message };
   }
-  return { success: false, error: redactProductionError(err, fallback) };
+  return { success: false, error: operatorClientError(err, fallback) };
 }
 
 /** Normalized references on payment and refund entries this write adds. */
