@@ -1186,14 +1186,14 @@ test.describe.serial("Proof Sprint offline service journey", () => {
           ["coach", coach],
           ["public", visitor],
         ]);
-        await recordPayment(page, A, { amount: "150.00", method: "Cash", reference: `PS-${REF}-A1` });
+        await recordPayment(page, A, { amount: "149.00", method: "Cash", reference: `PS-${REF}-A1` });
       }
       const paid = await stateFor(A);
       expect(paid.payments, "A has one receipt").toHaveLength(1);
       expect(paid.operatorAcceptedAt, "A was accepted before payment").toBeTruthy();
       expect(ms(paid.operatorAcceptedAt)).toBeLessThan(ms(paid.payments[0]!.recordedAt));
       const entry = paid.payments[0]!;
-      expect(entry).toMatchObject({ kind: "payment", amountCents: 15_000, method: "cash", reference: `PS-${REF}-A1` });
+      expect(entry).toMatchObject({ kind: "payment", amountCents: 14_900, method: "cash", reference: `PS-${REF}-A1` });
       expect(entry.recordedBy, "the operator identity is on the receipt").toBeTruthy();
       expect(JSON.stringify(paid.payments)).not.toMatch(/\d{13,}/);
       expect((await caseFor(A))!.row.payment_status).toBe("paid_offline");
@@ -1213,7 +1213,7 @@ test.describe.serial("Proof Sprint offline service journey", () => {
       await sprintLink.click();
       await guardian.page.waitForURL(/\/dashboard\/proof-sprint$/);
       await expect(guardian.page.locator("[data-athlete-id]").first()).toHaveAttribute("data-athlete-id", A);
-      await expect(guardian.page.locator("[data-family-payment]")).toContainText("Paid in person: $150.00");
+      await expect(guardian.page.locator("[data-family-payment]")).toContainText("Paid in person: $149.00");
       await expect(guardian.page.locator("[data-family-payment]")).toContainText("Team training facility");
       await expect(guardian.page.getByText(/Clock started .* due /)).toBeVisible();
       const request = guardian.page.getByRole("button", { name: "Request the 20-minute review" });
@@ -1357,12 +1357,12 @@ test.describe.serial("Proof Sprint offline service journey", () => {
       ).toHaveCount(1);
 
       if (!anyEntry(await stateFor(B), `PS-${REF}-B3`)) {
-        await fillPayment(paymentForm(page, B), { amount: "100", method: "Cash", reference: `PS-${REF}-A1` });
+        await fillPayment(paymentForm(page, B), { amount: "99", method: "Cash", reference: `PS-${REF}-A1` });
         await expectRefusal(page, paymentForm(page, B), B, "a receipt number cannot be counted twice", () =>
           paymentForm(page, B).getByRole("button", { name: "Record in-person payment" }).click(),
         /already recorded/i);
 
-        await recordPayment(page, B, { amount: "100", method: "Cash", reference: `PS-${REF}-B3` });
+        await recordPayment(page, B, { amount: "99", method: "Cash", reference: `PS-${REF}-B3` });
         expect((await caseFor(B))!.row.payment_status).toBe("paid_offline");
       }
       if (!(await stateFor(B)).operatorAcceptedAt) {
@@ -1377,7 +1377,7 @@ test.describe.serial("Proof Sprint offline service journey", () => {
         await card.getByText("Record a refund").click();
         const refund = card.locator('[data-operator-action="record-refund"]');
         await waitForReactHydration(refund);
-        await refund.getByLabel("Amount refunded (USD)").fill("150");
+        await refund.getByLabel("Amount refunded (USD)").fill("149");
         await refund.getByLabel("Date refunded").fill(todayUtc());
         await refund.getByLabel("How it was returned").selectOption({ label: "Cash" });
         await refund.getByLabel("Refund receipt or reference").fill(`PS-${REF}-BR1`);
@@ -1552,12 +1552,12 @@ test.describe.serial("Proof Sprint offline service journey", () => {
       const b = (await caseFor(ids.B))!;
       const c = (await caseFor(ids.C))!;
       expect(a.row.payment_status, "A is paid in full in person").toBe("paid_offline");
-      expect(a.state.payments.map((item) => [item.kind, item.amountCents])).toEqual([["payment", 15_000]]);
+      expect(a.state.payments.map((item) => [item.kind, item.amountCents])).toEqual([["payment", 14_900]]);
       expect(a.state.deliveredAt && ms(a.state.deliveredAt) <= ms(a.state.dueAt), "A was delivered on time").toBe(true);
       expect(b.row.payment_status, "B is refunded, not paid").toBe("refunded");
       const bActive = b.state.payments.filter((item) => item.kind !== "void" && !voidedIds(b.state).has(item.id));
-      expect(bActive.filter((item) => item.kind === "payment").reduce((sum, item) => sum + item.amountCents, 0)).toBe(15_000);
-      expect(bActive.filter((item) => item.kind === "refund").reduce((sum, item) => sum + item.amountCents, 0)).toBe(15_000);
+      expect(bActive.filter((item) => item.kind === "payment").reduce((sum, item) => sum + item.amountCents, 0)).toBe(14_900);
+      expect(bActive.filter((item) => item.kind === "refund").reduce((sum, item) => sum + item.amountCents, 0)).toBe(14_900);
       expect(c.row.payment_status, "C is complimentary and never paid").toBe("comped");
       expect(c.state.payments).toEqual([]);
       expect(c.row.price_cents ?? 0, "a complimentary case carries no price").toBe(0);
@@ -1692,7 +1692,7 @@ test.describe.serial("Proof Sprint offline service journey", () => {
       await expect(back.page.locator("[data-service-status]").first()).toHaveAttribute("data-service-status", "delivered");
       await expect(back.page.getByText("Delivery acknowledgement is recorded.")).toBeVisible();
       await expect(back.page.locator("[data-fourteen-day-plan] input[type=checkbox]").first()).toBeChecked();
-      await expect(back.page.locator("[data-family-payment]")).toContainText("Paid in person: $150.00");
+      await expect(back.page.locator("[data-family-payment]")).toContainText("Paid in person: $149.00");
       expectClean(back, "Family A after sign-in");
     } finally {
       await close(back);
@@ -1709,7 +1709,7 @@ test.describe.serial("Proof Sprint offline service journey", () => {
       const rootB = athleteB.page.locator("[data-lifecycle]").first();
       await expect(rootB).toHaveAttribute("data-athlete-id", ids.B);
       await expect(rootB).toHaveAttribute("data-lifecycle", "refunded");
-      await expect(athleteB.page.locator("[data-family-payment]")).toContainText("Refund of $150.00 recorded.");
+      await expect(athleteB.page.locator("[data-family-payment]")).toContainText("Refund of $149.00 recorded.");
       await expect(athleteB.page.locator('[data-family-action="acknowledge-delivery"]')).toHaveCount(0);
 
       // Message Studio belongs to the athlete's own account and keeps outreach draft-only.
