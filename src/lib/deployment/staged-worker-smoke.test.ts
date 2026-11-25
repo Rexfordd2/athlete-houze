@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assertLaunchRoutes, type FetchedRoute } from "./staged-worker-smoke";
-import {
-  KNOWN_GOOD_WORKER_VERSION_ID,
-  assertPromotionAllowed,
-  rollbackVersionId,
-} from "./worker-promotion";
+import { assertPromotionAllowed } from "./worker-promotion";
 
 const sha = "a".repeat(40);
 
@@ -127,16 +123,5 @@ describe("worker promotion gate", () => {
         versionId,
       }),
     ).not.toThrow();
-  });
-
-  it("rolls back to the live version, then the known-good incident version", () => {
-    expect(
-      rollbackVersionId({
-        currentVersionId: KNOWN_GOOD_WORKER_VERSION_ID,
-      }),
-    ).toBe(KNOWN_GOOD_WORKER_VERSION_ID);
-    expect(rollbackVersionId({ currentVersionId: undefined })).toBe(
-      KNOWN_GOOD_WORKER_VERSION_ID,
-    );
   });
 });

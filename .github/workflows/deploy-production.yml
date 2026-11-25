@@ -3,10 +3,19 @@ name: Deploy Athlete Houze production
 on:
   workflow_dispatch:
     inputs:
+      approved_release_sha:
+        description: Full 40-character main commit the founder approved. The run refuses any other commit.
+        type: string
+        required: true
       promote:
         description: Promote the smoked Worker version to production traffic. Requires founder approval of this SHA.
         type: boolean
         default: false
+      confirmed_rollback_version_id:
+        description: Required when promote is true. The live Worker version printed by the staging run. Promotion refuses if production is on any other version.
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -31,10 +40,12 @@ jobs:
       NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL: /dashboard/setup
       NEXT_PUBLIC_SITE_URL: https://athletehouze.com
       PROOF_SPRINT_CHECKOUT_URL: ""
-      KNOWN_GOOD_WORKER_VERSION_ID: e8bb470e-8508-4d1e-a745-e7f096432f00
+      APPROVED_RELEASE_SHA: ${{ inputs.approved_release_sha }}
+      CONFIRMED_ROLLBACK_VERSION_ID: ${{ inputs.confirmed_rollback_version_id }}
+      PROMOTE_REQUESTED: ${{ inputs.promote }}
 
     steps:
-      - name: Guard production dispatch to main
+      - name: Guard production dispatch to the approved main commit
         shell: bash
         run: |
           if [ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ]; then
@@ -43,6 +54,18 @@ jobs:
           fi
           if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
             echo "Production dispatch is only allowed from main. Refusing ${GITHUB_REF}."
+            exit 1
+          fi
+          if ! [[ "${APPROVED_RELEASE_SHA}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "approved_release_sha must be the full 40-character commit id."
+            exit 1
+          fi
+          if [ "${APPROVED_RELEASE_SHA}" != "${GITHUB_SHA}" ]; then
+            echo "main is at ${GITHUB_SHA}, not the approved ${APPROVED_RELEASE_SHA}. Refusing."
+            exit 1
+          fi
+          if [ "${PROMOTE_REQUESTED}" = "true" ] && ! [[ "${CONFIRMED_ROLLBACK_VERSION_ID}" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+            echo "Promotion requires confirmed_rollback_version_id: the live Worker version from the staging run."
             exit 1
           fi
 
@@ -64,10 +87,15 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing production secret: CLOUDFLARE_API_TOKEN"; exit 1; }
           test -n "$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY" || { echo "Missing production variable: NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"; exit 1; }
           test -z "$PROOF_SPRINT_CHECKOUT_URL" || { echo "Proof Sprint checkout must remain disabled for this release"; exit 1; }
-          test -n "$KNOWN_GOOD_WORKER_VERSION_ID" || { echo "Missing known-good Worker version"; exit 1; }
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Confirm the checkout is the approved release
+        run: npm run assert:release-sha
+
+      - name: Read the live production Worker version (read-only)
+        run: npm run status:sites
 
       - name: Verify source
         run: |
