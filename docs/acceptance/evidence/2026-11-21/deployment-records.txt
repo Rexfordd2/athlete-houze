@@ -1,0 +1,32 @@
+# Deployment and backend records — captured 2026-11-22T00:10:26Z
+
+## Athlete Houze (Cloudflare Worker via OpenNext)
+local main / origin/main: fa62b98c1ca3661e2b5bace936cdbddc5b4ffee8
+GET https://athletehouze.com/api/healthz -> releaseSha=fa62b98c1ca3661e2b5bace936cdbddc5b4ffee8 dbReachable=True authenticatedWorkflowReady=True launchReady=True warningsCount=1 blockersCount=0
+Cloudflare Worker version id: NOT VERIFIABLE (no Cloudflare API credentials in this environment; GitHub deployments API returns 403 for this repo).
+
+## NIL Roster (GitHub deployment records posted by Vercel, Rexfordd2/nil-biz-matcher)
+origin/main: c44ef77558ea77849ff72c56fc007a1a5315c08d
+deployment 7970729931 env=Production – athlete-ledger sha=c44ef77558ea77849ff72c56fc007a1a5315c08d created=2026-11-21T23:09:54Z
+  status=success url=https://athlete-ledger-3xni8s88f-athleteledger.vercel.app
+deployment 7970730646 env=Production – athlete-ledger-beta sha=c44ef77558ea77849ff72c56fc007a1a5315c08d created=2026-11-21T23:09:57Z
+  status=success url=https://athlete-ledger-beta-dccopfc41-athleteledger.vercel.app
+commit status: Vercel – athlete-ledger success https://vercel.com/athleteledger/athlete-ledger/BsJdijmj6GxjEs6k8YRTgsbA3WRE
+commit status: Vercel – athlete-ledger-beta success https://vercel.com/athleteledger/athlete-ledger-beta/9GKozkuMLpTaPhYZQUwPyTPv9VE3
+live https://athlete-ledger.vercel.app main bundle embeds build id: c44ef77
+live https://athlete-ledger-beta.vercel.app main bundle embeds build id: c44ef77
+
+## NIL Roster deployment protection probe (anonymous GET /)
+200 ->  https://athlete-ledger-3xni8s88f-athleteledger.vercel.app
+200 ->  https://athlete-ledger-hxq7tss7d-athleteledger.vercel.app
+200 ->  https://athlete-ledger-2cirt0045-athleteledger.vercel.app
+302 -> https://vercel.com/sso-api?… https://athlete-ledger-beta-dccopfc41-athleteledger.vercel.app
+302 -> https://vercel.com/sso-api?… https://athlete-ledger-beta-oasw40si3-athleteledger.vercel.app
+302 -> https://vercel.com/sso-api?… https://athlete-ledger-beta-frhhs6vjr-athleteledger.vercel.app
+(3xni8s88f = production deployment for c44ef77; hxq7tss7d = preview eb4d24e; 2cirt0045 = preview 63cc4c8; beta dccopfc41 = production c44ef77; beta oasw40si3 / frhhs6vjr = previews)
+
+## Companions
+Vanta origin/main f5e2b4029c9c1fa4429239edc3fd42442601a602; GET https://vanta-beta.vercel.app/api/health -> {"status":"ok","service":"vanta","appVersion":"f5e2b4029c9c1fa4429239edc3fd42442601a602","ts":"2026-11-22T00:10:30.026Z"} HTTP 200
+GameSpeed origin/master fe1ad7fd536c79668fc0f757b2d0af5e97188962; latest Production deployment record: fe1ad7fd536c79668fc0f757b2d0af5e97188962 2026-08-27T04:26:23Z; no health endpoint (static Vite app; /api/health serves index.html)
+NIL Base origin/main 7ff33b5ca0dcc5855bb616a20abc7e980c1f4ee2; GET https://nilbase.io/api/health -> {"status":"degraded","db":"unreachable","timestamp":"2026-11-22T00:10:30.519Z"} HTTP 503
+Secrets of Athleticism: no repository in this workspace; https://secrets.athletehouze.com/ server=server: cloudflare; /api/health -> 404
