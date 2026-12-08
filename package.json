@@ -112,6 +112,9 @@
     "wrangler": "4.155.0"
   },
   "overrides": {
-    "proxy-addr": "2.0.8"
+    "proxy-addr": "2.0.8",
+    "openai": {
+      "ws": "^8.23.1"
+    }
   }
 }
