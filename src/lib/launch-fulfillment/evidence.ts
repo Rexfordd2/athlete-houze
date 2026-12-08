@@ -56,6 +56,19 @@ const OUTCOME_CLAIM = [
 
 const CARD_NUMBER = /\b(?:\d[ -]*?){13,19}\b/;
 
+/**
+ * A school shown to a family as verified must rest on a fresh official-source
+ * check, matching the contact policy's 30-day `verified_current` window. The
+ * saved catalog's own dates do not count; the operator's dated check does.
+ */
+export const FITMAP_SOURCE_FRESHNESS_DAYS = 30;
+const OFFICIAL_SOURCE_URL = /\bhttps:\/\/[^\s/]+\.[^\s]+/i;
+
+function claimsSourceVerification(statement: string): boolean {
+  const withoutNegatives = statement.replace(/\bunverified\b/gi, "").replace(/\bnot verified\b/gi, "");
+  return /\b(verified|source checked)\b/i.test(withoutNegatives);
+}
+
 export interface DeliverableEvidence {
   sourceLabel: EvidenceSource;
   observedAt: string;
@@ -115,6 +128,16 @@ export function evidenceRefusal(
   }
   if (key === "fitmap" && !/\b(verified|unverified|source checked)\b/i.test(statement)) {
     return "Say whether each FitMap source was verified or left unverified.";
+  }
+  if (key === "fitmap" && claimsSourceVerification(statement)) {
+    if (!OFFICIAL_SOURCE_URL.test(statement)) {
+      return "A verified school needs the official https source you checked. Otherwise label it unverified.";
+    }
+    const oldest = new Date(now);
+    oldest.setUTCDate(oldest.getUTCDate() - FITMAP_SOURCE_FRESHNESS_DAYS);
+    if (observed.getTime() < Date.UTC(oldest.getUTCFullYear(), oldest.getUTCMonth(), oldest.getUTCDate())) {
+      return `A verified school needs an official-source check from the last ${FITMAP_SOURCE_FRESHNESS_DAYS} days. Recheck it, or label it unverified.`;
+    }
   }
   if (!draft.recordedBy.trim()) {
     return "An operator identity is required on the evidence note.";

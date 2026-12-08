@@ -39,7 +39,7 @@ function evidenceFor(key: DeliverableKey, statement?: string): EvidenceDraft {
     statement:
       statement ??
       (key === "fitmap"
-        ? "Saved FitMap rows were source checked. Unknown programs stay unverified."
+        ? "Saved FitMap rows were reviewed with the family. Every program stays unverified."
         : "Checked the saved family record and labeled missing items."),
     boundariesAcknowledged: true,
     recordedBy: "op-1",
@@ -287,9 +287,17 @@ describe("proof sprint complimentary lifecycle", () => {
     );
     const manual = evidenceFor(
       "fitmap",
-      "Family film note was source checked. Programs without a public page stay unverified.",
+      "Family film note was reviewed. Programs without a fresh official check stay unverified.",
     );
     manual.sourceLabel = "Manual evidence note";
+    const uncited = evidenceFor(
+      "fitmap",
+      "Family film note was source checked. Programs without a public page stay unverified.",
+    );
+    uncited.sourceLabel = "Manual evidence note";
+    expect(evidenceRefusal("fitmap", uncited, new Date("2026-09-07T00:00:00.000Z"))).toMatch(
+      /official https source/i,
+    );
     const approved = approveDeliverable(state, "fitmap", { approvedBy: "op-1", evidence: manual });
     expect(approved.approvals.fitmap.evidence?.kind).toBe("manual_note");
   });

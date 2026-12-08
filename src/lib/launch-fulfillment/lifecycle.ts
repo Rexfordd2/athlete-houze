@@ -520,6 +520,48 @@ export function serviceNextAction(state: ProofSprintCaseState): {
   }
 }
 
+export interface DeliveryTurnaround {
+  /** Operator acceptance into capacity, as recorded. */
+  acceptedAt: string | null;
+  clockStartedAt: string | null;
+  deliveredAt: string | null;
+  acknowledgedAt: string | null;
+  /** Clock start to recorded delivery. Null until both are recorded. */
+  clockToDeliveryMinutes: number | null;
+  /** Recorded delivery to family acknowledgement. Null until both are recorded. */
+  deliveryToAcknowledgementMinutes: number | null;
+  /** Null until delivered. Compares recorded delivery with the stored due time. */
+  deliveredOnTime: boolean | null;
+}
+
+function minutesBetween(start: string | null, end: string | null): number | null {
+  if (!start || !end) return null;
+  const startMs = new Date(start).getTime();
+  const endMs = new Date(end).getTime();
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return null;
+  return Math.round((endMs - startMs) / 60_000);
+}
+
+/**
+ * Actual elapsed turnaround from the recorded timestamps only. Nothing is
+ * estimated: a missing or out-of-order timestamp yields null, never a guess.
+ */
+export function deliveryTurnaround(state: ProofSprintCaseState): DeliveryTurnaround {
+  const acknowledgedAt = state.deliveryAcknowledgement.acknowledgedAt;
+  return {
+    acceptedAt: state.operatorAcceptedAt,
+    clockStartedAt: state.clockStartedAt,
+    deliveredAt: state.deliveredAt,
+    acknowledgedAt,
+    clockToDeliveryMinutes: minutesBetween(state.clockStartedAt, state.deliveredAt),
+    deliveryToAcknowledgementMinutes: minutesBetween(state.deliveredAt, acknowledgedAt),
+    deliveredOnTime:
+      state.deliveredAt && state.dueAt
+        ? new Date(state.deliveredAt).getTime() <= new Date(state.dueAt).getTime()
+        : null,
+  };
+}
+
 export function isManuallyChecked(approval: DeliverableApproval): boolean {
   return Boolean(approval.approvedAt);
 }
