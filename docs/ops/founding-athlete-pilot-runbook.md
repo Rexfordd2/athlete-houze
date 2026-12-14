@@ -1,5 +1,7 @@
 # Founding Athlete Pilot — Operations Runbook
 
+**Superseded for selling:** Discovery sessions only. The $149 Proof Sprint is sold with [revenue-execution](./revenue-execution/README.md).
+
 **Classification:** Internal operator runbook  
 **Public label:** Founding Athlete Pilot  
 **Canonical route:** `/founding-athlete`  

@@ -1,5 +1,7 @@
 # Founding Athlete Pilot — Evidence System
 
+**Superseded for selling:** The paid offer is public. Use [revenue execution](../revenue-execution/README.md) for the $149 in-person Proof Sprint. This pack remains the record of the earlier unpaid discovery sessions. Do not tell a family that no price is published.
+
 **Classification:** Internal operator evidence pack  
 **Public product change:** None  
 **Canonical funnel:** `/founding-athlete`  

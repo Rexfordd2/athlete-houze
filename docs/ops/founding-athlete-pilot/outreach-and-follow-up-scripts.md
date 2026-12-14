@@ -1,5 +1,7 @@
 # Outreach and follow-up scripts — Founding Athlete Pilot
 
+**Do not use these to sell.** They describe the earlier unpaid discovery pilot, including “no public price.” The current words, the $149 explanation, and the reservation messages are in [revenue execution](../revenue-execution/sales-materials.md).
+
 **Classification:** Internal operator drafts  
 **Conversion destination:** `mailto:monstermasteryfb@gmail.com`  
 **Public page:** `/founding-athlete`

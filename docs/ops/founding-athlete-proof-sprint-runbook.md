@@ -1,5 +1,7 @@
 # Founding Athlete Proof Sprint runbook
 
+Field sale: [revenue-execution](./revenue-execution/README.md) holds the game-day process and the words to say. This runbook is the authority for intake, consent, payment, the 72-hour clock, and delivery. A paper note can reserve a consultation. It cannot replace a saved record, a ledger entry, or Mark delivered. Do not take payment until you can keep the 72-hour window and this procedure can record the case.
+
 ## Launch contract
 
 - Free entry: Athlete Opportunity Scan, 3–5 minutes.
