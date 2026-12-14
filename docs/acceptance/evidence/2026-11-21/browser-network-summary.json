@@ -1,0 +1,1507 @@
+{
+  "capturedAtUtc": {
+    "missionA": "2026-11-21T23:54:16.362Z",
+    "missionB": "2026-11-21T23:54:43.063Z",
+    "missionC": "2026-11-21T23:59:43.847Z"
+  },
+  "note": "Query strings, UUIDs, hashed asset names and Cloudflare challenge tokens are removed. Non-GET requests to first-party hosts were aborted by the test harness as a production safety guard; Cloudflare /cdn-cgi/rum analytics beacons were allowed and logged.",
+  "athleteHouze": {
+    "desktopJourney": {
+      "documentAndApiRequests": {
+        "GET 200 https://athletehouze.com/": 4,
+        "GET 200 https://athletehouze.com/opportunity-scan": 8,
+        "GET 200 https://athletehouze.com/privacy": 2,
+        "GET 200 https://athletehouze.com/proof-sprint": 8,
+        "GET 200 https://athletehouze.com/recruiting-board": 1,
+        "GET 200 https://athletehouze.com/sign-in": 14,
+        "GET 200 https://athletehouze.com/sign-up": 15,
+        "GET 200 https://athletehouze.com/terms": 2,
+        "GET 200 https://clerk.athletehouze.com/v1/client": 5,
+        "GET 200 https://clerk.athletehouze.com/v1/environment": 5,
+        "GET 307 https://athletehouze.com/dashboard": 1,
+        "POST 204 https://athletehouze.com/cdn-cgi/rum": 10
+      },
+      "nonGetRequests": {
+        "POST https://athletehouze.com/cdn-cgi/rum": 17
+      },
+      "blockedBySafetyGuard": [],
+      "httpErrors": [],
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    "signedOutRoleRoutes": {
+      "routes": [
+        {
+          "route": "/dashboard/parent-summary",
+          "status": 200,
+          "finalUrl": "https://athletehouze.com/sign-in?\u2026",
+          "navChain": [
+            "307 https://athletehouze.com/dashboard/parent-summary",
+            "200 https://athletehouze.com/sign-in?\u2026"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/dashboard/support-team",
+          "status": 200,
+          "finalUrl": "https://athletehouze.com/sign-in?\u2026",
+          "navChain": [
+            "307 https://athletehouze.com/dashboard/support-team",
+            "200 https://athletehouze.com/sign-in?\u2026"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/dashboard/recruiting-board",
+          "status": 200,
+          "finalUrl": "https://athletehouze.com/sign-in?\u2026",
+          "navChain": [
+            "307 https://athletehouze.com/dashboard/recruiting-board",
+            "200 https://athletehouze.com/sign-in?\u2026"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/dashboard/recruiting-board/board",
+          "status": 200,
+          "finalUrl": "https://athletehouze.com/sign-in?\u2026",
+          "navChain": [
+            "307 https://athletehouze.com/dashboard/recruiting-board/board",
+            "200 https://athletehouze.com/sign-in?\u2026"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/dashboard/passport",
+          "status": 200,
+          "finalUrl": "https://athletehouze.com/sign-in?\u2026",
+          "navChain": [
+            "307 https://athletehouze.com/dashboard/passport",
+            "200 https://athletehouze.com/sign-in?\u2026"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/dashboard/proof-sprint",
+          "status": 200,
+          "finalUrl": "https://athletehouze.com/sign-in?\u2026",
+          "navChain": [
+            "307 https://athletehouze.com/dashboard/proof-sprint",
+            "200 https://athletehouze.com/sign-in?\u2026"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/dashboard/proof-sprint-cases",
+          "status": 200,
+          "finalUrl": "https://athletehouze.com/sign-in?\u2026",
+          "navChain": [
+            "307 https://athletehouze.com/dashboard/proof-sprint-cases",
+            "200 https://athletehouze.com/sign-in?\u2026"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/dashboard/athlete-graph",
+          "status": 200,
+          "finalUrl": "https://athletehouze.com/sign-in?\u2026",
+          "navChain": [
+            "307 https://athletehouze.com/dashboard/athlete-graph",
+            "200 https://athletehouze.com/sign-in?\u2026"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/dashboard/demand-crm",
+          "status": 200,
+          "finalUrl": "https://athletehouze.com/founder/demand-crm",
+          "navChain": [
+            "200 https://athletehouze.com/dashboard/demand-crm",
+            "404 https://athletehouze.com/founder/demand-crm"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/founder/demand-crm",
+          "status": 404,
+          "finalUrl": "https://athletehouze.com/founder/demand-crm",
+          "navChain": [
+            "404 https://athletehouze.com/founder/demand-crm"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/dashboard/deployment",
+          "status": 200,
+          "finalUrl": "https://athletehouze.com/dashboard/deployment",
+          "navChain": [
+            "200 https://athletehouze.com/dashboard/deployment"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/dashboard/pilot-proof",
+          "status": 200,
+          "finalUrl": "https://athletehouze.com/dashboard/pilot-proof",
+          "navChain": [
+            "200 https://athletehouze.com/dashboard/pilot-proof"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/dashboard/gtm-proof",
+          "status": 200,
+          "finalUrl": "https://athletehouze.com/dashboard/gtm-proof",
+          "navChain": [
+            "200 https://athletehouze.com/dashboard/gtm-proof"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/dashboard/recruiter-map",
+          "status": 200,
+          "finalUrl": "https://athletehouze.com/sign-in?\u2026",
+          "navChain": [
+            "200 https://athletehouze.com/dashboard/recruiter-map",
+            "307 https://athletehouze.com/dashboard/recruiting-board",
+            "200 https://athletehouze.com/sign-in?\u2026"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/dashboard/fitmap-research",
+          "status": 200,
+          "finalUrl": "https://athletehouze.com/dashboard/fitmap-research",
+          "navChain": [
+            "200 https://athletehouze.com/dashboard/fitmap-research"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/dashboard/college-coverage",
+          "status": 200,
+          "finalUrl": "https://athletehouze.com/dashboard/college-coverage",
+          "navChain": [
+            "200 https://athletehouze.com/dashboard/college-coverage"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/dashboard/demo",
+          "status": 200,
+          "finalUrl": "https://athletehouze.com/dashboard/demo",
+          "navChain": [
+            "200 https://athletehouze.com/dashboard/demo"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/dashboard/acceptance/ecosystem-handoff",
+          "status": 404,
+          "finalUrl": "https://athletehouze.com/dashboard/acceptance/ecosystem-handoff",
+          "navChain": [
+            "404 https://athletehouze.com/dashboard/acceptance/ecosystem-handoff"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        },
+        {
+          "route": "/passport/share/qa-nonexistent-token",
+          "status": 404,
+          "finalUrl": "https://athletehouze.com/passport/share/qa-nonexistent-token",
+          "navChain": [
+            "404 https://athletehouze.com/passport/share/qa-nonexistent-token"
+          ],
+          "privateMarkerHits": [],
+          "showsSignOut": false
+        }
+      ],
+      "documentAndApiRequests": {
+        "GET 200 https://athletehouze.com/": 20,
+        "GET 200 https://athletehouze.com/dashboard/college-coverage": 1,
+        "GET 200 https://athletehouze.com/dashboard/demand-crm": 1,
+        "GET 200 https://athletehouze.com/dashboard/demo": 1,
+        "GET 200 https://athletehouze.com/dashboard/deployment": 1,
+        "GET 200 https://athletehouze.com/dashboard/fitmap-research": 1,
+        "GET 200 https://athletehouze.com/dashboard/gtm-proof": 1,
+        "GET 200 https://athletehouze.com/dashboard/pilot-proof": 1,
+        "GET 200 https://athletehouze.com/dashboard/recruiter-map": 1,
+        "GET 200 https://athletehouze.com/football": 18,
+        "GET 200 https://athletehouze.com/investors": 18,
+        "GET 200 https://athletehouze.com/sign-in": 27,
+        "GET 200 https://athletehouze.com/sign-up": 18,
+        "GET 200 https://clerk.athletehouze.com/v1/client": 19,
+        "GET 200 https://clerk.athletehouze.com/v1/environment": 19,
+        "GET 307 https://athletehouze.com/dashboard/athlete-graph": 1,
+        "GET 307 https://athletehouze.com/dashboard/parent-summary": 1,
+        "GET 307 https://athletehouze.com/dashboard/passport": 1,
+        "GET 307 https://athletehouze.com/dashboard/proof-sprint": 1,
+        "GET 307 https://athletehouze.com/dashboard/proof-sprint-cases": 1,
+        "GET 307 https://athletehouze.com/dashboard/recruiting-board": 11,
+        "GET 307 https://athletehouze.com/dashboard/recruiting-board/board": 1,
+        "GET 307 https://athletehouze.com/dashboard/support-team": 1,
+        "GET 307 https://athletehouze.com/sign-in": 9,
+        "GET 404 https://athletehouze.com/dashboard/acceptance/ecosystem-handoff": 1,
+        "GET 404 https://athletehouze.com/founder/demand-crm": 2,
+        "GET 404 https://athletehouze.com/passport/share/qa-nonexistent-token": 1,
+        "POST 204 https://athletehouze.com/cdn-cgi/rum": 19
+      },
+      "nonGetRequests": {
+        "POST https://athletehouze.com/cdn-cgi/rum": 25
+      },
+      "blockedBySafetyGuard": [],
+      "httpErrors": [
+        "404 GET https://athletehouze.com/dashboard/acceptance/ecosystem-handoff",
+        "404 GET https://athletehouze.com/founder/demand-crm",
+        "404 GET https://athletehouze.com/passport/share/qa-nonexistent-token"
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 ()"
+      ],
+      "pageErrors": []
+    },
+    "publicClaimsCrawl": {
+      "documentAndApiRequests": {
+        "GET 200 https://athletehouze.com/": 29,
+        "GET 200 https://athletehouze.com/demo": 11,
+        "GET 200 https://athletehouze.com/demo/walkthrough": 3,
+        "GET 200 https://athletehouze.com/ecosystem-demo": 9,
+        "GET 200 https://athletehouze.com/experience": 1,
+        "GET 200 https://athletehouze.com/football": 1,
+        "GET 200 https://athletehouze.com/founding-athlete": 1,
+        "GET 200 https://athletehouze.com/investor-deck": 1,
+        "GET 200 https://athletehouze.com/investors": 10,
+        "GET 200 https://athletehouze.com/opportunity-scan": 17,
+        "GET 200 https://athletehouze.com/portfolio-preview": 1,
+        "GET 200 https://athletehouze.com/privacy": 3,
+        "GET 200 https://athletehouze.com/proof-sprint": 17,
+        "GET 200 https://athletehouze.com/recruiting-board": 1,
+        "GET 200 https://athletehouze.com/sign-in": 29,
+        "GET 200 https://athletehouze.com/sign-up": 27,
+        "GET 200 https://athletehouze.com/terms": 3,
+        "GET 200 https://clerk.athletehouze.com/v1/client": 15,
+        "GET 200 https://clerk.athletehouze.com/v1/environment": 15,
+        "GET 307 https://athletehouze.com/dashboard/passport": 1,
+        "GET 307 https://athletehouze.com/sign-in": 1,
+        "GET 308 https://athletehouze.com/investor-package": 5,
+        "POST 204 https://athletehouze.com/cdn-cgi/rum": 15
+      },
+      "nonGetRequests": {
+        "POST https://athletehouze.com/cdn-cgi/rum": 22
+      },
+      "blockedBySafetyGuard": [],
+      "httpErrors": [],
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    "steps": [
+      {
+        "id": "A1-home",
+        "status": 200,
+        "url": "https://athletehouze.com/",
+        "title": "Athlete Houze | One Athlete. One Intelligence Hub.",
+        "appError": false,
+        "h1": "ONE ATHLETE.\nONE INTELLIGENCE HUB.\nA CONNECTED ECOSYSTEM.",
+        "shot": "screenshots/a01-home-desktop.png"
+      },
+      {
+        "id": "A2-opportunity-scan",
+        "url": "https://athletehouze.com/opportunity-scan",
+        "title": "Free Athlete Opportunity Scan \u00b7 Athlete Houze",
+        "appError": false,
+        "startLabel": "START THE FREE SCAN",
+        "intakeFormFields": 0,
+        "writesDuringOpenIntake": [
+          "POST https://athletehouze.com/cdn-cgi/rum",
+          "POST https://athletehouze.com/cdn-cgi/rum"
+        ],
+        "submitted": false,
+        "shots": [
+          "screenshots/a02-opportunity-scan-landing.png",
+          "screenshots/a03-opportunity-scan-intake-open.png"
+        ]
+      },
+      {
+        "id": "A3-recruiting-board",
+        "url": "https://athletehouze.com/recruiting-board",
+        "title": "Recruiting Board \u00b7 Athlete Houze",
+        "appError": false,
+        "mentionsSource": true,
+        "shot": "screenshots/a04-recruiting-board.png"
+      },
+      {
+        "id": "A4-proof-sprint",
+        "url": "https://athletehouze.com/proof-sprint",
+        "title": "Founding Athlete Proof Sprint \u00b7 Athlete Houze",
+        "appError": false,
+        "prices": [
+          "$149",
+          "$65"
+        ],
+        "oneTime": true,
+        "subscriptionWords": [],
+        "shot": "screenshots/a05-proof-sprint.png"
+      },
+      {
+        "id": "A5-sign-in",
+        "url": "https://athletehouze.com/sign-in?\u2026",
+        "fullUrl": "https://athletehouze.com/sign-in?redirect=%2Fopportunity-scan",
+        "title": "Sign in | Athlete Houze",
+        "appError": false,
+        "clerkFormVisible": true,
+        "oauthButtons": 0,
+        "shot": "screenshots/a06-sign-in.png"
+      },
+      {
+        "id": "A5-sign-up",
+        "url": "https://athletehouze.com/sign-up?\u2026",
+        "fullUrl": "https://athletehouze.com/sign-up?redirect=%2Fopportunity-scan",
+        "title": "Sign up | Athlete Houze",
+        "appError": false,
+        "clerkFormVisible": true,
+        "oauthButtons": 0,
+        "shot": "screenshots/a07-sign-up.png"
+      },
+      {
+        "id": "A6-dashboard-signed-out",
+        "finalUrl": "https://athletehouze.com/sign-in?redirect=%2Fdashboard",
+        "redirectChain": [
+          "307 https://athletehouze.com/dashboard",
+          "200 https://athletehouze.com/sign-in?redirect=%2Fdashboard"
+        ],
+        "clerkFormVisible": true,
+        "shot": "screenshots/a08-dashboard-signed-out.png"
+      }
+    ],
+    "overflow": [
+      {
+        "viewport": "desktop-1440",
+        "route": "/",
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "desktop-1440",
+        "route": "/opportunity-scan",
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "desktop-1440",
+        "route": "/recruiting-board",
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "desktop-1440",
+        "route": "/proof-sprint",
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "desktop-1440",
+        "route": "/sign-in",
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "desktop-1440",
+        "route": "/sign-up",
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "desktop-1440",
+        "route": "/football",
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "desktop-1440",
+        "route": "/founding-athlete",
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "tablet-768",
+        "route": "/",
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "tablet-768",
+        "route": "/opportunity-scan",
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "tablet-768",
+        "route": "/recruiting-board",
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "tablet-768",
+        "route": "/proof-sprint",
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "tablet-768",
+        "route": "/sign-in",
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "tablet-768",
+        "route": "/sign-up",
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "tablet-768",
+        "route": "/football",
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "tablet-768",
+        "route": "/founding-athlete",
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "mobile-390",
+        "route": "/",
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "mobile-390",
+        "route": "/opportunity-scan",
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "mobile-390",
+        "route": "/recruiting-board",
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "mobile-390",
+        "route": "/proof-sprint",
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "mobile-390",
+        "route": "/sign-in",
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "mobile-390",
+        "route": "/sign-up",
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "mobile-390",
+        "route": "/football",
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "mobile-390",
+        "route": "/founding-athlete",
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "mobile-320",
+        "route": "/",
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "mobile-320",
+        "route": "/opportunity-scan",
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "mobile-320",
+        "route": "/recruiting-board",
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "mobile-320",
+        "route": "/proof-sprint",
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "mobile-320",
+        "route": "/sign-in",
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "mobile-320",
+        "route": "/sign-up",
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "mobile-320",
+        "route": "/football",
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false,
+        "offenders": []
+      },
+      {
+        "viewport": "mobile-320",
+        "route": "/founding-athlete",
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false,
+        "offenders": []
+      }
+    ],
+    "mobileMenu": [
+      {
+        "viewport": "mobile-390",
+        "menuVisible": true,
+        "menuBox": {
+          "x": 288.59375,
+          "y": 12,
+          "width": 85.40625,
+          "height": 44
+        },
+        "smallTapTargets": [],
+        "menuNavigatesToProofSprint": true,
+        "shot": "screenshots/a11-mobile-390-menu-open.png"
+      },
+      {
+        "viewport": "mobile-320",
+        "menuVisible": true,
+        "menuBox": {
+          "x": 218.59375,
+          "y": 12,
+          "width": 85.40625,
+          "height": 44
+        },
+        "smallTapTargets": [],
+        "menuNavigatesToProofSprint": true,
+        "shot": "screenshots/a11-mobile-320-menu-open.png"
+      }
+    ]
+  },
+  "nilRoster": {
+    "https://athlete-ledger.vercel.app": {
+      "public": [
+        {
+          "route": "/",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger.vercel.app/",
+          "title": "NIL Roster \u2014 Recruiting, Relationships, and Opportunity Beyond the Game",
+          "h1": "NIL Roster",
+          "supabaseRequests": [],
+          "apiRequests": [],
+          "writes": [
+            "POST https://jnn-pa.googleapis.com/$rpc/google.internal.waa.v1.Waa/GenerateIT",
+            "POST https://www.youtube.com/youtubei/v1/log_event?\u2026"
+          ],
+          "consoleErrors": [],
+          "envVarText": [],
+          "diagnosticsText": [],
+          "notCollectedNotice": false,
+          "waitlistPromise": [],
+          "buttons": [
+            "Create Account -> (button)",
+            "Log In -> (button)",
+            "Create Account -> (button)",
+            "Log In -> (button)",
+            "Create Account -> (button)",
+            "Log In -> (button)"
+          ],
+          "buildIdInPage": "c44ef77",
+          "shot": "screenshots/b-athlete-ledger-home.png"
+        },
+        {
+          "route": "/status",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger.vercel.app/status",
+          "title": "NIL Roster \u2014 Recruiting, Relationships, and Opportunity Beyond the Game",
+          "h1": "Current Site Status",
+          "supabaseRequests": [],
+          "apiRequests": [],
+          "writes": [
+            "POST https://www.youtube.com/youtubei/v1/log_event?\u2026",
+            "POST https://www.youtube.com/api/stats/atr?\u2026",
+            "POST https://www.youtube.com/youtubei/v1/log_event?\u2026"
+          ],
+          "consoleErrors": [],
+          "envVarText": [],
+          "diagnosticsText": [],
+          "notCollectedNotice": false,
+          "waitlistPromise": [],
+          "buttons": [
+            "Contact Athlete Houze -> https://athletehouze.com"
+          ],
+          "buildIdInPage": "c44ef77",
+          "shot": "screenshots/b-athlete-ledger-status.png"
+        },
+        {
+          "route": "/waitlist",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger.vercel.app/waitlist",
+          "title": "NIL Roster \u2014 Join Waitlist",
+          "h1": "NIL Roster",
+          "supabaseRequests": [],
+          "apiRequests": [],
+          "writes": [],
+          "consoleErrors": [],
+          "envVarText": [],
+          "diagnosticsText": [],
+          "notCollectedNotice": true,
+          "waitlistPromise": [],
+          "buttons": [
+            "Home -> (button)",
+            "Create a free account -> (button)",
+            "Back to Home -> (button)"
+          ],
+          "buildIdInPage": "c44ef77",
+          "shot": "screenshots/b-athlete-ledger-waitlist.png"
+        }
+      ],
+      "protected": [
+        {
+          "route": "/app",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger.vercel.app/app/today",
+          "loginFormVisible": false,
+          "authGateText": [
+            "sign in",
+            "Create Account",
+            "Log In",
+            "Join Waitlist"
+          ],
+          "privateDataMarkers": [],
+          "dataRequests": [
+            "GET 200 https://duuvyyvfqbzozuhzlbek.supabase.co/rest/v1/user_data?\u2026"
+          ]
+        },
+        {
+          "route": "/app/today",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger.vercel.app/app/today",
+          "loginFormVisible": false,
+          "authGateText": [
+            "sign in",
+            "Create Account",
+            "Log In",
+            "Join Waitlist"
+          ],
+          "privateDataMarkers": [],
+          "dataRequests": [
+            "GET 200 https://duuvyyvfqbzozuhzlbek.supabase.co/rest/v1/user_data?\u2026"
+          ],
+          "shot": "screenshots/b-athlete-ledger-app-today.png"
+        },
+        {
+          "route": "/app/passport/profile",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger.vercel.app/app/passport/profile",
+          "loginFormVisible": false,
+          "authGateText": [
+            "sign in",
+            "Create Account",
+            "Log In",
+            "Join Waitlist"
+          ],
+          "privateDataMarkers": [],
+          "dataRequests": [
+            "GET 200 https://duuvyyvfqbzozuhzlbek.supabase.co/rest/v1/user_data?\u2026"
+          ]
+        },
+        {
+          "route": "/app/recruiting/board",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger.vercel.app/app/recruiting/board",
+          "loginFormVisible": false,
+          "authGateText": [
+            "sign in",
+            "Create Account",
+            "Log In",
+            "Join Waitlist"
+          ],
+          "privateDataMarkers": [],
+          "dataRequests": [
+            "GET 200 https://duuvyyvfqbzozuhzlbek.supabase.co/rest/v1/user_data?\u2026"
+          ]
+        },
+        {
+          "route": "/app/settings",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger.vercel.app/app/settings",
+          "loginFormVisible": false,
+          "authGateText": [
+            "sign in",
+            "Create Account",
+            "Log In",
+            "Join Waitlist"
+          ],
+          "privateDataMarkers": [],
+          "dataRequests": [
+            "GET 200 https://duuvyyvfqbzozuhzlbek.supabase.co/rest/v1/user_data?\u2026"
+          ]
+        },
+        {
+          "route": "/debug/build",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger.vercel.app/",
+          "loginFormVisible": false,
+          "authGateText": [
+            "Create Account",
+            "Log In",
+            "Create Account",
+            "Log In"
+          ],
+          "privateDataMarkers": [],
+          "dataRequests": [],
+          "shot": "screenshots/b-athlete-ledger-debug-build.png"
+        },
+        {
+          "route": "/debug/discover-recruiting",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger.vercel.app/",
+          "loginFormVisible": false,
+          "authGateText": [
+            "Create Account",
+            "Log In",
+            "Create Account",
+            "Log In"
+          ],
+          "privateDataMarkers": [],
+          "dataRequests": []
+        },
+        {
+          "route": "/onboarding",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger.vercel.app/onboarding",
+          "loginFormVisible": false,
+          "authGateText": [
+            "Sign in",
+            "Log in"
+          ],
+          "privateDataMarkers": [],
+          "dataRequests": []
+        }
+      ],
+      "network": {
+        "documentAndApiRequests": {
+          "GET 200 https://athlete-ledger.vercel.app/": 1,
+          "GET 200 https://athlete-ledger.vercel.app/app": 1,
+          "GET 200 https://athlete-ledger.vercel.app/app/passport/profile": 1,
+          "GET 200 https://athlete-ledger.vercel.app/app/recruiting/board": 1,
+          "GET 200 https://athlete-ledger.vercel.app/app/settings": 1,
+          "GET 200 https://athlete-ledger.vercel.app/app/today": 1,
+          "GET 200 https://athlete-ledger.vercel.app/debug/build": 1,
+          "GET 200 https://athlete-ledger.vercel.app/debug/discover-recruiting": 1,
+          "GET 200 https://athlete-ledger.vercel.app/onboarding": 1,
+          "GET 200 https://athlete-ledger.vercel.app/status": 1,
+          "GET 200 https://athlete-ledger.vercel.app/waitlist": 2,
+          "GET 200 https://duuvyyvfqbzozuhzlbek.supabase.co/rest/v1/user_data": 5,
+          "GET 200 https://googleads.g.doubleclick.net/pagead/id": 3,
+          "GET 200 https://www.gstatic.com/youtube/img/icons/mweb/youtube_fill/logo/v2/67px.svg": 1,
+          "GET 200 https://www.youtube.com/embed/2MFI9bq2x1Y": 3,
+          "GET 204 https://www.youtube.com/embed/establish_zw": 3,
+          "GET 302 https://googleads.g.doubleclick.net/pagead/id": 3,
+          "POST 200 https://jnn-pa.googleapis.com/$rpc/google.internal.waa.v1.Waa/GenerateIT": 3,
+          "POST 200 https://www.youtube.com/youtubei/v1/log_event": 7
+        },
+        "nonGetRequests": {
+          "POST https://jnn-pa.googleapis.com/$rpc/google.internal.waa.v1.Waa/GenerateIT": 3,
+          "POST https://www.youtube.com/youtubei/v1/log_event": 12,
+          "POST https://www.youtube.com/api/stats/atr": 3
+        },
+        "blockedBySafetyGuard": [],
+        "httpErrors": [],
+        "consoleErrors": [],
+        "pageErrors": []
+      }
+    },
+    "https://athlete-ledger-beta.vercel.app": {
+      "public": [
+        {
+          "route": "/",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger-beta.vercel.app/",
+          "title": "NIL Roster \u2014 Recruiting, Relationships, and Opportunity Beyond the Game",
+          "h1": "NIL Roster",
+          "supabaseRequests": [],
+          "apiRequests": [],
+          "writes": [
+            "POST https://jnn-pa.googleapis.com/$rpc/google.internal.waa.v1.Waa/GenerateIT",
+            "POST https://www.youtube.com/youtubei/v1/log_event?\u2026"
+          ],
+          "consoleErrors": [],
+          "envVarText": [],
+          "diagnosticsText": [],
+          "notCollectedNotice": false,
+          "waitlistPromise": [],
+          "buttons": [
+            "Create Account -> (button)",
+            "Log In -> (button)",
+            "Create Account -> (button)",
+            "Log In -> (button)",
+            "Create Account -> (button)",
+            "Log In -> (button)"
+          ],
+          "buildIdInPage": "c44ef77",
+          "shot": "screenshots/b-athlete-ledger-beta-home.png"
+        },
+        {
+          "route": "/status",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger-beta.vercel.app/status",
+          "title": "NIL Roster \u2014 Recruiting, Relationships, and Opportunity Beyond the Game",
+          "h1": "Current Site Status",
+          "supabaseRequests": [],
+          "apiRequests": [],
+          "writes": [
+            "POST https://www.youtube.com/youtubei/v1/log_event?\u2026",
+            "POST https://www.youtube.com/api/stats/atr?\u2026"
+          ],
+          "consoleErrors": [],
+          "envVarText": [],
+          "diagnosticsText": [],
+          "notCollectedNotice": false,
+          "waitlistPromise": [],
+          "buttons": [
+            "Contact Athlete Houze -> https://athletehouze.com"
+          ],
+          "buildIdInPage": "c44ef77",
+          "shot": "screenshots/b-athlete-ledger-beta-status.png"
+        },
+        {
+          "route": "/waitlist",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger-beta.vercel.app/waitlist",
+          "title": "NIL Roster \u2014 Join Waitlist",
+          "h1": "NIL Roster",
+          "supabaseRequests": [],
+          "apiRequests": [],
+          "writes": [],
+          "consoleErrors": [],
+          "envVarText": [],
+          "diagnosticsText": [],
+          "notCollectedNotice": true,
+          "waitlistPromise": [],
+          "buttons": [
+            "Home -> (button)",
+            "Create a free account -> (button)",
+            "Back to Home -> (button)"
+          ],
+          "buildIdInPage": "c44ef77",
+          "shot": "screenshots/b-athlete-ledger-beta-waitlist.png"
+        }
+      ],
+      "protected": [
+        {
+          "route": "/app",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger-beta.vercel.app/app/today",
+          "loginFormVisible": false,
+          "authGateText": [
+            "sign in",
+            "Create Account",
+            "Log In",
+            "Join Waitlist"
+          ],
+          "privateDataMarkers": [],
+          "dataRequests": [
+            "GET 200 https://duuvyyvfqbzozuhzlbek.supabase.co/rest/v1/user_data?\u2026"
+          ]
+        },
+        {
+          "route": "/app/today",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger-beta.vercel.app/app/today",
+          "loginFormVisible": false,
+          "authGateText": [
+            "sign in",
+            "Create Account",
+            "Log In",
+            "Join Waitlist"
+          ],
+          "privateDataMarkers": [],
+          "dataRequests": [
+            "GET 200 https://duuvyyvfqbzozuhzlbek.supabase.co/rest/v1/user_data?\u2026"
+          ],
+          "shot": "screenshots/b-athlete-ledger-beta-app-today.png"
+        },
+        {
+          "route": "/app/passport/profile",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger-beta.vercel.app/app/passport/profile",
+          "loginFormVisible": false,
+          "authGateText": [
+            "sign in",
+            "Create Account",
+            "Log In",
+            "Join Waitlist"
+          ],
+          "privateDataMarkers": [],
+          "dataRequests": [
+            "GET 200 https://duuvyyvfqbzozuhzlbek.supabase.co/rest/v1/user_data?\u2026"
+          ]
+        },
+        {
+          "route": "/app/recruiting/board",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger-beta.vercel.app/app/recruiting/board",
+          "loginFormVisible": false,
+          "authGateText": [
+            "sign in",
+            "Create Account",
+            "Log In",
+            "Join Waitlist"
+          ],
+          "privateDataMarkers": [],
+          "dataRequests": [
+            "GET 200 https://duuvyyvfqbzozuhzlbek.supabase.co/rest/v1/user_data?\u2026"
+          ]
+        },
+        {
+          "route": "/app/settings",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger-beta.vercel.app/app/settings",
+          "loginFormVisible": false,
+          "authGateText": [
+            "sign in",
+            "Create Account",
+            "Log In",
+            "Join Waitlist"
+          ],
+          "privateDataMarkers": [],
+          "dataRequests": [
+            "GET 200 https://duuvyyvfqbzozuhzlbek.supabase.co/rest/v1/user_data?\u2026"
+          ]
+        },
+        {
+          "route": "/debug/build",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger-beta.vercel.app/",
+          "loginFormVisible": false,
+          "authGateText": [
+            "Create Account",
+            "Log In",
+            "Create Account",
+            "Log In"
+          ],
+          "privateDataMarkers": [],
+          "dataRequests": [],
+          "shot": "screenshots/b-athlete-ledger-beta-debug-build.png"
+        },
+        {
+          "route": "/debug/discover-recruiting",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger-beta.vercel.app/",
+          "loginFormVisible": false,
+          "authGateText": [
+            "Create Account",
+            "Log In",
+            "Create Account",
+            "Log In"
+          ],
+          "privateDataMarkers": [],
+          "dataRequests": []
+        },
+        {
+          "route": "/onboarding",
+          "status": 200,
+          "finalUrl": "https://athlete-ledger-beta.vercel.app/onboarding",
+          "loginFormVisible": false,
+          "authGateText": [
+            "Sign in",
+            "Log in"
+          ],
+          "privateDataMarkers": [],
+          "dataRequests": []
+        }
+      ],
+      "network": {
+        "documentAndApiRequests": {
+          "GET 200 https://athlete-ledger-beta.vercel.app/": 1,
+          "GET 200 https://athlete-ledger-beta.vercel.app/app": 1,
+          "GET 200 https://athlete-ledger-beta.vercel.app/app/passport/profile": 1,
+          "GET 200 https://athlete-ledger-beta.vercel.app/app/recruiting/board": 1,
+          "GET 200 https://athlete-ledger-beta.vercel.app/app/settings": 1,
+          "GET 200 https://athlete-ledger-beta.vercel.app/app/today": 1,
+          "GET 200 https://athlete-ledger-beta.vercel.app/debug/build": 1,
+          "GET 200 https://athlete-ledger-beta.vercel.app/debug/discover-recruiting": 1,
+          "GET 200 https://athlete-ledger-beta.vercel.app/onboarding": 1,
+          "GET 200 https://athlete-ledger-beta.vercel.app/status": 1,
+          "GET 200 https://athlete-ledger-beta.vercel.app/waitlist": 2,
+          "GET 200 https://duuvyyvfqbzozuhzlbek.supabase.co/rest/v1/user_data": 5,
+          "GET 200 https://googleads.g.doubleclick.net/pagead/id": 3,
+          "GET 200 https://www.gstatic.com/youtube/img/icons/mweb/youtube_fill/logo/v2/67px.svg": 1,
+          "GET 200 https://www.youtube.com/embed/2MFI9bq2x1Y": 3,
+          "GET 302 https://googleads.g.doubleclick.net/pagead/id": 3,
+          "POST 200 https://jnn-pa.googleapis.com/$rpc/google.internal.waa.v1.Waa/GenerateIT": 3,
+          "POST 200 https://www.youtube.com/youtubei/v1/log_event": 7
+        },
+        "nonGetRequests": {
+          "POST https://jnn-pa.googleapis.com/$rpc/google.internal.waa.v1.Waa/GenerateIT": 3,
+          "POST https://www.youtube.com/youtubei/v1/log_event": 10,
+          "POST https://www.youtube.com/api/stats/atr": 3
+        },
+        "blockedBySafetyGuard": [],
+        "httpErrors": [],
+        "consoleErrors": [],
+        "pageErrors": []
+      }
+    }
+  },
+  "nilRosterFollowUp": {
+    "https://athlete-ledger.vercel.app": {
+      "statusFresh": {
+        "hosts": [
+          "athlete-ledger.vercel.app"
+        ],
+        "supabase": [],
+        "writes": [],
+        "iframes": []
+      },
+      "waitlistCta": {
+        "landedOn": "https://athlete-ledger.vercel.app/auth/signup",
+        "title": "NIL Roster \u2014 Join Waitlist",
+        "emailField": true,
+        "passwordField": true,
+        "writes": [],
+        "shot": "screenshots/b-athlete-ledger-waitlist-cta-target.png"
+      },
+      "appAnonReads": [
+        {
+          "status": 200,
+          "url": "https://duuvyyvfqbzozuhzlbek.supabase.co/rest/v1/user_data?\u2026",
+          "table": "/rest/v1/user_data",
+          "query": "select=payload%2Ccreated_at&anon_id=eq.<uuid>&data_type=eq.profile_draft&order=created_at.desc&limit=1",
+          "jwtRole": "anon",
+          "body": "[]"
+        }
+      ]
+    },
+    "https://athlete-ledger-beta.vercel.app": {
+      "statusFresh": {
+        "hosts": [
+          "athlete-ledger-beta.vercel.app"
+        ],
+        "supabase": [],
+        "writes": [],
+        "iframes": []
+      },
+      "waitlistCta": {
+        "landedOn": "https://athlete-ledger-beta.vercel.app/auth/signup",
+        "title": "NIL Roster \u2014 Join Waitlist",
+        "emailField": true,
+        "passwordField": true,
+        "writes": [],
+        "shot": "screenshots/b-athlete-ledger-beta-waitlist-cta-target.png"
+      },
+      "appAnonReads": [
+        {
+          "status": 200,
+          "url": "https://duuvyyvfqbzozuhzlbek.supabase.co/rest/v1/user_data?\u2026",
+          "table": "/rest/v1/user_data",
+          "query": "select=payload%2Ccreated_at&anon_id=eq.<uuid>&data_type=eq.profile_draft&order=created_at.desc&limit=1",
+          "jwtRole": "anon",
+          "body": "[]"
+        }
+      ]
+    }
+  },
+  "nilRosterWaitlistReturningVisitor": {
+    "athlete-ledger": {
+      "title": "NIL Roster \u2014 Join Waitlist",
+      "ogTitle": "NIL Roster \u2014 Join Waitlist",
+      "ogDescription": "Get early access to NIL Roster. Build a verified athlete profile, find the right place to play, grow your professional network, and connect with businesses.",
+      "returningVisitorText": "c44ef77 NIL Roster Home Early Access \u2713 You're on the list We'll notify you when NIL Roster launches. Log In Back Home Back to Home By using NIL Roster, you agree to our Terms. \u2022Status",
+      "showsOnTheList": true,
+      "promisesNotification": true,
+      "writes": [],
+      "shot": "screenshots/b-athlete-ledger-waitlist-returning-visitor.png"
+    },
+    "athlete-ledger-beta": {
+      "title": "NIL Roster \u2014 Join Waitlist",
+      "ogTitle": "NIL Roster \u2014 Join Waitlist",
+      "ogDescription": "Get early access to NIL Roster. Build a verified athlete profile, find the right place to play, grow your professional network, and connect with businesses.",
+      "returningVisitorText": "c44ef77 NIL Roster Home Early Access \u2713 You're on the list We'll notify you when NIL Roster launches. Log In Back Home Back to Home By using NIL Roster, you agree to our Terms. \u2022Status",
+      "showsOnTheList": true,
+      "promisesNotification": true,
+      "writes": [],
+      "shot": "screenshots/b-athlete-ledger-beta-waitlist-returning-visitor.png"
+    }
+  },
+  "companions": {
+    "secrets": {
+      "href": "https://secrets.athletehouze.com/",
+      "finalUrl": "https://secrets.athletehouze.com/",
+      "navChain": [],
+      "title": "Secrets of Athleticism Research Lab",
+      "h1": "WHAT SHOULD I PAY ATTENTION TO TODAY?",
+      "textLength": 1349,
+      "authPrompts": [
+        "sign in",
+        "create account"
+      ],
+      "backendHosts": [
+        "secrets.athletehouze.com",
+        "clerk.athletehouze.com"
+      ],
+      "backendErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector"
+      ],
+      "writes": [
+        "POST https://secrets.athletehouze.com/cdn-cgi/challenge-platform/<opaque>"
+      ],
+      "shot": "screenshots/c-secrets-entry.png",
+      "deep": {
+        "status": 200,
+        "accountOptional": true,
+        "ctas": [
+          "S/A SECRETS OF ATHLETICISM ATHLETE DECIS -> (button)",
+          "TODAY -> (button)",
+          "MY BODY -> (button)",
+          "VIDEO ASSESSMENT -> (button)",
+          "ASK SECRETS -> (button)",
+          "THE SIGNAL -> (button)",
+          "SECTIONS -> (button)",
+          "Sign in -> (button)",
+          "Create account -> (button)",
+          "Learn / Library -> (button)",
+          "Return to Athlete Houze -> https://athletehouze.com/",
+          "Football / field sport -> (button)",
+          "Move with more control -> (button)",
+          "NONE -> (button)",
+          "MONITOR -> (button)",
+          "STOP SIGNAL -> (button)",
+          "Get my next step -> (button)"
+        ],
+        "canvasOrModel": 0,
+        "shot": "screenshots/c-secrets-full.png",
+        "writes": [
+          "POST https://secrets.athletehouze.com/cdn-cgi/challenge-platform/<opaque>"
+        ],
+        "aborted": [
+          "POST https://secrets.athletehouze.com/cdn-cgi/challenge-platform/<opaque>"
+        ],
+        "httpErrors": [],
+        "consoleErrors": [
+          "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector"
+        ]
+      }
+    },
+    "vanta": {
+      "href": "https://vanta-beta.vercel.app/",
+      "finalUrl": "https://vanta-beta.vercel.app/",
+      "navChain": [],
+      "title": "Train. Prove. Compete. | Vanta",
+      "h1": "Train with direction. Compete with proof.",
+      "textLength": 7308,
+      "authPrompts": [
+        "sign in",
+        "join the beta"
+      ],
+      "backendHosts": [
+        "vanta-beta.vercel.app"
+      ],
+      "backendErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector"
+      ],
+      "writes": [
+        "POST https://vanta-beta.vercel.app/api/events"
+      ],
+      "shot": "screenshots/c-vanta-entry.png",
+      "deep": {
+        "status": 200,
+        "ctas": [
+          "Skip to main content -> #marketing-main",
+          "VANTA -> /",
+          "SAMPLE BREAKDOWN -> /sample-breakdown",
+          "PRIVACY -> /privacy",
+          "TERMS -> /terms",
+          "SUPPORT -> /support",
+          "SIGN IN -> /login",
+          "JOIN THE BETA -> /beta",
+          "JOIN THE BETA -> /beta",
+          "SEE VANTA IN ACTION -> /sample-breakdown",
+          "JOIN THE BETA -> /beta",
+          "SEE A SAMPLE BREAKDOWN -> /sample-breakdown",
+          "PRIVACY -> /privacy",
+          "TERMS -> /terms",
+          "SAMPLE BREAKDOWN -> /sample-breakdown"
+        ],
+        "routes": [
+          {
+            "route": "/login",
+            "status": 200,
+            "finalUrl": "https://vanta-beta.vercel.app/login",
+            "excerpt": "Skip to main content VANTA Sign in to Vanta Coaches and athletes sign in here. EMAIL PASSWORD Forgot password? SIGN IN Need access? Invitation required \u00b7 Request beta access Every rep has direction."
+          },
+          {
+            "route": "/signup",
+            "status": 200,
+            "finalUrl": "https://vanta-beta.vercel.app/signup",
+            "excerpt": "Skip to main content VANTA Invitation required Vanta is in a controlled invite-only beta. New athlete and coach accounts are created only through an invitation from an authorized operator or coach \u2014 n"
+          },
+          {
+            "route": "/dashboard",
+            "status": 404,
+            "finalUrl": "https://vanta-beta.vercel.app/dashboard",
+            "excerpt": "404 Nothing here. This rep didn't find its target. \u2190 BACK TO VANTA"
+          },
+          {
+            "route": "/api/health",
+            "status": 200,
+            "finalUrl": "https://vanta-beta.vercel.app/api/health",
+            "excerpt": "{\"status\":\"ok\",\"service\":\"vanta\",\"appVersion\":\"f5e2b4029c9c1fa4429239edc3fd42442601a602\",\"ts\":\"2026-11-22T00:00:22.366Z\"}"
+          }
+        ],
+        "loginShot": "screenshots/c-vanta-last-route.png",
+        "writes": [],
+        "aborted": [],
+        "httpErrors": [
+          "404 GET https://vanta-beta.vercel.app/dashboard"
+        ],
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 404 ()"
+        ]
+      }
+    },
+    "gamespeed": {
+      "href": "https://gamespeed.vercel.app/",
+      "finalUrl": "https://gamespeed.vercel.app/",
+      "navChain": [],
+      "title": "GameSpeed",
+      "h1": "TRAIN YOUR INSTINCTS",
+      "textLength": 6387,
+      "authPrompts": [
+        "signup"
+      ],
+      "backendHosts": [
+        "gamespeed.vercel.app"
+      ],
+      "backendErrors": [],
+      "consoleErrors": [],
+      "writes": [],
+      "shot": "screenshots/c-gamespeed-entry.png",
+      "deep": {
+        "buttons": [
+          "\ud83d\udd07 Tap to enable sound",
+          "TRAIN FOR COMPETITION",
+          "TRAIN FOR SPORT",
+          "ENTER THE JUNGLE",
+          "TEST MY REACTION",
+          "TEST MY REACTION",
+          "Soccer",
+          "Volleyball",
+          "Boxing",
+          "Baseball / Softball",
+          "Racquet Sports",
+          "Football",
+          "Basketball",
+          "Competition tomorrow: Off",
+          "Short breathing + gaze routine: On",
+          "Gamer Competition prep profile",
+          "Athlete Field / court / match play",
+          "Raw reaction Lower your response time on first cue.",
+          "Flick response Improve snap movement and target acquisition.",
+          "Focus under pressure Stay accurate while pace ramps up."
+        ],
+        "startLabel": "TEST MY REACTION",
+        "afterStart": {
+          "url": "https://gamespeed.vercel.app/",
+          "text": "\ud83d\udd07 Tap to enable sound GAME SPEED TRAIN YOUR INSTINCTS Reaction. Vision. Awareness. Decision Speed. AN ATHLETE HOUZE PERFORMANCE SYSTEM TRAIN FOR COMPETITION TRAIN FOR SPORT Sharpen pre-performance decision speed, visual control, and repeatable readiness before training or competition. ENTER THE JUNGLE TEST MY REACTION No signup required for your first test First Hunt Preview Check readiness, trai",
+          "shot": "screenshots/c-gamespeed-after-start.png"
+        },
+        "writes": [],
+        "aborted": [],
+        "httpErrors": [],
+        "consoleErrors": []
+      }
+    },
+    "nilroster": {
+      "href": "https://athlete-ledger-beta.vercel.app/",
+      "finalUrl": "https://athlete-ledger-beta.vercel.app/",
+      "navChain": [],
+      "title": "NIL Roster \u2014 Recruiting, Relationships, and Opportunity Beyond the Game",
+      "h1": "NIL Roster",
+      "textLength": 2353,
+      "authPrompts": [
+        "create account",
+        "log in",
+        "create a free account"
+      ],
+      "backendHosts": [
+        "athlete-ledger-beta.vercel.app",
+        "yt3.ggpht.com"
+      ],
+      "backendErrors": [],
+      "consoleErrors": [],
+      "writes": [
+        "POST https://jnn-pa.googleapis.com/$rpc/google.internal.waa.v1.Waa/GenerateIT",
+        "POST https://www.youtube.com/youtubei/v1/log_event?\u2026"
+      ],
+      "shot": "screenshots/c-nilroster-entry.png"
+    },
+    "nilbase": {
+      "href": "https://nilbase.io/demo",
+      "finalUrl": "https://nilbase.io/demo",
+      "navChain": [],
+      "title": "NIL Base",
+      "h1": "Try a fictional NIL review",
+      "textLength": 5086,
+      "authPrompts": [],
+      "backendHosts": [
+        "nilbase.io"
+      ],
+      "backendErrors": [],
+      "consoleErrors": [],
+      "writes": [],
+      "shot": "screenshots/c-nilbase-entry.png",
+      "deep": {
+        "status": 200,
+        "illustrativeLabel": false,
+        "errorText": [],
+        "shot": "screenshots/c-nilbase-demo-full.png",
+        "health": {
+          "status": 503,
+          "body": "{\"status\":\"degraded\",\"db\":\"unreachable\",\"timestamp\":\"2026-11-22T00:00:27.211Z\"}"
+        },
+        "home": {
+          "status": 200,
+          "finalUrl": "https://nilbase.io/demo",
+          "excerpt": "SIMULATED DEMO \u2014 NO REAL DEALS OR OFFICIAL APPROVALS PUBLIC DEMO Try a fictional NIL review Pick a scenario and a role. Edits stay in this browser tab. They do not create an account, open a real athlete record, file NIL Go, or send a payment. California high-school athlete and parent NCAA Division I"
+        },
+        "writes": [],
+        "aborted": [],
+        "httpErrors": [
+          "503 GET https://nilbase.io/api/health"
+        ],
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 503 ()"
+        ]
+      }
+    }
+  },
+  "gamespeedBenchmark": {
+    "textAfterStart": "\ud83d\udd07 Tap to enable sound SCORE 0 STREAK 0 PANTHER READINESS NEURAL READINESS 60s 60 seconds remaining BENCHMARK PROTOCOL CUE FOCUS Focus cue: first touch cue Tactical cue: press trigger PANTHER READINESS NEURAL READINESS SKIP",
+    "frames": [
+      "\ud83d\udd07 Tap to enable sound SCORE 0 STREAK 0 PANTHER READINESS NEURAL READINESS 55s 55 seconds remaining BENCHMARK PROTOCOL PHASE CUE Focus cue: first touch cue CUE FOCUS Focus cue: first touch cue Tactica",
+      "\ud83d\udd07 Tap to enable sound SCORE 0 STREAK 0 PANTHER READINESS NEURAL READINESS 50s 50 seconds remaining BENCHMARK PROTOCOL CUE FOCUS Focus cue: first touch cue Tactical cue: press trigger",
+      "\ud83d\udd07 Tap to enable sound SCORE 0 STREAK 0 PANTHER READINESS NEURAL READINESS 45s 45 seconds remaining BENCHMARK PROTOCOL PHASE CUE Focus cue: first touch cue CUE FOCUS Focus cue: first touch cue Tactica",
+      "\ud83d\udd07 Tap to enable sound SCORE 0 STREAK 0 PANTHER READINESS NEURAL READINESS 40s 40 seconds remaining BENCHMARK PROTOCOL PHASE CUE Focus cue: first touch cue CUE FOCUS Focus cue: first touch cue Tactica"
+    ],
+    "textAtEnd": "\ud83d\udd07 Tap to enable sound SCORE 0 STREAK 0 PANTHER READINESS NEURAL READINESS 37s 37 seconds remaining BENCHMARK PROTOCOL PHASE CUE Focus cue: first touch cue CUE FOCUS Focus cue: first touch cue Tactical cue: press trigger",
+    "scoreShown": true,
+    "accountPrompt": false,
+    "writes": [],
+    "aborted": [],
+    "hosts": [
+      "gamespeed.vercel.app",
+      "fonts.googleapis.com",
+      "fonts.gstatic.com"
+    ],
+    "errors": [],
+    "pageErrors": [],
+    "shots": [
+      "screenshots/c-gamespeed-benchmark-started.png",
+      "screenshots/c-gamespeed-benchmark-result.png"
+    ]
+  }
+}

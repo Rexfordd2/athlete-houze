@@ -1,0 +1,12 @@
+200 redirects=0 final=https://www.hudl.com/ https://www.hudl.com/
+200 redirects=0 final=https://www.maxpreps.com/ https://www.maxpreps.com/
+403 redirects=0 final=https://www.on3.com/recruits/ https://www.on3.com/recruits/
+200 redirects=0 final=https://247sports.com/ https://247sports.com/
+200 redirects=0 final=https://sportsrecruits.com/ https://sportsrecruits.com/
+200 redirects=0 final=https://www.ncsasports.org/ https://www.ncsasports.org/
+200 redirects=0 final=https://secrets.athletehouze.com/ https://secrets.athletehouze.com/
+200 redirects=0 final=https://vanta-beta.vercel.app/ https://vanta-beta.vercel.app/
+200 redirects=0 final=https://gamespeed.vercel.app/ https://gamespeed.vercel.app/
+200 redirects=0 final=https://athlete-ledger-beta.vercel.app/ https://athlete-ledger-beta.vercel.app/
+200 redirects=0 final=https://nilbase.io/demo https://nilbase.io/demo
+Browser recheck of https://www.on3.com/recruits/ (Chromium, real UA): 200 title='Rivals Recruits Home' — the curl 403 is bot filtering, not a broken link.

@@ -1,0 +1,34 @@
+{
+    "ok": true,
+    "status": "healthy",
+    "appName": "Athlete Houze",
+    "appMode": "production",
+    "routeCount": 10,
+    "demoReadonly": true,
+    "timestamp": "2026-11-21T23:45:11.771Z",
+    "readinessLabels": [
+        "static_mvp_shell",
+        "db_configured",
+        "demo_readonly"
+    ],
+    "dbConfigured": true,
+    "dbReachable": true,
+    "warningsCount": 1,
+    "blockersCount": 0,
+    "releaseSha": "fa62b98c1ca3661e2b5bace936cdbddc5b4ffee8",
+    "legalConfiguration": {
+        "ready": true,
+        "privateOnboardingAllowed": true,
+        "reasonCodes": [],
+        "missing": [],
+        "privacyVersion": "privacy-2026-09-05",
+        "termsVersion": "terms-2026-09-05",
+        "privacyContentHash": "28990c8848f89a6778ad284018ca7b60dba667107ed6e4ac53d22298df418598",
+        "termsContentHash": "d1bfa4c6ee2847820f379df7ef009a22de3e0bb2ccd5bd3d80a25aa53acc2ae2",
+        "approvalBasis": "founder_operator",
+        "documentsEffectiveAt": "2026-09-05T00:00:00Z"
+    },
+    "authenticatedWorkflowReady": true,
+    "launchReady": true,
+    "launchBlockers": []
+}
