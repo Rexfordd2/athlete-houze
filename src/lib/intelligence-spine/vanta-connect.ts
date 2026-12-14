@@ -192,6 +192,34 @@ export async function disconnectVantaConnection(db: DbExecutor, athleteId: strin
   return disconnectExternalIdentity(db, { athleteId, sourceApp: VANTA_SOURCE_APP });
 }
 
+/**
+ * Called by the Vanta server when its signed-in athlete stops sharing in Vanta
+ * Settings. The Vanta user id is the only input; a Houze athlete id is never
+ * accepted. An unknown id is a no-op so the caller learns nothing about links.
+ */
+export async function disconnectVantaByExternalId(
+  db: DbExecutor,
+  externalAthleteId: string,
+): Promise<{ disconnected: number }> {
+  const [mapping] = await db
+    .select()
+    .from(athleteExternalIdentities)
+    .where(
+      and(
+        eq(athleteExternalIdentities.sourceApp, VANTA_SOURCE_APP),
+        eq(athleteExternalIdentities.externalAthleteId, externalAthleteId),
+      ),
+    )
+    .limit(1);
+  if (!mapping) return { disconnected: 0 };
+  const rows = await disconnectExternalIdentity(db, {
+    athleteId: mapping.athleteId,
+    sourceApp: VANTA_SOURCE_APP,
+    externalAthleteId,
+  });
+  return { disconnected: rows.length };
+}
+
 export async function loadVantaConnectionView(
   db: DbExecutor,
   athleteId: string,
