@@ -37,7 +37,7 @@ export async function POST(request: Request) {
       code: intent.code,
       expiresAt: intent.expiresAt,
       instructions:
-        "Sign in to Vanta, open Athlete Houze sharing, paste this code, and confirm sharing. The code expires in 15 minutes and can be used once.",
+        "Sign in to Vanta, open Settings, find Athlete Houze sharing, paste this code, and confirm sharing. The code expires in 15 minutes and can be used once.",
     });
   } catch (error) {
     return ownershipErrorResponse(error, request);
