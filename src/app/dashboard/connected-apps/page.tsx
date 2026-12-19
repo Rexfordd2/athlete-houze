@@ -7,6 +7,10 @@ import { requirePageAthleteAccess } from "@/lib/auth/page-guards";
 import { loadGraphSourcesTab } from "@/lib/athlete-graph/load-graph-sources";
 import { graphConnectionPhrase } from "@/lib/integrations/inventory";
 import { PARTNER_VERTICALS } from "@/lib/integrations/partner-onboarding";
+import { canWriteAthleteResource } from "@/lib/auth/athlete-authorization";
+import { loadExternalAppsView } from "@/lib/integrations/external/store";
+import { callbackResultMessage } from "@/lib/integrations/external/view";
+import { OutsideAppsPanel } from "@/components/dashboard/OutsideAppsPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -18,19 +22,31 @@ const INTERNAL_SOURCES = new Set([
 ]);
 
 /**
- * Read-only, authorized directory. It projects the same per-athlete inventory
- * as Graph Sources. No generic connect endpoint, token, or raw source record
- * is exposed, and a planned app is never presented as Connected.
+ * Authorized directory. Existing ecosystem sources are read-only and project
+ * the same per-athlete inventory as Graph Sources; a planned app is never
+ * presented as Connected. "Your other sports apps" lets an owner with consent
+ * rights add profile links, upload exports, or connect Polar or WHOOP through
+ * the outside-app routes. No token or raw source record reaches the browser.
  */
-export default async function ConnectedAppsPage() {
+export default async function ConnectedAppsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ external?: string; result?: string }>;
+}) {
   const access = await requirePageAthleteAccess({ resource: "journey" });
   if (access.athleteId === DEMO_ATHLETE_ID) redirect("/dashboard/access-denied");
+  const params = await searchParams;
 
-  const state = await withDbTimeout(
-    loadGraphSourcesTab(db, access.athleteId),
-    12_000,
-    "connected apps",
-  ).catch(() => null);
+  const [state, outsideApps] = await Promise.all([
+    withDbTimeout(loadGraphSourcesTab(db, access.athleteId), 12_000, "connected apps").catch(
+      () => null,
+    ),
+    // Outside apps are optional: if migration 0043 isn't applied yet, the rest
+    // of the page still renders and this section is left out.
+    withDbTimeout(loadExternalAppsView(db, access.athleteId), 12_000, "outside apps").catch(
+      () => null,
+    ),
+  ]);
 
   if (!state) {
     return (
@@ -124,6 +140,15 @@ export default async function ConnectedAppsPage() {
           ))}
         </ul>
       </section>
+
+      {outsideApps ? (
+        <OutsideAppsPanel
+          athleteId={access.athleteId}
+          canManage={canWriteAthleteResource(access.relationship, "consent")}
+          view={outsideApps}
+          notice={callbackResultMessage(params.external, params.result)}
+        />
+      ) : null}
 
       <section aria-labelledby="partner-verticals-heading" className="space-y-4">
         <h2 id="partner-verticals-heading" className="font-display text-xl text-white">
