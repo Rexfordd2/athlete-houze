@@ -55,6 +55,10 @@ Profile link / NCAA ID ─> external_provider_connections (status "self_reported
 - `store.ts`: database side. `http.ts`: shared route errors.
 - `src/db/schema/external-providers.ts`, migration `0043_external_provider_connections.sql`, rollback in `src/db/rollbacks/`.
 
+## Screen
+
+`/dashboard/connected-apps` shows a "Your other sports apps" section: one card per built app with its status, a link or ID field, a CSV upload with a summary of rows used and columns not used, and Connect, Sync now and Disconnect for Polar and WHOOP. Only an owner with consent rights sees the controls. If migration 0043 isn't applied, the section is left out and the rest of the page works as before.
+
 ## Routes
 
 | Route | What it does |
@@ -82,4 +86,4 @@ Profile link / NCAA ID ─> external_provider_connections (status "self_reported
 - WHOOP says a self-generated state should be eight characters; Houze uses 24 random characters stored server-side. Test against the sandbox before launch.
 - Polar exercise listing returns the last 30 days only, and only after the user is registered to the client.
 - OVR, Hudl and MaxPreps export columns can vary by version. Column matching is by alias, and unmatched columns are reported back to the athlete rather than guessed.
-- No UI panel yet. The routes are ready for one on `/dashboard/connected-apps`.
+- The screen (`OutsideAppsPanel` on `/dashboard/connected-apps`) is checked by type check, lint and a production build, but has not been opened in a browser against a real database yet.

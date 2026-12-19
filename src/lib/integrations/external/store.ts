@@ -38,6 +38,7 @@ import {
   type ProviderFetchResult,
 } from "./provider-sync";
 import { observationsToSignals } from "./to-signals";
+import { buildExternalAppsView, type ExternalAppsView } from "./view";
 
 /**
  * Database side of outside-app connections. Every function takes an athlete
@@ -519,4 +520,19 @@ export async function disconnectExternalProvider(
     })
     .where(eq(externalProviderConnections.id, row.id));
   return { disconnected: true, providerNotified };
+}
+
+// ---------------------------------------------------------------------------
+// Screen view
+
+export async function loadExternalAppsView(
+  db: DbExecutor,
+  athleteId: string,
+  env?: OAuthEnv,
+): Promise<ExternalAppsView> {
+  const [classification, connections] = await Promise.all([
+    athleteClassification(db, athleteId),
+    listExternalConnections(db, athleteId),
+  ]);
+  return buildExternalAppsView({ athleteClassification: classification, connections, env });
 }
