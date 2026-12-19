@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { ownershipErrorResponse } from "@/lib/auth/api-guards";
+import { ownershipErrorResponse, schemaNotReadyJsonResponse } from "@/lib/auth/api-guards";
+import { isMissingSchemaError } from "@/lib/db/schema-readiness";
 import { ExternalConnectError } from "./store";
 
 /** Shared error mapping for the outside-app routes. Never echoes tokens or provider bodies. */
@@ -20,6 +21,8 @@ export function externalErrorResponse(error: unknown, request: Request): NextRes
       { status },
     );
   }
+  // Migration 0043 not applied yet: answer 503, not a bare 500.
+  if (isMissingSchemaError(error)) return schemaNotReadyJsonResponse(request);
   return ownershipErrorResponse(error, request);
 }
 
